@@ -525,3 +525,18 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Result:** this unblocks TASK-064, TASK-065 and TASK-066 and the test audit.
 - **New owner rule: meaningful tests only** ("I do not want to have a lot of tests just because"). It is Standing rule 13 in `nazgul/plan.md` and a checklist item in the QA reviewer.
   - **Audit task:** a group 10 task goes through the existing tests and removes or merges padding. It keeps every test the design requires.
+- **TASK-028 (coming back) merged.** 543 tests pass.
+  - **What it adds:**
+    - `/` takes a learner with a goal to Progress check.
+    - `Paths.since_last_visit/2` feeds the single "Since …" banner.
+    - The account popover can copy the resume link, with the toast.
+    - Start over is a native `<dialog>`. It drops the cookie and keeps the data.
+    - An invalid resume link shows an alert bar with a close button.
+  - **Coordinator fix:** the old Start test asserted the replaced error flash. The new resume-bar test took its place in `start_live_test.exs`, and the duplicate in `coming_back_test.exs` was removed, so one test covers the behaviour. Both files have genuine red runs.
+  - **Agent's calls accepted:**
+    - The earlier visit is kept in the session as `previous_visit`, because the plug touches `last_seen_at` before mount.
+    - The existing `DELETE /start-over` is reused.
+    - Start passes `current_scope` with `head={false}` and a `:bar` slot.
+    - The popover is fixed top-right, with no anchor positioning.
+  - **Not built:** browser tests for the clipboard, the toast timer, `showModal` and focus return; the diff inside the Since banner.
+- **The owner's standing permission for net-zero test files** (plan.md rule 14). It was used for TASK-028's `layouts_test.exs`: its tests were added and then trimmed under rule 13, so it is identical to base a6c2196 (checked with `git diff`). The check was switched off for one transition and straight back on.
