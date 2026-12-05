@@ -196,3 +196,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Reverse:** `@curve`, `@full_credit_level` in `lib/switchback/planning/estimate.ex`.
 - **Demo data gap, to fix in the group 4 fix pass.** The demo persona is a TypeScript developer aiming at Elixir (design 1 and 5.8), and the reference page credits "you know TypeScript at level 4". The authored overlay has no TypeScript → Elixir transfer, so the demo's headline saving would never appear. I'll add TypeScript → Elixir (20%, the same as Python → Elixir) and JavaScript → Elixir to `priv/data/skill_overlay.json`. Reverse: delete those two entries.
 - **Estimate sentence:** it will use the true minus sign (−) the reference page uses, not an ASCII hyphen. Group 4 fix pass.
+- **TASK-014, the Skill profile page.**
+  - **Grouping:** skills are grouped by kind (languages, frameworks, tools, practices, platforms) until the map's family order exists.
+  - **Adding a skill:** it starts at level 1 (Novice) and counts as confirmed, because a level the learner states isn't an inference.
+  - **Level control:** five native radio buttons, so arrow keys and screen readers work without JS. Inferred rows are dashed and tagged, not only coloured.
+  - **To fix in the group 3 fix pass:** each row looks its skill up separately (N+1). Preload skills in `Learners.list_profile/1` instead.
+  - **Not built here:** home stack and the import-progress line (UX-15) wait for GitHub intake (TASK-045).
+  - **Reverse:** `lib/switchback_web/live/profile_live.ex`.
