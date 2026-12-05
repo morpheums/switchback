@@ -118,6 +118,67 @@ defmodule Switchback.Paths.ProgressTest do
     assert {:ok, %{logged_minutes: 60}} = Paths.session_state(scope, @today)
   end
 
+  test "undo_session takes back the session logged for that day and no other", %{
+    scope: scope,
+    big: big
+  } do
+    set_goal(scope, [big])
+    {:ok, _} = Paths.record_session(scope, Date.add(@today, -1))
+    {:ok, _} = Paths.record_session(scope, @today)
+
+    assert :ok = Paths.undo_session(scope, @today)
+
+    assert {:ok, %{logged_minutes: 60, logged_today?: false}} =
+             Paths.session_state(scope, @today)
+
+    assert Paths.session_days(scope) == [Date.add(@today, -1)]
+  end
+
+  test "undo_session with nothing logged that day changes nothing", %{scope: scope, big: big} do
+    set_goal(scope, [big])
+    {:ok, _} = Paths.record_session(scope, Date.add(@today, -1))
+
+    assert :ok = Paths.undo_session(scope, @today)
+    assert Paths.session_days(scope) == [Date.add(@today, -1)]
+  end
+
+  test "undo_session never touches another learner's sessions", %{
+    scope: scope,
+    other: other,
+    big: big
+  } do
+    set_goal(scope, [big])
+    set_goal(other, [big])
+    {:ok, _} = Paths.record_session(other, @today)
+
+    assert :ok = Paths.undo_session(scope, @today)
+    assert Paths.session_days(other) == [@today]
+  end
+
+  test "undo_session needs a goal and a step", %{scope: scope, small: small} do
+    assert {:error, :no_goal} = Paths.undo_session(scope, @today)
+
+    set_goal(scope, [small])
+    {:ok, _} = Paths.complete_step(scope, small.id)
+    assert {:error, :no_step} = Paths.undo_session(scope, @today)
+  end
+
+  test "session_days lists each logged day once, oldest first, for this learner only", %{
+    scope: scope,
+    other: other,
+    big: big
+  } do
+    set_goal(scope, [big])
+    set_goal(other, [big])
+    {:ok, _} = Paths.record_session(scope, @today)
+    {:ok, _} = Paths.record_session(scope, @today)
+    {:ok, _} = Paths.record_session(scope, Date.add(@today, -3))
+    {:ok, _} = Paths.record_session(other, Date.add(@today, -1))
+
+    assert Paths.session_days(scope) == [Date.add(@today, -3), @today]
+    assert Paths.session_days(other) == [Date.add(@today, -1)]
+  end
+
   test "without a goal there is nothing to log", %{scope: scope} do
     assert {:error, :no_goal} = Paths.record_session(scope, @today)
     assert {:error, :no_goal} = Paths.session_state(scope, @today)
