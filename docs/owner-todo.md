@@ -24,7 +24,7 @@ Where the build agent leaves things that need the owner. Newest at the bottom. R
 
 ## Nazgul (your plugin) issues found during the build
 
-- `scripts/red-run.sh` reads exit 2 as "nothing checked", but `mix test` exits 2 when tests fail. The build works around it with `ExUnit.start(exit_status: 1)`. A runner-aware exit map in the plugin would fix it properly.
+- `scripts/red-run.sh` reads exit 2 as "nothing checked", but `mix test` exits 2 when tests fail. The build works around it by setting `project.test_command` to `mix test --exit-status 1`. Setting `ExUnit.start(exit_status: 1)` does not work, because `mix test` overrides it. A runner-aware exit map in the plugin would fix it properly.
 - The red-run's pre-change worktree has no `deps/`, so Elixir captures need `MIX_DEPS_PATH` and `MIX_BUILD_PATH` set by hand.
 - The IMPLEMENTED transition checks test files in the main checkout, not the task worktree, so every worktree task needs a coordinator merge before it can be marked IMPLEMENTED.
 - In the main session, the file-scope guard binds every edit to the first IN_PROGRESS task, even edits inside another task's worktree.

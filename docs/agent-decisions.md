@@ -74,4 +74,8 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Rate limits:** a 429 gets 3 retries, matching the design's "Retrying (2 of 3)". `retry-after` is honoured up to a 30 s cap.
   - **Spend limit:** it is its own error kind and is never retried. The Claude client (TASK-035) must classify it from the API's structured error type, never from message text.
   - **Reverse:** the constants at the top of `lib/switchback/coach/retry.ex`.
-- **ExUnit exits 1 on a failing run, not 2 (`test/test_helper.exs`).** Nazgul's red-run script reads exit 2 as "nothing ran", so no Elixir task could record evidence that its new tests failed first. Changing the option was simpler than wrapping `mix test`: the script splits the command on spaces without a shell, and the project path contains a space. Reverse: remove `exit_status: 1`.
+- **Nazgul's test command is `mix test --exit-status 1`** (`project.test_command` in `nazgul/config.json`). Nazgul's red-run script reads exit 2 as "nothing ran", but exit 2 is what `mix test` returns when tests fail. Without this flag, no Elixir task could record evidence that its new tests failed first.
+  - My first attempt set `ExUnit.start(exit_status: 1)`. It did nothing, because `mix test` overrides it, so TASK-034 reverted it with a new commit.
+  - A shell wrapper wouldn't work either: the script splits the command on spaces without a shell, and the project path contains a space.
+  - Only Nazgul's runs use the flag. `mix test` and `mix precommit` are unchanged.
+  - Reverse: set the command back to `mix test`.
