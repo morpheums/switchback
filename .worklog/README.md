@@ -139,6 +139,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:**
 - **Looking back:**
 
+### D11. GitHub intake is deterministic, bounded and cached
+
+- **When:** day 1
+- **Area:** intake
+- **Context:** the import must work with the AI off, survive a bad repo, and fit the 60 requests an hour GitHub allows without a token.
+- **Options considered:** let the coach read GitHub; read it in code with no cache; read it in code and cache per username.
+- **Choice:** `Switchback.GitHub` reads the account, repos, trees for the 10 latest non-fork repos, and manifests from the raw host, over Req. Per-repo reads run under `Task.Supervisor.async_stream_nolink` with a timeout and `on_timeout: :kill_task`, so a crash or hang skips that repo and reports it. Every size is capped (100 repos, 5000 tree entries, 200 KB a manifest) and the username is checked against GitHub's rules before it reaches a URL. A complete import is cached for an hour in `github_cache`, keyed by lowercase username; a partial one is not, so a retry can fill the gap.
+- **Why:** the same account gives the same profile, a failing repo cannot take the page down, and a second import costs no quota. Trade-off: the cache stores the trimmed repo data, including manifests, as JSON.
+- **Agent's role:** the agent chose to cache only complete imports and to keep a skipped repo's metadata, and wrote the failure row 13 and 14 tests first.
+- **Commits:**
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
