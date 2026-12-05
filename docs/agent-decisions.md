@@ -338,3 +338,9 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Completing a step** confirms the skill in the profile, at its target level.
   - **Fix I made after merge:** completing a step could lower a level held above the target. It now keeps the higher level, with a test (98bc4d7).
   - **Reverse:** `lib/switchback/paths.ex`.
+- **TASK-026, plan versions.**
+  - **Shape:** `Paths.current/1` stays read-only. `current_with_version/1` stores a version only when the plan differs, then broadcasts `{:plan_changed, version}` on the learner's topic.
+  - **Concurrency:** a unique index on (learner, number) guards against duplicate numbers, with up to 3 retries.
+  - **Comparison:** the version check ignores the finish date, which moves with today.
+  - **Fix I made after merge:** the agent compared plans that included logged minutes, so every study day would have saved a new version and raised a "path changed" banner. Versions now snapshot the plan without progress. Profile, goal, order and budget changes still make a version; logging a session doesn't. Both cases have tests (de6a170).
+  - **Reverse:** `lib/switchback/paths.ex` and `lib/switchback/paths/plan_version.ex`.
