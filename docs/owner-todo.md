@@ -46,3 +46,9 @@ Where the build agent leaves things that need the owner. Newest at the bottom. R
 - **Disabled Credo check:** `Readability.Specs` is off. Your call whether every public function needs a spec.
 
 - **Group 1 round-2 concerns (non-blocking):** drop the dead `validate_number(:kit_id)` in `Skill.changeset/2`; rename the one-letter `a` in the two `validate_not_self` guards; TASK-009 must drop the `learner_id` index before rebuilding `skills` for the foreign key; red-run evidence for the round-2 tests names no case and points at the base SHA; `ProfileSkill` casts `source` and `confidence`, so recheck when coach tools land.
+
+## Group 2 review concerns (non-blocking)
+
+- `docs/design/learning-path.html` keeps inline JavaScript as a design reference. I treat it as a design artifact, not product code. Say so if you read the Elixir-only rule differently.
+- DESIGN.md contrast figures were spot-checked, not computed exactly. A real audit of the shipped pages is still worth doing.
+- Before the UI tasks build them: UX-21 (dismissal stored in cookie or session only) and UX-28 (Restore stays optional).

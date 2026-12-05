@@ -161,3 +161,9 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Page routes:** `live_session :learner` is empty until the first page arrives, and every page task must put its route inside it, so the coach stays mounted.
   - **Last-seen time:** it isn't recorded yet. The "coming back" task (group 5) needs it, so it should call `touch_last_seen/2`.
   - **Reverse:** `lib/switchback_web/learner_auth.ex` and the router.
+
+## Group 2 review: inline JS in the reference page
+
+- **Call:** kept the inline script in `docs/design/learning-path.html`. It is a static design reference under `docs/`, not product code, so the Elixir-only rule does not reach it.
+- **Why:** the page's connected views need behaviour to be judged. Reviewers (code, qa, db) raised it as a note only.
+- **Reverse:** strip the script and keep static screenshots, or move the page out of the repo.
