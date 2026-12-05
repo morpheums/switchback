@@ -203,3 +203,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **To fix in the group 3 fix pass:** each row looks its skill up separately (N+1). Preload skills in `Learners.list_profile/1` instead.
   - **Not built here:** home stack and the import-progress line (UX-15) wait for GitHub intake (TASK-045).
   - **Reverse:** `lib/switchback_web/live/profile_live.ex`.
+- **TASK-019, the planner (`Planning.Planner`).**
+  - **Order:** hard prerequisites, then recommended order, then the learner's preference, then the lowest skill id. Every step gets a plain reason for its position.
+  - **Moving a step:** `classify_move` answers `:allowed`, `{:refused, chain, routes}` or `{:pushback, reason, alternative}`.
+  - **Insisting:** "push back once, then comply" carries no state in the planner. The coach passes `insist: true` on the second ask, and a hard refusal is never overridden.
+  - **Prerequisite cycles:** a hard cycle can't hang the planner. It picks a step deterministically and says the prerequisites loop.
+  - **Hours:** steps carry no hours yet. Path assembly (TASK-021) adds the estimate.
+  - **Reverse:** `lib/switchback/planning/planner.ex`.
