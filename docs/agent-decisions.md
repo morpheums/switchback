@@ -280,3 +280,9 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Errors:** it has its own error shape, because a rate limit carries a reset time rather than a retry-after.
   - **Reverse:** `lib/switchback/github.ex`.
 - **Merge conflict (TASK-035 and TASK-044).** Both added config lines and a work-log entry, and I kept both sides. The work log is now 168 of its 200 allowed lines. Before it overflows, I'll shorten the empty "Commits / Looking back" placeholders.
+- **Group 3 approved in round 2.** All nine tasks (TASK-007 to TASK-015) are done.
+  - **Small fixes, for the restyle task, which touches these files anyway:**
+    - `GoalLive.add_result` resets a held goal skill's target to 3 on a stale event.
+    - The prerequisite filter in `Skills.graph(scope)` checks only `skill_id`, not `requires_id`. This is latent, since no write path creates such rows.
+    - The goal "failed replacement" test doesn't exercise the rollback.
+  - **Coach id:** the coach LiveView id is `coach-live` rather than the design's `coach`, because `#coach` is the skip-link target. Logged under TASK-008.
