@@ -301,3 +301,4 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Odd replies:** unknown stop reasons, or a `tool_use` stop with no tool block, count as malformed, and no tool runs.
   - **Effort:** the request sends `output_config.effort: "low"`. The agent first left it out. I checked the current Claude docs (opus-5-5 defaults to medium, and `low` is valid) and added it, because the design asks for low effort.
   - **Reverse:** `@max_turns`, `@deadline_ms` and `@effort` in `lib/switchback/coach/loop.ex`.
+- **More dependency cuts while the screens wait.** TASK-040 (owner smoke command) now depends only on TASK-037, and TASK-041 (commit gate) only on TASK-001. They use nothing from the screens before them in the chain. Reverse: restore their "Depends on" lines.
