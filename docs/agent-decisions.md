@@ -144,3 +144,20 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Theme:** the theme toggle is removed and the look is light only. The old theme script stays and is inert.
   - **Home page:** the generator's page is replaced by a minimal start page. TASK-013 replaces it properly.
   - **Reverse:** `lib/switchback_web/components/layouts.ex` and `core_components.ex`, or git history.
+- **TASK-012, goal and time budget.**
+  - **Budget storage:** the time budget lives on the learner (`minutes_per_day`, `weekdays`); there is no separate table.
+  - **Budget limits:** `budget_changeset/2` allows 10 to 240 minutes and at least one weekday.
+  - **Open inconsistency:** the general learner changeset still allows 1 to 480. I'll make both 10 to 240 in the group 3 fix pass, since the design only gives the default of 20.
+  - **Replacing a goal:** `set_goal/2` replaces the whole goal in one transaction, and checks the input first so a bad one leaves the old goal intact.
+  - **Removing a goal skill:** it is a soft remove; re-adding brings the row back.
+  - **Program-set fields:** `level_at_add`, `auto_added` and `removed` are never cast.
+  - **Template skills:** a template skill missing from the graph is skipped. I checked all 24 templates against the seeded graph, and none is missing today.
+  - **Reverse:** `lib/switchback/learners.ex` and `goal.ex`/`goal_skill.ex`.
+- **TASK-010, sign-in hook and resume link.**
+  - **Session cookie:** it stays the endpoint's signed one. It is HttpOnly and SameSite=Lax, which a test pins.
+  - **Sign-in:** renews the session against fixation.
+  - **Start over:** drops the whole session.
+  - **Bad resume link:** it lands on `/` with a calm error notice.
+  - **Page routes:** `live_session :learner` is empty until the first page arrives, and every page task must put its route inside it, so the coach stays mounted.
+  - **Last-seen time:** it isn't recorded yet. The "coming back" task (group 5) needs it, so it should call `touch_last_seen/2`.
+  - **Reverse:** `lib/switchback_web/learner_auth.ex` and the router.
