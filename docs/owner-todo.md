@@ -96,3 +96,6 @@ TASK-063's paused first attempt committed `test/switchback/intake/handoff_test.e
 2. Leave it. I build the other tasks first; icons and app-wide states wait.
 I am doing option 2 until you say otherwise.
 - **Also blocked by TASK-063's state:** the file-scope guard applies the lowest-numbered IN_PROGRESS task's scope. While TASK-063 stays IN_PROGRESS, no task numbered above it can write files: TASK-064 (icons), TASK-065 (app-wide states) and TASK-066 ("Move anyway" fix). Tasks numbered below 063 keep going.
+
+## Look at the icons in a browser (TASK-064)
+Skill icons are tested by element, not seen. Please open Skill profile, Goal and Start at 1440 and 390 px and check: the brand mark or category glyph sits before every skill name with names on one edge, the GitHub mark shows on the Start card and on the GitHub source chip, and nothing is coloured.

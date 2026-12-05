@@ -544,3 +544,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **How to reverse:** run `/nazgul:start --hitl`, or set `default_mode` to `"hitl"` in `nazgul/config.json`.
 - **TASK-064 and TASK-066 run in parallel, in separate worktrees (2026-12-05).** Their file lists don't overlap, and running them together gets Groups 3 and 4 to review sooner. `execution.parallel` stays false, so the coordinator dispatched both by hand and still merges them one at a time with plain merge commits.
   - **How to reverse:** dispatch one task at a time.
+- **Skill icons: the kind-to-glyph mapping and the slug source (TASK-064, DESIGN 3.28).** `Skill` gets one nullable `icon` slug, with no new `category` field. The fallback glyph comes from `kind`:
+  - language: `code-bracket`; framework: `cube`; tool and platform: `wrench-screwdriver`; practice: `light-bulb` (Heroicons mini, in muted).
+  - A custom skill (`learner_id` set) always takes `light-bulb`.
+  - **Why:** DESIGN 3.28 names four categories, but `Skill` already has five kinds and a free-text `category` that learners fill in. Deriving from `kind` needs no migration of data and always gives every skill a glyph. Platform joins tool because 3.28 has no fifth glyph.
+  - The slug lives in the overlay's new `icons` map (skill name to Simple Icons slug) and only `seed_changeset` casts it, so user params cannot set it. GitHub has no skill, so its mark is used by name from the component.
+  - The sprite is read at compile time and inlined once by the root layout, as 3.28 describes; Simple Icons v16.39.0, CC0.
+  - **How to reverse:** drop the `icon` column (the migration rolls back), delete the overlay `icons` map and call `<.skill_icon>` with no icon to get glyphs only.

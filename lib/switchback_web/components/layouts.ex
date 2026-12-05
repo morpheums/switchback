@@ -6,6 +6,13 @@ defmodule SwitchbackWeb.Layouts do
 
   embed_templates "layouts/*"
 
+  @sprite_path Path.expand("../../../priv/static/images/skill-icons.svg", __DIR__)
+  @external_resource @sprite_path
+  @sprite File.read!(@sprite_path)
+
+  @doc "The skill-icon sprite, rendered once in the root layout for `<.skill_icon>` to reference."
+  def skill_sprite, do: Phoenix.HTML.raw(@sprite)
+
   @stages [
     profile: {"Skill profile", "/profile"},
     gap: {"Gap analysis", "/gap"},

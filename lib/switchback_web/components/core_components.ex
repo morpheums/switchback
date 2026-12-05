@@ -597,6 +597,51 @@ defmodule SwitchbackWeb.CoreComponents do
     """
   end
 
+  @glyphs %{
+    language: "hero-code-bracket-mini",
+    framework: "hero-cube-mini",
+    tool: "hero-wrench-screwdriver-mini",
+    platform: "hero-wrench-screwdriver-mini",
+    practice: "hero-light-bulb-mini"
+  }
+
+  @doc """
+  Draws a skill's Simple Icons mark from the layout's sprite, or its kind's Heroicon glyph in muted
+  when the skill has no mark. A custom skill always takes the concept glyph. Always `aria-hidden`:
+  the name beside it is the label.
+
+      <.skill_icon icon="elixir" kind={:language} size={16} />
+  """
+  attr :icon, :string, default: nil, doc: "the Simple Icons slug, or nil"
+
+  attr :kind, :atom,
+    default: :practice,
+    values: [:language, :framework, :tool, :practice, :platform]
+
+  attr :custom, :boolean, default: false, doc: "true for a learner's own skill"
+  attr :size, :integer, default: 16, values: [12, 16, 18, 20]
+
+  def skill_icon(assigns) do
+    assigns =
+      assign(assigns,
+        glyph: if(assigns.custom, do: @glyphs.practice, else: Map.fetch!(@glyphs, assigns.kind)),
+        slot:
+          Map.fetch!(
+            %{12 => "size-3", 16 => "size-4", 18 => "size-4.5", 20 => "size-5"},
+            assigns.size
+          )
+      )
+
+    ~H"""
+    <span class={["inline-flex shrink-0 items-center justify-center", @slot]} aria-hidden="true">
+      <svg :if={@icon && !@custom} class={[@slot, "fill-current"]} focusable="false">
+        <use href={"#si-#{@icon}"} />
+      </svg>
+      <.icon :if={!@icon || @custom} name={@glyph} class={[@slot, "text-muted"]} />
+    </span>
+    """
+  end
+
   @doc false
   def show(js \\ %JS{}, selector) do
     JS.show(js,

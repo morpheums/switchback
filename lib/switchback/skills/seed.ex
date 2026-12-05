@@ -71,13 +71,21 @@ defmodule Switchback.Skills.Seed do
           name: name,
           kit_id: id,
           kind: kind,
-          base_hours: hours
+          base_hours: hours,
+          icon: overlay["icons"][name]
         })
       end)
 
     added_rows =
       Enum.map(overlay["added"], fn %{"name" => name, "kind" => kind, "base_hours" => hours} ->
-        attrs = %{name: name, kind: kind, base_hours: hours, added_by_us: true}
+        attrs = %{
+          name: name,
+          kind: kind,
+          base_hours: hours,
+          added_by_us: true,
+          icon: overlay["icons"][name]
+        }
+
         upsert(Repo.get_by(Skill, slug: slug(name)), attrs)
       end)
 

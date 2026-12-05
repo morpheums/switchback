@@ -319,7 +319,7 @@ defmodule SwitchbackWeb.StartLive do
           <section id="start-github" class="way" aria-labelledby="start-github-title">
             <div class="way__head">
               <span class="way__icon" aria-hidden="true">
-                <.icon name="hero-code-bracket-square" class="size-5" />
+                <.skill_icon icon="github" size={20} />
               </span>
               <h2 id="start-github-title">Start from your GitHub</h2>
             </div>
