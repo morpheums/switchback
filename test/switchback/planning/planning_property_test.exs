@@ -42,8 +42,16 @@ defmodule Switchback.Planning.PlanningPropertyTest do
 
   property "planning the same input twice gives equal plans" do
     check all(
-            targets <- StreamData.list_of(StreamData.tuple({StreamData.integer(1..5), StreamData.integer(1..5)}), max_length: 6),
-            held <- StreamData.list_of(StreamData.tuple({StreamData.integer(1..5), StreamData.integer(1..5)}), max_length: 5),
+            targets <-
+              StreamData.list_of(
+                StreamData.tuple({StreamData.integer(1..5), StreamData.integer(1..5)}),
+                max_length: 6
+              ),
+            held <-
+              StreamData.list_of(
+                StreamData.tuple({StreamData.integer(1..5), StreamData.integer(1..5)}),
+                max_length: 5
+              ),
             minutes <- StreamData.integer(10..240),
             weekdays <- weekdays_gen(),
             order <- StreamData.list_of(StreamData.integer(1..5), max_length: 5),
@@ -60,7 +68,10 @@ defmodule Switchback.Planning.PlanningPropertyTest do
 
       args = [
         Enum.map(Enum.uniq_by(held, &elem(&1, 0)), fn {id, l} -> holds(id, l) end),
-        goal(Enum.map(Enum.uniq_by(targets, &elem(&1, 0)), fn {id, l} -> wants(id, l) end), stack),
+        goal(
+          Enum.map(Enum.uniq_by(targets, &elem(&1, 0)), fn {id, l} -> wants(id, l) end),
+          stack
+        ),
         graph(),
         prefs,
         @today
@@ -103,7 +114,16 @@ defmodule Switchback.Planning.PlanningPropertyTest do
 
     test "logged minutes shorten a step" do
       base = Planning.plan([], goal([wants(1, 3)], nil), graph(), %{}, @today)
-      logged = Planning.plan([], goal([wants(1, 3)], nil), graph(), %{logged_minutes: %{1 => 600}}, @today)
+
+      logged =
+        Planning.plan(
+          [],
+          goal([wants(1, 3)], nil),
+          graph(),
+          %{logged_minutes: %{1 => 600}},
+          @today
+        )
+
       assert logged.estimates[1].total == base.estimates[1].total - 10
     end
   end
