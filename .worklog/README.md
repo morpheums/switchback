@@ -151,6 +151,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:**
 - **Looking back:**
 
+### D10. Coach tools mirror the UI and are bound to the session's learner
+
+- **When:** day 1
+- **Area:** coach
+- **Context:** the model can call tools, and its input is untrusted. A tool that took a learner id, or skipped the UI's validation, would let one learner's chat reach another's data.
+- **Options considered:** tools with their own queries; tools that take a learner id and check it; tools that call the same contexts as the buttons with the learner from the scope.
+- **Choice:** `Coach.Tools.dispatch/3` matches known tool-name strings (never `String.to_atom`), takes the learner from the `%Scope{}` only, picks fields out of the input by name, and calls the same context functions and changesets as the UI. Skill ids go through `Skills.fetch_skill/2`, so another learner's custom skill is refused. Each call is one transaction, so a failure changes nothing. Coach profile rows use `record_profile_skill` with source `:coach`. Reorder returns the Planner's refusal or pushback as data.
+- **Why:** one validation path means a tool cannot do what a button cannot. Trade-off: the tool surface only grows when a context function exists first.
+- **Agent's role:** the agent wrote the tests first, including the foreign-skill and other-learner-id cases, then the module.
+- **Commits:**
+- **Looking back:**
+
 ### D11. GitHub intake is deterministic, bounded and cached
 
 - **When:** day 1
