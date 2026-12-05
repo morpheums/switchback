@@ -15,21 +15,12 @@ defmodule Switchback.Learners.Learner do
     timestamps(type: :utc_datetime)
   end
 
-  @doc false
+  @doc "Profile fields only. The time budget goes through `budget_changeset/2`."
   def changeset(learner, attrs) do
     learner
-    |> cast(attrs, [
-      :display_name,
-      :home_stack,
-      :minutes_per_day,
-      :weekdays,
-      :order_preferences,
-      :last_seen_at
-    ])
+    |> cast(attrs, [:display_name, :home_stack, :order_preferences])
     |> validate_length(:display_name, max: 80)
     |> validate_length(:home_stack, max: 80)
-    |> validate_number(:minutes_per_day, greater_than: 0, less_than_or_equal_to: 480)
-    |> validate_subset(:weekdays, Enum.to_list(1..7))
   end
 
   @doc "Time budget: 10 to 240 minutes a day on at least one weekday (1 is Monday)."
