@@ -199,6 +199,27 @@ defmodule SwitchbackWeb.GapLiveTest do
     assert Enum.find(Learners.list_goal_skills(scope), &(&1.skill_id == id)).target_level == 4
   end
 
+  test "a failed Undo tells the person and changes nothing", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    set_goal(scope, skills, [{"Docker", 3}, {"Git", 2}])
+    id = skills["Docker"].id
+    {:ok, view, _html} = live(conn, ~p"/gap")
+    view |> element("#remove-#{id}") |> render_click()
+
+    {:ok, other} = Learners.create_learner()
+    Repo.update!(Ecto.Changeset.change(skills["Docker"], learner_id: other.id))
+
+    view |> element("#gap-toast-undo") |> render_click()
+
+    assert render(view) =~ "Could not undo that. Nothing changed."
+    assert has_element?(view, "#gap-toast")
+    refute has_element?(view, "#gap-row-#{id}")
+    refute Enum.any?(Learners.list_goal_skills(scope), &(&1.skill_id == id))
+  end
+
   test "the toast closes", %{conn: conn, scope: scope, skills: skills} do
     set_goal(scope, skills, [{"Docker", 3}])
     {:ok, view, _html} = live(conn, ~p"/gap")

@@ -5,7 +5,7 @@ defmodule Switchback.Paths do
 
   alias Switchback.{Clock, Learners, Planning, Repo, Skills}
   alias Switchback.Learners.Scope
-  alias Switchback.Paths.{PlanVersion, SessionLog}
+  alias Switchback.Paths.{PlanVersion, SessionLog, StudyDays}
   alias Switchback.Planning.{Diff, Plan, Planner}
 
   @doc "The learner's current plan, or `{:error, :no_goal}` when they have no goal. Stores nothing."
@@ -221,6 +221,100 @@ defmodule Switchback.Paths do
   end
 
   @doc """
+  Everything the Progress page shows for the given plan, ready to render: the current
+  session, one row per step still to learn, the week strip and its sum, the study days
+  behind, the next session date and, once nothing is left to learn, the finished summary.
+  """
+  @spec progress(Scope.t(), Date.t(), Plan.t()) :: map()
+  def progress(%Scope{learner: learner} = scope, %Date{} = today, %Plan{} = plan) do
+    minutes = learner.minutes_per_day
+    weekdays = learner.weekdays
+    days = session_days(scope)
+
+    session =
+      case session_state(scope, today) do
+        {:ok, state} -> progress_session(state, minutes)
+        {:error, _} -> nil
+      end
+
+    rows = progress_rows(plan, session, minutes, Skills.graph(scope))
+    strip = StudyDays.strip(days, today, weekdays)
+
+    %{
+      session: session,
+      rows: rows,
+      scale: rows |> Enum.map(& &1.planned) |> Enum.max(fn -> 1 end) |> max(1),
+      days: days,
+      strip: strip,
+      week_sum: StudyDays.week_sum(strip, days, weekdays),
+      behind: StudyDays.behind(days, today, weekdays),
+      next_session: StudyDays.next_session(today, weekdays),
+      finished: if(rows == [], do: finished_summary(scope, days, today))
+    }
+  end
+
+  defp progress_session(state, minutes) do
+    done = div(state.logged_minutes, minutes)
+    planned = div(state.planned_minutes, minutes)
+    number = if state.logged_today?, do: done, else: done + 1
+
+    Map.merge(state, %{
+      done: done,
+      planned: max(planned, number),
+      number: number,
+      prompt?: state.state == :done_or_more
+    })
+  end
+
+  defp progress_rows(plan, session, minutes, graph) do
+    slots = Enum.filter(plan.schedule.steps, &(&1.step.held_level < &1.step.target_level))
+
+    for {slot, number} <- Enum.with_index(slots, 1) do
+      step = slot.step
+      current? = number == 1 and session != nil
+
+      done =
+        if current?,
+          do: session.done,
+          else: div(plan.estimates[step.skill_id].logged * 60, minutes)
+
+      %{
+        id: step.skill_id,
+        number: number,
+        name: step.skill_name,
+        skill: icon_ref(graph, step.skill_id),
+        slot: slot,
+        step: step,
+        current?: current?,
+        done: done,
+        planned: if(current?, do: session.planned, else: done + slot.sessions)
+      }
+    end
+  end
+
+  defp icon_ref(graph, id) do
+    case Map.get(graph.skills, id) do
+      nil -> %{icon: nil, kind: :practice, custom?: false}
+      skill -> %{icon: skill.icon, kind: skill.kind, custom?: skill.learner_id != nil}
+    end
+  end
+
+  defp finished_summary(scope, days, today) do
+    largest =
+      scope
+      |> versions()
+      |> Enum.map(& &1.snapshot)
+      |> Enum.max_by(& &1.total_hours, fn -> nil end)
+
+    %{
+      steps: largest && length(largest.steps),
+      hours: largest && largest.total_hours,
+      from: List.first(days) || today,
+      on: List.last(days) || today
+    }
+  end
+
+  @doc """
   What changed while the learner was away, or nil when nothing did.
 
   The scope's `last_seen_at` is the visit before this one. `missed` is the study days after
@@ -263,12 +357,7 @@ defmodule Switchback.Paths do
     first = Date.add(List.last(days), 1)
     first = if visit, do: Enum.max([first, Date.add(visit, 1)], Date), else: first
 
-    if Date.compare(first, today) == :lt,
-      do:
-        first
-        |> Date.range(Date.add(today, -1))
-        |> Enum.filter(&(Date.day_of_week(&1) in weekdays)),
-      else: []
+    StudyDays.study_days_between(first, Date.add(today, -1), weekdays)
   end
 
   defp path_change_since(_scope, nil), do: nil

@@ -2,12 +2,12 @@ defmodule SwitchbackWeb.ProgressLive do
   @moduledoc "Progress check: today's session, done against planned, and what comes next."
   use SwitchbackWeb, :live_view
 
+  import SwitchbackWeb.Charts, only: [progress_chart: 1, progress_key: 1]
   import SwitchbackWeb.PlanComponents
 
   alias Switchback.{Clock, Learners, Paths}
 
   @hatch "bg-[repeating-linear-gradient(135deg,transparent_0_3px,oklch(0.36_0.147_340/0.35)_3px_4px)]"
-  @letters ~w(M T W T F S S)
 
   on_mount {SwitchbackWeb.LearnerAuth, :require_scope}
 
@@ -107,6 +107,9 @@ defmodule SwitchbackWeb.ProgressLive do
           since: nil,
           behind: 0,
           scale: 1,
+          strip: [],
+          week_sum: {0, 0},
+          next_session: nil,
           finished: nil
         )
     end
@@ -114,138 +117,22 @@ defmodule SwitchbackWeb.ProgressLive do
 
   defp load_plan(socket, scope, plan, version, diff) do
     today = Clock.today()
-    learner = scope.learner
-    days = Paths.session_days(scope)
-
-    session =
-      case Paths.session_state(scope, today) do
-        {:ok, state} -> session(state, learner.minutes_per_day)
-        {:error, _} -> nil
-      end
-
-    rows = rows(plan, session, learner.minutes_per_day)
-    behind = behind(days, today, learner.weekdays)
+    progress = Paths.progress(scope, today, plan)
 
     assign(socket,
       plan: plan,
-      rows: rows,
-      session: session,
-      banner: banner(version, diff, Map.new(rows, &{&1.id, &1.number}), plan),
-      days: days,
+      rows: progress.rows,
+      session: progress.session,
+      banner: banner(version, diff, Map.new(progress.rows, &{&1.id, &1.number}), plan),
+      days: progress.days,
+      strip: progress.strip,
+      week_sum: progress.week_sum,
+      next_session: progress.next_session,
       since: Paths.since_last_visit(scope, today),
-      behind: behind,
-      finished: if(rows == [], do: finished(scope, days, today)),
-      scale: rows |> Enum.map(& &1.planned) |> Enum.max(fn -> 1 end) |> max(1)
+      behind: progress.behind,
+      finished: progress.finished,
+      scale: progress.scale
     )
-  end
-
-  defp session(state, minutes) do
-    done = div(state.logged_minutes, minutes)
-    planned = div(state.planned_minutes, minutes)
-    number = if state.logged_today?, do: done, else: done + 1
-
-    Map.merge(state, %{
-      done: done,
-      planned: max(planned, number),
-      number: number,
-      prompt?: state.state == :done_or_more
-    })
-  end
-
-  # Steps still to learn, in order; sessions come from the planned hours and the daily minutes.
-  defp rows(plan, session, minutes) do
-    slots = Enum.filter(plan.schedule.steps, &(&1.step.held_level < &1.step.target_level))
-
-    for {slot, number} <- Enum.with_index(slots, 1) do
-      step = slot.step
-      current? = number == 1 and session != nil
-
-      done =
-        if current?,
-          do: session.done,
-          else: div(plan.estimates[step.skill_id].logged * 60, minutes)
-
-      planned = if current?, do: session.planned, else: done + slot.sessions
-
-      %{
-        id: step.skill_id,
-        number: number,
-        name: step.skill_name,
-        slot: slot,
-        step: step,
-        current?: current?,
-        done: done,
-        planned: planned
-      }
-    end
-  end
-
-  defp finished(scope, days, today) do
-    largest =
-      scope
-      |> Paths.versions()
-      |> Enum.map(& &1.snapshot)
-      |> Enum.max_by(& &1.total_hours, fn -> nil end)
-
-    %{
-      steps: largest && length(largest.steps),
-      hours: largest && largest.total_hours,
-      from: List.first(days) || today,
-      on: List.last(days) || today
-    }
-  end
-
-  defp study_day?(date, weekdays), do: Date.day_of_week(date) in weekdays
-
-  defp between(first, last) do
-    if Date.compare(first, last) == :gt, do: [], else: Enum.to_list(Date.range(first, last))
-  end
-
-  # Study days from the first session to yesterday with no session.
-  defp behind([], _today, _weekdays), do: 0
-
-  defp behind([first | _] = days, today, weekdays) do
-    logged = MapSet.new(days)
-
-    first
-    |> between(Date.add(today, -1))
-    |> Enum.count(&(study_day?(&1, weekdays) and not MapSet.member?(logged, &1)))
-  end
-
-  defp strip(days, today, weekdays) do
-    logged = MapSet.new(days)
-    first = List.first(days)
-
-    for date <- between(Date.add(today, -6), today) do
-      state =
-        cond do
-          MapSet.member?(logged, date) -> :done
-          date == today -> :today
-          not study_day?(date, weekdays) -> :off
-          first && Date.compare(date, first) != :lt -> :missed
-          true -> :off
-        end
-
-      %{date: date, state: state, letter: Enum.at(@letters, Date.day_of_week(date) - 1)}
-    end
-  end
-
-  defp week_sum(strip, days, weekdays) do
-    first = List.first(days)
-
-    planned =
-      Enum.count(strip, fn d ->
-        first != nil and Date.compare(d.date, first) != :lt and study_day?(d.date, weekdays)
-      end)
-
-    {Enum.count(strip, &(&1.state == :done)), planned}
-  end
-
-  defp next_session(today, weekdays) do
-    today
-    |> Date.add(1)
-    |> Stream.iterate(&Date.add(&1, 1))
-    |> Enum.find(&study_day?(&1, weekdays))
   end
 
   defp short_date(date), do: Calendar.strftime(date, "%a %-d %b")
@@ -261,29 +148,9 @@ defmodule SwitchbackWeb.ProgressLive do
   defp lede_behind(0), do: "You are on the plan"
   defp lede_behind(n), do: "You are #{count(n, "session")} behind the plan"
 
-  defp caption(rows, behind) do
-    case Enum.find(rows, & &1.current?) do
-      nil ->
-        "Sessions done against planned, per step."
-
-      current ->
-        late = if behind == 0, do: "none behind", else: "#{behind} behind"
-
-        "Sessions done against planned, per step. #{current.name}: #{current.done} done of #{current.planned} planned, #{late}."
-    end
-  end
-
-  defp percent(n, scale), do: "#{Float.round(n * 100 / scale, 2)}%"
-
   @impl true
   def render(assigns) do
-    today = Clock.today()
-
-    assigns =
-      assign(assigns,
-        today: today,
-        strip: strip(assigns.days, today, assigns.current_scope.learner.weekdays)
-      )
+    assigns = assign(assigns, today: Clock.today())
 
     ~H"""
     <Layouts.app
@@ -317,7 +184,7 @@ defmodule SwitchbackWeb.ProgressLive do
         <.week_strip
           :if={@plan && !@finished}
           strip={@strip}
-          sum={week_sum(@strip, @days, @current_scope.learner.weekdays)}
+          sum={@week_sum}
           milestone={milestone(@rows)}
         />
         <:field>
@@ -390,7 +257,7 @@ defmodule SwitchbackWeb.ProgressLive do
                     Logged: {@session.step.skill_name}, session {@session.number} of {@session.planned}
                   </span>
                   <span class="text-on-primary-muted">
-                    Next session {short_date(next_session(@today, @current_scope.learner.weekdays))}.
+                    Next session {short_date(@next_session)}.
                   </span>
                   <.link_button id="undo-session" click="undo_session">Undo</.link_button>
                 </span>
@@ -444,56 +311,9 @@ defmodule SwitchbackWeb.ProgressLive do
 
       <.card :if={@plan && @rows != []} id="progress-card" aria-labelledby="progress-title">
         <.card_head id="progress-title" title="Done against planned">
-          <.key />
+          <.progress_key />
         </.card_head>
-        <div class="overflow-x-auto px-5 pb-3">
-          <table id="progress-table" class="w-full min-w-160 table-fixed border-collapse text-small">
-            <caption class="sr-only">{caption(@rows, @behind)}</caption>
-            <colgroup>
-              <col style="width: 170px" />
-              <col />
-              <col style="width: 84px" />
-              <col style="width: 84px" />
-              <col style="width: 84px" />
-            </colgroup>
-            <thead>
-              <tr class="text-caption font-label text-muted">
-                <th scope="col" class={[th(), "text-left"]}>Step</th>
-                <th scope="col" class={[th(), "text-left"]}>Sessions, on one scale</th>
-                <th scope="col" class={[th(), "text-right"]}>Done</th>
-                <th scope="col" class={[th(), "text-right"]}>Planned</th>
-                <th scope="col" class={[th(), "text-right"]}>Behind</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr :for={row <- @rows} id={"progress-row-#{row.id}"}>
-                <th scope="row" class={[td(), "text-left font-normal"]}>
-                  <span class="flex items-center gap-2.5">
-                    <span
-                      aria-hidden="true"
-                      class="grid size-5 shrink-0 place-items-center rounded-full bg-primary-soft text-tick font-heavy text-ink-2"
-                    >
-                      {row.number}
-                    </span>
-                    <span class="truncate font-medium text-ink">{row.name}</span>
-                  </span>
-                </th>
-                <td class={[td(), "pr-5"]}>
-                  <.track row={row} scale={@scale} behind={if(row.current?, do: @behind, else: 0)} />
-                </td>
-                <td class={[td(), "text-right font-semibold tabular-nums"]}>{row.done}</td>
-                <td class={[td(), "text-right tabular-nums"]}>{row.planned}</td>
-                <td class={[td(), "text-right tabular-nums"]}>
-                  <%= if row.current? and @behind > 0 do %>
-                    {@behind}
-                  <% else %>
-                    <span aria-hidden="true" class="text-muted">—</span><span class="sr-only">none</span>
-                  <% end %>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <.progress_chart rows={@rows} scale={@scale} behind={@behind} />
       </.card>
 
       <p
@@ -517,9 +337,6 @@ defmodule SwitchbackWeb.ProgressLive do
     </Layouts.app>
     """
   end
-
-  defp th, do: "h-8.5 border-b border-line-strong px-3"
-  defp td, do: "h-12 border-b border-line px-3 align-middle whitespace-nowrap"
 
   defp since_banner?(%{since: %{missed: [_ | _]}, since_hidden?: false}), do: true
   defp since_banner?(_assigns), do: false
@@ -634,64 +451,6 @@ defmodule SwitchbackWeb.ProgressLive do
         Next milestone<br /><b class="font-semibold text-ink">{@milestone}</b>
       </p>
     </div>
-    """
-  end
-
-  defp key(assigns) do
-    assigns = assign(assigns, :hatch, @hatch)
-
-    ~H"""
-    <ul id="progress-key" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted">
-      <li class="flex items-center gap-1.5">
-        <i class="inline-block h-2.5 w-4 rounded-[3px] bg-primary"></i>Done
-      </li>
-      <li class="flex items-center gap-1.5">
-        <i class="inline-block h-2.5 w-4 rounded-[4px] shadow-[inset_0_0_0_1px_var(--color-line-strong)]">
-        </i>Planned
-      </li>
-      <li class="flex items-center gap-1.5">
-        <i class={["inline-block h-2.5 w-4", @hatch]}></i>Missed
-      </li>
-      <li class="flex items-center gap-1.5">
-        <i class="inline-block h-3 w-0.5 rounded-[1px] bg-ink"></i>Planned by today
-      </li>
-    </ul>
-    """
-  end
-
-  attr :row, :map, required: true
-  attr :scale, :integer, required: true
-  attr :behind, :integer, required: true
-
-  defp track(assigns) do
-    assigns =
-      assign(assigns,
-        hatch: @hatch,
-        late: min(assigns.behind, max(assigns.row.planned - assigns.row.done, 0))
-      )
-
-    ~H"""
-    <span aria-hidden="true" class="relative block h-3.5">
-      <span
-        class="absolute inset-y-0 left-0 rounded-[5px] shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
-        style={"width: #{percent(@row.planned, @scale)}"}
-      ></span>
-      <span
-        :if={@row.done > 0}
-        class="absolute inset-y-0 left-0 rounded-l-[5px] bg-primary"
-        style={"width: #{percent(@row.done, @scale)}"}
-      ></span>
-      <span
-        :if={@late > 0}
-        class={["absolute inset-y-0", @hatch]}
-        style={"left: #{percent(@row.done, @scale)}; width: #{percent(@late, @scale)}"}
-      ></span>
-      <span
-        :if={@row.current? and @row.done + @late > 0}
-        class="absolute -inset-y-1 w-0.5 rounded-[1px] bg-ink"
-        style={"left: #{percent(@row.done + @late, @scale)}"}
-      ></span>
-    </span>
     """
   end
 end

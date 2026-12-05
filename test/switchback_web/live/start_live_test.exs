@@ -4,12 +4,14 @@ defmodule SwitchbackWeb.StartLiveTest do
   import Phoenix.LiveViewTest
 
   alias Switchback.Fixtures.Anthropic, as: Fixture
+  alias Switchback.GitHubFixtures, as: Fx
   alias Switchback.Learners
-  alias Switchback.Learners.Learner
+  alias Switchback.Learners.{Learner, Scope}
   alias Switchback.Repo
   alias Switchback.Skills.Skill
 
   @moduletag :capture_log
+  @user Fx.username()
 
   setup do
     previous = Application.get_all_env(:switchback)
@@ -51,6 +53,43 @@ defmodule SwitchbackWeb.StartLiveTest do
       {:ok, body, conn} = Plug.Conn.read_body(conn)
       send(test, {:request, Jason.decode!(body)})
       Req.Test.json(conn, Fixture.text("Done."))
+    end)
+  end
+
+  defp insert_skills(_) do
+    for {name, kind} <- [
+          {"JavaScript", :language},
+          {"React.js", :framework},
+          {"Node.js", :framework},
+          {"Elixir", :language}
+        ] do
+      slug = name |> String.downcase() |> String.replace(".", "")
+      Repo.insert!(%Skill{name: name, slug: slug, kind: kind, base_hours: 10.0})
+    end
+
+    :ok
+  end
+
+  defp mount_live(conn, path) do
+    {:ok, view, _html} = live(conn, path)
+    Req.Test.allow(Switchback.GitHub, self(), view.pid)
+    view
+  end
+
+  # The submit's own render is the only moment the import is reliably still running.
+  defp busy?(html, selector) do
+    html
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query(selector <> "[aria-busy=true]")
+    |> Enum.any?()
+  end
+
+  defp rate_limited_stub(reset) do
+    Req.Test.stub(Switchback.GitHub, fn conn ->
+      conn
+      |> Plug.Conn.put_resp_header("x-ratelimit-remaining", "0")
+      |> Plug.Conn.put_resp_header("x-ratelimit-reset", Integer.to_string(reset))
+      |> Plug.Conn.send_resp(403, ~s({"message":"rate limit exceeded"}))
     end)
   end
 
@@ -115,19 +154,6 @@ defmodule SwitchbackWeb.StartLiveTest do
              view,
              "#start-github-input[aria-describedby='start-github-error start-github-help']"
            )
-  end
-
-  test "the GitHub door falls back to manual entry until the import exists", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/")
-
-    view |> form("#start-github-form", %{"username" => "octo-cat"}) |> render_submit()
-    assert has_element?(view, "#start-github-form[phx-trigger-action]")
-    assert has_element?(view, "#start-github-submit[aria-busy=true]")
-
-    conn = follow_trigger_action(form(view, "#start-github-form"), conn)
-
-    assert redirected_to(conn) == "/profile"
-    assert Repo.aggregate(Learner, :count) == 1
   end
 
   test "How it goes is four stages on one grid, with no connecting line", %{conn: conn} do
@@ -380,6 +406,58 @@ defmodule SwitchbackWeb.StartLiveTest do
 
       assert has_element?(view, "#start-cv-error", "No skills found in ana-cv.txt")
       refute has_element?(view, "#start-cv-handoff[phx-trigger-action]")
+    end
+  end
+
+  describe "the GitHub door" do
+    setup :insert_skills
+
+    test "the GitHub door reads the account, then hands the learner to Skill profile", %{
+      conn: conn
+    } do
+      Fx.stub()
+      view = mount_live(conn, ~p"/")
+
+      html = view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
+      assert busy?(html, "#start-github-submit")
+      render_async(view)
+
+      assert has_element?(view, "#start-cv-handoff[phx-trigger-action]")
+
+      conn = follow_trigger_action(form(view, "#start-cv-handoff"), conn)
+      assert redirected_to(conn) == "/profile"
+      assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "Added 3 skills from #{@user}"
+
+      [learner] = Repo.all(Learner)
+      rows = Learners.list_profile(Scope.for_learner(learner))
+      assert length(rows) == 3
+      assert Enum.all?(rows, &(&1.source == :github and not &1.confirmed))
+      assert learner.home_stack == "JavaScript (Node.js)"
+    end
+
+    test "an unknown user marks the field, names the fix and offers another try", %{conn: conn} do
+      Fx.stub()
+      view = mount_live(conn, ~p"/")
+
+      view |> form("#start-github-form", %{"username" => "nobody-here"}) |> render_submit()
+      render_async(view)
+
+      assert has_element?(view, "#start-github-error[role=alert]", "No GitHub user")
+      assert has_element?(view, "#start-github-input[aria-invalid=true]")
+      assert has_element?(view, "#start-github-submit", "Read my GitHub")
+      refute has_element?(view, "#start-cv-handoff[phx-trigger-action]")
+    end
+
+    test "GitHub failing is not the username's fault: the field stays unmarked", %{conn: conn} do
+      rate_limited_stub(DateTime.to_unix(~U[2026-12-05 14:05:00Z]))
+      view = mount_live(conn, ~p"/")
+
+      view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
+      render_async(view)
+
+      assert has_element?(view, "#start-github-error", "rate limited until 14:05 UTC")
+      refute has_element?(view, "#start-github-input[aria-invalid=true]")
+      assert has_element?(view, "#start-manual-link")
     end
   end
 
