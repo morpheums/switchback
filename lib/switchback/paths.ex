@@ -161,6 +161,35 @@ defmodule Switchback.Paths do
     end
   end
 
+  @doc "Takes back the sessions logged for the current step on `day`; nothing logged is still `:ok`."
+  @spec undo_session(Scope.t(), Date.t()) :: :ok | {:error, :no_goal | :no_step}
+  def undo_session(%Scope{learner: %{id: id}} = scope, %Date{} = day) do
+    with {:ok, plan} <- current(scope),
+         %{skill_id: skill_id} <- current_step(plan) do
+      Repo.delete_all(
+        from s in SessionLog,
+          where: s.learner_id == ^id and s.skill_id == ^skill_id and s.on == ^day
+      )
+
+      :ok
+    else
+      nil -> {:error, :no_step}
+      {:error, _} = error -> error
+    end
+  end
+
+  @doc "The distinct days the learner logged a session, oldest first."
+  @spec session_days(Scope.t()) :: [Date.t()]
+  def session_days(%Scope{learner: %{id: id}}) do
+    Repo.all(
+      from s in SessionLog,
+        where: s.learner_id == ^id,
+        distinct: true,
+        order_by: s.on,
+        select: s.on
+    )
+  end
+
   @doc """
   Where the current step stands: `:in_progress`, or `:done_or_more` once its planned time is used.
   """
