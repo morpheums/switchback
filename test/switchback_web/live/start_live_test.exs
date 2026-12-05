@@ -117,19 +117,6 @@ defmodule SwitchbackWeb.StartLiveTest do
            )
   end
 
-  test "the GitHub door falls back to manual entry until the import exists", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/")
-
-    view |> form("#start-github-form", %{"username" => "octo-cat"}) |> render_submit()
-    assert has_element?(view, "#start-github-form[phx-trigger-action]")
-    assert has_element?(view, "#start-github-submit[aria-busy=true]")
-
-    conn = follow_trigger_action(form(view, "#start-github-form"), conn)
-
-    assert redirected_to(conn) == "/profile"
-    assert Repo.aggregate(Learner, :count) == 1
-  end
-
   test "How it goes is four stages on one grid, with no connecting line", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
 

@@ -117,3 +117,5 @@ The round-3 review asked for red-run evidence for TASK-062's new set_goal rollba
 Or allow the agent to do it, and it will.
 
 Separately: do you want the rollback test back? It guards a real behaviour. It forces a goal-skill insert to fail with a SQLite trigger and checks that the old goal survives. It is in fe7a6cd. Bringing it back needs a one-time override like TASK-063's, because it cannot fail at any base.
+## Look at the GitHub import in a browser (TASK-045)
+The import is tested by element and role, not seen. With a real public account typed on Start, check at 1440 and 390 px: the "Reading public repos… N done" line with its spinner in the GitHub card, the arrival on Skill profile with the skills marked Inferred, and the import block above "Add a skill" (repo chips filling in, the "Read 9 of 10 repos · 1 skipped: timed out" line, Confirm all). Also try a misspelt username (field turns red, text names the fix) and, if you can, a rate-limited run (the reset time is shown in UTC; say if you want local time).
