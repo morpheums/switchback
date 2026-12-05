@@ -229,3 +229,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **This-week strip:** the seven days starting today, matching the reference page.
   - **Bad input:** a budget outside 10 to 240 minutes, or no weekdays, raises an error rather than looping forever.
   - **Reverse:** `lib/switchback/planning/schedule.ex`.
+- **TASK-021, the plan facade (`Planning.plan/5`, D8).**
+  - **The pipeline:** gap, then estimate, then planner, then schedule, in one pure function. `Paths.current/1` is the only function that loads data.
+  - **Far-stack factor:** applies only to steps whose skill is a language, matching the reference page's single "+ 7 h for a far stack" on the Elixir step.
+  - **Skip credit:** the best transfer into a needed skill from a skill the learner holds, by percent × level capped at 3; ties go to the lowest skill id.
+  - **What the plan stores:** gap items, steps and totals are embedded. The schedule and estimates are rebuilt by planning again, so they are not stored.
+  - **Open gap:** `Paths.current/1` uses `Skills.graph(nil)`, the shared skills only, so a learner's custom skill would plan as 0 h. `Skills.graph/1` must accept a `%Scope{}` and include that learner's custom skills. This goes into the group 4 fix pass, unless the custom-skill task already covers it.
+  - **Reverse:** `lib/switchback/planning.ex` (`distance/2`, `with_credit/3`).
