@@ -442,3 +442,9 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **Session:** `Layouts.app` passes the learner id to the sticky coach as session data; the child reads it with `LearnerAuth.on_mount/4`. Reverse: pass no session and mount the scope another way.
 - **Test hook:** `:coach_run_opts` app env (a no-op `sleep` in tests) is passed to each run. Reverse: drop it and stub the sleep elsewhere.
 - **Not built:** the plum "something new" dot on the rail (fold state is client-side only).
+- **TASK-038, the coach panel, merged.** 450 tests pass. The agent's own calls are in the section above.
+  - **Coordinator check:** the agent changed `layouts.ex`, outside its file list, so that the sticky coach receives `learner_id` as signed `live_render` session data. That is required, and it uses the same key as the cookie session, so I accepted it and added `layouts.ex` and this log to the task's Files modified, so the record is true.
+  - **Merge:** a conflict in this file was resolved by keeping both sides.
+  - **Open:**
+    - The `:coach_run_opts` app env is a test seam read at run time; the Group 7 review should judge it.
+    - The panel has not been checked in a browser.
