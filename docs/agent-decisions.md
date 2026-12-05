@@ -167,3 +167,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **Call:** kept the inline script in `docs/design/learning-path.html`. It is a static design reference under `docs/`, not product code, so the Elixir-only rule does not reach it.
 - **Why:** the page's connected views need behaviour to be judged. Reviewers (code, qa, db) raised it as a note only.
 - **Reverse:** strip the script and keep static screenshots, or move the page out of the repo.
+- **TASK-043, GitHub intake signals.**
+  - **Pure code:** the signal table lives in `priv/data/github_signals.json`. Skill names come only from that table, so nothing GitHub sends becomes an atom, and inputs are size-bounded.
+  - **Levels:** inferred levels go from 1 to 4, never 5, because public code can't prove expert level. A skill loses a level after 18 months unused, and two after 36.
+  - **Confidence:** an integer from 0 to 100. It rises with repo count and years, and drops when dates are missing or stale.
+  - **Forks:** skipped. Archived repos count.
+  - **Home stack:** mapped onto the stack-tiers table names (TypeScript → "TypeScript (Node.js)" and so on).
+  - **Reverse:** `lib/switchback/intake/evidence.ex` (`level/3`, `decay/1`, `confidence/3`, `@stack_names`) and the JSON table.
