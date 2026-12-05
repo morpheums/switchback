@@ -192,7 +192,7 @@ defmodule SwitchbackWeb.GapLiveTest do
     refute has_element?(view, "#gap-row-#{id}")
     assert has_element?(view, "#gap-toast", "Removed Docker from the goal.")
 
-    view |> element("#undo-toast") |> render_click()
+    view |> element("#gap-toast-undo") |> render_click()
 
     assert has_element?(view, "#gap-row-#{id}")
     refute has_element?(view, "#gap-toast")
@@ -204,7 +204,7 @@ defmodule SwitchbackWeb.GapLiveTest do
     {:ok, view, _html} = live(conn, ~p"/gap")
 
     view |> element("#remove-#{skills["Docker"].id}") |> render_click()
-    view |> element("#close-toast") |> render_click()
+    view |> element("#gap-toast-close") |> render_click()
 
     refute has_element?(view, "#gap-toast")
   end
@@ -238,7 +238,7 @@ defmodule SwitchbackWeb.GapLiveTest do
     assert has_element?(view, "#custom-chip-#{id}", "Custom")
     refute has_element?(view, "#custom-skill-form")
 
-    view |> element("#undo-toast") |> render_click()
+    view |> element("#gap-toast-undo") |> render_click()
     refute has_element?(view, "#gap-row-#{id}")
 
     view |> form("#add-goal-skill-form", %{"add" => %{"q" => "Gleam"}}) |> render_change()
@@ -253,6 +253,46 @@ defmodule SwitchbackWeb.GapLiveTest do
     assert has_element?(view, "#gap-row-#{id}")
     refute has_element?(view, "#custom-errors")
     assert has_element?(view, "#glyph-#{id} .hero-light-bulb-mini")
+  end
+
+  test "one mistake in the custom skill form shows no summary and moves focus to its field", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    set_goal(scope, skills, [{"Git", 2}])
+    {:ok, view, _html} = live(conn, ~p"/gap")
+    view |> form("#add-goal-skill-form", %{"add" => %{"q" => "Gleam"}}) |> render_change()
+    view |> element("#add-custom-option") |> render_click()
+
+    view
+    |> form("#custom-skill-form", %{
+      "custom" => %{"name" => "Gleam", "kind" => "language", "base_hours" => "0"}
+    })
+    |> render_submit()
+
+    refute has_element?(view, "#custom-errors")
+    assert has_element?(view, "#custom-base-hours[aria-invalid=true]")
+    assert_push_event(view, "sb:focus", %{to: "#custom-base-hours"})
+  end
+
+  test "two mistakes in the custom skill form send focus to the summary", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    set_goal(scope, skills, [{"Git", 2}])
+    {:ok, view, _html} = live(conn, ~p"/gap")
+    view |> form("#add-goal-skill-form", %{"add" => %{"q" => "Gleam"}}) |> render_change()
+    view |> element("#add-custom-option") |> render_click()
+
+    view
+    |> form("#custom-skill-form", %{
+      "custom" => %{"name" => "Gleam", "kind" => "", "base_hours" => "0"}
+    })
+    |> render_submit()
+
+    assert_push_event(view, "sb:focus", %{to: "#custom-errors"})
   end
 
   test "a custom skill form with mistakes lists them in a summary", %{

@@ -121,7 +121,8 @@ defmodule SwitchbackWeb.ProfileLive do
            open_id: skill_id,
            row_errors: Map.put(socket.assigns.row_errors, skill_id, errors)
          )
-         |> load(only: [skill_id])}
+         |> load(only: [skill_id])
+         |> push_event("sb:focus", %{to: first_invalid(skill_id, errors)})}
 
       _ ->
         {:noreply, put_flash(socket, :error, "That level or number of years was not valid.")}
@@ -162,6 +163,19 @@ defmodule SwitchbackWeb.ProfileLive do
     else
       _ -> {:noreply, put_flash(socket, :error, @not_held)}
     end
+  end
+
+  defp first_invalid(skill_id, errors) do
+    case row_problems(skill_id, errors) do
+      [{field, _message}] -> "#" <> field
+      _several -> "#row-errors-#{skill_id}"
+    end
+  end
+
+  defp row_problems(skill_id, errors) do
+    for {field, dom} <- [years: "years-#{skill_id}", level: "levels-#{skill_id}"],
+        message <- Enum.take(translate_errors(errors, field), 1),
+        do: {dom, message}
   end
 
   defp write_row(scope, skill_id, attrs) do
@@ -594,6 +608,12 @@ defmodule SwitchbackWeb.ProfileLive do
     <tr id={@id} hidden={!@entry.open?}>
       <td colspan="6" class="p-0 pb-2.5">
         <div class="mx-2 flex flex-wrap items-start gap-x-4.5 gap-y-2 rounded-md bg-sunken px-3 py-2.5 text-small text-ink-2">
+          <div class="basis-full">
+            <.error_summary
+              id={"row-errors-#{@entry.skill_id}"}
+              problems={row_problems(@entry.skill_id, @entry.errors)}
+            />
+          </div>
           <p :if={@entry.evidence} id={"evidence-#{@entry.skill_id}"} class="py-1.5">
             <b class="font-semibold text-ink">Evidence:</b> {@entry.evidence}
           </p>
@@ -611,13 +631,11 @@ defmodule SwitchbackWeb.ProfileLive do
             label_class="mr-1.5 text-caption text-muted"
             class="h-7.5 w-16 rounded-sm border border-line-strong bg-page px-2 focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
           />
-          <p
+          <.field_error
             :for={msg <- level_errors(@entry.errors)}
             id={"level-error-#{@entry.skill_id}"}
-            class="flex items-center gap-1.5 py-1.5 text-small text-danger"
-          >
-            <.icon name="hero-exclamation-circle" class="size-4 shrink-0" /> {msg}
-          </p>
+            message={msg}
+          />
           <span class="ml-auto flex gap-1.5">
             <.button
               :if={!@entry.confirmed}
