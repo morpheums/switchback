@@ -386,3 +386,17 @@ Format: date, the call, why, and how to reverse it if you disagree.
     - the exact 15-slug sprite, the licence note, a reversible migration, and the 1440 and 390 px checks.
   - **Ordering.** TASK-064 depends on TASK-063, so the GitHub mark lands in a Start tile that already exists.
   - **How to reverse.** Edit either manifest before it moves to READY.
+- **States and errors gallery merged** (`docs/design/states.html`, DESIGN 3.29, UX-61). The owner asked whether errors could go unnoticed and whether modals would be better.
+  - **Recommendation: no modals for errors.** The owner asked for the market-standard answer rather than their own suggestion. Errors stay inline at the point of action, with focus moved to them, a "N things to fix" summary when there are several, and a banner that stays for app-wide failures. Toasts are for success with Undo only. A modal is used only for Start over.
+  - **Reasoning:** a modal hides the field to fix, demands a dismissal, and makes people remember the error. This follows GOV.UK, Stripe, GitHub, Linear and Material 3.
+  - **Designer calls I accepted** (each reversible in the DESIGN section named in its report):
+    - a 2 px danger border with 14/500 text;
+    - the Phoenix connection flashes become a still bar;
+    - toasts replace the green status line for undoable changes;
+    - Start over becomes a native dialog worded "this browser forgets…";
+    - an "Other" minutes field so the 10–240 range is reachable;
+    - a level control in the open Profile row;
+    - rings on unselected meter cells for 3:1 contrast;
+    - GitHub service failures do not mark the username invalid;
+    - the folded rail shows a danger dot with a label.
+  - **How to reverse it all:** revert the merge commit.
