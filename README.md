@@ -1,22 +1,37 @@
 # Switchback
 
-To start your Phoenix server:
+Takes a developer's current skills and a goal (a role, a project or a new stack) and returns a personal learning path to work through step by step. An entry for the Proxify hackathon "Go beyond your stack".
 
-* Run `mix setup` to install and setup dependencies
-* Start Phoenix endpoint with `mix phx.server` or inside IEx with `iex -S mix phx.server`
+**Status:** in progress. The app is scaffolded and the build is under way; this README grows with it.
 
-Now you can visit [`localhost:4000`](http://localhost:4000) from your browser.
+## Stack
 
-Ready to run in production? Please [check our deployment guides](https://phoenix.hexdocs.pm/deployment.html).
+Elixir 1.20 on Erlang/OTP 29, Phoenix 1.8 with LiveView, SQLite through Ecto. Assigned tier: Far (home stack: TypeScript).
 
-## Learn more
+## Run it locally
 
-* Official website: https://www.phoenixframework.org/
-* Guides: https://phoenix.hexdocs.pm/overview.html
-* Docs: https://phoenix.hexdocs.pm
-* Forum: https://elixirforum.com/c/phoenix-forum
-* Source: https://github.com/phoenixframework/phoenix
+You need Elixir 1.20 and Erlang/OTP 29 (`brew install elixir` on macOS). Nothing else to install: the database is a SQLite file.
 
-## Agent setup
+```sh
+mix setup
+mix phx.server
+```
 
-How the coding agent was configured, and where its session logs are: [docs/agent-setup.md](docs/agent-setup.md).
+Then open [localhost:4000](http://localhost:4000).
+
+Run the tests with `mix test`.
+
+## Environment variables
+
+All are optional. The app runs with none of them set.
+
+| Variable | What it does |
+|---|---|
+| `ANTHROPIC_API_KEY` | For the AI coach, which will use Claude through the Anthropic API. The coach is not built yet; without the key it will be off and everything else will work by hand. Today the key only switches off the agent tooling endpoint used in development. |
+
+## Where to look
+
+- `docs/superpowers/specs/2026-12-05-switchback-design.md`: the design the build follows.
+- `.worklog/README.md`: the decision log, with each decision linked to its commits.
+- `docs/agent-setup.md`: how the coding agent was configured, and where its session logs are.
+- `docs/challenge.md`: the hackathon brief. `skills.json` and `STACK_TIERS.md` are its kit files.
