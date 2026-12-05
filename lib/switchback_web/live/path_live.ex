@@ -4,6 +4,7 @@ defmodule SwitchbackWeb.PathLive do
 
   alias Switchback.{Clock, Learners, Paths, Skills}
   alias Switchback.Learners.Scope
+  alias Switchback.Planning.Diff
   alias SwitchbackWeb.Params
 
   @weekday_names ~w(Mon Tue Wed Thu Fri Sat Sun)
@@ -26,6 +27,9 @@ defmodule SwitchbackWeb.PathLive do
         open_id: nil,
         rule: nil,
         status: nil,
+        dismissed: nil,
+        banner_open?: false,
+        history_open?: false,
         budget_open?: false,
         minutes_error: nil,
         days_message: nil
@@ -86,6 +90,20 @@ defmodule SwitchbackWeb.PathLive do
   end
 
   def handle_event("undo_move", _params, socket), do: {:noreply, socket}
+
+  def handle_event("toggle_banner", _params, socket) do
+    {:noreply, assign(socket, banner_open?: !socket.assigns.banner_open?)}
+  end
+
+  def handle_event("dismiss_banner", _params, %{assigns: %{banner: %{number: number}}} = socket) do
+    {:noreply, assign(socket, dismissed: number, banner_open?: false)}
+  end
+
+  def handle_event("dismiss_banner", _params, socket), do: {:noreply, socket}
+
+  def handle_event("toggle_history", _params, socket) do
+    {:noreply, assign(socket, history_open?: !socket.assigns.history_open?)}
+  end
 
   def handle_event("toggle_budget", _params, socket) do
     {:noreply, assign(socket, budget_open?: !socket.assigns.budget_open?)}
@@ -221,11 +239,14 @@ defmodule SwitchbackWeb.PathLive do
 
   defp budget_form(params), do: to_form(params, as: :budget)
 
+  @impl true
+  def handle_info({:plan_changed, _version}, socket), do: {:noreply, load(socket)}
+
   defp load(socket) do
     scope = socket.assigns.current_scope
 
     case socket.assigns.goal && Paths.current_with_version(scope) do
-      {:ok, %{plan: plan}} ->
+      {:ok, %{plan: plan, version: version, diff: diff}} ->
         graph = Skills.graph(scope)
         rows = rows(plan, graph)
 
@@ -235,7 +256,10 @@ defmodule SwitchbackWeb.PathLive do
           numbers: Map.new(rows, &{&1.id, &1.number}),
           saved_hours: saved_hours(rows),
           nothing?: rows == [],
-          alternative: alternative(scope)
+          alternative: alternative(scope),
+          version: version,
+          banner: banner(version, diff, rows, plan),
+          history: history(scope)
         )
 
       _ ->
@@ -245,9 +269,73 @@ defmodule SwitchbackWeb.PathLive do
           numbers: %{},
           saved_hours: 0,
           nothing?: false,
-          alternative: nil
+          alternative: nil,
+          version: nil,
+          banner: nil,
+          history: []
         )
     end
+  end
+
+  defp banner(%{number: number} = version, diff, rows, plan) when number > 1 do
+    if Diff.empty?(diff) do
+      nil
+    else
+      numbers = Map.new(rows, &{&1.id, &1.number})
+
+      %{
+        number: version.number,
+        line: "Version #{number}: #{change_text(diff, numbers)} #{finish_text(diff, plan)}",
+        kept: length(diff.kept),
+        moved: names(diff.moved),
+        added: names(diff.added),
+        removed: names(diff.removed)
+      }
+    end
+  end
+
+  defp banner(_version, _diff, _rows, _plan), do: nil
+
+  defp names([]), do: "none"
+  defp names(entries), do: Enum.map_join(entries, ", ", & &1.skill_name)
+
+  defp change_text(diff, numbers) do
+    parts =
+      Enum.map(diff.moved, &"#{&1.skill_name} moved to step #{numbers[&1.skill_id] || &1.to}") ++
+        Enum.map(diff.added, &"#{&1.skill_name} added") ++
+        Enum.map(diff.removed, &"#{&1.skill_name} removed")
+
+    case parts do
+      [] -> "the hours changed."
+      parts -> Enum.join(parts, ", ") <> "."
+    end
+  end
+
+  defp finish_text(%{finish_shift_days: shift}, plan) when shift in [nil, 0],
+    do: "The finish stays #{date(plan.finish_date)}."
+
+  defp finish_text(%{finish_shift_days: shift}, plan) do
+    days = abs(shift)
+    way = if shift > 0, do: "later", else: "sooner"
+    "The finish moves #{count(days, "day")} #{way}, to #{date(plan.finish_date)}."
+  end
+
+  # Each stored version with what it changed from the one before.
+  defp history(scope) do
+    versions = Paths.versions(scope)
+
+    versions
+    |> Enum.with_index()
+    |> Enum.map(fn {version, index} ->
+      previous = Enum.at(versions, index + 1)
+
+      note =
+        if previous,
+          do: change_text(Diff.between(previous.snapshot, version.snapshot), %{}),
+          else: "First path from the gap analysis."
+
+      %{number: version.number, note: note, current?: index == 0}
+    end)
   end
 
   # The finish date at another daily budget, for the note in the drawer.
@@ -391,6 +479,49 @@ defmodule SwitchbackWeb.PathLive do
         </:field>
       </.chapter>
 
+      <section
+        :if={@banner && @banner.number != @dismissed}
+        id="path-banner"
+        role="status"
+        aria-labelledby="banner-title"
+        class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-lg border border-line-strong bg-page py-2.5 pr-3 pl-3.5 text-small"
+      >
+        <.icon name="hero-arrow-path-rounded-square" class="size-4.5 text-ink-2" />
+        <div>
+          <h2 id="banner-title" class="mr-1.5 inline text-base font-semibold">Your path changed.</h2>
+          <span id="banner-line" class="text-ink-2">{@banner.line}</span>
+        </div>
+        <div class="flex gap-1.5">
+          <.button
+            id="banner-toggle"
+            type="button"
+            variant="small"
+            phx-click="toggle_banner"
+            aria-expanded={to_string(@banner_open?)}
+            aria-controls="banner-more"
+          >
+            What changed
+            <.icon
+              name="hero-chevron-down-micro"
+              class={["size-3 transition-transform duration-200", @banner_open? && "rotate-180"]}
+            />
+          </.button>
+          <.button id="banner-dismiss" type="button" variant="quiet" phx-click="dismiss_banner">
+            Dismiss
+          </.button>
+        </div>
+        <p
+          :if={@banner_open?}
+          id="banner-more"
+          class="col-start-2 col-end-4 mt-1 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-2 text-muted"
+        >
+          <span>Kept <b class="font-semibold text-ink">{@banner.kept}</b></span>
+          <span>Moved <b class="font-semibold text-ink">{@banner.moved}</b></span>
+          <span>Added <b class="font-semibold text-ink">{@banner.added}</b></span>
+          <span>Removed <b class="font-semibold text-ink">{@banner.removed}</b></span>
+        </p>
+      </section>
+
       <.card :if={@plan && !@nothing?} id="schedule-card" aria-labelledby="schedule-title">
         <.card_head id="schedule-title" title="Schedule">
           <:tools>
@@ -409,8 +540,33 @@ defmodule SwitchbackWeb.PathLive do
                 class={["size-3 transition-transform duration-200", @budget_open? && "rotate-180"]}
               />
             </.button>
+            <.button
+              id="history-toggle"
+              type="button"
+              phx-click="toggle_history"
+              aria-expanded={to_string(@history_open?)}
+              aria-controls="history-list"
+              aria-label={"Path version #{@version.number}. #{if @history_open?, do: "Close", else: "Open"} history"}
+            >
+              <b class="font-semibold">v{@version.number}</b> History
+            </.button>
           </:tools>
         </.card_head>
+        <ol
+          :if={@history_open?}
+          id="history-list"
+          aria-label="Path history"
+          class="mx-5 mb-4 rounded-md bg-sunken px-4 py-1.5 text-small"
+        >
+          <li
+            :for={entry <- @history}
+            id={"version-#{entry.number}"}
+            class="flex flex-wrap items-baseline gap-x-3 py-2"
+          >
+            <b class="font-semibold">v{entry.number}<span :if={entry.current?}> · current</span></b>
+            <span class="text-ink-2">{entry.note}</span>
+          </li>
+        </ol>
         <.budget_drawer
           :if={@budget_open?}
           form={@budget_form}
