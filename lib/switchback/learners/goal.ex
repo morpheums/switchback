@@ -29,5 +29,6 @@ defmodule Switchback.Learners.Goal do
     |> validate_length(:title, max: 160)
     |> validate_length(:template_key, max: 80)
     |> validate_length(:target_stack, max: 80)
+    |> unique_constraint(:learner_id)
   end
 end

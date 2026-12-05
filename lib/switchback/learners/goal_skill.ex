@@ -22,5 +22,6 @@ defmodule Switchback.Learners.GoalSkill do
     |> cast(attrs, [:skill_id, :target_level])
     |> validate_required([:skill_id, :target_level])
     |> validate_number(:target_level, greater_than_or_equal_to: 1, less_than_or_equal_to: 5)
+    |> unique_constraint([:goal_id, :skill_id])
   end
 end
