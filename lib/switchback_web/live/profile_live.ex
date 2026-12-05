@@ -757,6 +757,7 @@ defmodule SwitchbackWeb.ProfileLive do
           <div
             id={"levels-#{@entry.skill_id}"}
             role="radiogroup"
+            tabindex="-1"
             aria-labelledby={"levels-label-#{@entry.skill_id}"}
             class="flex"
           >

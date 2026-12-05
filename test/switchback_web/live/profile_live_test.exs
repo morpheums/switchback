@@ -356,6 +356,7 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       assert has_element?(view, "#row-errors-#{elixir.id}[role=alert]", "2 things to fix")
       assert has_element?(view, "#row-errors-#{elixir.id} a[href='#years-#{elixir.id}']")
       assert has_element?(view, "#row-errors-#{elixir.id} a[href='#levels-#{elixir.id}']")
+      assert has_element?(view, "#levels-#{elixir.id}[role=radiogroup][tabindex='-1']")
     end
 
     test "a bad write shows its error beside the field and the row form shows the stored value",

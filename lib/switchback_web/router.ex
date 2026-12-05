@@ -42,6 +42,7 @@ defmodule SwitchbackWeb.Router do
       pipe_through :browser
 
       live_dashboard "/dashboard", metrics: SwitchbackWeb.Telemetry
+      live "/demo", SwitchbackWeb.DemoLive
     end
   end
 end
