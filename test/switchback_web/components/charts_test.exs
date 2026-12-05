@@ -81,39 +81,4 @@ defmodule SwitchbackWeb.ChartsTest do
       assert text(doc, "caption") =~ "Elixir: 4 done of 10 planned, 2 behind"
     end
   end
-
-  defp need_row(id, name, held, target) do
-    %{
-      skill_id: id,
-      name: name,
-      icon: nil,
-      kind: :tool,
-      custom?: false,
-      held: held,
-      target: target
-    }
-  end
-
-  describe "have_need_chart/1" do
-    test "fills the held cells and outlines the rest up to the need, keyed by skill id" do
-      doc = render_doc(&Charts.have_need_chart/1, rows: [need_row(4, "Docker", 1, 3)])
-
-      assert attr(doc, "#have-bar-4", "data-held") == "1"
-      assert attr(doc, "#have-bar-4", "data-target") == "3"
-      assert doc |> LazyHTML.query("#have-bar-4 [data-cell=held]") |> Enum.count() == 1
-      assert doc |> LazyHTML.query("#have-bar-4 [data-cell=need]") |> Enum.count() == 2
-      assert doc |> LazyHTML.query("#have-bar-4 [data-cell=beyond]") |> Enum.count() == 2
-    end
-
-    test "gives each skill a text alternative, and says when it is already at target" do
-      doc =
-        render_doc(&Charts.have_need_chart/1,
-          rows: [need_row(4, "Docker", 1, 3), need_row(5, "Git", 3, 3)]
-        )
-
-      assert text(doc, "#have-row-4") =~ "level 1 of target 3"
-      assert text(doc, "#have-row-5") =~ "at target"
-      assert text(doc, "caption") =~ "1 of 2 skills at target"
-    end
-  end
 end

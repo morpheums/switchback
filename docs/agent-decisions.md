@@ -626,3 +626,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** I accepted it. The scope guard blocked the first edit and named that remedy. The refusal text has to live in `Paths`, so the coach and the page share it (plan rule 4).
   - **Also:** right after the block, the implementer wrote `paths.ex` once through Python, which its brief forbids. It reverted that with `git checkout` before committing. I checked that the worktree was clean and that the committed diff of `paths.ex` holds only the three shared functions.
   - **How to reverse:** the TASK-049 decision entry above says how to move the text back into `path_live.ex`.
+- **TASK-032 round 2: `have_need_chart/1` is deleted, not wired onto Gap analysis.**
+  - **The call:** `have_need_chart/1`, its `cell` helpers and its test block are removed from `SwitchbackWeb.Charts` and `charts_test.exs`. The Group 6 review found them called only by their own test. The planned/done chart stays.
+  - **Why:** `GapLive` renders the route rows, whose "Have → need" column is the approved look; a second display would repeat every row. Dead code is worse than no code.
+  - **How to reverse:** restore the three functions from the TASK-032 commits (before this fix) and render `<.have_need_chart rows={...} />` in a card on `GapLive`, dropping the route rows' column.
