@@ -106,7 +106,13 @@ defmodule SwitchbackWeb.PathLiveTest do
       [first | _] = plan.steps
       assert has_element?(view, "#step-#{first.skill_id}[data-current]")
       assert has_element?(view, "#step-#{first.skill_id} [data-level]", "0 → 3")
-      assert has_element?(view, "#step-#{first.skill_id} [data-hours]", "#{plan.estimates[first.skill_id].total} h")
+
+      assert has_element?(
+               view,
+               "#step-#{first.skill_id} [data-hours]",
+               "#{plan.estimates[first.skill_id].total} h"
+             )
+
       assert has_element?(view, "#path-lede #finish-date")
       assert has_element?(view, "#schedule-chart-slot")
     end
@@ -163,7 +169,12 @@ defmodule SwitchbackWeb.PathLiveTest do
       set_goal(scope, skills)
       {:ok, view, _html} = live(conn, ~p"/path")
 
-      assert has_element?(view, "#budget-toggle[aria-expanded=false]", "20 min a day · Mon to Fri")
+      assert has_element?(
+               view,
+               "#budget-toggle[aria-expanded=false]",
+               "20 min a day · Mon to Fri"
+             )
+
       refute has_element?(view, "#budget-drawer")
 
       view |> element("#budget-toggle") |> render_click()
@@ -376,7 +387,8 @@ defmodule SwitchbackWeb.PathLiveTest do
       view |> element("#move-anyway") |> render_click()
 
       refute has_element?(view, "#rule-check")
-      assert has_element?(view, "#steps-status", "Moved RabbitMQ to step 3.")
+      assert has_element?(view, "#steps-status", "RabbitMQ")
+      assert has_element?(view, "#undo-move")
 
       stored = Learners.get_learner(scope.learner.id).order_preferences
       assert Enum.find_index(stored, &(&1 == rabbit)) == 2

@@ -24,6 +24,8 @@ defmodule SwitchbackWeb.PathLive do
         page_title: "Learning path",
         goal: Learners.get_goal(socket.assigns.current_scope),
         open_id: nil,
+        rule: nil,
+        status: nil,
         budget_open?: false,
         minutes_error: nil,
         days_message: nil
@@ -37,11 +39,53 @@ defmodule SwitchbackWeb.PathLive do
   @impl true
   def handle_event("toggle", %{"id" => id}, socket) do
     case Params.parse_id(id) do
-      {:ok, id} when id == socket.assigns.open_id -> {:noreply, assign(socket, open_id: nil)}
-      {:ok, id} -> {:noreply, assign(socket, open_id: id)}
-      :error -> {:noreply, socket}
+      {:ok, id} when id == socket.assigns.open_id ->
+        {:noreply, assign(socket, open_id: nil, rule: nil)}
+
+      {:ok, id} ->
+        {:noreply, assign(socket, open_id: id, rule: nil)}
+
+      :error ->
+        {:noreply, socket}
     end
   end
+
+  def handle_event("move", %{"id" => id, "dir" => dir}, socket) when dir in ~w(up down) do
+    with {:ok, id} <- Params.parse_id(id),
+         {:ok, position} <- target_position(socket.assigns.rows, id, dir) do
+      {:noreply, request_move(socket, id, position, dir, false)}
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
+  def handle_event(
+        "move_anyway",
+        _params,
+        %{assigns: %{rule: %{kind: :pushback} = rule}} = socket
+      ) do
+    {:noreply, request_move(socket, rule.id, rule.position, rule.dir, true)}
+  end
+
+  def handle_event("move_anyway", _params, socket), do: {:noreply, socket}
+
+  def handle_event("dismiss_rule", _params, %{assigns: %{rule: %{id: id, dir: dir}}} = socket) do
+    {:noreply, socket |> assign(rule: nil) |> push_event("sb:focus", %{to: "#move-#{dir}-#{id}"})}
+  end
+
+  def handle_event("dismiss_rule", _params, socket), do: {:noreply, socket}
+
+  def handle_event("undo_move", _params, %{assigns: %{status: %{undo: previous}}} = socket) do
+    case Learners.set_order_preferences(socket.assigns.current_scope, previous) do
+      {:ok, _learner} ->
+        {:noreply, socket |> assign(status: nil) |> load()}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Could not undo that move. Nothing changed.")}
+    end
+  end
+
+  def handle_event("undo_move", _params, socket), do: {:noreply, socket}
 
   def handle_event("toggle_budget", _params, socket) do
     {:noreply, assign(socket, budget_open?: !socket.assigns.budget_open?)}
@@ -58,7 +102,8 @@ defmodule SwitchbackWeb.PathLive do
         save_budget(socket, %{minutes_per_day: minutes}, params)
 
       {"other", :error} ->
-        {:noreply, assign(socket, budget_form: budget_form(params), minutes_error: @minutes_error)}
+        {:noreply,
+         assign(socket, budget_form: budget_form(params), minutes_error: @minutes_error)}
 
       {preset, _} ->
         case parse_minutes(preset) do
@@ -86,6 +131,52 @@ defmodule SwitchbackWeb.PathLive do
       _ -> {:noreply, socket}
     end
   end
+
+  # A row's neighbour decides the path position, because held steps without hours are not listed.
+  defp target_position(rows, id, dir) do
+    index = Enum.find_index(rows, &(&1.id == id))
+    neighbour = index && Enum.at(rows, if(dir == "up", do: index - 1, else: index + 1))
+
+    if neighbour && (dir == "down" or index > 0),
+      do: {:ok, neighbour.step.position},
+      else: :error
+  end
+
+  defp request_move(socket, id, position, dir, insist?) do
+    scope = socket.assigns.current_scope
+    previous = Learners.get_learner(scope.learner.id).order_preferences
+
+    case Paths.reorder(scope, id, position, insist?) do
+      {:ok, _plan} ->
+        wanted =
+          Enum.find_value(socket.assigns.rows, &(&1.step.position == position && &1.number))
+
+        socket = socket |> assign(rule: nil) |> load()
+        name = Enum.find_value(socket.assigns.rows, &(&1.id == id && &1.step.skill_name))
+        number = Enum.find_value(socket.assigns.rows, &(&1.id == id && &1.number))
+
+        socket
+        |> assign(status: %{text: moved_text(name, number, wanted), undo: previous})
+        |> push_event("sb:focus", %{to: "#open-#{id}"})
+
+      {:refused, chain, _routes} ->
+        rule = %{kind: :refused, id: id, dir: dir, chain: chain}
+        socket |> assign(rule: rule, status: nil) |> push_event("sb:focus", %{to: "#rule-ok"})
+
+      {:pushback, reason, _alternative} ->
+        rule = %{kind: :pushback, id: id, dir: dir, position: position, reason: reason}
+        socket |> assign(rule: rule, status: nil) |> push_event("sb:focus", %{to: "#move-anyway"})
+
+      {:error, _} ->
+        put_flash(socket, :error, "That step is not in your path.")
+    end
+  end
+
+  # The planner puts a step after its recommended prerequisite whatever the stored order says.
+  defp moved_text(name, number, number), do: "Moved #{name} to step #{number}."
+
+  defp moved_text(name, number, _wanted),
+    do: "Saved your order, but the recommended order keeps #{name} at step #{number}."
 
   defp parse_minutes(text) do
     case Integer.parse(text) do
@@ -141,13 +232,21 @@ defmodule SwitchbackWeb.PathLive do
         assign(socket,
           plan: plan,
           rows: rows,
+          numbers: Map.new(rows, &{&1.id, &1.number}),
           saved_hours: saved_hours(rows),
           nothing?: rows == [],
           alternative: alternative(scope)
         )
 
       _ ->
-        assign(socket, plan: nil, rows: [], saved_hours: 0, nothing?: false, alternative: nil)
+        assign(socket,
+          plan: nil,
+          rows: [],
+          numbers: %{},
+          saved_hours: 0,
+          nothing?: false,
+          alternative: nil
+        )
     end
   end
 
@@ -178,13 +277,15 @@ defmodule SwitchbackWeb.PathLive do
         slot: slot,
         estimate: plan.estimates[step.skill_id],
         current?: number == 1,
+        last?: number == length(slots),
         needs: for(id <- needs, n = numbered[id], do: %{number: n, name: name_of(slots, id)}),
         credit: items[step.skill_id] && items[step.skill_id].skip_credit
       }
     end
   end
 
-  defp name_of(slots, id), do: Enum.find_value(slots, &(&1.step.skill_id == id && &1.step.skill_name))
+  defp name_of(slots, id),
+    do: Enum.find_value(slots, &(&1.step.skill_id == id && &1.step.skill_name))
 
   defp saved_hours(rows) do
     rows |> Enum.flat_map(&List.wrap(&1.credit)) |> Enum.sum_by(& &1.hours)
@@ -249,9 +350,10 @@ defmodule SwitchbackWeb.PathLive do
           Nothing to learn yet: you already meet the goal.
         </p>
         <p :if={@plan && !@nothing?} id="path-lede" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
-          {count(length(@rows), "step")} to the goal. You finish on
-          <b id="finish-date" class="font-semibold text-ink">{date(@plan.finish_date)}</b>:
-          {count(@plan.weeks, "week")} at {@current_scope.learner.minutes_per_day} minutes a day, {days_label(
+          {count(length(@rows), "step")} to the goal. You finish on <b
+            id="finish-date"
+            class="font-semibold text-ink"
+          >{date(@plan.finish_date)}</b>: {count(@plan.weeks, "week")} at {@current_scope.learner.minutes_per_day} minutes a day, {days_label(
             @current_scope.learner.weekdays
           )}.
           <span :if={@saved_hours > 0}>
@@ -324,6 +426,16 @@ defmodule SwitchbackWeb.PathLive do
         <h2 id="steps-heading" class="px-1 pb-3 text-title font-semibold tracking-title">
           Steps<span class="ml-1.5 font-normal text-muted">{length(@rows)}</span>
         </h2>
+        <div
+          id="steps-status"
+          role="status"
+          class="mb-2 flex min-h-0 flex-wrap items-center gap-x-3 text-small text-ink-2 empty:hidden"
+        >
+          <%= if @status do %>
+            <span>{@status.text}</span>
+            <.button id="undo-move" type="button" variant="small" phx-click="undo_move">Undo</.button>
+          <% end %>
+        </div>
         <div class="overflow-x-auto">
           <table id="steps-table" class="w-full min-w-170 table-fixed border-collapse text-small">
             <caption class="sr-only">
@@ -345,7 +457,13 @@ defmodule SwitchbackWeb.PathLive do
                 <th scope="col" class={th()}><span class="sr-only">Details</span></th>
               </tr>
             </thead>
-            <.step_group :for={row <- @rows} row={row} open?={row.id == @open_id} />
+            <.step_group
+              :for={row <- @rows}
+              row={row}
+              open?={row.id == @open_id}
+              rule={@rule}
+              numbers={@numbers}
+            />
             <tfoot>
               <tr>
                 <th scope="row" colspan="3" class="px-3 pt-3 text-left font-semibold">In all</th>
@@ -486,14 +604,15 @@ defmodule SwitchbackWeb.PathLive do
         </div>
       </div>
       <p :if={@alternative} id="budget-note" class="self-center text-small text-ink-2">
-        At {@alternative.minutes} minutes a day you would finish on
-        <b class="font-semibold text-ink">{date(@alternative.finish)}</b>.
+        At {@alternative.minutes} minutes a day you would finish on <b class="font-semibold text-ink">{date(@alternative.finish)}</b>.
       </p>
       <p
         id="days-message"
         role="status"
         class="col-span-full flex items-center gap-1.5 text-caption text-ink-2 empty:hidden"
-      ><.icon :if={@message} name="hero-information-circle-micro" class="size-4 shrink-0" />{@message}</p>
+      >
+        <.icon :if={@message} name="hero-information-circle-micro" class="size-4 shrink-0" />{@message}
+      </p>
     </div>
     """
   end
@@ -504,6 +623,8 @@ defmodule SwitchbackWeb.PathLive do
 
   attr :row, :map, required: true
   attr :open?, :boolean, required: true
+  attr :rule, :map, default: nil
+  attr :numbers, :map, required: true
 
   defp step_group(assigns) do
     ~H"""
@@ -555,7 +676,7 @@ defmodule SwitchbackWeb.PathLive do
       </tr>
       <tr :if={@open?} id={"step-detail-#{@row.id}"} class="bg-page shadow-card">
         <td colspan="5" class="px-3 pt-1 pb-4 pl-11">
-          <.detail row={@row} />
+          <.detail row={@row} rule={@rule} numbers={@numbers} />
         </td>
       </tr>
     </tbody>
@@ -582,6 +703,8 @@ defmodule SwitchbackWeb.PathLive do
   end
 
   attr :row, :map, required: true
+  attr :rule, :map, default: nil
+  attr :numbers, :map, required: true
 
   defp detail(assigns) do
     ~H"""
@@ -613,7 +736,109 @@ defmodule SwitchbackWeb.PathLive do
       </dl>
       <p class="text-small text-muted">{@row.estimate.reason}</p>
       <p class="max-w-[62ch] text-small leading-relaxed text-ink-2">{@row.step.reason}</p>
+      <div class="flex flex-wrap gap-2">
+        <.button
+          id={"move-up-#{@row.id}"}
+          type="button"
+          phx-click="move"
+          phx-value-id={@row.id}
+          phx-value-dir="up"
+          disabled={@row.number == 1}
+        >
+          <.icon name="hero-arrow-up-micro" class="size-3.5" /> Move up
+        </.button>
+        <.button
+          id={"move-down-#{@row.id}"}
+          type="button"
+          phx-click="move"
+          phx-value-id={@row.id}
+          phx-value-dir="down"
+          disabled={@row.last?}
+        >
+          <.icon name="hero-arrow-down-micro" class="size-3.5" /> Move down
+        </.button>
+      </div>
+      <.rule_check :if={@rule && @rule.id == @row.id} rule={@rule} row={@row} numbers={@numbers} />
     </div>
     """
+  end
+
+  attr :rule, :map, required: true
+  attr :row, :map, required: true
+  attr :numbers, :map, required: true
+
+  defp rule_check(assigns) do
+    ~H"""
+    <div
+      id="rule-check"
+      phx-window-keydown="dismiss_rule"
+      phx-key="Escape"
+      class="max-w-[62ch] rounded-md border border-coach-line bg-coach px-3.5 py-3 text-small"
+    >
+      <h4 class="text-caption font-label text-muted">Same rule as the AI coach</h4>
+      <p class="mt-1 text-ink">{rule_text(@rule, @row)}</p>
+      <p :if={@rule.kind == :refused} id="rule-chain" class="mt-2 flex flex-wrap items-center gap-2">
+        <span class="text-caption font-label text-muted">Chain</span>
+        <span
+          :for={{link, index} <- Enum.with_index(@rule.chain)}
+          class="inline-flex items-center gap-2"
+        >
+          <span :if={index > 0} class="text-muted">needs</span>
+          <span class="inline-flex items-center gap-1.5 font-semibold text-ink">
+            <span
+              :if={@numbers[link.skill_id]}
+              aria-hidden="true"
+              class="grid size-4.5 place-items-center rounded-full bg-page text-tick font-heavy"
+            >
+              {@numbers[link.skill_id]}
+            </span>
+            {link.name}
+          </span>
+        </span>
+      </p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <.button
+          :if={@rule.kind == :refused}
+          id="rule-ok"
+          type="button"
+          variant="small"
+          phx-click="dismiss_rule"
+        >
+          OK
+        </.button>
+        <.button
+          :if={@rule.kind == :pushback}
+          id="move-anyway"
+          type="button"
+          variant="small"
+          phx-click="move_anyway"
+        >
+          Move anyway
+        </.button>
+        <.button
+          :if={@rule.kind == :pushback}
+          id="keep-order"
+          type="button"
+          variant="quiet"
+          phx-click="dismiss_rule"
+        >
+          Keep the order
+        </.button>
+      </div>
+    </div>
+    """
+  end
+
+  defp rule_text(%{kind: :pushback, reason: reason}, _row), do: "#{reason}. Move it anyway?"
+
+  defp rule_text(%{kind: :refused, chain: chain}, row) do
+    dependent = hd(chain).name
+    prerequisite = List.last(chain).name
+
+    if row.step.skill_name == dependent do
+      "#{dependent} needs #{prerequisite} first. That is a hard prerequisite, so #{dependent} can't move ahead of #{prerequisite}. To start #{dependent} sooner, move other steps after it."
+    else
+      "#{prerequisite} has to come before #{dependent}. That is a hard prerequisite, so #{prerequisite} can't move behind #{dependent}. To move #{prerequisite} later, move #{dependent} after it first."
+    end
   end
 end
