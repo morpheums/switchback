@@ -5,8 +5,9 @@ defmodule SwitchbackWeb.GapLiveTest do
 
   alias Switchback.Learners
   alias Switchback.Learners.Scope
+  alias Switchback.Paths
   alias Switchback.Repo
-  alias Switchback.Skills.{Prerequisite, Skill}
+  alias Switchback.Skills.{Prerequisite, Skill, Transfer}
 
   setup %{conn: conn} do
     {:ok, learner} = Learners.create_learner()
@@ -72,11 +73,84 @@ defmodule SwitchbackWeb.GapLiveTest do
     refute has_element?(view, "#gap-row-#{skills["Git"].id}")
 
     assert has_element?(view, "#gap-row-#{skills["Elixir"].id}[data-auto=true]")
-    assert has_element?(view, "#reason-#{skills["Elixir"].id}", "Hard prerequisite of Phoenix")
+    assert has_element?(view, "#needs-first-#{skills["Phoenix"].id}", "Elixir")
     refute has_element?(view, "#remove-#{skills["Elixir"].id}")
 
     assert has_element?(view, "#continue-field-title", "Next: your learning path")
     assert has_element?(view, "#to-path")
+  end
+
+  test "a step shows the known skill that shortens it, and the totals are the plan's", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    set_goal(scope, skills, [{"Phoenix", 3}, {"Git", 2}])
+    Learners.put_profile_skill(scope, %{skill_id: skills["Docker"].id, level: 3})
+    Learners.put_profile_skill(scope, %{skill_id: skills["Git"].id, level: 3})
+
+    Repo.insert!(%Transfer{
+      from_id: skills["Docker"].id,
+      to_id: skills["Phoenix"].id,
+      percent: 40
+    })
+
+    {:ok, view, _html} = live(conn, ~p"/gap")
+    {:ok, plan} = Paths.current(scope)
+
+    assert has_element?(view, "#helped-by-#{skills["Phoenix"].id}", "Docker")
+    assert has_element?(view, "#helped-by-#{skills["Phoenix"].id}", "40%")
+    assert has_element?(view, "#route-hours", "#{plan.total_hours} h")
+
+    # Git is skipped: 25% of its 10 h would have taken it to level 2, which rounds to 3 h.
+    saved = plan.estimates[skills["Phoenix"].id].credit.hours + 3
+    assert has_element?(view, "#route-saves", "#{saved} h")
+    assert has_element?(view, "#gap-lede", "#{saved} h")
+  end
+
+  test "a click pins a step in the URL, a second click and Esc clear it", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    set_goal(scope, skills, [{"Phoenix", 3}])
+    id = skills["Phoenix"].id
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    view |> element("#gap-row-#{id}") |> render_click()
+    assert_patch(view, ~p"/gap?step=#{id}")
+    assert has_element?(view, "#pin-#{id}[aria-pressed=true]")
+
+    view |> element("#gap-row-#{id}") |> render_click()
+    assert_patch(view, ~p"/gap")
+    assert has_element?(view, "#pin-#{id}[aria-pressed=false]")
+
+    {:ok, view, _html} = live(conn, ~p"/gap?step=#{id}")
+    assert has_element?(view, "#pin-#{id}[aria-pressed=true]")
+    render_hook(view, "clear_pin", %{})
+    assert_patch(view, ~p"/gap")
+    assert has_element?(view, "#pin-#{id}[aria-pressed=false]")
+
+    {:ok, view, _html} = live(conn, ~p"/gap?step=999999")
+    refute has_element?(view, "[aria-pressed=true]")
+  end
+
+  test "known skills that help no step stay folded until Show them", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    set_goal(scope, skills, [{"Docker", 3}])
+    Learners.put_profile_skill(scope, %{skill_id: skills["PostgreSQL"].id, level: 2})
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    assert has_element?(view, "#route-unused", "None of the skills you know shortens a step.")
+    refute has_element?(view, "#unused-skills")
+
+    view |> element("#toggle-unused") |> render_click()
+
+    assert has_element?(view, "#toggle-unused[aria-expanded=true]")
+    assert has_element?(view, "#unused-#{skills["PostgreSQL"].id}", "PostgreSQL")
   end
 
   test "when every skill is at target it says there is nothing to learn", %{
@@ -178,7 +252,7 @@ defmodule SwitchbackWeb.GapLiveTest do
 
     assert has_element?(view, "#gap-row-#{id}")
     refute has_element?(view, "#custom-errors")
-    assert has_element?(view, "#glyph-#{id} .hero-light-bulb")
+    assert has_element?(view, "#glyph-#{id} .hero-light-bulb-mini")
   end
 
   test "one mistake in the custom skill form shows no summary and moves focus to its field", %{

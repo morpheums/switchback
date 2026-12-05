@@ -4,7 +4,7 @@ defmodule SwitchbackWeb.PathLive do
 
   alias Switchback.{Clock, Learners, Paths, Skills}
   alias Switchback.Learners.Scope
-  alias Switchback.Planning.Diff
+  alias Switchback.Planning.{Diff, Layout}
   alias SwitchbackWeb.Params
 
   import SwitchbackWeb.PlanComponents
@@ -247,13 +247,14 @@ defmodule SwitchbackWeb.PathLive do
     case socket.assigns.goal && Paths.current_with_version(scope) do
       {:ok, %{plan: plan, version: version, diff: diff}} ->
         graph = Skills.graph(scope)
-        rows = rows(plan, graph)
+        route = Layout.build(plan, graph, Learners.list_profile(scope))
+        rows = rows(plan, route)
 
         assign(socket,
           plan: plan,
           rows: rows,
           numbers: Map.new(rows, &{&1.id, &1.number}),
-          saved_hours: saved_hours(rows),
+          saved_hours: route.saves,
           nothing?: rows == [],
           alternative: alternative(scope),
           version: version,
@@ -305,14 +306,13 @@ defmodule SwitchbackWeb.PathLive do
   end
 
   # Steps already at target stay in the plan with no hours; the table lists only what is left to learn.
-  defp rows(plan, graph) do
+  defp rows(plan, route) do
     slots = Enum.filter(plan.schedule.steps, &(&1.step.held_level < &1.step.target_level))
-    numbered = slots |> Enum.with_index(1) |> Map.new(fn {s, n} -> {s.step.skill_id, n} end)
-    items = Map.new(plan.gap_items, &{&1.skill_id, &1})
+    routed = Map.new(route.rows, &{&1.skill.skill_id, &1})
 
     for {slot, number} <- Enum.with_index(slots, 1) do
       step = slot.step
-      needs = Map.get(graph.hard, step.skill_id, [])
+      routed = Map.fetch!(routed, step.skill_id)
 
       %{
         id: step.skill_id,
@@ -322,17 +322,10 @@ defmodule SwitchbackWeb.PathLive do
         estimate: plan.estimates[step.skill_id],
         current?: number == 1,
         last?: number == length(slots),
-        needs: for(id <- needs, n = numbered[id], do: %{number: n, name: name_of(slots, id)}),
-        credit: items[step.skill_id] && items[step.skill_id].skip_credit
+        needs: routed.needs_first,
+        helper: routed.helper
       }
     end
-  end
-
-  defp name_of(slots, id),
-    do: Enum.find_value(slots, &(&1.step.skill_id == id && &1.step.skill_name))
-
-  defp saved_hours(rows) do
-    rows |> Enum.flat_map(&List.wrap(&1.credit)) |> Enum.sum_by(& &1.hours)
   end
 
   defp short(date), do: Calendar.strftime(date, "%-d %b")
@@ -778,7 +771,7 @@ defmodule SwitchbackWeb.PathLive do
     <div class="grid gap-3">
       <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-small">
         <dt class="text-caption font-label text-muted">Needs first</dt>
-        <dd class="flex flex-wrap gap-x-4 text-ink-2">
+        <dd id={"needs-first-#{@row.id}"} class="flex flex-wrap gap-x-4 text-ink-2">
           <span :if={@row.needs == []}>Nothing</span>
           <span :for={dep <- @row.needs} class="inline-flex items-center gap-1.5">
             <span
@@ -791,11 +784,11 @@ defmodule SwitchbackWeb.PathLive do
           </span>
         </dd>
         <dt class="text-caption font-label text-muted">Helped by</dt>
-        <dd class="text-ink-2">
-          <%= if @row.credit do %>
-            {@row.credit.skill_name}
-            <b class="font-semibold text-ink"><span class="sr-only">level </span>{@row.credit.level}</b>
-            · {@row.credit.percent}% of the step skipped
+        <dd id={"helped-by-#{@row.id}"} class="text-ink-2">
+          <%= if @row.helper do %>
+            {@row.helper.name}
+            <b class="font-semibold text-ink"><span class="sr-only">level </span>{@row.helper.level}</b>
+            · {@row.helper.percent}% of the step skipped
           <% else %>
             Nothing you know
           <% end %>
