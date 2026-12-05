@@ -520,3 +520,8 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Follow-up for the Group 5 review:** make "Need more time" move later dates. That needs per-step extra sessions on the learner.
 - **The account popover, Start over and the invalid-resume-link bar moved from TASK-065 to TASK-028.** TASK-065 sits above TASK-063, so it is blocked. TASK-028 owns the coming-back flow and can run now. TASK-065 keeps the connection bar, the toast, field errors and error summary, and the 404 and 500 pages, and will switch TASK-028's bar to the shared app-bar component.
   - **How to reverse:** move the items back in both manifests.
+- **One-time red-run override for TASK-063, approved by the owner (2026-12-05).** The paused first attempt added `test/switchback/intake/handoff_test.exs` for the rejected Handoff GenServer, and the final attempt deleted it. A deleted file cannot be run, and no exemption fits.
+  - **What I did:** set `guards.red_run_evidence` to false, moved TASK-063 IN_PROGRESS → IMPLEMENTED (the diagnostic and the event still fired), then set it straight back to true.
+  - **Result:** this unblocks TASK-064, TASK-065 and TASK-066 and the test audit.
+- **New owner rule: meaningful tests only** ("I do not want to have a lot of tests just because"). It is Standing rule 13 in `nazgul/plan.md` and a checklist item in the QA reviewer.
+  - **Audit task:** a group 10 task goes through the existing tests and removes or merges padding. It keeps every test the design requires.
