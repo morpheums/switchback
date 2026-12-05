@@ -115,6 +115,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:**
 - **Looking back:**
 
+### D7. 20-minute sessions and a forward-only schedule
+
+- **When:** day 1
+- **Area:** planning
+- **Context:** a path of hours means little to someone with twenty free minutes a day. The app must say when each step starts and ends, and must not punish a missed day.
+- **Options considered:** show hours only; plan by weeks; plan in sessions, rewriting the past when days are missed.
+- **Choice:** a session is the learner's minutes per day (default 20) on their chosen weekdays (default Monday to Friday). A step takes `ceil(hours * 60 / minutes)` sessions, one per study day, and the next step starts on the next study day. `Planning.Schedule` takes today as an argument and only schedules from it forward, so a missed day moves later dates and never rewrites earlier ones.
+- **Why:** sessions are what a person actually does each day, and a clock-free pure function is easy to test with properties (dates never go backwards, every session lands on a chosen weekday, more minutes never finish later). Trade-off: rounding each step up adds a little idle time, and two steps never share a day.
+- **Agent's role:** the agent chose one session per day with no shared days, and wrote the Friday-to-Tuesday doctest and the four properties first.
+- **Commits:**
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
