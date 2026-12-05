@@ -114,22 +114,6 @@ defmodule SwitchbackWeb.ComingBackTest do
     end
   end
 
-  describe "an invalid resume link" do
-    test "lands on Start with a closable alert bar under the shell", %{} do
-      bad = get(build_conn(), ~p"/resume?token=not-a-token")
-      {:ok, view, _html} = live(recycle(bad), ~p"/")
-
-      assert has_element?(view, "#start-heading")
-      assert has_element?(view, "#resume-bar[role=alert]")
-
-      view |> element("#resume-bar-close") |> render_click()
-      refute has_element?(view, "#resume-bar")
-
-      {:ok, plain, _html} = live(build_conn(), ~p"/")
-      refute has_element?(plain, "#resume-bar")
-    end
-  end
-
   describe "coming back after a gap" do
     test "the since summary is the one Progress banner and counts from the last visit", %{
       conn: conn,

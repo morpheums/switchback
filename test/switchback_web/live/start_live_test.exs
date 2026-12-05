@@ -413,11 +413,18 @@ defmodule SwitchbackWeb.StartLiveTest do
     assert Repo.aggregate(Learner, :count) == 1
   end
 
-  test "an invalid resume link shows its error flash calmly", %{conn: conn} do
-    conn = get(conn, ~p"/resume?token=not-a-token")
-    {:ok, view, _html} = conn |> recycle() |> live(~p"/")
+  test "an invalid resume link lands on Start with a closable alert bar", %{conn: conn} do
+    bad = get(conn, ~p"/resume?token=not-a-token")
+    {:ok, view, _html} = live(recycle(bad), ~p"/")
 
-    assert has_element?(view, "#flash-error", "no longer valid")
+    assert has_element?(view, "#start-heading")
+    assert has_element?(view, "#resume-bar[role=alert]")
+
+    view |> element("#resume-bar-close") |> render_click()
+    refute has_element?(view, "#resume-bar")
+
+    {:ok, plain, _html} = live(build_conn(), ~p"/")
+    refute has_element?(plain, "#resume-bar")
   end
 
   defp scope_for(learner), do: Switchback.Learners.Scope.for_learner(learner)
