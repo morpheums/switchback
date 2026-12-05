@@ -1,5 +1,5 @@
 defmodule SwitchbackWeb.ErrorHTMLTest do
-  use SwitchbackWeb.ConnCase, async: true
+  use SwitchbackWeb.ConnCase, async: false
 
   import Phoenix.Template, only: [render_to_string: 4]
 
