@@ -327,3 +327,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Reverse:** delete the workflow file.
 - **Redesign (TASK-061) held for the owner.** The branch is pushed but not merged. No screen work starts until the owner approves the look, as they asked.
 - **TASK-024 dependency cut.** The session log now depends on TASK-021 (`Paths.current/1`), not on the Learning path page. It is domain code only, so it can run while the redesign waits for the owner. Reverse: restore "Depends on: TASK-023".
+- **Owner approved the book redesign (2026-12-05), except the skill map.** The owner found the free-form "what you know → what the goal needs" map unstable and non-standard. They chose route rows to replace it: one row per step in route order, with fixed columns for what it needs first, what you know that helps it (with %), and hours saved, plus a footer line for skills already at target.
+  - **Supersedes:** design 5.10's "graph grammar" and the map in the hero list. Gap analysis's hero becomes the route rows. `Planning.Layout` stays the pure module, but now computes rows instead of node positions.
+  - **Changing next:** TASK-030 and TASK-033 get their descriptions changed to match, once the revised look lands.
+  - **Reverse:** restore the map from commit 33c24b0 on the redesign branch.
