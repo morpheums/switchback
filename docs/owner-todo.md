@@ -99,3 +99,6 @@ I am doing option 2 until you say otherwise.
 
 ## Look at the icons in a browser (TASK-064)
 Skill icons are tested by element, not seen. Please open Skill profile, Goal and Start at 1440 and 390 px and check: the brand mark or category glyph sits before every skill name with names on one edge, the GitHub mark shows on the Start card and on the GitHub source chip, and nothing is coloured.
+
+## Look at the app-wide states in a browser (TASK-065)
+The states are tested by role and element, not seen. Please check at 1440 and 390 px: the 404 page (open any unknown address) and the 500 page (force an error in dev); the reconnecting bar (stop the dev server with a page open) and the server-error bar under the shell; a toast after removing a skill on Gap analysis, left alone for 8 s, then hovered or tabbed into to see the timer hold; and the "2 things to fix" summary on the custom-skill form and an open Profile row, with focus landing on the summary or on the single bad field.

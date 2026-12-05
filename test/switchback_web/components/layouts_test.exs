@@ -80,6 +80,19 @@ defmodule SwitchbackWeb.LayoutsTest do
     assert LazyHTML.query(doc, "#flash-info button[aria-label=\"Close\"]") |> Enum.count() == 1
   end
 
+  test "the connection bar sits under the shell and says which problem it is, replacing the generated flashes" do
+    doc = shell()
+
+    assert attribute(doc, "#conn-reconnecting", "role") == ["status"]
+    assert text(doc, "#conn-reconnecting") =~ "Reconnecting to Switchback."
+    assert text(doc, "#conn-reconnecting") =~ "what you do now saves once the connection is back"
+    assert attribute(doc, "#conn-server-error", "role") == ["alert"]
+    assert text(doc, "#conn-server-error") =~ "Switchback hit a problem on its side."
+
+    assert LazyHTML.query(doc, "#client-error, #server-error, [class*=animate-spin]")
+           |> Enum.empty?()
+  end
+
   test "no daisyUI classes are rendered" do
     assigns = %{}
     html = rendered_to_string(~H"<Layouts.app flash={%{}}>x</Layouts.app>")

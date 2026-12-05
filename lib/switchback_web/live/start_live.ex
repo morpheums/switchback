@@ -281,26 +281,14 @@ defmodule SwitchbackWeb.StartLive do
       hero="the ways in"
     >
       <:bar :if={Phoenix.Flash.get(@flash, :error)}>
-        <div
+        <.app_bar
           id="resume-bar"
-          role="alert"
-          class="flex items-center gap-3 border-b border-line-strong bg-page px-(--pad) py-2.75 text-[14px] text-ink-2"
+          kind={:error}
+          on_close={JS.push("lv:clear-flash", value: %{key: "error"})}
         >
-          <.icon name="hero-exclamation-circle" class="size-4 shrink-0 text-danger" />
-          <p class="min-w-0 flex-1">
-            <b class="font-semibold text-ink">That resume link is no longer valid.</b>
-            Resume links last 180 days. You can start a new path here.
-          </p>
-          <button
-            id="resume-bar-close"
-            type="button"
-            aria-label="Close"
-            phx-click={JS.push("lv:clear-flash", value: %{key: "error"})}
-            class="grid size-7 shrink-0 cursor-pointer place-items-center rounded-sm text-muted hover:bg-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-ink"
-          >
-            <.icon name="hero-x-mark" class="size-4" />
-          </button>
-        </div>
+          <:title>That resume link is no longer valid.</:title>
+          Resume links last 180 days. You can start a new path here.
+        </.app_bar>
       </:bar>
       <div class="pt-10 max-[760px]:pt-3">
         <div class="max-w-[640px]">
