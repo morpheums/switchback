@@ -20,12 +20,13 @@ defmodule SwitchbackWeb.Router do
   scope "/", SwitchbackWeb do
     pipe_through :browser
 
-    get "/", PageController, :home
+    post "/start", StartController, :create
     get "/resume/:token", ResumeController, :show
     delete "/start-over", ResumeController, :start_over
 
     # Every page joins this one live_session so the sticky coach survives navigation.
     live_session :learner, on_mount: [{SwitchbackWeb.LearnerAuth, :mount_scope}] do
+      live "/", StartLive
     end
   end
 
