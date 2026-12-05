@@ -55,7 +55,7 @@ defmodule SwitchbackWeb.GoalLiveTest do
     assert %{title: "Backend engineer", kind: :role} = Learners.get_goal(scope)
     assert length(Learners.list_goal_skills(scope)) == 6
     assert has_element?(view, "#goal-skill-#{skills["SQL"].id}")
-    assert has_element?(view, "#source-#{skills["SQL"].id}", "In the graph")
+    refute has_element?(view, "#source-#{skills["SQL"].id}")
     assert has_element?(view, "#template-backend-engineer[aria-pressed=true]")
     refute has_element?(view, "#goal-empty")
   end
@@ -225,19 +225,101 @@ defmodule SwitchbackWeb.GoalLiveTest do
     end
   end
 
-  test "the goal band offers Change goal, or Set a goal before one exists", %{scope: scope} do
-    empty = render_component(&SwitchbackWeb.GoalBand.goal_band/1, scope: scope, goal: nil)
-    assert empty =~ ~s(id="set-goal")
+  describe "the book look" do
+    test "one continue field leads to the gap, with the ribbon on its tab", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+      assert has_element?(view, "section#continue-field")
+      refute has_element?(view, "#to-gap")
 
-    {:ok, _} = Learners.set_goal(scope, %{kind: :project, title: "Ship it", skills: []})
+      view |> element("#template-backend-engineer") |> render_click()
 
-    set =
-      render_component(&SwitchbackWeb.GoalBand.goal_band/1,
-        scope: scope,
-        goal: Learners.get_goal(scope)
-      )
+      assert has_element?(view, "section#continue-field #to-gap", "See the gap")
+      assert has_element?(view, "#continue-field [data-ribbon]")
+      assert has_element?(view, "#stages #stage-gap [data-ribbon]")
 
-    assert set =~ ~s(id="change-goal")
-    assert set =~ "Ship it"
+      doc = view |> render() |> LazyHTML.from_fragment()
+      assert doc |> LazyHTML.query("#continue-field") |> Enum.count() == 1
+      assert doc |> LazyHTML.query("button.bg-primary, a.bg-primary") |> Enum.count() == 0
+    end
+
+    test "Change goal is open as the hero with no goal, and folded once there is one", %{
+      conn: conn
+    } do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+
+      refute has_element?(view, "#change-goal-panel[hidden]")
+      assert has_element?(view, "#change-goal-toggle[aria-expanded=true]")
+
+      view |> element("#template-backend-engineer") |> render_click()
+
+      assert has_element?(view, "#change-goal-panel[hidden]")
+      assert has_element?(view, "#change-goal-toggle[aria-expanded=false]")
+      assert has_element?(view, "#change-goal-toggle[aria-controls=change-goal-panel]")
+    end
+
+    test "the goal skills are one table with You have and a target meter", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: skills["SQL"].id, level: 2})
+      {:ok, view, _html} = live(conn, ~p"/goal")
+      view |> element("#template-backend-engineer") |> render_click()
+
+      assert has_element?(view, "table#goal-table caption")
+      assert has_element?(view, "#have-#{skills["SQL"].id}", "2")
+      assert has_element?(view, "#have-#{skills["Docker"].id} .sr-only", "New to you")
+      assert has_element?(view, "#targets-#{skills["SQL"].id} label.size-6")
+    end
+
+    test "the running head leads back to Skill profile", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+      assert has_element?(view, "#running-head #back-to-profile")
+      refute has_element?(view, "#change-goal")
+    end
+
+    test "a goal skill already held is refused, so a stale event cannot reset its level", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+      view |> element("#template-backend-engineer") |> render_click()
+      id = skills["SQL"].id
+      view |> form("#level-form-#{id}", %{"row" => %{"level" => "5"}}) |> render_change()
+
+      render_hook(view, "add_result", %{"id" => to_string(id)})
+
+      assert Enum.find(Learners.list_goal_skills(scope), &(&1.skill_id == id)).target_level == 5
+      assert has_element?(view, "#flash-info", "already in your goal")
+    end
+
+    test "a bad level shows its error beside the field and the form shows the stored value", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+      view |> element("#template-backend-engineer") |> render_click()
+      id = skills["SQL"].id
+      view |> form("#level-form-#{id}", %{"row" => %{"level" => "4"}}) |> render_change()
+
+      render_hook(view, "set_level", %{"row" => %{"skill_id" => to_string(id), "level" => "9"}})
+
+      assert has_element?(view, "#target-#{id}-error")
+      assert has_element?(view, "#target-#{id}-4[checked]")
+      refute has_element?(view, "#target-#{id}-5[checked]")
+      assert Enum.find(Learners.list_goal_skills(scope), &(&1.skill_id == id)).target_level == 4
+    end
+
+    test "focus moves on after a remove", %{conn: conn, skills: skills} do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+      view |> element("#template-backend-engineer") |> render_click()
+
+      view |> element("#remove-#{skills["Git"].id}") |> render_click()
+
+      assert_push_event(view, "sb:focus", %{to: to})
+      assert String.starts_with?(to, "#remove-") or to == "#add-goal-skill-toggle"
+    end
   end
 end

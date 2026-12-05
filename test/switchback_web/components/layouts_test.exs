@@ -4,6 +4,7 @@ defmodule SwitchbackWeb.LayoutsTest do
   import Phoenix.Component
   import Phoenix.LiveViewTest
 
+  alias Switchback.Learners.{Goal, Learner, Scope}
   alias SwitchbackWeb.CoreComponents
   alias SwitchbackWeb.Layouts
 
@@ -83,6 +84,67 @@ defmodule SwitchbackWeb.LayoutsTest do
     assigns = %{}
     html = rendered_to_string(~H"<Layouts.app flash={%{}}>x</Layouts.app>")
     refute html =~ ~r/class="([^"]*\s)?(btn|navbar|card|alert|toast|fieldset|base-\d+)(\s[^"]*)?"/
+  end
+
+  defp scoped_shell(goal, attrs \\ %{}) do
+    learner = %Learner{display_name: "Ana", home_stack: "TypeScript (Node.js)"}
+    assigns = Map.merge(%{flash: %{}, scope: %Scope{learner: learner}, goal: goal}, attrs)
+
+    rendered_to_string(~H"""
+    <Layouts.app flash={@flash} current_scope={@scope} goal={@goal} active={:profile} done={[]}>
+      <h1 id="page-h1">Skill profile</h1>
+    </Layouts.app>
+    """)
+    |> LazyHTML.from_fragment()
+  end
+
+  describe "the bookmark ribbon" do
+    test "marks exactly one stage tab, with the words for screen readers" do
+      doc = shell(%{ribbon: :progress})
+
+      assert LazyHTML.query(doc, "nav#stages [data-ribbon]") |> Enum.count() == 1
+      assert LazyHTML.query(doc, "#stage-progress [data-ribbon]") |> Enum.count() == 1
+      assert text(doc, "#stage-progress") =~ ", continue here"
+      refute text(doc, "#stage-path") =~ "continue here"
+    end
+
+    test "a page with nothing to continue, like Start, has none" do
+      doc = shell()
+      assert LazyHTML.query(doc, "[data-ribbon]") |> Enum.count() == 0
+    end
+  end
+
+  describe "the running head" do
+    test "names who, from and to, with the distance and a Change goal link" do
+      goal = %Goal{title: "Backend developer, Elixir", target_stack: "Learn Elixir"}
+      doc = scoped_shell(goal)
+
+      assert text(doc, "#running-head") =~ "Ana"
+      assert text(doc, "#running-head") =~ "TypeScript (Node.js)"
+      assert text(doc, "#running-head") =~ "Backend developer, Elixir"
+      assert LazyHTML.query(doc, "#running-head [data-distance=far]") |> Enum.count() == 1
+      assert attribute(doc, "#running-head #change-goal", "href") == ["/goal"]
+      assert LazyHTML.query(doc, "#no-goal") |> Enum.count() == 0
+    end
+
+    test "is absent without a goal, which offers Set a goal instead" do
+      doc = scoped_shell(nil)
+
+      assert LazyHTML.query(doc, "#running-head") |> Enum.count() == 0
+      assert text(doc, "#no-goal") =~ "No goal yet"
+      assert attribute(doc, "#no-goal #set-goal", "href") == ["/goal"]
+    end
+
+    test "is absent without a learner" do
+      doc = shell()
+      assert LazyHTML.query(doc, "#running-head, #no-goal") |> Enum.count() == 0
+    end
+  end
+
+  test "the shell has a coach toggle for narrow screens and the folding column" do
+    doc = shell()
+    assert LazyHTML.query(doc, "button#coach-toggle[aria-controls=coach]") |> Enum.count() == 1
+    assert LazyHTML.query(doc, "#frame[phx-hook]") |> Enum.count() == 1
   end
 
   describe "input" do
