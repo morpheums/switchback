@@ -1,5 +1,4 @@
-# Scrubs raw agent transcripts into copies safe to commit: elixir scripts/scrub_session_logs.exs
-# Exits 1 if anything sensitive is still found in what it wrote.
+# Scrubs raw agent transcripts into copies safe to commit, and exits 1 if anything sensitive is left.
 
 defmodule ScrubSessionLogs do
   @raw_dir ".session-logs/raw"

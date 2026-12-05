@@ -52,5 +52,5 @@ The build runs under Nazgul, the owner's public autonomous-loop plugin.
 ## Hackathon bookkeeping
 
 - Work log: `.worklog/README.md`, under 200 lines. Log each decision in the commit that first carries it out. End that commit's message with `Decision: Dn` on the last line, after the co-author line.
-- Comments: one line, and only where the why is not obvious. agent-comment-lint does not check Elixir yet.
+- Comments: one line, and only where the why is not obvious. agent-comment-lint checks `.ex` and `.exs` files but not `.heex`. The generator's files carry multi-line comment blocks: when you edit one of those files, cut its comment blocks down to the rule.
 - Library calls come from current docs (Tidewave `get_docs`, hexdocs), never from memory.

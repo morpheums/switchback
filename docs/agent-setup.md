@@ -11,7 +11,7 @@ Claude Code, in a dedicated profile that holds only public plugins and skills:
 | superpowers | 7.0.2 | Brainstorming, planning, test-first and review workflows |
 | impeccable | 4.13.2 | The visual design process (the look was produced with 3.8.0) |
 | nazgul | 2.36.1 | The unattended build loop: plan, implement, review per group |
-| agent-comment-lint | 1.7.0 | Keeps agent-written comments to one line that says why |
+| agent-comment-lint | 1.8.0 | Keeps agent-written comments to one line that says why (1.7.0 until Elixir support arrived on day 1) |
 | security-guidance | 2.0.23 | Flags risky code as it is written |
 | claude-api (built in) | | The API reference used for the coach's HTTP client |
 
