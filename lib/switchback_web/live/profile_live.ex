@@ -30,7 +30,7 @@ defmodule SwitchbackWeb.ProfileLive do
   @not_held "That skill is not in your profile."
 
   @impl true
-  def mount(_params, _session, socket) do
+  def mount(params, _session, socket) do
     socket =
       Enum.reduce(@kinds, socket, fn kind, acc ->
         stream_configure(acc, kind, dom_id: & &1.dom)
@@ -43,6 +43,7 @@ defmodule SwitchbackWeb.ProfileLive do
       |> assign(
         page_title: "Skill profile",
         add_form: add_form("", []),
+        add_open?: params["add"] == "1",
         results?: false,
         searched?: false,
         goal: Learners.get_goal(socket.assigns.current_scope),
@@ -335,7 +336,7 @@ defmodule SwitchbackWeb.ProfileLive do
               id="add-skill-toggle"
               type="button"
               aria-controls="add-skill-panel"
-              aria-expanded={to_string(@total == 0)}
+              aria-expanded={to_string(@total == 0 or @add_open?)}
               phx-click={
                 JS.toggle_attribute({"hidden", "hidden"}, to: "#add-skill-panel")
                 |> JS.toggle_attribute({"aria-expanded", "true", "false"})
@@ -357,7 +358,7 @@ defmodule SwitchbackWeb.ProfileLive do
 
         <div
           id="add-skill-panel"
-          hidden={@total > 0}
+          hidden={@total > 0 and not @add_open?}
           class="mx-5 mb-3.5 rounded-md bg-sunken px-4 py-3.5"
         >
           <.form
@@ -373,6 +374,7 @@ defmodule SwitchbackWeb.ProfileLive do
               type="search"
               label="Add a skill"
               placeholder="Search skills, for example Elixir"
+              autofocus={@add_open?}
               phx-debounce="150"
               wrapper_class="mb-0"
               class="block h-9 w-full max-w-md rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
