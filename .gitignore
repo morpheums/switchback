@@ -45,3 +45,6 @@ nazgul/
 .claude/agents/generated/
 .mcp.json
 # Nazgul Framework — end local mode
+
+# Raw agent session transcripts; only scrubbed copies are committed.
+/.session-logs/raw/
