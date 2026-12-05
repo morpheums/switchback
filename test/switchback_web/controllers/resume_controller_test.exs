@@ -13,7 +13,10 @@ defmodule SwitchbackWeb.ResumeControllerTest do
 
     assert redirected_to(conn) == "/"
     assert get_session(conn, "learner_id") == learner.id
-    assert %{"_switchback_key" => %{http_only: true, same_site: "Lax"}} = conn.resp_cookies
+    [cookie] = get_resp_header(conn, "set-cookie")
+    assert cookie =~ "_switchback_key="
+    assert cookie =~ "HttpOnly"
+    assert cookie =~ "SameSite=Lax"
   end
 
   test "an invalid token shows a flash and keeps no learner", %{conn: conn} do

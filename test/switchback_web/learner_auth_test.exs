@@ -40,7 +40,9 @@ defmodule SwitchbackWeb.LearnerAuthTest do
     end
 
     test "assigns nil for a missing learner", %{conn: conn} do
-      conn = conn |> init_test_session(%{"learner_id" => 0}) |> LearnerAuth.fetch_current_scope([])
+      conn =
+        conn |> init_test_session(%{"learner_id" => 0}) |> LearnerAuth.fetch_current_scope([])
+
       assert conn.assigns.current_scope == nil
     end
   end
