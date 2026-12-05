@@ -302,3 +302,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Effort:** the request sends `output_config.effort: "low"`. The agent first left it out. I checked the current Claude docs (opus-5-5 defaults to medium, and `low` is valid) and added it, because the design asks for low effort.
   - **Reverse:** `@max_turns`, `@deadline_ms` and `@effort` in `lib/switchback/coach/loop.ex`.
 - **More dependency cuts while the screens wait.** TASK-040 (owner smoke command) now depends only on TASK-037, and TASK-041 (commit gate) only on TASK-001. They use nothing from the screens before them in the chain. Reverse: restore their "Depends on" lines.
+- **TASK-040, the owner smoke command (`mix switchback.smoke`).**
+  - **Calls:** one tool round trip through the real `Coach.Anthropic` client, plus one call with a built-in invalid key to record a 401. The latency of each call is printed.
+  - **Key safety:** the task refuses to write any body that contains the key. No headers are saved.
+  - **Error fixture:** the 401 fixture holds the client's error fields (status, kind, message), not the raw API body, because `Coach.Error` doesn't keep the body.
+  - **Own request body:** the command builds its own request with a `smoke_echo` tool rather than reusing the coach loop. The loop would run real tools against the database.
+  - **What isn't saved:** saved request bodies omit the `fallbacks` field and the beta header the client adds when it sends.
+  - **Reverse:** `lib/mix/tasks/switchback.smoke.ex`.
