@@ -618,3 +618,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** `Clock.offset/0` returns 0 and `Clock.set_offset/1` returns `{:error, :disabled}` unless `config :switchback, demo_clock: true`, which only `config/dev.exs` and `config/test.exs` set. `DemoLive` (dev only) gets a "Demo clock" section with buttons for one or two more days ahead and a reset. The missed-day notice, `Paths.since_last_visit/2` and the `clock_offset_days` key already existed, so `paths.ex` and `progress_live.ex` are unchanged.
   - **Why:** a runtime flag lets a test prove prod ignores the offset; a compile-time check could not be tested. `config/dev.exs` and `config/test.exs` are outside the manifest's list.
   - **How to reverse:** delete the flag from both configs and the `enabled?/0` check in `clock.ex`.
+- **TASK-032 round 2: `have_need_chart/1` is deleted, not wired onto Gap analysis.**
+  - **The call:** `have_need_chart/1`, its `cell` helpers and its test block are removed from `SwitchbackWeb.Charts` and `charts_test.exs`. The Group 6 review found them called only by their own test. The planned/done chart stays.
+  - **Why:** `GapLive` renders the route rows, whose "Have → need" column is the approved look; a second display would repeat every row. Dead code is worse than no code.
+  - **How to reverse:** restore the three functions from the TASK-032 commits (before this fix) and render `<.have_need_chart rows={...} />` in a card on `GapLive`, dropping the route rows' column.
