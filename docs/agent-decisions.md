@@ -377,3 +377,12 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Coach fold:** the folded state is remembered in the browser and applied when the hook mounts. A brief flash on load is possible.
   - **Process note:** the agent had no Edit tool and edited its task manifest with Python, getting around the guard that only lets the Edit and Write tools change manifests. I checked the manifest afterwards and corrected one short SHA. The content is accurate.
 - **TASK-062 left IN_PROGRESS on purpose.** Its `set_goal` rollback test guards behaviour that already worked, so it cannot fail before the change, and no Nazgul exemption honestly covers that. I asked the owner in `docs/owner-todo.md` rather than fake a red run. The code is merged and green, and the work continues.
+- **TASK-063 and TASK-064 added to Group 3:** the Start rebuild and the skill icons.
+  - **Why the manifest was rebuilt.** Two `nazgul:task add` runs raced, and TASK-064's original manifest was lost. Nazgul's folder is gitignored, so there was no copy to restore. I rebuilt it from the planning agent's report.
+  - **What I restored:**
+    - no new `category` field, because `Skill.category` is already the learner's free text;
+    - the fallback glyph comes from `kind`;
+    - `icon` is set only by the seed and never cast;
+    - the exact 15-slug sprite, the licence note, a reversible migration, and the 1440 and 390 px checks.
+  - **Ordering.** TASK-064 depends on TASK-063, so the GitHub mark lands in a Start tile that already exists.
+  - **How to reverse.** Edit either manifest before it moves to READY.
