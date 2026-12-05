@@ -401,3 +401,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
     - the folded rail shows a danger dot with a label.
   - **How to reverse it all:** revert the merge commit.
 - **Owner approved the states gallery and the error hierarchy (2026-12-05): "Design approved".** `docs/design/states.html` and DESIGN 3.29 are now the reference for every state and message. The mock slip in the last Gap example, where Docker's step number is red and should be amber, is not to be copied into the app.
+- **One-time red-run override for TASK-062, approved by the owner (2026-12-05).** The `set_goal` rollback test in `test/switchback/learners_test.exs` guards behaviour that already worked, so it cannot fail first.
+  - **Why moving it out did not work:** it shares commit fe7a6cd with TASK-062's other tests, and splitting that commit would rewrite history.
+  - **What I did:** set `guards.red_run_evidence` to false, moved TASK-062 IN_PROGRESS → IMPLEMENTED (the gate still logged the `uncovered_test_file` diagnostic and the red_run_missing event), then set it straight back to true.
+  - **Result:** the test is kept, and no other task passed without its evidence.
