@@ -7,6 +7,8 @@ defmodule SwitchbackWeb.PathLive do
   alias Switchback.Planning.Diff
   alias SwitchbackWeb.Params
 
+  import SwitchbackWeb.PlanComponents
+
   @weekday_names ~w(Mon Tue Wed Thu Fri Sat Sun)
   @weekday_full ~w(Monday Tuesday Wednesday Thursday Friday Saturday Sunday)
   @presets [20, 30, 40]
@@ -259,7 +261,7 @@ defmodule SwitchbackWeb.PathLive do
           nothing?: rows == [],
           alternative: alternative(scope),
           version: version,
-          banner: banner(version, diff, rows, plan),
+          banner: banner(version, diff, Map.new(rows, &{&1.id, &1.number}), plan),
           history: history(scope)
         )
 
@@ -276,49 +278,6 @@ defmodule SwitchbackWeb.PathLive do
           history: []
         )
     end
-  end
-
-  defp banner(%{number: number} = version, diff, rows, plan) when number > 1 do
-    if Diff.empty?(diff) do
-      nil
-    else
-      numbers = Map.new(rows, &{&1.id, &1.number})
-
-      %{
-        number: version.number,
-        line: "Version #{number}: #{change_text(diff, numbers)} #{finish_text(diff, plan)}",
-        kept: length(diff.kept),
-        moved: names(diff.moved),
-        added: names(diff.added),
-        removed: names(diff.removed)
-      }
-    end
-  end
-
-  defp banner(_version, _diff, _rows, _plan), do: nil
-
-  defp names([]), do: "none"
-  defp names(entries), do: Enum.map_join(entries, ", ", & &1.skill_name)
-
-  defp change_text(diff, numbers) do
-    parts =
-      Enum.map(diff.moved, &"#{&1.skill_name} moved to step #{numbers[&1.skill_id] || &1.to}") ++
-        Enum.map(diff.added, &"#{&1.skill_name} added") ++
-        Enum.map(diff.removed, &"#{&1.skill_name} removed")
-
-    case parts do
-      [] -> "the hours changed."
-      parts -> Enum.join(parts, ", ") <> "."
-    end
-  end
-
-  defp finish_text(%{finish_shift_days: shift}, plan) when shift in [nil, 0],
-    do: "The finish stays #{date(plan.finish_date)}."
-
-  defp finish_text(%{finish_shift_days: shift}, plan) do
-    days = abs(shift)
-    way = if shift > 0, do: "later", else: "sooner"
-    "The finish moves #{count(days, "day")} #{way}, to #{date(plan.finish_date)}."
   end
 
   # Each stored version with what it changed from the one before.
@@ -380,12 +339,6 @@ defmodule SwitchbackWeb.PathLive do
     rows |> Enum.flat_map(&List.wrap(&1.credit)) |> Enum.sum_by(& &1.hours)
   end
 
-  defp path_to(path),
-    do: Phoenix.VerifiedRoutes.unverified_path(SwitchbackWeb.Endpoint, SwitchbackWeb.Router, path)
-
-  defp date(nil), do: nil
-  defp date(date), do: Calendar.strftime(date, "%a %-d %b %Y")
-
   defp short(date), do: Calendar.strftime(date, "%-d %b")
 
   defp days_label(days) do
@@ -398,8 +351,6 @@ defmodule SwitchbackWeb.PathLive do
       true -> Enum.join(names, ", ")
     end
   end
-
-  defp count(n, word), do: "#{n} #{word}#{if n == 1, do: "", else: "s"}"
 
   defp finish_line(plan, rows, learner) do
     [
@@ -473,55 +424,18 @@ defmodule SwitchbackWeb.PathLive do
             title="Next: your progress check"
             meta={finish_line(@plan, @rows, @current_scope.learner)}
           >
-            <.button id="to-progress" navigate={path_to("/progress")} variant="go">
+            <.button id="to-progress" navigate={~p"/progress"} variant="go">
               Open Progress check <.icon name="hero-arrow-right" class="size-3.5" />
             </.button>
           </.continue_field>
         </:field>
       </.chapter>
 
-      <section
+      <.path_banner
         :if={@banner && @banner.number != @dismissed}
-        id="path-banner"
-        role="status"
-        aria-labelledby="banner-title"
-        class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-lg border border-line-strong bg-page py-2.5 pr-3 pl-3.5 text-small"
-      >
-        <.icon name="hero-arrow-path-rounded-square" class="size-4.5 text-ink-2" />
-        <div>
-          <h2 id="banner-title" class="mr-1.5 inline text-base font-semibold">Your path changed.</h2>
-          <span id="banner-line" class="text-ink-2">{@banner.line}</span>
-        </div>
-        <div class="flex gap-1.5">
-          <.button
-            id="banner-toggle"
-            type="button"
-            variant="small"
-            phx-click="toggle_banner"
-            aria-expanded={to_string(@banner_open?)}
-            aria-controls="banner-more"
-          >
-            What changed
-            <.icon
-              name="hero-chevron-down-micro"
-              class={["size-3 transition-transform duration-200", @banner_open? && "rotate-180"]}
-            />
-          </.button>
-          <.button id="banner-dismiss" type="button" variant="quiet" phx-click="dismiss_banner">
-            Dismiss
-          </.button>
-        </div>
-        <p
-          :if={@banner_open?}
-          id="banner-more"
-          class="col-start-2 col-end-4 mt-1 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-2 text-muted"
-        >
-          <span>Kept <b class="font-semibold text-ink">{@banner.kept}</b></span>
-          <span>Moved <b class="font-semibold text-ink">{@banner.moved}</b></span>
-          <span>Added <b class="font-semibold text-ink">{@banner.added}</b></span>
-          <span>Removed <b class="font-semibold text-ink">{@banner.removed}</b></span>
-        </p>
-      </section>
+        banner={@banner}
+        open?={@banner_open?}
+      />
 
       <.card :if={@plan && !@nothing?} id="schedule-card" aria-labelledby="schedule-title">
         <.card_head id="schedule-title" title="Schedule">
