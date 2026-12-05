@@ -79,6 +79,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:**
 - **Looking back:**
 
+### D4. Look reopened: impeccable pass and designer improvements
+
+- **When:** day 1
+- **Area:** UX / design
+- **Context:** the approved Learning path page was made with an older impeccable. A fresh critique scored it 28/40 with 60 findings: only the coach could reorder steps, the primary action did nothing defined, the hero read as a stock Gantt and the skip win sat below the fold.
+- **Options considered:** fix the findings and keep the schedule as hero; make "this week" the hero; replace the look.
+- **Choice:** fix all 60 and keep the schedule as hero, redrawn so each bar shows what existing skills saved (real length over a dashed outline of the length without them), with the skip credit in the finish summary and this week in the Today band.
+- **Why:** honesty about time is the brand, and "how long" must read at a glance. Showing the saving inside every bar makes the chart Switchback's own. Manual reorder through the coach's rule check keeps the AI a colleague, not a gate.
+- **Agent's role:** the agent ran the critique and the pass in one page, verified it in headless Chrome at 1440 and 1280, and checked contrast numerically. I ruled that every finding is fixed and asked for the best hero rather than the smallest change; the agent's design-director recommendation above is what was built.
+- **Commits:**
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
