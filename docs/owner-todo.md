@@ -129,3 +129,6 @@ The import is tested by element and role, not seen. With a real public account t
 
 ## Look at the Progress check chart with icons (TASK-032)
 The done-against-planned chart on Progress check now shows a skill icon before each name, and bars on one shared scale. It is tested, not seen. Please check it at 1440 and 390 px. `have_need_chart/1` is built but not mounted on Gap analysis, because DESIGN 3.19 and UX-56 fold it into the route rows' "Have → need" column. Say if you want it shown as a separate card.
+
+## Look at the skipped line on Gap analysis (TASK-047)
+The route rows' skipped line now reads "Skipped, you know it:", and the "Helped by" column can now name a parent, child, sibling or nearby-language skill, not only an authored transfer. Tested, not seen. Please check it at 1440 and 390 px.
