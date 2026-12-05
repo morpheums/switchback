@@ -164,6 +164,7 @@ defmodule Switchback.Planning.LayoutTest do
 
       assert base == Layout.build(plan, g, profile)
       assert base == Layout.build(shuffled_plan, shuffled_graph, shuffle(profile, seed + 2))
+
       assert :erlang.term_to_binary(base) ==
                :erlang.term_to_binary(
                  Layout.build(shuffled_plan, shuffled_graph, shuffle(profile, seed + 2))
