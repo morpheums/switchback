@@ -3,6 +3,7 @@ defmodule Switchback.Skills do
 
   import Ecto.Query
 
+  alias Switchback.Learners.Scope
   alias Switchback.Repo
   alias Switchback.Skills.{Graph, Prerequisite, Seed, Skill, Transfer}
 
@@ -37,22 +38,40 @@ defmodule Switchback.Skills do
   @doc """
   Loads the graph as a plain struct.
 
-  The argument is a learner scope or nil. Until `%Scope{}` exists only nil is accepted
-  and the graph holds the shared skills; a later task adds one learner's custom skills.
+  With a learner scope it holds the shared skills plus that learner's custom skills; with nil
+  only the shared ones. Edges that touch another learner's custom skill are left out.
   """
-  @spec graph(nil) :: Graph.t()
-  def graph(nil) do
-    skills = Repo.all(from s in Skill, where: is_nil(s.learner_id))
-    prerequisites = Repo.all(Prerequisite)
+  @spec graph(Scope.t() | nil) :: Graph.t()
+  def graph(scope) when is_nil(scope) or is_struct(scope, Scope) do
+    skills = Repo.all(visible_skills(scope))
+    ids = MapSet.new(skills, & &1.id)
+    prerequisites = Repo.all(Prerequisite) |> Enum.filter(&(&1.skill_id in ids))
+    transfers = Repo.all(Transfer) |> Enum.filter(&(&1.from_id in ids and &1.to_id in ids))
 
     %Graph{
       skills: Map.new(skills, &{&1.id, &1}),
       hard: requires_by_skill(prerequisites, :hard),
       recommended: requires_by_skill(prerequisites, :recommended),
-      transfers: Repo.all(Transfer),
+      transfers: transfers,
       parents: for(%Skill{parent_id: pid} = s <- skills, pid, into: %{}, do: {s.id, pid})
     }
   end
+
+  @doc "A skill the scope's learner can see: a shared one or their own custom skill."
+  @spec fetch_skill(Scope.t(), term()) :: {:ok, struct()} | {:error, :not_found}
+  def fetch_skill(%Scope{} = scope, id) when is_integer(id) do
+    case Repo.one(from s in visible_skills(scope), where: s.id == ^id) do
+      nil -> {:error, :not_found}
+      skill -> {:ok, skill}
+    end
+  end
+
+  def fetch_skill(%Scope{}, _id), do: {:error, :not_found}
+
+  defp visible_skills(%Scope{learner: %{id: learner_id}}),
+    do: from(s in Skill, where: is_nil(s.learner_id) or s.learner_id == ^learner_id)
+
+  defp visible_skills(nil), do: from(s in Skill, where: is_nil(s.learner_id))
 
   @doc "All goal templates: roles first, then one per stack."
   def list_templates, do: Seed.goal_templates!()

@@ -36,7 +36,6 @@ defmodule Switchback.Skills.Skill do
       message: "must be lowercase letters, digits and dashes"
     )
     |> validate_number(:base_hours, greater_than: 0, less_than_or_equal_to: 500)
-    |> validate_number(:kit_id, greater_than: 0)
     |> unique_constraint(:slug)
     |> unique_constraint(:kit_id)
   end
