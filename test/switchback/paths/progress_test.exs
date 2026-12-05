@@ -66,8 +66,10 @@ defmodule Switchback.Paths.ProgressTest do
     assert id == small.id
     assert [%{level_at_add: 0}] = Learners.list_goal_skills(scope)
 
+    small_id = small.id
     {:ok, plan} = Paths.current(scope)
-    assert plan.steps == []
+    assert [%{skill_id: ^small_id}] = plan.steps
+    assert {:error, :no_step} = Paths.session_state(scope, @today)
     assert [%{status: :done}] = plan.gap_items
   end
 
