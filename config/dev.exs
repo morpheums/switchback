@@ -22,6 +22,9 @@ config :switchback, dev_routes: true
 # The demo fault switch and scripted stand-in (/dev/demo); never in test or prod.
 config :switchback, Switchback.Coach.Anthropic, req_options: [plugins: [Switchback.Coach.Demo]]
 
+# The demo clock offset (/dev/demo); without this flag the offset is ignored.
+config :switchback, demo_clock: true
+
 config :logger, :default_formatter, format: "[$level] $message\n"
 
 config :phoenix, :stacktrace_depth, 20
