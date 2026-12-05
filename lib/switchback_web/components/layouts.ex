@@ -11,6 +11,7 @@ defmodule SwitchbackWeb.Layouts do
     progress: {"Progress check", "/progress"}
   ]
 
+  # `~p` verifies a route at compile time, so a stage joins it once its page exists.
   defp stage_path(:profile, _path), do: ~p"/profile"
   defp stage_path(_key, path), do: path
 
@@ -53,7 +54,7 @@ defmodule SwitchbackWeb.Layouts do
 
     <header class="flex h-14 items-center gap-8 border-b border-line px-(--pad)">
       <.link
-        navigate="/"
+        navigate={~p"/"}
         id="brand"
         aria-label="Switchback, home"
         class={[
