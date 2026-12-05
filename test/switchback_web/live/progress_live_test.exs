@@ -68,7 +68,8 @@ defmodule SwitchbackWeb.ProgressLiveTest do
 
       assert has_element?(view, "#continue-field-title", "Next: your learning path")
       assert has_element?(view, "#to-path", "Open Learning path")
-      refute has_element?(view, "#today-session")
+      refute has_element?(view, "#done-today")
+      refute has_element?(view, "#done-early")
     end
   end
 

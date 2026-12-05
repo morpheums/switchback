@@ -224,6 +224,55 @@ defmodule Switchback.Paths.ProgressTest do
     end
   end
 
+  describe "study-day rules" do
+    alias Switchback.Paths.StudyDays
+
+    test "behind counts study days with no session from the first session to yesterday" do
+      days = [~D[2026-12-01], ~D[2026-12-02]]
+      assert StudyDays.behind(days, @today, [1, 2, 3, 4, 5]) == 2
+      assert StudyDays.behind([], @today, [1, 2, 3, 4, 5]) == 0
+    end
+
+    test "next_session is the first study day after today" do
+      assert StudyDays.next_session(~D[2026-12-04], [1, 2, 3, 4, 5]) == ~D[2026-12-07]
+      assert StudyDays.next_session(~D[2026-12-07], [1, 2, 3, 4, 5]) == ~D[2026-12-08]
+    end
+
+    test "the strip marks logged, today, missed and off days over the last week" do
+      strip = StudyDays.strip([~D[2026-12-03]], @today, [1, 2, 3, 4, 5])
+      states = Map.new(strip, &{&1.date, &1.state})
+
+      assert length(strip) == 7
+      assert states[~D[2026-12-03]] == :done
+      assert states[~D[2026-12-02]] == :off
+      assert states[~D[2026-12-04]] == :missed
+      assert states[~D[2026-12-05]] == :off
+      assert states[@today] == :today
+    end
+
+    test "the week sum pairs done days with study days since the first session" do
+      days = [~D[2026-12-03]]
+      strip = StudyDays.strip(days, @today, [1, 2, 3, 4, 5])
+      assert StudyDays.week_sum(strip, days, [1, 2, 3, 4, 5]) == {1, 3}
+    end
+  end
+
+  describe "progress" do
+    test "feeds the page rows, the behind count and the next session", %{scope: scope, big: big} do
+      set_goal(scope, [big])
+      {:ok, _} = Paths.record_session(scope, ~D[2026-12-03])
+      {:ok, plan} = Paths.current(scope)
+      fresh = Scope.for_learner(Learners.get_learner(scope.learner.id))
+
+      progress = Paths.progress(fresh, @today, plan)
+
+      assert [%{current?: true, done: 1}] = progress.rows
+      assert progress.behind == 1
+      assert progress.next_session == ~D[2026-12-08]
+      assert progress.session.number == 2
+    end
+  end
+
   test "without a goal there is nothing to log", %{scope: scope} do
     assert {:error, :no_goal} = Paths.record_session(scope, @today)
     assert {:error, :no_goal} = Paths.session_state(scope, @today)
