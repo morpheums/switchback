@@ -91,6 +91,23 @@ defmodule SwitchbackWeb.PathLive do
 
   def handle_event("move_anyway", _params, socket), do: {:noreply, socket}
 
+  def handle_event(
+        "take_route",
+        %{"index" => index},
+        %{assigns: %{rule: %{kind: :refused, routes: routes}}} = socket
+      ) do
+    with {index, ""} <- Integer.parse(index),
+         true <- index >= 0,
+         %{} = route <- Enum.at(routes, index),
+         :ok <- Paths.take_route(socket.assigns.current_scope, route) do
+      {:noreply, socket |> assign(rule: nil, status: nil) |> load()}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "Could not do that. Nothing changed.")}
+    end
+  end
+
+  def handle_event("take_route", _params, socket), do: {:noreply, socket}
+
   def handle_event("dismiss_rule", _params, %{assigns: %{rule: %{id: id, dir: dir}}} = socket) do
     {:noreply, socket |> assign(rule: nil) |> push_event("sb:focus", %{to: "#move-#{dir}-#{id}"})}
   end
@@ -198,8 +215,8 @@ defmodule SwitchbackWeb.PathLive do
         |> assign(status: %{text: "Moved #{name} to step #{number}.", undo: previous})
         |> push_event("sb:focus", %{to: "#open-#{id}"})
 
-      {:refused, chain, _routes} ->
-        rule = %{kind: :refused, id: id, dir: dir, chain: chain}
+      {:refused, chain, routes} ->
+        rule = %{kind: :refused, id: id, dir: dir, chain: chain, routes: routes}
         socket |> assign(rule: rule, status: nil) |> push_event("sb:focus", %{to: "#rule-ok"})
 
       {:pushback, reason, _alternative} ->
@@ -940,7 +957,7 @@ defmodule SwitchbackWeb.PathLive do
       class="max-w-[62ch] rounded-md border border-coach-line bg-coach px-3.5 py-3 text-small"
     >
       <h4 class="text-caption font-label text-muted">Same rule as the AI coach</h4>
-      <p class="mt-1 text-ink">{rule_text(@rule, @row)}</p>
+      <p id="rule-text" class="mt-1 text-ink">{rule_text(@rule, @row)}</p>
       <p :if={@rule.kind == :refused} id="rule-chain" class="mt-2 flex flex-wrap items-center gap-2">
         <span class="text-caption font-label text-muted">Chain</span>
         <span
@@ -961,6 +978,16 @@ defmodule SwitchbackWeb.PathLive do
         </span>
       </p>
       <div class="mt-3 flex flex-wrap gap-2">
+        <.button
+          :for={{route, index} <- Enum.with_index(Map.get(@rule, :routes, []))}
+          id={"route-#{index}"}
+          type="button"
+          variant="small"
+          phx-click="take_route"
+          phx-value-index={index}
+        >
+          {Paths.route_label(route)}
+        </.button>
         <.button
           :if={@rule.kind == :refused}
           id="rule-ok"
@@ -995,14 +1022,6 @@ defmodule SwitchbackWeb.PathLive do
 
   defp rule_text(%{kind: :pushback, reason: reason}, _row), do: "#{reason}. Move it anyway?"
 
-  defp rule_text(%{kind: :refused, chain: chain}, row) do
-    dependent = hd(chain).name
-    prerequisite = List.last(chain).name
-
-    if row.step.skill_name == dependent do
-      "#{dependent} needs #{prerequisite} first. That is a hard prerequisite, so #{dependent} can't move ahead of #{prerequisite}. To start #{dependent} sooner, move other steps after it."
-    else
-      "#{prerequisite} has to come before #{dependent}. That is a hard prerequisite, so #{prerequisite} can't move behind #{dependent}. To move #{prerequisite} later, move #{dependent} after it first."
-    end
-  end
+  defp rule_text(%{kind: :refused, chain: chain}, row),
+    do: Paths.refusal_text(chain, row.id)
 end
