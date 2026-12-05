@@ -210,3 +210,17 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Prerequisite cycles:** a hard cycle can't hang the planner. It picks a step deterministically and says the prerequisites loop.
   - **Hours:** steps carry no hours yet. Path assembly (TASK-021) adds the estimate.
   - **Reverse:** `lib/switchback/planning/planner.ex`.
+- **TASK-015, the Goal page.**
+  - **Route:** at `/goal`. It isn't a fifth tab, because the rubric has four.
+  - **Goal band:** a reusable component (UX-3), which the gap, path and progress pages will mount.
+  - **Stack distance:** shown only for a stack goal, read from the tiers table. The "Learn " prefix is stripped from template names first.
+  - **Replacing a goal:** a manual goal replaces the current one, and the button says so.
+  - **Reverse:** `lib/switchback_web/live/goal_live.ex` and `components/goal_band.ex`.
+- **Owner-requested redesign (TASK-061, DESIGN-C).** The owner rejected the second look:
+  - too much data on screen;
+  - every section is the same colour;
+  - it's unclear what to click next;
+  - there's a large empty area beside the text.
+  - **Who does it:** a designer agent with the impeccable skill reworks the reference page, DESIGN.md and the UX list for every stage. That includes the shell and the Start, Profile and Goal pages already built.
+  - **What waits:** UI tasks hold until it merges. Logic tasks continue.
+  - **Restyle task:** the Start, Profile and Goal pages and the shell will be restyled to the new look in a separate task. Their logic and tests stay.
