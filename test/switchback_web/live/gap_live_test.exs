@@ -159,12 +159,13 @@ defmodule SwitchbackWeb.GapLiveTest do
     |> render_submit()
 
     assert has_element?(view, "#gap-toast", "Added Gleam, a custom skill: 30 h.")
-    assert has_element?(view, "#gap-row-#{custom_id(scope)}")
-    assert has_element?(view, "#custom-chip-#{custom_id(scope)}", "Custom")
+    id = custom_id(scope)
+    assert has_element?(view, "#gap-row-#{id}")
+    assert has_element?(view, "#custom-chip-#{id}", "Custom")
     refute has_element?(view, "#custom-skill-form")
 
     view |> element("#undo-toast") |> render_click()
-    refute has_element?(view, "#gap-row-#{custom_id(scope)}")
+    refute has_element?(view, "#gap-row-#{id}")
   end
 
   test "a custom skill form with mistakes lists them in a summary", %{
