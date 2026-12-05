@@ -104,7 +104,11 @@ defmodule SwitchbackWeb.GapLive do
       base_hours: Map.get(params, "base_hours")
     }
 
-    case Skills.create_custom_skill(scope, attrs) do
+    case own_custom_outside_goal(socket, attrs.name) ||
+           Skills.create_custom_skill(scope, attrs) do
+      %Skills.Skill{} = skill ->
+        add_custom_to_goal(socket, skill)
+
       {:ok, skill} ->
         add_custom_to_goal(socket, skill)
 
@@ -169,6 +173,15 @@ defmodule SwitchbackWeb.GapLive do
       {:error, _} ->
         {:noreply, put_flash(socket, :error, "That skill could not be added to your goal.")}
     end
+  end
+
+  # Search lists only kit skills, so an undone custom skill is reachable again only by its name.
+  defp own_custom_outside_goal(socket, name) do
+    wanted = String.downcase(name)
+
+    socket.assigns.current_scope
+    |> Skills.list_custom_skills()
+    |> Enum.find(&(String.downcase(&1.name) == wanted and &1.id not in socket.assigns.order))
   end
 
   defp reset_search(socket) do
@@ -784,7 +797,7 @@ defmodule SwitchbackWeb.GapLive do
   attr :skill_id, :integer, required: true
   attr :custom, :any, required: true
 
-  # Kit skills get their glyph from TASK-064; a custom skill falls back to its kind.
+  # A custom skill has no brand mark, so it always takes the concept glyph.
   defp glyph(%{custom: nil} = assigns),
     do: ~H|<span aria-hidden="true" class="size-4 shrink-0" />|
 
@@ -796,14 +809,8 @@ defmodule SwitchbackWeb.GapLive do
       aria-hidden="true"
       class="grid size-4 shrink-0 place-items-center text-muted"
     >
-      <.icon name={kind_icon(@custom.kind)} class="size-4" />
+      <.icon name="hero-light-bulb" class="size-4" />
     </span>
     """
   end
-
-  defp kind_icon(:language), do: "hero-code-bracket"
-  defp kind_icon(:framework), do: "hero-square-3-stack-3d"
-  defp kind_icon(:tool), do: "hero-wrench"
-  defp kind_icon(:practice), do: "hero-academic-cap"
-  defp kind_icon(:platform), do: "hero-server"
 end

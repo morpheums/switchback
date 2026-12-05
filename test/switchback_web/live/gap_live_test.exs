@@ -166,6 +166,19 @@ defmodule SwitchbackWeb.GapLiveTest do
 
     view |> element("#undo-toast") |> render_click()
     refute has_element?(view, "#gap-row-#{id}")
+
+    view |> form("#add-goal-skill-form", %{"add" => %{"q" => "Gleam"}}) |> render_change()
+    view |> element("#add-custom-option") |> render_click()
+
+    view
+    |> form("#custom-skill-form", %{
+      "custom" => %{"name" => "gleam", "kind" => "language", "base_hours" => "30"}
+    })
+    |> render_submit()
+
+    assert has_element?(view, "#gap-row-#{id}")
+    refute has_element?(view, "#custom-errors")
+    assert has_element?(view, "#glyph-#{id} .hero-light-bulb")
   end
 
   test "a custom skill form with mistakes lists them in a summary", %{
