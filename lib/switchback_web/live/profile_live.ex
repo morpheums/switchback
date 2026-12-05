@@ -18,7 +18,7 @@ defmodule SwitchbackWeb.ProfileLive do
   @level_names ~w(Novice Beginner Working Strong Expert)
   @sources %{
     manual: {"By hand", "hero-hand-raised"},
-    github: {"GitHub", "hero-code-bracket"},
+    github: {"GitHub", nil},
     cv: {"CV", "hero-document-text"},
     answer: {"Your answer", "hero-chat-bubble-left"},
     coach: {"AI coach", "hero-sparkles"}
@@ -263,6 +263,8 @@ defmodule SwitchbackWeb.ProfileLive do
       dom: "skill-#{skill.id}",
       skill_id: skill.id,
       kind: skill.kind,
+      icon: skill.icon,
+      custom?: not is_nil(skill.learner_id),
       name: skill.name,
       level: profile_skill.level,
       years: profile_skill.years,
@@ -491,6 +493,7 @@ defmodule SwitchbackWeb.ProfileLive do
     <tr id={@id} class={@entry.open? && "[&>*]:border-b-transparent [&>*]:bg-ground"}>
       <th scope="row" class={[td(), "text-left font-normal"]}>
         <span class="flex items-center gap-2">
+          <.skill_icon icon={@entry.icon} kind={@entry.kind} custom={@entry.custom?} />
           <span class="truncate text-base font-semibold text-ink" title={@entry.name}>
             {@entry.name}
           </span>
@@ -501,7 +504,13 @@ defmodule SwitchbackWeb.ProfileLive do
           id={"source-#{@entry.skill_id}"}
           class="inline-flex h-5.5 items-center gap-1 rounded-full bg-page px-2 text-caption font-label text-ink-2 shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
         >
-          <.icon name={@source_icon} class="size-3 text-muted" /> {@source_label}
+          <span :if={@source_icon} class="inline-flex text-muted">
+            <.icon name={@source_icon} class="size-3" />
+          </span>
+          <span :if={!@source_icon} class="inline-flex text-muted">
+            <.skill_icon icon="github" size={12} />
+          </span>
+          {@source_label}
         </span>
       </td>
       <td class={td()}>
