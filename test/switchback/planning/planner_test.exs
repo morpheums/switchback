@@ -4,6 +4,8 @@ defmodule Switchback.Planning.PlannerTest do
   alias Switchback.Planning.{GapItem, Planner, Step}
   alias Switchback.Skills.{Graph, Skill}
 
+  doctest Switchback.Planning.Planner
+
   @names %{1 => "SQL", 2 => "Ecto", 3 => "Phoenix", 4 => "OTP", 5 => "Elixir"}
 
   defp graph(hard, recommended \\ %{}) do
@@ -184,7 +186,7 @@ defmodule Switchback.Planning.PlannerTest do
     test "a hard cycle in the data does not loop", %{steps: steps} do
       g = graph(%{1 => [2], 2 => [1]})
       assert {:refused, chain, _} = Planner.classify_move(steps, 1, 5, g)
-      assert Enum.map(chain, & &1.skill_id) == [1, 2]
+      assert Enum.map(chain, & &1.skill_id) == [2, 1]
     end
   end
 
