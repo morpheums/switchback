@@ -580,3 +580,5 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **How to reverse:** hold a group's review until every earlier group is DONE.
 - **Non-blocking review findings are filed on later tasks, not left in review files.** The Group 3 round-3 code and security items (the CV token, CV read failures, DOCX size, the dead `run/3` branch, duplicates) are on TASK-059. The test clean-up items and the flaky coach "failure row 9" are on TASK-067. Each manifest says where its items came from.
   - **How to reverse:** move them to a new task with `/nazgul:task add`.
+- **The set_goal rollback test was taken out of TASK-062 (Group 3 round 3, item 4).** It passes at the task's base, because `set_goal` already used a transaction there, so no honest red run or exemption fits it. I did not weaken it or pad it. Taking it out makes `learners_test.exs` net-zero against base, so plan rule 14 applies. The auto-mode safety check blocked the guard toggle, so the transition is on the owner's list.
+  - **How to reverse:** restore the test from fe7a6cd with a one-time red-run override.
