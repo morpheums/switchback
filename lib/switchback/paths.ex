@@ -5,9 +5,10 @@ defmodule Switchback.Paths do
 
   alias Switchback.{Clock, Learners, Planning, Repo, Skills}
   alias Switchback.Learners.Scope
-  alias Switchback.Paths.SessionLog
+  alias Switchback.Paths.{PlanVersion, SessionLog}
+  alias Switchback.Planning.{Diff, Plan}
 
-  @doc "The learner's current plan, or `{:error, :no_goal}` when they have no goal."
+  @doc "The learner's current plan, or `{:error, :no_goal}` when they have no goal. Stores nothing."
   @spec current(Scope.t()) :: {:ok, Planning.Plan.t()} | {:error, :no_goal}
   def current(%Scope{learner: learner} = scope) do
     case Learners.get_goal(scope) do
@@ -39,6 +40,58 @@ defmodule Switchback.Paths do
         {:ok, plan}
     end
   end
+
+  @doc """
+  The current plan with its stored version and the diff to the version before it.
+
+  A new version is stored (and broadcast) only when the plan content differs from the latest
+  one. The diff is against the previous version, nil on the first.
+  """
+  @spec current_with_version(Scope.t()) ::
+          {:ok, %{plan: Plan.t(), version: PlanVersion.t(), diff: Diff.t()}}
+          | {:error, :no_goal}
+  def current_with_version(%Scope{} = scope) do
+    with {:ok, plan} <- current(scope) do
+      {version, previous} = store_if_changed(scope, plan, "plan changed", 3)
+
+      {:ok,
+       %{plan: plan, version: version, diff: Diff.between(previous && previous.snapshot, plan)}}
+    end
+  end
+
+  @doc "Stores `plan` as the learner's next version and broadcasts it."
+  @spec store_version(Scope.t(), Plan.t(), String.t()) ::
+          {:ok, PlanVersion.t()} | {:error, Ecto.Changeset.t()}
+  def store_version(%Scope{learner: %{id: id}} = scope, %Plan{} = plan, cause) do
+    result =
+      Repo.transaction(fn ->
+        next =
+          (Repo.one(from v in PlanVersion, where: v.learner_id == ^id, select: max(v.number)) || 0) +
+            1
+
+        case Repo.insert(PlanVersion.build(id, next, plan, cause)) do
+          {:ok, version} -> version
+          {:error, changeset} -> Repo.rollback(changeset)
+        end
+      end)
+
+    with {:ok, version} <- result do
+      Phoenix.PubSub.broadcast(Switchback.PubSub, topic(scope), {:plan_changed, version})
+      {:ok, version}
+    end
+  end
+
+  @doc "The learner's stored versions, newest first."
+  @spec versions(Scope.t()) :: [PlanVersion.t()]
+  def versions(%Scope{learner: %{id: id}}) do
+    from(v in PlanVersion, where: v.learner_id == ^id, order_by: [desc: v.number])
+    |> Repo.all()
+    |> Enum.map(&PlanVersion.restore/1)
+  end
+
+  @doc "Subscribes the caller to `{:plan_changed, version}` for this learner."
+  @spec subscribe(Scope.t()) :: :ok | {:error, term()}
+  def subscribe(%Scope{} = scope), do: Phoenix.PubSub.subscribe(Switchback.PubSub, topic(scope))
 
   @doc "Logs one session of the learner's daily minutes against the current step."
   @spec record_session(Scope.t(), Date.t()) ::
@@ -97,6 +150,41 @@ defmodule Switchback.Paths do
     else
       nil -> {:error, :not_a_step}
       {:error, _} = error -> error
+    end
+  end
+
+  defp topic(%Scope{learner: %{id: id}}), do: "learner:#{id}:plan"
+
+  defp store_if_changed(scope, plan, cause, attempts) do
+    [latest, previous] = recent_versions(scope)
+
+    if latest && PlanVersion.comparable(plan) == PlanVersion.comparable(latest.snapshot) do
+      {latest, previous}
+    else
+      cause = if(latest, do: cause, else: "first plan")
+      {store_or_retry(scope, plan, cause, attempts), latest}
+    end
+  end
+
+  defp store_or_retry(scope, plan, cause, attempts) do
+    case store_version(scope, plan, cause) do
+      {:ok, version} ->
+        version
+
+      {:error, _} when attempts > 1 ->
+        {version, _} = store_if_changed(scope, plan, cause, attempts - 1)
+        version
+
+      {:error, changeset} ->
+        raise "could not store plan version: #{inspect(changeset.errors)}"
+    end
+  end
+
+  defp recent_versions(scope) do
+    case scope |> versions() |> Enum.take(2) do
+      [latest, previous] -> [latest, previous]
+      [latest] -> [latest, nil]
+      [] -> [nil, nil]
     end
   end
 
