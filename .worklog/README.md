@@ -103,6 +103,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:**
 - **Looking back:**
 
+### D6. A signed cookie and a resume link, no accounts
+
+- **When:** day 1
+- **Area:** identity
+- **Context:** the app must remember a person between visits and let them continue on another device, with nothing to sign up for and no password or email to store.
+- **Options considered:** accounts with email and password; the browser cookie only; a cookie plus a private resume link.
+- **Choice:** a learner row whose id sits in the signed session cookie, and a resume link carrying a `Phoenix.Token` with its own salt, valid 180 days. "Start over" drops the cookie's tie to the learner. Every context function takes a `%Scope{}` first.
+- **Why:** it keeps personal data out of the database and needs no mail server. Trade-off: anyone holding the link is the learner, so it is shown as private and expires.
+- **Agent's role:** the agent chose the token shape and wrote the expiry and tamper tests first. SQLite cannot add a foreign key to a column, so `skills.learner_id` was swapped for a referenced one while the table held no learner data.
+- **Commits:**
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
