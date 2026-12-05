@@ -99,21 +99,24 @@ defmodule Switchback.Coach.Tools do
 
   Returns `{:ok, result}` with a small JSON-friendly map, or `{:error, message}` for the model.
   """
-  @spec dispatch(Scope.t(), String.t(), term()) :: {:ok, map()} | {:error, String.t()}
-  def dispatch(%Scope{learner: %Learner{}} = scope, name, input) when is_binary(name) do
+  @spec dispatch(Scope.t(), String.t(), term(), keyword()) ::
+          {:ok, map()} | {:error, String.t()}
+  def dispatch(scope, name, input, opts \\ [])
+
+  def dispatch(%Scope{learner: %Learner{}} = scope, name, input, opts) when is_binary(name) do
     cond do
       name not in @names -> {:error, "unknown tool: #{String.slice(name, 0, 40)}"}
       not is_map(input) -> {:error, "input must be an object"}
-      true -> transact(scope, name, input)
+      true -> transact(scope, name, input, opts)
     end
   end
 
-  def dispatch(_scope, _name, _input), do: {:error, "no learner in this session"}
+  def dispatch(_scope, _name, _input, _opts), do: {:error, "no learner in this session"}
 
-  defp transact(scope, name, input) do
+  defp transact(scope, name, input, opts) do
     result =
       Repo.transaction(fn ->
-        case run(name, scope, input) do
+        case run(name, scope, input, opts) do
           {:ok, value} -> value
           {:error, reason} -> Repo.rollback(reason)
         end
@@ -124,6 +127,12 @@ defmodule Switchback.Coach.Tools do
       {:error, reason} -> {:error, message(reason)}
     end
   end
+
+  # `:source` labels the skills update_profile saves; a CV read passes :cv.
+  defp run("update_profile", scope, %{"action" => "set"} = input, opts),
+    do: set_profile(scope, input, Keyword.get(opts, :source, :coach))
+
+  defp run(name, scope, input, _opts), do: run(name, scope, input)
 
   defp run("read_overview", scope, _input) do
     learner = Learners.get_learner(scope.learner.id)
@@ -149,7 +158,7 @@ defmodule Switchback.Coach.Tools do
 
   defp run("update_profile", scope, input) do
     case input["action"] do
-      "set" -> set_profile(scope, input)
+      "set" -> set_profile(scope, input, :coach)
       "remove" -> with_skill(scope, input, &remove_profile(scope, &1))
       "confirm" -> with_skill(scope, input, &confirm_profile(scope, &1))
       "confirm_all" -> {:ok, %{status: "confirmed", confirmed: Learners.confirm_all(scope)}}
@@ -227,13 +236,13 @@ defmodule Switchback.Coach.Tools do
 
   defp reply?(_reply), do: false
 
-  defp set_profile(scope, input) do
+  defp set_profile(scope, input, source) do
     with_skill(scope, input, fn skill ->
       attrs = %{
         skill_id: skill.id,
         level: input["level"],
         years: input["years"],
-        source: :coach,
+        source: source,
         confidence: @coach_confidence,
         evidence: input["evidence"] || "Told to the coach"
       }

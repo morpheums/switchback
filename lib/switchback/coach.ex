@@ -13,6 +13,7 @@ defmodule Switchback.Coach do
   end
 
   @doc "Runs the coach on one learner message. See `Switchback.Coach.Loop.run/4`."
-  @spec run(Switchback.Learners.Scope.t(), [map()], String.t(), keyword()) :: Loop.result()
+  @spec run(Switchback.Learners.Scope.t(), [map()], String.t() | [map()], keyword()) ::
+          Loop.result()
   def run(scope, history, message, opts \\ []), do: Loop.run(scope, history, message, opts)
 end
