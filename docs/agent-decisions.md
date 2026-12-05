@@ -348,3 +348,12 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Merged:** the redesign (TASK-061).
   - **Graph tasks rewritten:** TASK-030 builds route rows and `Planning.Layout` returns rows. TASK-033 links each step's list item, its schedule bar and its route row.
   - **Principles for every screen:** a design pass writes the route rows' qualities into DESIGN.md as rules for every screen (fixed grid, aligned figures, no drawn lines, detail on request). It applies them to every board, and every UI task and the frontend review check against them.
+- **Start screen changed at the owner's request (2026-12-05).**
+  - **The owner's points:** there was too much space above the question, and the GitHub door read as information rather than the default path.
+  - **Cause:** UX-50 centred Start vertically, and the plum continue card with its ribbon means "pick up where you left off".
+  - **Change:**
+    - Start is top-aligned.
+    - GitHub is an inline form in the main column, holding the only plum button.
+    - The CV and by-hand doors are one quiet line below it.
+    - There is no ribbon or continue card on Start.
+  - **Reverse:** restore UX-50 from commit 656a26b.
