@@ -282,7 +282,7 @@ defmodule SwitchbackWeb.ProfileLiveTest do
         |> LazyHTML.from_fragment()
         |> LazyHTML.query("button.bg-primary, a.bg-primary")
 
-      assert Enum.count(plum) == 0
+      assert Enum.empty?(plum)
 
       assert view
              |> render()

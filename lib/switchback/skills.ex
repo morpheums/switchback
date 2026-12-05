@@ -45,7 +45,10 @@ defmodule Switchback.Skills do
   def graph(scope) when is_nil(scope) or is_struct(scope, Scope) do
     skills = Repo.all(visible_skills(scope))
     ids = MapSet.new(skills, & &1.id)
-    prerequisites = Repo.all(Prerequisite) |> Enum.filter(&(&1.skill_id in ids))
+
+    prerequisites =
+      Repo.all(Prerequisite) |> Enum.filter(&(&1.skill_id in ids and &1.requires_id in ids))
+
     transfers = Repo.all(Transfer) |> Enum.filter(&(&1.from_id in ids and &1.to_id in ids))
 
     %Graph{

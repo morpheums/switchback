@@ -234,28 +234,25 @@ defmodule SwitchbackWeb.ProfileLive do
 
     case opts do
       [reset: true] ->
-        Enum.reduce(@kinds, socket, fn kind, acc ->
-          in_kind = Enum.filter(rows, &(&1.kind == kind))
-          head = %{type: :head, dom: "family-head-#{kind}", kind: kind, count: length(in_kind)}
-
-          entries =
-            Enum.flat_map(
-              in_kind,
-              &[&1, %{&1 | type: :detail, dom: "skill-detail-#{&1.skill_id}"}]
-            )
-
-          stream(acc, kind, if(in_kind == [], do: [], else: [head | entries]), reset: true)
-        end)
+        Enum.reduce(@kinds, socket, &reset_family(&2, &1, rows))
 
       [only: ids] ->
-        for row <- rows, row.skill_id in ids, reduce: socket do
-          acc ->
-            acc
-            |> stream_insert(row.kind, row)
-            |> stream_insert(row.kind, %{row | type: :detail, dom: "skill-detail-#{row.skill_id}"})
-        end
+        rows |> Enum.filter(&(&1.skill_id in ids)) |> Enum.reduce(socket, &insert_row(&2, &1))
     end
   end
+
+  defp reset_family(socket, kind, rows) do
+    in_kind = Enum.filter(rows, &(&1.kind == kind))
+    head = %{type: :head, dom: "family-head-#{kind}", kind: kind, count: length(in_kind)}
+    entries = Enum.flat_map(in_kind, &[&1, detail_of(&1)])
+    stream(socket, kind, if(in_kind == [], do: [], else: [head | entries]), reset: true)
+  end
+
+  defp insert_row(socket, row) do
+    socket |> stream_insert(row.kind, row) |> stream_insert(row.kind, detail_of(row))
+  end
+
+  defp detail_of(row), do: %{row | type: :detail, dom: "skill-detail-#{row.skill_id}"}
 
   defp build_row(%{skill: skill} = profile_skill, open_id, errors) do
     row_errors = Map.get(errors, skill.id, [])
