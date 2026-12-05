@@ -21,15 +21,12 @@ defmodule Switchback.Planning do
 
   The distance factor applies only to a language step, from the home stack to the goal's
   target stack, as in the reference page where only the Elixir step shows the far-stack hours.
-  Skip credit comes from the best transfer out of a skill the learner holds: highest
-  percent times level (capped at 3), ties to the lowest source skill id.
+  Skip credit comes from `Switchback.Planning.SkipCredit`: authored transfers first, then the
+  taxonomy, then the stack tiers.
   """
   @spec plan([struct()], goal(), Graph.t(), map(), Date.t()) :: Plan.t()
   def plan(profile, %{skills: goal_skills} = goal, %Graph{} = graph, prefs, %Date{} = today) do
-    held = Map.new(profile, &{&1.skill_id, &1.level})
-
-    gap_items =
-      profile |> Gap.analyze(goal_skills, graph) |> Enum.map(&with_credit(&1, held, graph))
+    gap_items = Gap.analyze(profile, goal_skills, graph)
 
     steps =
       Planner.plan(
@@ -82,27 +79,5 @@ defmodule Switchback.Planning do
       credit: item.skip_credit,
       logged_minutes: Map.get(logged, step.skill_id, 0)
     )
-  end
-
-  defp with_credit(%{held_level: held, target_level: target} = item, _held, _graph)
-       when held >= target,
-       do: item
-
-  defp with_credit(item, held, graph) do
-    candidates =
-      for %{to_id: to, from_id: from, percent: percent} <- graph.transfers,
-          to == item.skill_id,
-          level = Map.get(held, from, 0),
-          level > 0,
-          source = Map.get(graph.skills, from),
-          not is_nil(source.name) do
-        {percent * min(level, 3), from,
-         %{skill_name: source.name, level: level, percent: percent}}
-      end
-
-    case Enum.sort_by(candidates, fn {score, from, _} -> {-score, from} end) do
-      [{_, _, credit} | _] -> %{item | skip_credit: credit}
-      [] -> item
-    end
   end
 end

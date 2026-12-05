@@ -81,7 +81,7 @@ defmodule SwitchbackWeb.RouteRows do
                 >
                   <.icon name="hero-check-micro" class="size-4" />
                 </span>
-                <span class="shrink-0">Already at target, skipped:</span>
+                <span class="shrink-0">Skipped, you know it:</span>
                 <span :for={{skill, i} <- Enum.with_index(@layout.skipped)} class="contents">
                   <span :if={i > 0} aria-hidden="true" class="text-muted">·</span>
                   <span id={"held-#{skill.skill_id}"} class="inline-flex items-center gap-1.5">
