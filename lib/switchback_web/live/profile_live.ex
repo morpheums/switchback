@@ -2,7 +2,8 @@ defmodule SwitchbackWeb.ProfileLive do
   @moduledoc "Skill profile: one table of what you know, by family, with evidence and Confirm on request (UX-51, UX-16, UX-17, UX-31)."
   use SwitchbackWeb, :live_view
 
-  alias Switchback.Learners
+  alias Switchback.{Intake, Learners}
+  alias Switchback.Learners.Scope
   alias Switchback.Skills
   alias Switchback.Skills.Skill
   alias SwitchbackWeb.Params
@@ -40,6 +41,9 @@ defmodule SwitchbackWeb.ProfileLive do
       socket
       |> stream_configure(:results, dom_id: &"search-result-#{&1.id}")
       |> stream(:results, [])
+      |> stream_configure(:import_repos, dom_id: &"import-repo-#{&1.name}")
+      |> stream(:import_repos, [])
+      |> assign(import: nil, import_error: nil, import_done: nil, import_name: "")
       |> assign(
         page_title: "Skill profile",
         add_form: add_form("", []),
@@ -57,6 +61,25 @@ defmodule SwitchbackWeb.ProfileLive do
   end
 
   @impl true
+  def handle_event("import_change", %{"username" => name}, socket),
+    do: {:noreply, assign(socket, import_name: name, import_error: nil)}
+
+  def handle_event("import_submit", _params, %{assigns: %{import: %{}}} = socket),
+    do: {:noreply, socket}
+
+  def handle_event("import_submit", %{"username" => name}, socket) do
+    case String.trim(name) do
+      "" ->
+        {:noreply,
+         assign(socket,
+           import_error: %{message: "Type a GitHub username first.", field?: true}
+         )}
+
+      name ->
+        {:noreply, start_import(socket, name)}
+    end
+  end
+
   def handle_event("search", %{"add" => %{"q" => q}}, socket) do
     results = search(socket, q)
 
@@ -164,6 +187,119 @@ defmodule SwitchbackWeb.ProfileLive do
       _ -> {:noreply, put_flash(socket, :error, @not_held)}
     end
   end
+
+  @impl true
+  def handle_info({:import_repo, ref, report}, %{assigns: %{import: %{ref: ref} = run}} = socket) do
+    run = %{run | read: run.read + if(report.status == :ok, do: 1, else: 0)}
+    run = %{run | skipped: run.skipped + if(report.status == :ok, do: 0, else: 1)}
+    {:noreply, socket |> assign(import: run) |> stream_insert(:import_repos, report)}
+  end
+
+  def handle_info({:import_repo, _ref, _report}, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_async(:import, {:ok, {:ok, summary}}, socket) do
+    {:noreply,
+     socket
+     |> assign(
+       import: nil,
+       import_done: Map.put(summary, :skipped_reasons, skipped_reasons(summary.repos)),
+       current_scope: Scope.for_learner(summary.learner)
+     )
+     |> load(reset: true)}
+  end
+
+  def handle_async(:import, {:ok, {:error, reason}}, socket) do
+    name = socket.assigns.import.name
+
+    {:noreply,
+     assign(socket,
+       import: nil,
+       import_error: %{
+         message: Intake.failure_message(reason, name),
+         field?: Intake.username_error?(reason)
+       }
+     )}
+  end
+
+  def handle_async(:import, {:exit, _reason}, socket) do
+    {:noreply,
+     assign(socket,
+       import: nil,
+       import_error: %{
+         message: "The import stopped before it finished. Try again, or add skills by hand.",
+         field?: false
+       }
+     )}
+  end
+
+  defp start_import(socket, name) do
+    scope = socket.assigns.current_scope
+    ref = make_ref()
+    lv = self()
+
+    socket
+    |> assign(
+      import: %{ref: ref, name: name, read: 0, skipped: 0},
+      import_error: nil,
+      import_done: nil,
+      import_name: name
+    )
+    |> stream(:import_repos, [], reset: true)
+    |> start_async(
+      :import,
+      fn ->
+        Intake.import(scope, name, fn {:repo, report} -> send(lv, {:import_repo, ref, report}) end)
+      end,
+      supervisor: Switchback.TaskSupervisor
+    )
+  end
+
+  defp skipped_reasons(repos) do
+    repos
+    |> Enum.flat_map(fn
+      %{status: {:skipped, reason}} -> [reason]
+      _ok -> []
+    end)
+    |> Enum.uniq()
+  end
+
+  @skip_text %{
+    timeout: "timed out",
+    crashed: "could not be read",
+    not_found: "not found",
+    rate_limited: "rate limited",
+    too_large: "too large",
+    unreachable: "unreachable"
+  }
+
+  defp skip_text(reason), do: Map.fetch!(@skip_text, reason)
+
+  defp import_line(%{import: %{read: read, skipped: skipped}}) do
+    "Reading public repos… #{read + skipped} done"
+  end
+
+  defp import_line(%{import_done: %{repos: repos} = done}) do
+    read = Enum.count(repos, &(&1.status == :ok))
+    skipped = length(repos) - read
+
+    [
+      "Read #{read} of #{length(repos)} repos",
+      if(skipped > 0,
+        do: "#{skipped} skipped: #{Enum.map_join(done.skipped_reasons, ", ", &skip_text/1)}"
+      ),
+      added_text(done)
+    ]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(" · ")
+  end
+
+  defp import_line(_assigns), do: nil
+
+  defp added_text(%{added: 0, kept: 0}), do: "no skills found"
+  defp added_text(%{added: 0}), do: "nothing new to add"
+  defp added_text(%{added: 1}), do: "1 skill added"
+  defp added_text(%{added: added}), do: "#{added} skills added"
 
   defp first_invalid(skill_id, errors) do
     case row_problems(skill_id, errors) do
@@ -371,6 +507,88 @@ defmodule SwitchbackWeb.ProfileLive do
             </.button>
           </:tools>
         </.card_head>
+
+        <div id="github-import" class="mx-5 mb-3.5 rounded-md border border-line px-4 py-3.5">
+          <.form
+            id="github-import-form"
+            for={%{}}
+            phx-change="import_change"
+            phx-submit="import_submit"
+            autocomplete="off"
+            class="flex flex-wrap items-end gap-x-3 gap-y-2"
+          >
+            <.input
+              id="github-import-input"
+              name="username"
+              label="GitHub username"
+              value={@import_name}
+              autocomplete="username"
+              spellcheck="false"
+              readonly={@import != nil}
+              aria-invalid={@import_error && @import_error.field? && "true"}
+              aria-describedby={
+                if(@import_error,
+                  do: "import-error import-limits",
+                  else: "import-limits"
+                )
+              }
+              wrapper_class="mb-0 min-w-56 flex-1"
+              class={[
+                "block h-9 w-full max-w-md rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none",
+                @import_error && @import_error.field? && "!border-2 !border-danger"
+              ]}
+            />
+            <.button
+              id="github-import-submit"
+              type="submit"
+              busy={@import != nil}
+              aria-describedby="import-limits"
+            >
+              <.skill_icon icon="github" size={12} />
+              {if @import, do: "Reading…", else: "Read GitHub"}
+            </.button>
+          </.form>
+          <div :if={@import_error} id="import-error" role="alert">
+            <.field_error id="import-error-text" message={@import_error.message} />
+          </div>
+          <p
+            id="import-line"
+            role="status"
+            class="mt-2.5 flex items-center gap-2.5 text-small text-ink-2 empty:hidden"
+          >
+            <span :if={import_line(assigns)} class="inline-flex items-center gap-2.5">
+              <.skill_icon icon="github" size={16} />
+              {import_line(assigns)}
+            </span>
+          </p>
+          <ul
+            id="import-repos"
+            phx-update="stream"
+            aria-label="Repos read"
+            class="mt-2 flex flex-wrap gap-1.5 text-caption text-ink-2 empty:hidden"
+          >
+            <li
+              :for={{dom_id, repo} <- @streams.import_repos}
+              id={dom_id}
+              class="inline-flex h-5.5 items-center gap-1 rounded-full bg-sunken px-2"
+            >
+              <.icon
+                :if={repo.status == :ok}
+                name="hero-check-micro"
+                class="size-3 text-target-ink"
+              />
+              <.icon
+                :if={repo.status != :ok}
+                name="hero-exclamation-circle-micro"
+                class="size-3 text-muted"
+              />
+              {repo.name}<span :if={repo.status != :ok}>: {skip_text(elem(repo.status, 1))}</span>
+            </li>
+          </ul>
+          <p id="import-limits" class="mt-2.5 text-caption text-muted">
+            Public repos only. About 60 GitHub requests an hour without a token, and results are cached for an hour. Imported skills stay marked Inferred until you confirm them.
+          </p>
+        </div>
 
         <div
           id="add-skill-panel"
