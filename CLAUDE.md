@@ -22,6 +22,7 @@ The build runs under Nazgul, the owner's public autonomous-loop plugin.
 
 - The approved design is the objective. Nazgul's planning and documents derive from it. They do not re-decide the product, the architecture or the look.
 - Use Nazgul's balanced model routing: cheaper models for implementation and most reviews.
+- Reviews run per group, never per task. The planner cuts one group per stage of the design's section 9 priorities, about eight to ten groups for the whole build, and says so in the plan.
 - Merges are plain merge commits. Never squash or rebase, and never force push.
 - Nazgul's decision records do not replace the hackathon work log. `.worklog/README.md` and the `Decision: Dn` trailers still apply.
 - Before committing a Nazgul state or log file, check it holds no home-folder paths, emails or tokens. If it does, keep it out of git.
