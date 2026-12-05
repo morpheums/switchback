@@ -5,11 +5,209 @@ defmodule SwitchbackWeb.CoachLive do
   """
   use SwitchbackWeb, :live_view
 
+  alias Switchback.Coach
+  alias Switchback.Coach.Error
+  alias SwitchbackWeb.CoachComponents
+  alias SwitchbackWeb.LearnerAuth
+
   @impl true
-  def mount(_params, _session, socket) do
+  def mount(_params, session, socket) do
+    # The sticky child mounts outside the page's on_mount, so it reads the scope itself.
+    {:cont, socket} = LearnerAuth.on_mount(:mount_scope, %{}, session, socket)
+
+    socket =
+      socket
+      |> assign(
+        status: Coach.status(),
+        failed: nil,
+        history: [],
+        run_ref: nil,
+        turn: nil,
+        turn_count: 0,
+        focus: 0,
+        form: to_form(%{"message" => ""})
+      )
+      |> stream(:log, [])
+
     # A sticky LiveView must not render the layout that renders it.
-    {:ok, assign(socket, :status, Switchback.Coach.status()), layout: false}
+    {:ok, socket, layout: false}
   end
+
+  @impl true
+  def handle_event("send", %{"message" => text}, socket) do
+    text = String.trim(text)
+
+    if text != "" and can_send?(socket) do
+      {:noreply, begin_turn(socket, text)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("reply", %{"text" => text}, socket) do
+    if can_send?(socket) and socket.assigns.turn do
+      turn = %{socket.assigns.turn | chosen: text}
+      {:noreply, socket |> assign(turn: turn) |> begin_turn(text)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("retry", _params, %{assigns: %{turn: %{error: error} = turn}} = socket)
+      when error != nil do
+    if socket.assigns.run_ref == nil and socket.assigns.status in [:ready, :rejected] do
+      {:noreply, run(socket, %{turn | error: nil, text: nil, replies: [], working: true})}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("retry", _params, socket), do: {:noreply, socket}
+
+  def handle_event("stop", _params, %{assigns: %{run_ref: ref}} = socket) when ref != nil do
+    turn = fail_turn(socket.assigns.turn, :stopped)
+
+    socket =
+      socket
+      |> cancel_async(:run, {:shutdown, :cancel})
+      |> assign(run_ref: nil, status: :ready, failed: nil, focus: socket.assigns.focus + 1)
+      |> put_turn(turn)
+
+    {:noreply, socket}
+  end
+
+  def handle_event("stop", _params, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_info({:coach_progress, ref, event}, %{assigns: %{run_ref: ref}} = socket) do
+    {:noreply, progress(socket, event)}
+  end
+
+  def handle_info({:coach_progress, _stale, _event}, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_async(:run, _result, %{assigns: %{run_ref: nil}} = socket), do: {:noreply, socket}
+
+  def handle_async(:run, {:ok, {:ok, result}}, socket) do
+    turn = %{
+      socket.assigns.turn
+      | working: false,
+        error: nil,
+        text: result.text,
+        replies: result.replies
+    }
+
+    {:noreply,
+     socket
+     |> assign(history: result.history, run_ref: nil, status: :ready, failed: nil)
+     |> put_turn(turn)}
+  end
+
+  def handle_async(:run, {:ok, {:error, %Error{} = error, _done}}, socket),
+    do: {:noreply, finish_failed(socket, error)}
+
+  def handle_async(:run, {:exit, _reason}, socket),
+    do: {:noreply, finish_failed(socket, Error.new(:crashed))}
+
+  defp can_send?(socket) do
+    socket.assigns.run_ref == nil and socket.assigns.status == :ready and
+      socket.assigns.current_scope != nil
+  end
+
+  defp begin_turn(socket, text) do
+    count = socket.assigns.turn_count + 1
+
+    socket =
+      case socket.assigns.turn do
+        nil -> socket
+        previous -> settle(socket, previous)
+      end
+
+    turn = %{
+      id: "t#{count}",
+      current: true,
+      user: text,
+      lines: [],
+      working: true,
+      error: nil,
+      text: nil,
+      replies: [],
+      chosen: nil
+    }
+
+    socket |> assign(turn_count: count) |> run(turn)
+  end
+
+  # An older turn keeps its words but gives up the plain ids to the newest one.
+  defp settle(socket, turn) do
+    stream_insert(socket, :log, %{turn | current: false})
+  end
+
+  defp run(socket, turn) do
+    ref = make_ref()
+    scope = socket.assigns.current_scope
+    history = socket.assigns.history
+    caller = self()
+    opts = [ref: ref, caller: caller] ++ Application.get_env(:switchback, :coach_run_opts, [])
+
+    socket
+    |> assign(run_ref: ref, status: :busy, failed: nil)
+    |> put_turn(turn)
+    |> start_async(:run, fn -> Coach.run(scope, history, turn.user, opts) end,
+      supervisor: Switchback.TaskSupervisor
+    )
+  end
+
+  defp put_turn(socket, turn) do
+    socket |> assign(turn: turn) |> stream_insert(:log, turn)
+  end
+
+  defp progress(socket, {:tool, name, tick}) do
+    turn = socket.assigns.turn
+
+    if CoachComponents.listed_tool?(name) do
+      state = if tick == :ok, do: :done, else: :failed
+      line = %{state: state, tool: name}
+      turn = %{turn | error: nil, lines: turn.lines ++ [line]}
+      socket |> assign(status: :busy) |> put_turn(turn)
+    else
+      socket
+    end
+  end
+
+  defp progress(socket, {:retrying, %Error{} = error, n, _delay}) do
+    detail = retry_label(error, n)
+    turn = fail_turn(socket.assigns.turn, :retrying, detail)
+
+    socket
+    |> assign(status: :retrying)
+    |> put_turn(%{turn | working: true})
+  end
+
+  defp progress(socket, _unknown), do: socket
+
+  defp retry_label(%Error{kind: :rate_limited}, n), do: "Retrying (#{n} of 3)"
+  defp retry_label(%Error{kind: :server}, n), do: "Retrying (#{n + 1} of 3)"
+  defp retry_label(%Error{}, n), do: "Retrying (#{n + 1} of 2)"
+
+  defp finish_failed(socket, %Error{} = error) do
+    row = CoachComponents.row_for(error)
+    turn = fail_turn(socket.assigns.turn, row, CoachComponents.detail_for(error))
+
+    {status, failed} =
+      case error.kind do
+        :auth -> {:rejected, :rejected}
+        :no_key -> {:off, nil}
+        _ -> {:ready, :unfinished}
+      end
+
+    socket
+    |> assign(run_ref: nil, status: status, failed: failed)
+    |> put_turn(turn)
+  end
+
+  defp fail_turn(turn, row, detail \\ nil),
+    do: %{turn | working: false, error: %{row: row, detail: detail}}
 
   @impl true
   def render(assigns) do
@@ -22,9 +220,9 @@ defmodule SwitchbackWeb.CoachLive do
       <div class="flex h-full flex-col in-data-[coach=folded]:min-[1180px]:hidden">
         <div class="flex items-center gap-2.5 border-b border-coach-line py-3.5 pr-3.5 pl-5">
           <h2 class="flex items-center gap-2 text-[15px] font-semibold">
-            <.mark /> AI coach
+            <CoachComponents.mark /> AI coach
           </h2>
-          <.status status={@status} class="ml-auto" />
+          <CoachComponents.status id="coach-status" status={@status} class="ml-auto" />
           <button
             type="button"
             data-coach-action="fold"
@@ -48,100 +246,36 @@ defmodule SwitchbackWeb.CoachLive do
           aria-live="polite"
           class="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4"
         >
-          <p :if={@status == :off} id="coach-off" class="text-[13.5px] leading-normal">
-            <b class="font-semibold">AI coach is off: ANTHROPIC_API_KEY is not set. Everything else works.</b>
-            <span class="text-ink-2">
-              Set your minutes and study days from the schedule, and move steps under the same rules.
-            </span>
-          </p>
-          <p :if={@status != :off} class="max-w-[40ch] text-[13.5px] leading-normal">
-            <span class="mb-0.5 block text-caption font-semibold text-ink-2">AI coach</span>
-            Paste a CV or a job ad here and I will turn it into skills you can check.
-          </p>
+          <CoachComponents.notice :if={@status == :off} id="coach-off" row={:no_key} />
+          <div id="coach-turns" phx-update="stream" class="flex flex-col gap-4">
+            <p
+              id="coach-empty"
+              class="hidden max-w-[40ch] text-[13.5px] leading-normal only:block"
+            >
+              <span class="mb-0.5 block text-caption font-semibold text-ink-2">AI coach</span>
+              Paste a CV or a job ad here and I will turn it into skills you can check.
+            </p>
+            <div :for={{id, turn} <- @streams.log} id={id}>
+              <CoachComponents.turn turn={turn} />
+            </div>
+          </div>
         </div>
-        <div :if={@status == :off} class="border-t border-coach-line p-3">
-          <label for="coach-input" class="sr-only">Message the AI coach</label>
-          <textarea
-            id="coach-input"
-            disabled
-            rows="2"
-            placeholder="The AI coach is off. Everything else on this page works."
-            class="block w-full resize-none rounded-lg border border-coach-line bg-page px-3 py-2 text-small disabled:cursor-not-allowed disabled:text-muted"
-          />
-        </div>
+        <CoachComponents.compose
+          form={@form}
+          busy={@status in [:busy, :retrying]}
+          disabled={@status in [:off, :rejected]}
+          describedby={describedby(@status)}
+          focus={@focus}
+        />
       </div>
 
-      <div
-        id="coach-rail"
-        class="hidden h-full flex-col items-center gap-3 py-3 in-data-[coach=folded]:min-[1180px]:flex"
-      >
-        <button
-          type="button"
-          data-coach-action="unfold"
-          aria-label={"Open the AI coach. #{status_word(@status)}."}
-          class="grid size-9 place-items-center rounded-md hover:bg-ink/6"
-        >
-          <.mark />
-        </button>
-        <.status status={@status} dot_only />
-        <span
-          aria-hidden="true"
-          class="rotate-180 py-1.5 text-caption font-semibold tracking-[0.01em] text-ink-2 [writing-mode:vertical-rl]"
-        >
-          AI coach
-        </span>
-      </div>
+      <CoachComponents.rail status={@status} failed={@failed} />
     </aside>
     """
   end
 
-  defp mark(assigns) do
-    ~H"""
-    <span
-      aria-hidden="true"
-      class="grid size-6 flex-none place-items-center rounded-[7px] bg-primary text-white"
-    >
-      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-        <path
-          d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7"
-          stroke="currentColor"
-          stroke-width="1.6"
-          stroke-linecap="round"
-        />
-      </svg>
-    </span>
-    """
-  end
-
-  attr :status, :atom, required: true
-  attr :class, :any, default: nil
-  attr :dot_only, :boolean, default: false
-
-  defp status(assigns) do
-    ~H"""
-    <span
-      id={if(@dot_only, do: "coach-rail-status", else: "coach-status")}
-      class={[
-        "inline-flex items-center gap-1.75 text-caption font-label",
-        if(@status == :ready, do: "text-target-ink", else: "text-muted"),
-        @class
-      ]}
-    >
-      <span
-        aria-hidden="true"
-        class={[
-          "size-1.75 rounded-full",
-          if(@status == :ready,
-            do: "bg-target shadow-[0_0_0_3px_oklch(0.47_0.11_165/0.16)]",
-            else: "shadow-[inset_0_0_0_1.5px_var(--color-muted)]"
-          )
-        ]}
-      />
-      <span class={@dot_only && "sr-only"}>{status_word(@status)}</span>
-    </span>
-    """
-  end
-
-  defp status_word(:ready), do: "AI on"
-  defp status_word(_off), do: "AI off"
+  defp describedby(status) when status in [:busy, :retrying], do: "coach-hint"
+  defp describedby(:off), do: "coach-off"
+  defp describedby(:rejected), do: "coach-notice"
+  defp describedby(_ready), do: nil
 end
