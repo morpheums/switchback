@@ -14,7 +14,7 @@ defmodule SwitchbackWeb.ResumeController do
         conn
         |> put_flash(
           :error,
-          "That resume link is no longer valid. You can start a new path here."
+          "That resume link is no longer valid. Resume links last 180 days. You can start a new path here."
         )
         |> redirect(to: ~p"/")
     end

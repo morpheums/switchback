@@ -2,10 +2,11 @@ defmodule Switchback.Planning.Gap do
   @moduledoc """
   Holds the learner's skills against the goal and adds missing hard prerequisites.
 
-  Pure: loaded structs in, `%GapItem{}` list out, no Repo and no HTTP.
+  Pure: loaded structs in, `%GapItem{}` list out, no Repo and no HTTP. Items still to learn carry
+  their `Switchback.Planning.SkipCredit`.
   """
 
-  alias Switchback.Planning.GapItem
+  alias Switchback.Planning.{GapItem, SkipCredit}
   alias Switchback.Skills.Graph
 
   @prerequisite_target 2
@@ -72,6 +73,7 @@ defmodule Switchback.Planning.Gap do
 
   defp item(id, held, target, auto?, reason, graph) do
     level = Map.get(held, id, 0)
+    credit = if level < target, do: SkipCredit.best(id, held, graph)
 
     %GapItem{
       skill_id: id,
@@ -80,7 +82,8 @@ defmodule Switchback.Planning.Gap do
       target_level: target,
       status: GapItem.status(level, target),
       auto_added: auto?,
-      reason: reason
+      reason: reason,
+      skip_credit: credit
     }
   end
 

@@ -1,8 +1,9 @@
 defmodule SwitchbackWeb.ProfileLive do
-  @moduledoc "Skill profile: what you know, by family, with level, years, evidence and confirm (UX-1, UX-16, UX-17, UX-31)."
+  @moduledoc "Skill profile: one table of what you know, by family, with evidence and Confirm on request (UX-51, UX-16, UX-17, UX-31)."
   use SwitchbackWeb, :live_view
 
-  alias Switchback.Learners
+  alias Switchback.{Intake, Learners}
+  alias Switchback.Learners.Scope
   alias Switchback.Skills
   alias Switchback.Skills.Skill
   alias SwitchbackWeb.Params
@@ -15,10 +16,10 @@ defmodule SwitchbackWeb.ProfileLive do
     practice: "Practices",
     platform: "Platforms"
   }
-  @level_names ~w(Novice Beginner Competent Proficient Expert)
+  @level_names ~w(Novice Beginner Working Strong Expert)
   @sources %{
     manual: {"By hand", "hero-hand-raised"},
-    github: {"GitHub", "hero-code-bracket"},
+    github: {"GitHub", nil},
     cv: {"CV", "hero-document-text"},
     answer: {"Your answer", "hero-chat-bubble-left"},
     coach: {"AI coach", "hero-sparkles"}
@@ -30,21 +31,29 @@ defmodule SwitchbackWeb.ProfileLive do
   @not_held "That skill is not in your profile."
 
   @impl true
-  def mount(_params, _session, socket) do
+  def mount(params, _session, socket) do
     socket =
       Enum.reduce(@kinds, socket, fn kind, acc ->
-        stream_configure(acc, kind, dom_id: &"skill-#{&1.skill_id}")
+        stream_configure(acc, kind, dom_id: & &1.dom)
       end)
 
     socket =
       socket
       |> stream_configure(:results, dom_id: &"search-result-#{&1.id}")
       |> stream(:results, [])
+      |> stream_configure(:import_repos, dom_id: &"import-repo-#{&1.name}")
+      |> stream(:import_repos, [])
+      |> assign(import: nil, import_error: nil, import_done: nil, import_name: "")
       |> assign(
         page_title: "Skill profile",
         add_form: add_form("", []),
+        add_open?: params["add"] == "1",
         results?: false,
-        searched?: false
+        searched?: false,
+        goal: Learners.get_goal(socket.assigns.current_scope),
+        open_id: nil,
+        row_errors: %{},
+        order: []
       )
       |> load(reset: true)
 
@@ -52,6 +61,25 @@ defmodule SwitchbackWeb.ProfileLive do
   end
 
   @impl true
+  def handle_event("import_change", %{"username" => name}, socket),
+    do: {:noreply, assign(socket, import_name: name, import_error: nil)}
+
+  def handle_event("import_submit", _params, %{assigns: %{import: %{}}} = socket),
+    do: {:noreply, socket}
+
+  def handle_event("import_submit", %{"username" => name}, socket) do
+    case String.trim(name) do
+      "" ->
+        {:noreply,
+         assign(socket,
+           import_error: %{message: "Type a GitHub username first.", field?: true}
+         )}
+
+      name ->
+        {:noreply, start_import(socket, name)}
+    end
+  end
+
   def handle_event("search", %{"add" => %{"q" => q}}, socket) do
     results = search(socket, q)
 
@@ -82,15 +110,45 @@ defmodule SwitchbackWeb.ProfileLive do
     end
   end
 
+  def handle_event("toggle", %{"id" => id}, socket) do
+    case Params.parse_id(id) do
+      {:ok, skill_id} ->
+        previous = socket.assigns.open_id
+        open_id = if previous == skill_id, do: nil, else: skill_id
+
+        {:noreply,
+         socket
+         |> assign(open_id: open_id)
+         |> load(only: Enum.reject([previous, skill_id], &is_nil/1))}
+
+      :error ->
+        {:noreply, put_flash(socket, :error, @not_held)}
+    end
+  end
+
   def handle_event("update_row", %{"row" => params}, socket) do
     scope = socket.assigns.current_scope
 
     with {:ok, skill_id} <- Params.parse_id(params["skill_id"]),
          attrs = %{skill_id: skill_id, level: params["level"], years: params["years"]},
-         {:ok, _row} <- Learners.put_profile_skill(scope, attrs, confirm: true) do
-      {:noreply, load(socket, only: skill_id)}
+         {:ok, _row} <- write_row(scope, skill_id, attrs) do
+      {:noreply,
+       socket
+       |> assign(row_errors: Map.delete(socket.assigns.row_errors, skill_id))
+       |> load(only: [skill_id])}
     else
-      _ -> {:noreply, put_flash(socket, :error, "That level or number of years was not valid.")}
+      {:invalid, skill_id, errors} ->
+        {:noreply,
+         socket
+         |> assign(
+           open_id: skill_id,
+           row_errors: Map.put(socket.assigns.row_errors, skill_id, errors)
+         )
+         |> load(only: [skill_id])
+         |> push_event("sb:focus", %{to: first_invalid(skill_id, errors)})}
+
+      _ ->
+        {:noreply, put_flash(socket, :error, "That level or number of years was not valid.")}
     end
   end
 
@@ -99,7 +157,8 @@ defmodule SwitchbackWeb.ProfileLive do
 
     with {:ok, skill_id} <- Params.parse_id(id),
          {:ok, _row} <- Learners.confirm_profile_skill(scope, skill_id) do
-      {:noreply, load(socket, only: skill_id)}
+      {:noreply,
+       socket |> load(only: [skill_id]) |> push_event("sb:focus", %{to: "#toggle-#{skill_id}"})}
     else
       _ -> {:noreply, put_flash(socket, :error, @not_held)}
     end
@@ -115,9 +174,162 @@ defmodule SwitchbackWeb.ProfileLive do
 
     with {:ok, skill_id} <- Params.parse_id(id),
          {:ok, _row} <- Learners.remove_profile_skill(scope, skill_id) do
-      {:noreply, load(socket, reset: true)}
+      target = next_focus(socket.assigns.order, skill_id)
+
+      {:noreply,
+       socket
+       |> assign(
+         open_id: if(socket.assigns.open_id == skill_id, do: nil, else: socket.assigns.open_id)
+       )
+       |> load(reset: true)
+       |> push_event("sb:focus", %{to: target})}
     else
       _ -> {:noreply, put_flash(socket, :error, @not_held)}
+    end
+  end
+
+  @impl true
+  def handle_info({:import_repo, ref, report}, %{assigns: %{import: %{ref: ref} = run}} = socket) do
+    run = %{run | read: run.read + if(report.status == :ok, do: 1, else: 0)}
+    run = %{run | skipped: run.skipped + if(report.status == :ok, do: 0, else: 1)}
+    {:noreply, socket |> assign(import: run) |> stream_insert(:import_repos, report)}
+  end
+
+  def handle_info({:import_repo, _ref, _report}, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_async(:import, {:ok, {:ok, summary}}, socket) do
+    {:noreply,
+     socket
+     |> assign(
+       import: nil,
+       import_done: Map.put(summary, :skipped_reasons, skipped_reasons(summary.repos)),
+       current_scope: Scope.for_learner(summary.learner)
+     )
+     |> load(reset: true)}
+  end
+
+  def handle_async(:import, {:ok, {:error, reason}}, socket) do
+    name = socket.assigns.import.name
+
+    {:noreply,
+     assign(socket,
+       import: nil,
+       import_error: %{
+         message: Intake.failure_message(reason, name),
+         field?: Intake.username_error?(reason)
+       }
+     )}
+  end
+
+  def handle_async(:import, {:exit, _reason}, socket) do
+    {:noreply,
+     assign(socket,
+       import: nil,
+       import_error: %{
+         message: "The import stopped before it finished. Try again, or add skills by hand.",
+         field?: false
+       }
+     )}
+  end
+
+  defp start_import(socket, name) do
+    scope = socket.assigns.current_scope
+    ref = make_ref()
+    lv = self()
+
+    socket
+    |> assign(
+      import: %{ref: ref, name: name, read: 0, skipped: 0},
+      import_error: nil,
+      import_done: nil,
+      import_name: name
+    )
+    |> stream(:import_repos, [], reset: true)
+    |> start_async(
+      :import,
+      fn ->
+        Intake.import(scope, name, fn {:repo, report} -> send(lv, {:import_repo, ref, report}) end)
+      end,
+      supervisor: Switchback.TaskSupervisor
+    )
+  end
+
+  defp skipped_reasons(repos) do
+    repos
+    |> Enum.flat_map(fn
+      %{status: {:skipped, reason}} -> [reason]
+      _ok -> []
+    end)
+    |> Enum.uniq()
+  end
+
+  @skip_text %{
+    timeout: "timed out",
+    crashed: "could not be read",
+    not_found: "not found",
+    rate_limited: "rate limited",
+    too_large: "too large",
+    unreachable: "unreachable"
+  }
+
+  defp skip_text(reason), do: Map.fetch!(@skip_text, reason)
+
+  defp import_line(%{import: %{read: read, skipped: skipped}}) do
+    "Reading public repos… #{read + skipped} done"
+  end
+
+  defp import_line(%{import_done: %{repos: repos} = done}) do
+    read = Enum.count(repos, &(&1.status == :ok))
+    skipped = length(repos) - read
+
+    [
+      "Read #{read} of #{length(repos)} repos",
+      if(skipped > 0,
+        do: "#{skipped} skipped: #{Enum.map_join(done.skipped_reasons, ", ", &skip_text/1)}"
+      ),
+      added_text(done)
+    ]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(" · ")
+  end
+
+  defp import_line(_assigns), do: nil
+
+  defp added_text(%{added: 0, kept: 0}), do: "no skills found"
+  defp added_text(%{added: 0}), do: "nothing new to add"
+  defp added_text(%{added: 1}), do: "1 skill added"
+  defp added_text(%{added: added}), do: "#{added} skills added"
+
+  defp first_invalid(skill_id, errors) do
+    case row_problems(skill_id, errors) do
+      [{field, _message}] -> "#" <> field
+      _several -> "#row-errors-#{skill_id}"
+    end
+  end
+
+  defp row_problems(skill_id, errors) do
+    for {field, dom} <- [years: "years-#{skill_id}", level: "levels-#{skill_id}"],
+        message <- Enum.take(translate_errors(errors, field), 1),
+        do: {dom, message}
+  end
+
+  defp write_row(scope, skill_id, attrs) do
+    case Learners.put_profile_skill(scope, attrs, confirm: true) do
+      {:ok, row} -> {:ok, row}
+      {:error, %Ecto.Changeset{errors: errors}} -> {:invalid, skill_id, errors}
+      other -> other
+    end
+  end
+
+  # After a removal focus goes to the next row, else the previous one, else Add a skill.
+  defp next_focus(order, removed) do
+    index = Enum.find_index(order, &(&1 == removed)) || 0
+    remaining = List.delete(order, removed)
+
+    case Enum.at(remaining, index) || Enum.at(remaining, index - 1) do
+      nil -> "#add-skill-toggle"
+      id -> "#toggle-#{id}"
     end
   end
 
@@ -156,36 +368,53 @@ defmodule SwitchbackWeb.ProfileLive do
 
   defp add_form(q, errors), do: to_form(%{"q" => q}, as: :add, errors: errors)
 
-  # `only` re-inserts one row; `reset` rebuilds every family stream.
+  # `only` re-inserts the named rows; `reset` rebuilds every family stream.
   defp load(socket, opts) do
-    rows = socket.assigns.current_scope |> Learners.list_profile() |> Enum.map(&build_row/1)
+    scope = socket.assigns.current_scope
+    %{open_id: open_id, row_errors: errors} = socket.assigns
+    rows = scope |> Learners.list_profile() |> Enum.map(&build_row(&1, open_id, errors))
     counts = Map.new(@kinds, fn kind -> {kind, Enum.count(rows, &(&1.kind == kind))} end)
 
     socket =
       assign(socket,
         counts: counts,
         total: length(rows),
-        unconfirmed: Enum.count(rows, &(not &1.confirmed))
+        unconfirmed: Enum.count(rows, &(not &1.confirmed)),
+        order: for(kind <- @kinds, row <- rows, row.kind == kind, do: row.skill_id)
       )
 
     case opts do
       [reset: true] ->
-        Enum.reduce(@kinds, socket, fn kind, acc ->
-          stream(acc, kind, Enum.filter(rows, &(&1.kind == kind)), reset: true)
-        end)
+        Enum.reduce(@kinds, socket, &reset_family(&2, &1, rows))
 
-      [only: skill_id] ->
-        case Enum.find(rows, &(&1.skill_id == skill_id)) do
-          nil -> socket
-          row -> stream_insert(socket, row.kind, row)
-        end
+      [only: ids] ->
+        rows |> Enum.filter(&(&1.skill_id in ids)) |> Enum.reduce(socket, &insert_row(&2, &1))
     end
   end
 
-  defp build_row(%{skill: skill} = profile_skill) do
+  defp reset_family(socket, kind, rows) do
+    in_kind = Enum.filter(rows, &(&1.kind == kind))
+    head = %{type: :head, dom: "family-head-#{kind}", kind: kind, count: length(in_kind)}
+    entries = Enum.flat_map(in_kind, &[&1, detail_of(&1)])
+    stream(socket, kind, if(in_kind == [], do: [], else: [head | entries]), reset: true)
+  end
+
+  defp insert_row(socket, row) do
+    socket |> stream_insert(row.kind, row) |> stream_insert(row.kind, detail_of(row))
+  end
+
+  defp detail_of(row), do: %{row | type: :detail, dom: "skill-detail-#{row.skill_id}"}
+
+  defp build_row(%{skill: skill} = profile_skill, open_id, errors) do
+    row_errors = Map.get(errors, skill.id, [])
+
     %{
+      type: :row,
+      dom: "skill-#{skill.id}",
       skill_id: skill.id,
       kind: skill.kind,
+      icon: skill.icon,
+      custom?: not is_nil(skill.learner_id),
       name: skill.name,
       level: profile_skill.level,
       years: profile_skill.years,
@@ -193,6 +422,8 @@ defmodule SwitchbackWeb.ProfileLive do
       source: profile_skill.source,
       evidence: profile_skill.evidence,
       confirmed: profile_skill.confirmed,
+      open?: open_id == skill.id,
+      errors: row_errors,
       form:
         to_form(
           %{
@@ -201,7 +432,8 @@ defmodule SwitchbackWeb.ProfileLive do
             "years" => profile_skill.years
           },
           as: :row,
-          id: "row-form-#{skill.id}"
+          id: "row-form-#{skill.id}",
+          errors: row_errors
         )
     }
   end
@@ -217,228 +449,444 @@ defmodule SwitchbackWeb.ProfileLive do
       current_scope={@current_scope}
       socket={@socket}
       active={:profile}
+      ribbon={:gap}
+      goal={@goal}
       hero="your skills"
     >
-      <div class="mx-auto max-w-[760px] pt-6">
+      <.chapter>
         <h1
           id="profile-heading"
-          class="scroll-mt-20 text-[22px] leading-tight font-heavy tracking-section text-ink"
+          class="scroll-mt-20 text-(length:--text-page) leading-[1.1] font-heavy tracking-page"
         >
           Skill profile
         </h1>
-        <p class="mt-2 text-lead text-ink-2">
-          What you know, how well, and where we learned it. Anything marked Inferred is a guess until you confirm it.
+        <p :if={@total > 0} class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
+          <b class="font-semibold text-ink">{@total} skills</b>{home_clause(@current_scope)}.
+          <b :if={@unconfirmed > 0} class="font-semibold text-ink">{@unconfirmed} inferred</b><span :if={
+            @unconfirmed > 0
+          }>: confirm them or change the level.</span>
         </p>
-
-        <.form
-          id="add-skill-form"
-          for={@add_form}
-          phx-change="search"
-          phx-submit="add"
-          class="mt-6"
-          autocomplete="off"
-        >
-          <.input
-            id="add-skill-q"
-            field={@add_form[:q]}
-            type="search"
-            label="Add a skill"
-            placeholder="Search skills, for example Elixir"
-            phx-debounce="150"
-            class="scroll-mt-20 block h-11 w-full rounded-btn border border-line-strong bg-white px-3 text-ink placeholder:text-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
-          />
-        </.form>
-        <p :if={@searched? and not @results?} id="search-empty" class="mt-1 text-small text-muted">
-          No skill matches that name, or you already have it.
+        <p :if={@total == 0} class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
+          Add the skills you know. Anything marked Inferred is a guess until you confirm it.
         </p>
-        <ul
-          id="search-results"
-          phx-update="stream"
-          aria-label="Matching skills"
-          class={["mt-1 flex flex-wrap gap-2", !@results? && "hidden"]}
-        >
-          <li :for={{dom_id, skill} <- @streams.results} id={dom_id}>
-            <.button
-              id={"result-button-#{skill.id}"}
-              type="button"
-              variant="small"
-              phx-click="add_result"
-              phx-value-id={skill.id}
-            >
-              <.icon name="hero-plus" class="size-3.5" /> {skill.name}
-            </.button>
-          </li>
-        </ul>
-
-        <div class="mt-8 flex items-center justify-between gap-4">
-          <h2 class="text-title font-semibold text-ink">
-            Your skills <span class="font-normal text-muted">({@total})</span>
-          </h2>
-          <.button
-            :if={@unconfirmed > 0}
-            id="confirm-all"
-            type="button"
-            variant="default"
-            phx-click="confirm_all"
+        <:field>
+          <.continue_field
+            title="Next: set your goal"
+            meta="Your profile is enough to start. Inferred skills can be confirmed any time."
           >
-            Confirm all ({@unconfirmed})
-          </.button>
+            <.button id="to-goal" navigate={~p"/goal"} variant="go">
+              Continue to Goal <.icon name="hero-arrow-right" class="size-3.5" />
+            </.button>
+          </.continue_field>
+        </:field>
+      </.chapter>
+
+      <.card aria-labelledby="skills-title">
+        <.card_head id="skills-title" title="Your skills" count={@total}>
+          <:tools>
+            <.button
+              id="add-skill-toggle"
+              type="button"
+              aria-controls="add-skill-panel"
+              aria-expanded={to_string(@total == 0 or @add_open?)}
+              phx-click={
+                JS.toggle_attribute({"hidden", "hidden"}, to: "#add-skill-panel")
+                |> JS.toggle_attribute({"aria-expanded", "true", "false"})
+                |> JS.focus(to: "#add-skill-q")
+              }
+            >
+              <.icon name="hero-plus-micro" class="size-3" /> Add a skill
+            </.button>
+            <.button
+              :if={@unconfirmed > 0}
+              id="confirm-all"
+              type="button"
+              phx-click="confirm_all"
+            >
+              Confirm all {@unconfirmed} inferred
+            </.button>
+          </:tools>
+        </.card_head>
+
+        <div id="github-import" class="mx-5 mb-3.5 rounded-md border border-line px-4 py-3.5">
+          <.form
+            id="github-import-form"
+            for={%{}}
+            phx-change="import_change"
+            phx-submit="import_submit"
+            autocomplete="off"
+            class="flex flex-wrap items-end gap-x-3 gap-y-2"
+          >
+            <.input
+              id="github-import-input"
+              name="username"
+              label="GitHub username"
+              value={@import_name}
+              autocomplete="username"
+              spellcheck="false"
+              readonly={@import != nil}
+              aria-invalid={@import_error && @import_error.field? && "true"}
+              aria-describedby={
+                if(@import_error,
+                  do: "import-error import-limits",
+                  else: "import-limits"
+                )
+              }
+              wrapper_class="mb-0 min-w-56 flex-1"
+              class={[
+                "block h-9 w-full max-w-md rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none",
+                @import_error && @import_error.field? && "!border-2 !border-danger"
+              ]}
+            />
+            <.button
+              id="github-import-submit"
+              type="submit"
+              busy={@import != nil}
+              aria-describedby="import-limits"
+            >
+              <.skill_icon icon="github" size={12} />
+              {if @import, do: "Reading…", else: "Read GitHub"}
+            </.button>
+          </.form>
+          <div :if={@import_error} id="import-error" role="alert">
+            <.field_error id="import-error-text" message={@import_error.message} />
+          </div>
+          <p
+            id="import-line"
+            role="status"
+            class="mt-2.5 flex items-center gap-2.5 text-small text-ink-2 empty:hidden"
+          >
+            <span :if={import_line(assigns)} class="inline-flex items-center gap-2.5">
+              <.skill_icon icon="github" size={16} />
+              {import_line(assigns)}
+            </span>
+          </p>
+          <ul
+            id="import-repos"
+            phx-update="stream"
+            aria-label="Repos read"
+            class="mt-2 flex flex-wrap gap-1.5 text-caption text-ink-2 empty:hidden"
+          >
+            <li
+              :for={{dom_id, repo} <- @streams.import_repos}
+              id={dom_id}
+              class="inline-flex h-5.5 items-center gap-1 rounded-full bg-sunken px-2"
+            >
+              <.icon
+                :if={repo.status == :ok}
+                name="hero-check-micro"
+                class="size-3 text-target-ink"
+              />
+              <.icon
+                :if={repo.status != :ok}
+                name="hero-exclamation-circle-micro"
+                class="size-3 text-muted"
+              />
+              {repo.name}<span :if={repo.status != :ok}>: {skip_text(elem(repo.status, 1))}</span>
+            </li>
+          </ul>
+          <p id="import-limits" class="mt-2.5 text-caption text-muted">
+            Public repos only. About 60 GitHub requests an hour without a token, and results are cached for an hour. Imported skills stay marked Inferred until you confirm them.
+          </p>
         </div>
 
-        <p
-          :if={@total == 0}
-          id="profile-empty"
-          class="mt-4 rounded-card border border-dashed border-line-strong p-5 text-ink-2"
+        <div
+          id="add-skill-panel"
+          hidden={@total > 0 and not @add_open?}
+          class="mx-5 mb-3.5 rounded-md bg-sunken px-4 py-3.5"
         >
+          <.form
+            id="add-skill-form"
+            for={@add_form}
+            phx-change="search"
+            phx-submit="add"
+            autocomplete="off"
+          >
+            <.input
+              id="add-skill-q"
+              field={@add_form[:q]}
+              type="search"
+              label="Add a skill"
+              placeholder="Search skills, for example Elixir"
+              autofocus={@add_open?}
+              phx-debounce="150"
+              wrapper_class="mb-0"
+              class="block h-9 w-full max-w-md rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
+            />
+          </.form>
+          <p :if={@searched? and not @results?} id="search-empty" class="mt-1.5 text-small text-muted">
+            No skill matches that name, or you already have it.
+          </p>
+          <ul
+            id="search-results"
+            phx-update="stream"
+            aria-label="Matching skills"
+            class={["mt-2 flex flex-wrap gap-2", !@results? && "hidden"]}
+          >
+            <li :for={{dom_id, skill} <- @streams.results} id={dom_id}>
+              <.button
+                id={"result-button-#{skill.id}"}
+                type="button"
+                variant="small"
+                phx-click="add_result"
+                phx-value-id={skill.id}
+              >
+                <.icon name="hero-plus-micro" class="size-3" /> {skill.name}
+              </.button>
+            </li>
+          </ul>
+        </div>
+
+        <p :if={@total == 0} id="profile-empty" class="px-5 pb-5 text-ink-2">
           Nothing here yet. Search for a skill above and press Enter to add your first one.
         </p>
 
-        <section
-          :for={kind <- @kinds}
-          id={"family-#{kind}"}
-          hidden={@counts[kind] == 0}
-          aria-labelledby={"family-#{kind}-title"}
-          class="mt-6"
-        >
-          <h3
-            id={"family-#{kind}-title"}
-            class="mb-2 text-caption font-semibold tracking-wide text-muted uppercase"
+        <div class="overflow-x-auto px-5 pb-4.5">
+          <.focus_listener />
+          <table
+            id="skills-table"
+            hidden={@total == 0}
+            class="w-full min-w-190 table-fixed border-collapse text-small"
           >
-            {@family_names[kind]}
-          </h3>
-          <ul id={"family-#{kind}-list"} phx-update="stream" class="divide-y divide-line">
-            <li
-              :for={{dom_id, row} <- @streams[kind]}
-              id={dom_id}
-              class="scroll-mt-20 py-4"
+            <caption class="sr-only">
+              Your skills by family: source, level, years and when last used.
+            </caption>
+            <colgroup>
+              <col style="width: 24%" />
+              <col style="width: 18%" />
+              <col />
+              <col style="width: 72px" />
+              <col style="width: 104px" />
+              <col style="width: 48px" />
+            </colgroup>
+            <thead>
+              <tr class="text-caption font-label text-muted">
+                <th scope="col" class={[th(), "text-left"]}>Skill</th>
+                <th scope="col" class={[th(), "text-left"]}>Source</th>
+                <th scope="col" class={[th(), "text-left"]}>Level</th>
+                <th scope="col" class={[th(), "text-right"]}>Years</th>
+                <th scope="col" class={[th(), "text-right"]}>Last used</th>
+                <th scope="col" class={th()}><span class="sr-only">Details</span></th>
+              </tr>
+            </thead>
+            <tbody
+              :for={kind <- @kinds}
+              id={"family-#{kind}"}
+              phx-update="stream"
+              hidden={@counts[kind] == 0}
             >
-              <.skill_row row={row} level_names={@level_names} />
-            </li>
-          </ul>
-        </section>
-
-        <.button id="to-goal" navigate={~p"/goal"} variant="default" class="mt-8 mb-16">
-          Next: set your goal
-        </.button>
-      </div>
+              <.entry
+                :for={{dom_id, entry} <- @streams[kind]}
+                id={dom_id}
+                entry={entry}
+                family_names={@family_names}
+                level_names={@level_names}
+              />
+            </tbody>
+          </table>
+        </div>
+      </.card>
     </Layouts.app>
     """
   end
 
-  attr :row, :map, required: true
+  defp th, do: "h-8.5 truncate border-b border-line-strong px-3"
+  defp td, do: "h-12 truncate border-b border-line px-3 align-middle whitespace-nowrap"
+
+  defp home_clause(%{learner: %{home_stack: stack}}) when is_binary(stack),
+    do: ", with #{stack} as your home stack"
+
+  defp home_clause(_scope), do: ""
+
+  attr :id, :string, required: true
+  attr :entry, :map, required: true
+  attr :family_names, :map, required: true
   attr :level_names, :list, required: true
 
-  defp skill_row(assigns) do
-    {source_label, source_icon} = Map.fetch!(@sources, assigns.row.source)
+  defp entry(%{entry: %{type: :head}} = assigns) do
+    ~H"""
+    <tr id={@id}>
+      <th
+        colspan="6"
+        scope="rowgroup"
+        class="h-10 border-b border-line-strong px-3 pt-3 text-left align-bottom text-small font-semibold text-ink-2"
+      >
+        {@family_names[@entry.kind]}<span class="ml-1.5 font-normal text-muted">{@entry.count}</span>
+      </th>
+    </tr>
+    """
+  end
+
+  defp entry(%{entry: %{type: :row}} = assigns) do
+    {source_label, source_icon} = Map.fetch!(@sources, assigns.entry.source)
     assigns = assign(assigns, source_label: source_label, source_icon: source_icon)
 
     ~H"""
-    <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-      <div class="min-w-0">
-        <p class="flex flex-wrap items-center gap-2">
-          <span class="text-title font-semibold text-ink">{@row.name}</span>
-          <span
-            id={"source-#{@row.skill_id}"}
-            class="inline-flex h-[22px] items-center gap-1 rounded-full bg-white px-2 text-caption font-medium text-ink-2 ring-1 ring-line-strong ring-inset"
-          >
-            <.icon name={@source_icon} class="size-3 text-muted" /> {@source_label}
+    <tr id={@id} class={@entry.open? && "[&>*]:border-b-transparent [&>*]:bg-ground"}>
+      <th scope="row" class={[td(), "text-left font-normal"]}>
+        <span class="flex items-center gap-2">
+          <.skill_icon icon={@entry.icon} kind={@entry.kind} custom={@entry.custom?} />
+          <span class="truncate text-base font-semibold text-ink" title={@entry.name}>
+            {@entry.name}
           </span>
-          <span
-            :if={!@row.confirmed}
-            data-inferred
-            class="inline-flex h-[22px] items-center rounded-full border border-dashed border-ink-2 px-2 text-caption font-medium text-ink-2"
-          >
-            Inferred
+        </span>
+      </th>
+      <td class={td()}>
+        <span
+          id={"source-#{@entry.skill_id}"}
+          class="inline-flex h-5.5 items-center gap-1 rounded-full bg-page px-2 text-caption font-label text-ink-2 shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
+        >
+          <span :if={@source_icon} class="inline-flex text-muted">
+            <.icon name={@source_icon} class="size-3" />
           </span>
-        </p>
-        <p :if={@row.evidence} id={"evidence-#{@row.skill_id}"} class="mt-1 text-small text-muted">
-          {@row.evidence}
-        </p>
-        <p :if={@row.last_used_on} class="mt-1 text-small text-muted">
-          Last used {Calendar.strftime(@row.last_used_on, "%b %Y")}
-        </p>
-      </div>
-
-      <.form
-        id={@row.form.id}
-        for={@row.form}
-        phx-change="update_row"
-        class="flex items-end gap-4"
-      >
-        <input type="hidden" name={@row.form[:skill_id].name} value={@row.skill_id} />
-        <div>
-          <span id={"levels-label-#{@row.skill_id}"} class="sr-only">{@row.name} level</span>
+          <span :if={!@source_icon} class="inline-flex text-muted">
+            <.skill_icon icon="github" size={12} />
+          </span>
+          {@source_label}
+        </span>
+      </td>
+      <td class={td()}>
+        <.form
+          id={@entry.form.id}
+          for={@entry.form}
+          phx-change="update_row"
+          class="inline-flex items-center gap-2.5"
+        >
+          <input type="hidden" name={@entry.form[:skill_id].name} value={@entry.skill_id} />
+          <span id={"levels-label-#{@entry.skill_id}"} class="sr-only">{@entry.name} level</span>
           <div
-            id={"levels-#{@row.skill_id}"}
+            id={"levels-#{@entry.skill_id}"}
             role="radiogroup"
-            aria-labelledby={"levels-label-#{@row.skill_id}"}
+            tabindex="-1"
+            aria-labelledby={"levels-label-#{@entry.skill_id}"}
             class="flex"
           >
             <%= for n <- 1..5 do %>
               <input
                 type="radio"
                 class="peer sr-only"
-                id={"level-#{@row.skill_id}-#{n}"}
-                name={@row.form[:level].name}
+                id={"level-#{@entry.skill_id}-#{n}"}
+                name={@entry.form[:level].name}
                 value={n}
-                checked={@row.level == n}
+                checked={@entry.level == n}
               />
               <label
-                for={"level-#{@row.skill_id}-#{n}"}
-                class="flex h-6 w-5 cursor-pointer items-center justify-center rounded-hair peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-ink"
+                for={"level-#{@entry.skill_id}-#{n}"}
+                class="flex size-6 cursor-pointer items-center justify-center rounded-xs peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-ink"
               >
                 <span class="sr-only">{n}, {Enum.at(@level_names, n - 1)}</span>
                 <span
                   aria-hidden="true"
                   class={[
-                    "block h-2 w-4 rounded-hair transition-colors duration-(--dur-fast)",
-                    if(n <= @row.level, do: "bg-ink-2", else: "bg-line"),
-                    n <= @row.level && !@row.confirmed &&
-                      "outline-1 -outline-offset-2 outline-white outline-dashed"
+                    "w-5",
+                    meter_cell(n <= @entry.level, n <= @entry.level and !@entry.confirmed)
                   ]}
                 />
               </label>
             <% end %>
           </div>
-          <p class="mt-0.5 text-caption text-muted">
-            Level {@row.level} of 5, {Enum.at(@level_names, @row.level - 1)}
-          </p>
-        </div>
-        <.input
-          id={"years-#{@row.skill_id}"}
-          field={@row.form[:years]}
-          type="number"
-          label="Years"
-          min="0"
-          max="80"
-          step="0.5"
-          phx-debounce="400"
-          class="block h-9 w-20 rounded-btn border border-line-strong bg-white px-2 text-ink focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
-        />
-      </.form>
-    </div>
-    <div class="mt-2 flex items-center gap-2">
-      <.button
-        :if={!@row.confirmed}
-        id={"confirm-#{@row.skill_id}"}
-        type="button"
-        variant="small"
-        phx-click="confirm"
-        phx-value-id={@row.skill_id}
-      >
-        Confirm
-      </.button>
-      <.button
-        id={"remove-#{@row.skill_id}"}
-        type="button"
-        variant="quiet"
-        phx-click="remove"
-        phx-value-id={@row.skill_id}
-        aria-label={"Remove #{@row.name}"}
-      >
-        Remove
-      </.button>
-    </div>
+          <span class="text-small text-ink-2" aria-hidden="true">
+            {@entry.level} · {Enum.at(@level_names, @entry.level - 1)}
+          </span>
+          <span
+            :if={!@entry.confirmed}
+            data-inferred
+            class="inline-flex h-5 items-center rounded-full border border-dashed border-ink-2 px-1.75 text-tick font-semibold text-ink-2"
+          >
+            Inferred
+          </span>
+        </.form>
+      </td>
+      <td class={[td(), "text-right font-semibold text-ink"]}>{format_years(@entry.years)}</td>
+      <td class={[td(), "text-right"]}>
+        {if @entry.last_used_on, do: Calendar.strftime(@entry.last_used_on, "%b %Y"), else: "—"}
+      </td>
+      <td class={[td(), "pr-1 pl-2 text-right"]}>
+        <button
+          id={"toggle-#{@entry.skill_id}"}
+          type="button"
+          phx-click="toggle"
+          phx-value-id={@entry.skill_id}
+          aria-expanded={to_string(@entry.open?)}
+          aria-controls={"skill-detail-#{@entry.skill_id}"}
+          aria-label={"#{if @entry.open?, do: "Close", else: "Open"} #{@entry.name}"}
+          class="group inline-grid size-8 place-items-center rounded-sm text-ink-2 hover:bg-ink/6"
+        >
+          <.icon
+            name="hero-chevron-down-micro"
+            class="size-4 transition-transform duration-200 group-aria-expanded:rotate-180"
+          />
+        </button>
+      </td>
+    </tr>
     """
   end
+
+  defp entry(%{entry: %{type: :detail}} = assigns) do
+    ~H"""
+    <tr id={@id} hidden={!@entry.open?}>
+      <td colspan="6" class="p-0 pb-2.5">
+        <div class="mx-2 flex flex-wrap items-start gap-x-4.5 gap-y-2 rounded-md bg-sunken px-3 py-2.5 text-small text-ink-2">
+          <div class="basis-full">
+            <.error_summary
+              id={"row-errors-#{@entry.skill_id}"}
+              problems={row_problems(@entry.skill_id, @entry.errors)}
+            />
+          </div>
+          <p :if={@entry.evidence} id={"evidence-#{@entry.skill_id}"} class="py-1.5">
+            <b class="font-semibold text-ink">Evidence:</b> {@entry.evidence}
+          </p>
+          <.input
+            id={"years-#{@entry.skill_id}"}
+            field={@entry.form[:years]}
+            form={@entry.form.id}
+            type="number"
+            label="Years"
+            min="0"
+            max="80"
+            step="0.5"
+            phx-debounce="400"
+            wrapper_class="flex flex-wrap items-center gap-x-1.5 [&>p]:basis-full"
+            label_class="mr-1.5 text-caption text-muted"
+            class="h-7.5 w-16 rounded-sm border border-line-strong bg-page px-2 focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
+          />
+          <.field_error
+            :for={msg <- level_errors(@entry.errors)}
+            id={"level-error-#{@entry.skill_id}"}
+            message={msg}
+          />
+          <span class="ml-auto flex gap-1.5">
+            <.button
+              :if={!@entry.confirmed}
+              id={"confirm-#{@entry.skill_id}"}
+              type="button"
+              variant="small"
+              phx-click="confirm"
+              phx-value-id={@entry.skill_id}
+            >
+              Confirm
+            </.button>
+            <.button
+              id={"remove-#{@entry.skill_id}"}
+              type="button"
+              variant="quiet"
+              class="!h-6.5 !text-caption"
+              phx-click="remove"
+              phx-value-id={@entry.skill_id}
+              aria-label={"Remove #{@entry.name}"}
+            >
+              Remove
+            </.button>
+          </span>
+        </div>
+      </td>
+    </tr>
+    """
+  end
+
+  defp level_errors(errors), do: translate_errors(errors, :level)
+
+  defp format_years(nil), do: "—"
+  defp format_years(years) when years == trunc(years), do: trunc(years)
+  defp format_years(years), do: years
 end

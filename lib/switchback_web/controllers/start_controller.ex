@@ -4,15 +4,55 @@ defmodule SwitchbackWeb.StartController do
   alias Switchback.Learners
   alias SwitchbackWeb.LearnerAuth
 
-  # A LiveView cannot write the session cookie, so the doors post here.
-  def create(conn, _params) do
+  @cv_salt "cv read"
+  @cv_max_age 300
+
+  @doc "Signs what a finished CV read hands to `create/2`: the learner id and the numbers for the toast."
+  @spec cv_token(map()) :: String.t()
+  def cv_token(%{learner_id: _, file: _, added: _, skipped: _} = read),
+    do: Phoenix.Token.sign(SwitchbackWeb.Endpoint, @cv_salt, read)
+
+  # A LiveView cannot write the session cookie, so every way in posts here.
+  def create(conn, params) do
+    conn
+    |> sign_in(params)
+    |> redirect(to: if(params["add"] == "1", do: ~p"/profile?add=1", else: ~p"/profile"))
+  end
+
+  defp sign_in(conn, params) do
+    with {:ok, read} <- verify_cv(params["cv_token"]),
+         %{} = learner <- Learners.get_learner(read.learner_id) do
+      conn |> LearnerAuth.log_in(learner) |> put_flash(:info, cv_message(read))
+    else
+      _ -> sign_in_learner(conn)
+    end
+  end
+
+  defp sign_in_learner(conn) do
     case conn.assigns.current_scope do
       nil ->
         {:ok, learner} = Learners.create_learner()
-        conn |> LearnerAuth.log_in(learner) |> redirect(to: ~p"/profile")
+        LearnerAuth.log_in(conn, learner)
 
       _scope ->
-        redirect(conn, to: ~p"/profile")
+        conn
     end
   end
+
+  defp verify_cv(token) when is_binary(token) do
+    Phoenix.Token.verify(SwitchbackWeb.Endpoint, @cv_salt, token, max_age: @cv_max_age)
+  end
+
+  defp verify_cv(_token), do: :error
+
+  defp cv_message(%{file: file, added: added, skipped: skipped}) do
+    base = "Added #{skills(added)} from #{file}"
+
+    if skipped > 0,
+      do: "#{base}. #{skills(skipped)} not added: outside the skill graph.",
+      else: base
+  end
+
+  defp skills(1), do: "1 skill"
+  defp skills(n), do: "#{n} skills"
 end

@@ -14,6 +14,7 @@ defmodule Switchback.Skills.Skill do
     field :base_hours, :float
     field :added_by_us, :boolean, default: false
     field :category, :string
+    field :icon, :string
     field :learner_id, :integer
 
     belongs_to :parent, __MODULE__
@@ -40,12 +41,12 @@ defmodule Switchback.Skills.Skill do
     |> unique_constraint(:kit_id)
   end
 
-  @doc "Changeset for the seed: also sets kit_id, added_by_us and parent_id from trusted attrs."
+  @doc "Changeset for the seed: also sets kit_id, added_by_us, parent_id and icon from trusted attrs."
   def seed_changeset(skill, attrs) do
     cs = changeset(skill, attrs)
 
     attrs
-    |> Map.take([:kit_id, :added_by_us, :parent_id])
+    |> Map.take([:kit_id, :added_by_us, :parent_id, :icon])
     |> Enum.reduce(cs, fn {field, value}, acc -> put_change(acc, field, value) end)
     |> validate_number(:kit_id, greater_than: 0)
   end

@@ -190,6 +190,34 @@ defmodule Switchback.Planning.PlannerTest do
     end
   end
 
+  describe "order waivers" do
+    test "a waiver drops exactly its recommended edge and the learner's order then wins" do
+      g = graph(%{}, %{3 => [5, 4]})
+      items = Enum.map([3, 4, 5], &item/1)
+
+      assert ids(Planner.plan(items, g, [3, 4, 5])) == [4, 5, 3]
+      assert ids(Planner.plan(items, g, [3, 4, 5], [{3, 5}])) == [4, 3, 5]
+    end
+
+    test "a waiver never overrides a hard prerequisite" do
+      g = graph(%{3 => [5]}, %{3 => [5]})
+      assert ids(Planner.plan([item(3), item(5)], g, [3, 5], [{3, 5}])) == [5, 3]
+    end
+
+    test "live_waivers keeps only waivers whose edge is still recommended and in the path" do
+      g = graph(%{}, %{3 => [5], 2 => [1]})
+      waivers = [{3, 5}, {2, 1}, {4, 5}]
+
+      assert Planner.live_waivers(waivers, [1, 2, 3, 5], g) == [{3, 5}, {2, 1}]
+      assert Planner.live_waivers(waivers, [2, 3, 5], g) == [{3, 5}]
+    end
+
+    test "broken_edges lists the recommended edges an order puts the wrong way round" do
+      g = graph(%{}, %{3 => [5], 4 => [3]})
+      assert Planner.broken_edges([3, 5, 4], g) == [{3, 5}]
+    end
+  end
+
   describe "move/3" do
     test "moves a step and renumbers" do
       steps = Planner.plan(Enum.map(1..5, &item/1), chain_graph(), [])

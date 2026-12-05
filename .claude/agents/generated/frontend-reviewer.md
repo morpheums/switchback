@@ -85,6 +85,8 @@ ever seeing an error.
 - [ ] PubSub: a LiveView subscribes only when `connected?(socket)`, to a topic scoped to its learner, and handles the message by reloading through the context
 - [ ] Dev-only demo controls (fault switch, clock offset) do not render outside dev (design 5.7)
 
+- [ ] Clean and readable (owner's rule, DESIGN.md "Clean and readable" section; benchmark `docs/design/gap-route-rows.png`): fixed grids with equal row heights and aligned columns, right-aligned tabular figures, no drawn lines connecting items, inline legends, one primary action per screen, detail on request, numbers that agree across the screen. Any free-form layout, connector line, floating legend or ragged column is a finding
+
 ## How to Review
 1. Read `<main_worktree_path>/nazgul/reviews/[UNIT-ID]/diff.patch` FIRST — focus on what specifically changed
 2. For each changed hunk, read the surrounding context in the full file if needed (Read/Glob/Grep)

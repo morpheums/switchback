@@ -1,6 +1,8 @@
 defmodule Switchback.Coach.LoopTest do
   use Switchback.DataCase, async: false
 
+  @key "test-key-not-real"
+
   @moduletag :capture_log
 
   alias Switchback.Coach
@@ -44,7 +46,7 @@ defmodule Switchback.Coach.LoopTest do
     opts =
       Keyword.merge(
         [
-          api_key: "test-key-not-real",
+          api_key: @key,
           ref: ref,
           sleep: fn _ -> :ok end,
           now: fn -> 0 end
@@ -85,7 +87,8 @@ defmodule Switchback.Coach.LoopTest do
     refute Map.has_key?(one, "is_error")
     assert %{"tool_use_id" => "toolu_2", "is_error" => true} = two
     assert second["system"] == Coach.Prompt.system()
-    assert length(second["tools"]) == 10
+    assert length(second["tools"]) == length(Coach.Tools.specs())
+    assert "import_from_github" in Enum.map(second["tools"], & &1["name"])
     assert length(history) == 4
 
     assert_received {:coach_progress, ^ref, {:tool, "search_skills", :ok}}
