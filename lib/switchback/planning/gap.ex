@@ -5,7 +5,6 @@ defmodule Switchback.Planning.Gap do
   Pure: loaded structs in, `%GapItem{}` list out, no Repo and no HTTP.
   """
 
-  alias Switchback.Learners.{GoalSkill, ProfileSkill}
   alias Switchback.Planning.GapItem
   alias Switchback.Skills.Graph
 
