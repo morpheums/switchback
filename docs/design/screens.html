@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>Screens · Switchback</title>
+<!-- Static design reference with made-up data, companion to learning-path.html. Each board is one screen at 1440 px. -->
+<style>
+@font-face { font-family: "Geist"; src: url("../../priv/static/fonts/GeistVF.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+:root {
+  /* surfaces: each job has its own ground, so sections read apart before any text is read */
+  --color-white: oklch(1 0 0);
+  --color-ground: oklch(0.948 0.005 75);
+  --color-page: oklch(1 0 0);
+  --color-sunken: oklch(0.918 0.007 75);
+  --color-shell: oklch(0.25 0.065 340);
+  --color-shell-hover: oklch(0.31 0.075 340);
+  --color-on-shell: oklch(0.97 0.008 340);
+  --color-on-shell-muted: oklch(0.80 0.035 340);
+  --color-ribbon: oklch(0.82 0.09 340);
+  --color-coach: oklch(0.935 0.018 245);
+  --color-coach-line: oklch(0.86 0.02 245);
+  /* ink */
+  --color-ink: oklch(0.21 0.02 340);
+  --color-ink-2: oklch(0.32 0.02 340);
+  --color-muted: oklch(0.45 0.02 340);
+  --color-line: oklch(0.915 0.006 340);
+  --color-line-strong: oklch(0.80 0.01 340);
+  --color-line-graph: oklch(0.66 0.015 340);
+  /* plum: the continue field, the primary action, missing skills and the route */
+  --color-primary: oklch(0.36 0.147 340);
+  --color-primary-hover: oklch(0.30 0.14 340);
+  --color-primary-tint: oklch(0.965 0.02 340);
+  --color-primary-soft: oklch(0.88 0.06 340);
+  --color-on-primary-muted: oklch(0.90 0.035 340);
+  /* data states */
+  --color-known: oklch(0.38 0.02 340);
+  --color-target: oklch(0.47 0.11 165);
+  --color-target-ink: oklch(0.40 0.10 165);
+  --color-target-tint: oklch(0.965 0.03 165);
+  --color-partial: oklch(0.72 0.15 78);
+  --color-partial-tint: oklch(0.955 0.06 88);
+  --color-partial-edge: oklch(0.55 0.13 70);
+  --color-partial-ink: oklch(0.40 0.09 70);
+  --color-transfer: oklch(0.50 0.15 258);
+  --color-transfer-tint: oklch(0.965 0.02 258);
+  --color-danger: oklch(0.45 0.16 25);
+  --color-tip-em: oklch(0.88 0.05 340);
+  --color-tip-text: oklch(0.93 0.01 340);
+  --color-tip-small: oklch(0.82 0.01 340);
+
+  --font-sans: "Geist", "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --text-tick: 11px; --text-caption: 12px; --text-small: 13px; --text-base: 14px;
+  --text-title: 16px; --text-lead: 17px; --text-page: 34px; --text-figure: 34px;
+
+  --radius-xs: 4px; --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-full: 999px;
+
+  --shadow-card: 0 1px 2px oklch(0.2 0.04 340 / 0.06), 0 2px 8px -4px oklch(0.2 0.04 340 / 0.08);
+  --shadow-continue: 0 14px 28px -16px oklch(0.36 0.147 340 / 0.7);
+  --shadow-pop: 0 8px 24px -6px oklch(0.2 0.05 340 / 0.22), 0 2px 4px oklch(0.2 0.05 340 / 0.10);
+  --shadow-raised: 0 1px 3px oklch(0.2 0.05 340 / 0.16), 0 0 0 1px oklch(0.80 0.01 340);
+  --shadow-bar: 0 2px 5px -1px oklch(0.36 0.147 340 / 0.4);
+  --shadow-input-focus: 0 0 0 3px oklch(0.21 0.02 340 / 0.10);
+  --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
+
+  --pad: 32px; --shell-h: 56px; --coach-w: 360px; --rail-w: 52px;
+  --z-sticky: 10; --z-shell: 20; --z-tip: 30; --z-drawer: 35; --z-pop: 40;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--shell-h) + 16px); }
+body {
+  margin: 0; background: var(--color-ground); color: var(--color-ink);
+  font: 400 var(--text-base)/1.5 var(--font-sans);
+  font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, p, ol, ul, figure { margin: 0; padding: 0; }
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+ol, ul { list-style: none; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+a { color: inherit; }
+::selection { background: var(--color-primary-soft); color: var(--color-ink); }
+:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; border-radius: var(--radius-xs); }
+[tabindex="-1"]:focus:not(.bar, .node, li) { outline: none; }
+* { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
+textarea, input { caret-color: var(--color-primary); }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* skip links */
+.skips a { position: absolute; left: -9999px; top: 8px; z-index: var(--z-pop); padding: 8px 12px; border-radius: var(--radius-md); background: var(--color-ink); color: var(--color-white); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.skips a:focus { left: 8px; }
+
+/* demo strip: belongs to the mock, not the product */
+.has-demo { --mock-h: 37px; }
+.demo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 6px var(--pad); background: var(--color-page); border-bottom: 1px dashed var(--color-line-strong); font-size: var(--text-caption); color: var(--color-muted); }
+.demo legend { float: left; padding: 0; margin-right: 10px; font-weight: 600; color: var(--color-ink-2); line-height: 24px; }
+.demo fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; }
+.demo label { position: relative; display: inline-flex; }
+.demo input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.demo span { display: block; padding: 2px 10px; border-radius: var(--radius-sm); line-height: 20px; }
+.demo input:hover + span { color: var(--color-ink); }
+.demo input:checked + span { background: var(--color-sunken); color: var(--color-ink); font-weight: 600; box-shadow: 0 0 0 1px var(--color-line-strong); }
+.demo input:focus-visible + span { outline: 2px solid var(--color-ink); outline-offset: 1px; }
+.demo p { margin-left: auto; }
+
+/* shell: the cover band */
+.shell {
+  position: sticky; top: 0; z-index: var(--z-shell); height: var(--shell-h);
+  display: flex; align-items: center; gap: 28px; padding: 0 var(--pad);
+  background: var(--color-shell); color: var(--color-on-shell);
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: var(--text-title); letter-spacing: -0.01em; text-decoration: none; color: var(--color-on-shell); }
+.brand svg { color: var(--color-ribbon); }
+.brand:focus-visible, .stages a:focus-visible, .shell .who:focus-visible, .shell .coach-toggle:focus-visible { outline-color: var(--color-on-shell); }
+.stages { display: flex; height: 100%; overflow-x: auto; scrollbar-width: none; }
+.stages::-webkit-scrollbar { display: none; }
+.stages a {
+  position: relative; display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 14px;
+  color: var(--color-on-shell-muted); text-decoration: none; white-space: nowrap; font-weight: 500;
+  transition: color 160ms var(--ease-out), background-color 160ms var(--ease-out);
+}
+.stages a:hover { color: var(--color-on-shell); background: var(--color-shell-hover); }
+.stages a:focus-visible { outline-offset: -4px; }
+.stages .n { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: var(--text-tick); font-weight: 650; box-shadow: inset 0 0 0 1px var(--color-on-shell-muted); }
+.stages .n--done { background: oklch(0.97 0.008 340 / 0.14); box-shadow: none; color: var(--color-on-shell); }
+.stages a[aria-current="page"] { color: var(--color-on-shell); font-weight: 600; }
+.stages a[aria-current="page"] .n { background: var(--color-on-shell); color: var(--color-shell); box-shadow: none; }
+.stages a[aria-current="page"]::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--color-on-shell); }
+.stages .rb { position: absolute; top: 0; left: 18px; }
+.shell__right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.who { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px 0 4px; border-radius: 18px; border: 0; background: none; color: var(--color-on-shell); font-weight: 500; transition: background-color 150ms var(--ease-out); }
+.who:hover { background: var(--color-shell-hover); }
+.avatar { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: var(--text-caption); font-weight: 650; background: oklch(0.97 0.008 340 / 0.14); color: var(--color-on-shell); }
+.coach-toggle { display: none; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: var(--radius-md); border: 1px solid oklch(0.97 0.008 340 / 0.28); background: none; color: var(--color-on-shell); font-weight: 550; font-size: var(--text-small); }
+.coach-toggle:hover { background: var(--color-shell-hover); }
+
+/* the bookmark ribbon: "continue here", the one signature mark */
+.rb { display: block; width: 12px; height: 18px; background: var(--color-ribbon); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%); pointer-events: none; }
+.rb--ink { background: var(--color-primary); }
+
+/* frame: work area + coach */
+.frame { display: grid; grid-template-columns: minmax(0, 1fr) var(--coach-w); align-items: start; transition: grid-template-columns 240ms var(--ease-out); }
+.coach-collapsed .frame { grid-template-columns: minmax(0, 1fr) var(--rail-w); }
+.main { min-width: 0; padding: 18px var(--pad) 56px; display: flex; flex-direction: column; gap: 20px; }
+
+/* running head: the goal as context, one line */
+.runhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; font-size: var(--text-small); color: var(--color-muted); padding-right: 24px; }
+.runhead strong { color: var(--color-ink); font-weight: 600; }
+.dist { display: inline-flex; align-items: center; gap: 7px; }
+.dist b { color: var(--color-ink); font-weight: 600; }
+.dist__bar { display: inline-flex; gap: 2px; }
+.dist__bar i { width: 14px; height: 6px; border-radius: 2px; background: var(--color-line-strong); }
+.dist__bar i.on { background: var(--color-ink-2); }
+.link { color: var(--color-ink-2); text-decoration: underline; text-decoration-color: var(--color-line-strong); text-underline-offset: 3px; border: 0; background: none; padding: 0; font: inherit; }
+.link:hover { color: var(--color-ink); text-decoration-color: var(--color-muted); }
+
+/* chapter head: what this stage says, and where to continue */
+.chapter { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 440px); gap: 20px 40px; align-items: start; }
+.chapter > div:first-child { padding-top: 6px; }
+.chapter--solo { grid-template-columns: minmax(0, 1fr); }
+h1.page-h { font-size: var(--text-page); line-height: 1.1; font-weight: 650; letter-spacing: -0.025em; }
+.lede { margin-top: 10px; font-size: var(--text-lead); line-height: 1.5; color: var(--color-ink-2); max-width: 54ch; }
+.lede b { color: var(--color-ink); font-weight: 600; }
+.lede .save { color: var(--color-transfer); font-weight: 500; }
+
+/* continue field: the only saturated region, and the only primary action */
+.continue {
+  position: relative; padding: 18px 20px 18px; border-radius: var(--radius-lg);
+  background: var(--color-primary); color: var(--color-white); box-shadow: var(--shadow-continue);
+}
+.continue > .rb { position: absolute; top: 0; right: 22px; }
+.continue h2 { font-size: var(--text-lead); line-height: 1.3; font-weight: 600; letter-spacing: -0.012em; padding-right: 28px; }
+.continue__meta { margin-top: 2px; font-size: var(--text-small); color: var(--color-on-primary-muted); }
+.continue__focus { margin-top: 10px; font-size: var(--text-small); line-height: 1.5; color: var(--color-white); max-width: 58ch; }
+.continue__focus b { font-weight: 600; }
+.continue__act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 14px; min-height: 44px; }
+.btn-go {
+  display: inline-flex; align-items: center; gap: 9px; height: 44px; padding: 0 18px 0 16px; border: 0; border-radius: var(--radius-md);
+  background: var(--color-white); color: var(--color-primary); font-weight: 650; font-size: 15px; white-space: nowrap; text-decoration: none;
+  box-shadow: 0 6px 14px -8px oklch(0.15 0.08 340 / 0.7);
+  transition: transform 150ms var(--ease-out), box-shadow 150ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+.btn-go:hover { transform: translateY(-1px); background: var(--color-primary-tint); box-shadow: 0 10px 18px -8px oklch(0.15 0.08 340 / 0.75); }
+.btn-go:active { transform: none; }
+.btn-go:focus-visible { outline: 2px solid var(--color-white); outline-offset: 3px; border-radius: var(--radius-md); }
+.btn-go--busy { pointer-events: none; }
+.continue .link { color: var(--color-white); text-decoration-color: oklch(1 0 0 / 0.5); }
+.continue .link:hover { text-decoration-color: var(--color-white); }
+.continue .link:focus-visible { outline-color: var(--color-white); }
+.continue__done { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.continue__note { font-size: var(--text-small); color: var(--color-on-primary-muted); }
+.continue__confirm { flex-basis: 100%; font-size: var(--text-small); color: var(--color-white); }
+.btn-ghost { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: var(--radius-md); border: 1px solid oklch(1 0 0 / 0.45); background: none; color: var(--color-white); font-weight: 550; font-size: var(--text-small); }
+.btn-ghost:hover { background: oklch(1 0 0 / 0.1); }
+.btn-ghost:focus-visible { outline-color: var(--color-white); }
+
+/* buttons on page surfaces */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: var(--radius-md);
+  background: var(--color-page); border: 1px solid var(--color-line-strong); color: var(--color-ink); font-size: var(--text-small); font-weight: 550; white-space: nowrap;
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+}
+.btn:hover { background: var(--color-sunken); border-color: var(--color-muted); }
+.btn[aria-expanded="true"] { background: var(--color-sunken); border-color: var(--color-ink-2); }
+.btn--sm { height: 26px; padding: 0 9px; font-size: var(--text-caption); }
+.btn--quiet { border-color: transparent; background: none; color: var(--color-ink-2); text-decoration: underline; text-decoration-color: var(--color-line-strong); text-underline-offset: 3px; padding: 0 6px; }
+.btn--quiet:hover { background: var(--color-sunken); border-color: transparent; text-decoration-color: var(--color-muted); }
+.btn--danger { color: var(--color-danger); }
+.btn .chev { transition: transform 200ms var(--ease-out); }
+.btn[aria-expanded="true"] .chev { transform: rotate(180deg); }
+
+/* cards: white pages on the ground */
+.card { background: var(--color-page); border: 1px solid var(--color-line); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+.card__h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 14px 20px 12px; }
+.card__h h2 { font-size: var(--text-title); font-weight: 600; letter-spacing: -0.01em; }
+.card__tools { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.card__body { padding: 0 20px 18px; }
+/* secondary matter sits on the endpaper; only the hero is a white page */
+.card--plain { background: none; border-color: transparent; box-shadow: none; }
+.card--plain .card__h, .card--plain .toc, .card--plain .toc-hint { padding-left: 0; padding-right: 0; }
+.card--plain .graph-panel { background: var(--color-page); border: 1px solid var(--color-line); border-radius: var(--radius-lg); padding: 18px 20px; box-shadow: var(--shadow-card); }
+.card--plain .toc > li + li::before { border-top-color: var(--color-line-strong); left: 0; right: 0; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--text-caption); color: var(--color-muted); }
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+.sw-fill { width: 16px; height: 10px; border-radius: 2px; background: var(--color-primary); }
+.sw-part { width: 16px; height: 10px; border-radius: 2px; background: var(--color-partial); box-shadow: inset 0 0 0 1px var(--color-partial-edge); }
+.sw-saved { width: 16px; height: 10px; border-radius: 2px; border: 1.5px dashed var(--color-transfer); background: var(--color-transfer-tint); }
+.sw-freed { width: 16px; height: 10px; border-radius: 2px; background: repeating-linear-gradient(135deg, transparent 0 2px, oklch(0.36 0.147 340 / 0.3) 2px 3px); box-shadow: inset 0 0 0 1px var(--color-line); }
+
+/* budget drawer inside the hero card: closed until asked */
+.budget { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 12px 28px; align-items: end; margin: 0 20px 14px; padding: 14px 16px; border-radius: var(--radius-md); background: var(--color-sunken); }
+.field { border: 0; padding: 0; margin: 0; min-width: 0; }
+.field legend, .field .lbl { display: block; padding: 0; font-size: var(--text-caption); color: var(--color-muted); margin-bottom: 6px; }
+.seg { display: inline-flex; padding: 3px; border-radius: 9px; background: var(--color-page); border: 1px solid var(--color-line); }
+.seg label { position: relative; }
+.seg input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; }
+.seg span { display: block; min-width: 54px; text-align: center; padding: 4px 12px; border-radius: var(--radius-sm); font-weight: 500; cursor: pointer; color: var(--color-muted); transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out); }
+.seg input:hover + span { color: var(--color-ink); }
+.seg input:checked + span { background: var(--color-ink); color: var(--color-white); font-weight: 600; }
+.seg input:focus-visible + span { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.days { display: inline-flex; gap: 3px; padding: 3px; border-radius: 9px; background: var(--color-page); border: 1px solid var(--color-line); }
+.day { width: 32px; height: 28px; border-radius: var(--radius-sm); border: 0; background: transparent; color: var(--color-muted); font-size: var(--text-caption); font-weight: 500; transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out); }
+.day:hover { color: var(--color-ink); }
+.day[aria-pressed="true"] { background: var(--color-ink); color: var(--color-white); font-weight: 600; }
+.day[aria-pressed="false"] { text-decoration: line-through; text-decoration-color: var(--color-line-graph); }
+.budget__note { font-size: var(--text-small); color: var(--color-ink-2); align-self: center; }
+.budget__note b { font-weight: 600; color: var(--color-ink); }
+.budget__msg { grid-column: 1 / -1; font-size: var(--text-caption); color: var(--color-ink-2); min-height: 0; }
+.budget__msg:empty { display: none; }
+
+/* schedule chart (hero of Learning path) */
+.sched { display: grid; grid-template-columns: 150px minmax(0, 1fr); overflow-x: auto; padding: 0 20px 4px; }
+.sched__lab { position: sticky; left: 0; background: var(--color-page); z-index: 2; }
+.row { height: 40px; display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--color-line); padding-right: 12px; min-width: 0; }
+.row__n { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: var(--text-tick); font-weight: 650; background: var(--color-primary); color: var(--color-white); }
+.row__n--partial { background: var(--color-partial); color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-partial-edge); }
+.row__n--done { background: var(--color-target); }
+.row__name { font-weight: 550; font-size: var(--text-small); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row__h { margin-left: auto; flex: none; font-size: var(--text-caption); color: var(--color-muted); }
+.plot { position: relative; min-width: 540px; }
+.plot__top { height: 30px; position: relative; }
+.axis-m { position: relative; height: 22px; }
+.axis-m span { position: absolute; top: 0; bottom: 0; padding: 2px 0 0 6px; font-size: var(--text-caption); font-weight: 600; border-left: 1px solid var(--color-line-strong); white-space: nowrap; overflow: hidden; }
+.axis-m span em { font-style: normal; font-weight: 400; color: var(--color-muted); }
+.tracks { position: relative; background-image: linear-gradient(to right, var(--color-line) 1px, transparent 1px); }
+.trk { height: 40px; border-top: 1px solid var(--color-line); position: relative; }
+.bar { position: absolute; top: 8px; height: 24px; display: flex; padding: 0; border: 0; background: none; border-radius: 5px; font-size: var(--text-caption); font-weight: 550; line-height: 24px; text-align: left; transform-origin: left center; }
+.bar__fill { flex: none; height: 100%; display: flex; align-items: center; gap: 6px; padding: 0 7px; overflow: hidden; white-space: nowrap; border-radius: 5px; background: var(--color-primary); color: var(--color-white); box-shadow: var(--shadow-bar); }
+.bar--saves .bar__fill { border-radius: 5px 0 0 5px; }
+.bar__saved { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; padding-left: 6px; overflow: hidden; white-space: nowrap; border: 1.5px dashed var(--color-transfer); border-left: 0; border-radius: 0 5px 5px 0; background: var(--color-transfer-tint); color: var(--color-transfer); font-size: 11.5px; font-weight: 600; }
+.bar__saved span { opacity: 0; transition: opacity 160ms var(--ease-out); }
+.bar:hover .bar__saved span, .bar:focus-visible .bar__saved span, .bar.is-active .bar__saved span { opacity: 1; }
+.bar--partial .bar__fill { background: var(--color-partial); color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-partial-edge), 0 2px 5px -1px oklch(0.6 0.14 70 / 0.4); }
+.bar__out { position: absolute; top: 8px; z-index: 1; padding: 0 4px; border-radius: var(--radius-xs); background: var(--color-page); line-height: 24px; font-size: var(--text-caption); font-weight: 550; color: var(--color-ink-2); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 160ms var(--ease-out); }
+.trk:hover .bar__out, .trk:focus-within .bar__out, .trk.is-active .bar__out { opacity: 1; }
+.bar__out--l { text-align: right; }
+.done-note { position: absolute; top: 8px; left: 6px; line-height: 24px; font-size: var(--text-caption); font-weight: 550; color: var(--color-target-ink); display: inline-flex; align-items: center; gap: 6px; }
+.s1 { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: -3px; border-radius: 50%; background: var(--color-white); color: var(--color-primary); font-style: normal; font-size: 10.5px; font-weight: 700; line-height: 1; }
+.freed { position: absolute; top: 0; bottom: 0; pointer-events: none; background: repeating-linear-gradient(135deg, transparent 0 7px, oklch(0.36 0.147 340 / 0.12) 7px 8px); }
+.freed__cap { position: absolute; top: 5px; height: 24px; display: flex; align-items: center; font-size: var(--text-caption); color: var(--color-muted); white-space: nowrap; }
+.freed__cap b { color: var(--color-ink); font-weight: 600; margin-right: 4px; }
+.mark { position: absolute; top: 0; bottom: 0; width: 0; pointer-events: none; }
+.mark::before { content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 2px; background: var(--color-ink); }
+.mark--ghost::before { background: none; border-left: 2px dashed var(--color-muted); width: 0; opacity: .7; }
+.flag { position: absolute; top: 3px; height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 9px; background: var(--color-ink); color: var(--color-white); font-size: var(--text-caption); font-weight: 600; white-space: nowrap; border-radius: var(--radius-xs); }
+.flag--today { left: -1px; border-radius: 0 4px 4px 0; }
+.flag--finish { right: -1px; border-radius: 4px 0 0 4px; }
+.flag--ghost { background: var(--color-page); color: var(--color-ink-2); box-shadow: inset 0 0 0 1px var(--color-line-graph); font-weight: 550; }
+.plot__bottom { height: 34px; position: relative; }
+.plot__bottom--slim { height: 10px; }
+.marks { position: absolute; left: 0; right: 0; top: 30px; pointer-events: none; }
+.bar.is-active { box-shadow: 0 0 0 2px var(--color-page), 0 0 0 4px var(--color-primary); }
+.bar--partial.is-active { box-shadow: 0 0 0 2px var(--color-page), 0 0 0 4px var(--color-partial-edge); }
+
+/* work card: steps as a contents page, graph as a tab */
+.tabs { display: flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--color-sunken); }
+.tabs [role="tab"] { height: 30px; padding: 0 14px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-muted); font-weight: 550; font-size: var(--text-small); transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out); }
+.tabs [role="tab"]:hover { color: var(--color-ink); }
+.tabs [role="tab"][aria-selected="true"] { background: var(--color-page); color: var(--color-ink); font-weight: 600; box-shadow: var(--shadow-raised); }
+.tabs .cnt { color: var(--color-muted); font-weight: 500; margin-left: 4px; }
+.pinbar { display: inline-flex; align-items: center; gap: 8px; font-size: var(--text-caption); color: var(--color-muted); }
+.pinbar b { color: var(--color-ink); font-weight: 600; }
+.status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 20px 10px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--color-target-tint); font-size: var(--text-small); }
+.status svg { color: var(--color-target); flex: none; }
+.toc { padding: 0 12px 10px; }
+.toc > li { position: relative; border-radius: var(--radius-md); transition: background-color 180ms var(--ease-out), opacity 180ms var(--ease-out); }
+.toc > li + li::before { content: ""; position: absolute; left: 8px; right: 8px; top: 0; border-top: 1px solid var(--color-line); }
+.toc > li:focus-visible { outline-offset: -2px; border-radius: var(--radius-md); }
+.toc__row { display: grid; grid-template-columns: 26px auto minmax(24px, 1fr) auto 52px 32px; align-items: center; gap: 12px; min-height: 48px; padding: 6px 8px; cursor: pointer; }
+.stepn { width: 24px; height: 24px; border-radius: 50%; background: var(--color-primary); color: var(--color-white); font-weight: 650; font-size: var(--text-caption); display: grid; place-items: center; }
+.stepn--partial { background: var(--color-partial); color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-partial-edge); }
+.stepn--done { background: var(--color-target); }
+.toc__name { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.toc__name h3 { font-size: var(--text-title); font-weight: 600; letter-spacing: -0.012em; white-space: nowrap; }
+.toc__name small { font-size: var(--text-caption); color: var(--color-muted); white-space: nowrap; }
+.toc__lead { height: 1px; align-self: center; margin-top: 6px; background-image: radial-gradient(circle, var(--color-line-graph) 1px, transparent 1.2px); background-size: 6px 2px; background-repeat: repeat-x; height: 2px; }
+.toc__dates { font-size: var(--text-small); color: var(--color-ink-2); white-space: nowrap; }
+.toc__dates b { color: var(--color-primary); font-weight: 650; }
+.toc__h { font-size: var(--text-small); font-weight: 600; text-align: right; white-space: nowrap; }
+.toc__more { width: 30px; height: 30px; border-radius: var(--radius-sm); border: 1px solid transparent; background: none; color: var(--color-muted); display: grid; place-items: center; transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out); }
+.toc__more:hover { background: var(--color-sunken); color: var(--color-ink); }
+.toc__more svg { transition: transform 200ms var(--ease-out); }
+.toc__more[aria-expanded="true"] svg { transform: rotate(180deg); }
+.toc > li > .rb { position: absolute; top: 0; left: -10px; }
+.toc__detail { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 10px 28px; margin: 0 8px 0 46px; padding: 4px 0 16px; }
+.toc > li:has(> .toc__detail) { background: var(--color-page); box-shadow: var(--shadow-card); }
+.toc__math { font-size: var(--text-small); color: var(--color-muted); }
+.toc__math .save { color: var(--color-transfer); font-weight: 600; }
+.toc__math .eq { color: var(--color-ink); font-weight: 600; }
+.toc__why { margin-top: 6px; font-size: var(--text-small); line-height: 1.55; color: var(--color-ink-2); max-width: 62ch; }
+.toc__side { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.toc__focus { font-size: var(--text-small); color: var(--color-ink-2); }
+.toc__focus b { color: var(--color-ink); font-weight: 600; }
+.mv { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-caption); color: var(--color-muted); }
+.mv button { height: 28px; padding: 0 10px; border-radius: var(--radius-sm); border: 1px solid var(--color-line-strong); background: var(--color-page); color: var(--color-ink-2); display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-caption); font-weight: 550; }
+.mv button:hover { background: var(--color-ground); border-color: var(--color-muted); }
+.mv button:disabled { opacity: .4; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips:empty { display: none; }
+.chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 11px; font-size: var(--text-caption); font-weight: 550; white-space: nowrap; background: var(--color-page); color: var(--color-ink-2); box-shadow: inset 0 0 0 1px var(--color-line-strong); }
+.chip svg { flex: none; color: var(--color-muted); }
+.chip--pre svg { color: var(--color-ink); }
+.chip--done { background: var(--color-target-tint); color: var(--color-target-ink); box-shadow: inset 0 0 0 1px oklch(0.47 0.11 165 / 0.35); }
+.chip--done svg { color: var(--color-target); }
+.chip--src { background: var(--color-page); }
+.rule { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--color-coach-line); background: var(--color-coach); font-size: var(--text-small); }
+.rule b { display: block; font-size: var(--text-caption); font-weight: 600; color: var(--color-muted); }
+.rule .row-btns { display: flex; gap: 8px; }
+.toc-hint { padding: 0 20px 14px; font-size: var(--text-caption); color: var(--color-muted); }
+.toc:not(:focus-within) + .toc-hint { display: none; }
+.toc { padding-bottom: 14px; }
+
+/* connected views: anything carrying text dims to 0.8 so every label keeps 4.5:1; lines fade further */
+.linking .graphwrap .node:not(.on), .linking .graphwrap .g-chip:not(.hot) { opacity: .8; }
+.linking .graphwrap .g-edge:not(.hot), .linking .graphwrap .route-under { opacity: .35; }
+.linking .bar:not(.on) { opacity: .8; }
+.linking .toc > li:not(.on) .stepn { opacity: .8; }
+.toc > li.on { background: var(--color-sunken); }
+.toc > li.is-active { background: var(--color-primary-tint); }
+.bar, .node { transition: opacity 180ms var(--ease-out), box-shadow 180ms var(--ease-out); }
+
+/* graph */
+.graph-panel { display: grid; grid-template-columns: minmax(0, 680px) 260px; justify-content: center; gap: 20px 40px; padding: 4px 20px 18px; align-items: start; }
+.graphwrap svg { display: block; width: 100%; height: auto; overflow: visible; }
+.g-edge { fill: none; stroke: var(--color-line-graph); stroke-width: 1; transition: opacity 160ms var(--ease-out); }
+.g-edge--pre { stroke: var(--color-ink); stroke-width: 1.6; }
+.g-edge--xfer { stroke: var(--color-transfer); stroke-width: 1.6; stroke-dasharray: 5 4; }
+.g-chip rect { fill: var(--color-page); stroke: var(--color-transfer); }
+.g-chip text { fill: var(--color-transfer); font: 600 11px var(--font-sans); }
+.node { outline: none; }
+.node[tabindex] { cursor: pointer; }
+.node rect.body { fill: var(--color-page); stroke: var(--color-known); stroke-width: 1.2; transition: stroke-width 150ms; }
+.node text { font: 500 12px var(--font-sans); fill: var(--color-ink); }
+.node .lvl { font: 600 11px var(--font-sans); fill: var(--color-muted); }
+.node--target rect.body, .node--done rect.body { fill: var(--color-target-tint); stroke: var(--color-target); }
+.node--target .lvl, .node--done .lvl { fill: var(--color-target-ink); }
+.node--partial rect.body { fill: var(--color-partial-tint); stroke: var(--color-partial-edge); stroke-width: 1.6; }
+.node--partial .lvl { fill: var(--color-partial-ink); }
+.node--missing rect.body { fill: var(--color-primary); stroke: var(--color-primary); }
+.node--missing text { fill: var(--color-white); }
+.node--missing .lvl { fill: var(--color-on-primary-muted); }
+.node--cat rect.body { fill: var(--color-sunken); stroke: var(--color-line-graph); stroke-width: 1; }
+.node--cat text { fill: var(--color-ink-2); font-weight: 600; font-size: 11px; }
+.node .bdg { fill: var(--color-white); }
+.node .bdg-t { fill: var(--color-primary); font: 650 11px var(--font-sans); text-anchor: middle; }
+.node--partial .bdg { fill: var(--color-partial); stroke: var(--color-partial-edge); }
+.node--partial .bdg-t { fill: var(--color-ink); }
+.node .tick { fill: none; stroke: var(--color-target); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.node:hover rect.body { stroke-width: 2.2; }
+.node rect.ring, .node rect.focus { fill: none; stroke: transparent; }
+.node rect.ring { stroke-width: 1.5; }
+.node rect.focus { stroke-width: 2; }
+.node:focus-visible rect.focus { stroke: var(--color-ink); }
+.node.on rect.ring { stroke: var(--color-primary); }
+.node.is-active rect.body { stroke-width: 2.6; }
+.route-under { fill: none; stroke: var(--color-primary-soft); stroke-width: 7; stroke-linecap: round; opacity: .9; }
+.g-box { fill: none; stroke: var(--color-line-graph); stroke-width: 1; }
+.g-zone { font: 600 12px var(--font-sans); fill: var(--color-ink); }
+.g-zone--sub { fill: var(--color-muted); font-weight: 500; font-size: 11.5px; }
+.g-divider { stroke: var(--color-line-graph); stroke-width: 1; stroke-dasharray: 1 5; stroke-linecap: round; }
+.legend { display: flex; flex-direction: column; gap: 10px; font-size: var(--text-caption); color: var(--color-muted); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.legend svg { flex: none; overflow: visible; }
+.legend__how { font-size: var(--text-small); color: var(--color-ink-2); margin-bottom: 4px; max-width: 34ch; }
+
+/* tip */
+.tip { position: absolute; top: 0; left: 0; z-index: var(--z-tip); width: 248px; padding: 11px 13px; border-radius: 10px; background: var(--color-ink); color: var(--color-white); font-size: 12.5px; line-height: 1.45; box-shadow: var(--shadow-pop); opacity: 0; transform: translateY(4px); visibility: hidden; transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out), visibility 0s linear 140ms; }
+.tip.show { opacity: 1; transform: none; visibility: visible; transition-delay: 0s; }
+.tip b { display: block; font-size: 13.5px; font-weight: 600; margin-bottom: 1px; }
+.tip em { font-style: normal; color: var(--color-tip-em); font-weight: 550; }
+.tip p { color: var(--color-tip-text); }
+.tip small { display: block; margin-top: 6px; font-size: 11.5px; color: var(--color-tip-small); }
+
+/* banners: one line until opened */
+.banner { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 12px 10px 14px; border-radius: var(--radius-lg); background: var(--color-page); border: 1px solid var(--color-line-strong); font-size: var(--text-small); }
+.banner > svg { color: var(--color-ink-2); }
+.banner h2 { display: inline; font-size: var(--text-base); font-weight: 600; margin-right: 6px; }
+.banner__line { color: var(--color-ink-2); }
+.banner__more { grid-column: 2 / -1; padding-top: 6px; border-top: 1px solid var(--color-line); margin-top: 6px; color: var(--color-ink-2); }
+.banner__more .diff { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; }
+.banner__more .diff span { color: var(--color-muted); }
+.banner__more .diff b { color: var(--color-ink); font-weight: 600; }
+.banner__act { display: flex; gap: 6px; }
+
+/* popovers */
+.pop { margin: 0; padding: 6px; width: 320px; border: 1px solid var(--color-line-strong); border-radius: 10px; background: var(--color-page); color: var(--color-ink); box-shadow: var(--shadow-pop); position: fixed; inset: auto; top: anchor(bottom); margin-top: 6px; }
+#history { position-anchor: --ver; right: anchor(right); }
+#whoMenu { position-anchor: --who; right: anchor(right); width: 280px; }
+#verBtn { anchor-name: --ver; }
+#whoBtn { anchor-name: --who; }
+.pop h2 { font-size: var(--text-caption); font-weight: 600; color: var(--color-muted); padding: 8px 10px 4px; }
+.pop li { padding: 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: start; }
+.pop li + li { border-top: 1px solid var(--color-line); }
+.pop li.cur { background: var(--color-sunken); border-radius: var(--radius-sm); }
+.pop b { font-weight: 600; }
+.pop p { grid-column: 1; color: var(--color-muted); font-size: var(--text-small); }
+.pop li > button { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
+.menu button.item { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 9px 10px; border-radius: var(--radius-sm); font-weight: 500; }
+.menu button.item:hover { background: var(--color-sunken); }
+.menu button.item small { display: block; font-weight: 400; font-size: var(--text-caption); color: var(--color-muted); }
+.menu .confirm { padding: 10px; font-size: var(--text-small); }
+.menu .confirm p { margin-bottom: 10px; }
+.menu .row-btns { display: flex; gap: 8px; }
+
+/* AI coach: its own room, open or folded to a rail */
+/* the column runs the full page height in the coach's colour; its content stays in view */
+.coach { align-self: stretch; background: var(--color-coach); border-left: 1px solid var(--color-coach-line); }
+.coach__in { position: sticky; top: var(--shell-h); height: calc(100vh - var(--shell-h) - var(--mock-h, 0px)); min-height: 480px; display: flex; flex-direction: column; }
+.coach__head { display: flex; align-items: center; gap: 10px; padding: 14px 14px 12px 20px; border-bottom: 1px solid var(--color-coach-line); }
+.coach__head h2 { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 9px; }
+.coach__head .ai-status { margin-left: auto; }
+.icon-btn { width: 32px; height: 32px; border-radius: var(--radius-sm); border: 1px solid transparent; background: none; color: var(--color-ink-2); display: grid; place-items: center; transition: background-color 150ms var(--ease-out); }
+.icon-btn:hover { background: oklch(0.21 0.02 340 / 0.06); }
+.coach__close { display: none; }
+.mark-c { width: 24px; height: 24px; border-radius: 7px; background: var(--color-primary); color: var(--color-white); display: grid; place-items: center; flex: none; }
+.ai-status { display: inline-flex; align-items: center; gap: 7px; font-size: var(--text-caption); font-weight: 550; color: var(--color-target-ink); }
+.ai-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--color-target); box-shadow: 0 0 0 3px oklch(0.47 0.11 165 / 0.16); }
+.ai-status--busy { color: var(--color-ink-2); }
+.ai-status--busy::before { background: var(--color-primary); box-shadow: 0 0 0 3px oklch(0.36 0.147 340 / 0.16); animation: pulse 1.2s ease-in-out infinite; }
+.ai-status--off { color: var(--color-muted); }
+.ai-status--off::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--color-muted); }
+@keyframes pulse { 50% { opacity: .35; } }
+.coach__log { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 16px; }
+.msg { font-size: 13.5px; line-height: 1.5; }
+.msg__who { display: block; font-size: var(--text-caption); font-weight: 600; color: var(--color-muted); margin-bottom: 3px; }
+.msg--you { align-self: flex-end; max-width: 88%; background: var(--color-page); border: 1px solid var(--color-coach-line); border-radius: 12px 12px 3px 12px; padding: 9px 12px; }
+.msg--you .msg__who { text-align: right; }
+.msg--coach .msg__who { color: var(--color-ink-2); }
+.msg--coach p { max-width: 40ch; }
+.answered { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12.5px; color: var(--color-muted); }
+.answered b { color: var(--color-ink); font-weight: 600; }
+.answered svg { color: var(--color-target); }
+.replies { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.did { border: 1px solid var(--color-coach-line); border-radius: 10px; overflow: hidden; background: var(--color-page); }
+.did li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: var(--text-small); }
+.did li + li { border-top: 1px solid var(--color-line); }
+.did svg { color: var(--color-target); flex: none; }
+.did .btn--quiet { margin-left: auto; height: 24px; font-size: var(--text-caption); }
+.did li.running svg, .did li.notdone svg { color: var(--color-muted); }
+.did li.notdone { color: var(--color-muted); }
+.spin { animation: spin 1s linear infinite; transform-origin: center; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.notice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; padding: 12px 14px; border-radius: 10px; background: var(--color-page); border: 1px solid var(--color-coach-line); font-size: var(--text-small); }
+.notice svg { color: var(--color-ink-2); margin-top: 2px; }
+.notice--bad > svg { color: var(--color-danger); }
+.notice b { font-weight: 600; }
+.notice p + p { margin-top: 4px; color: var(--color-ink-2); }
+.notice .btn { margin-top: 8px; }
+.compose { padding: 12px 20px 16px; border-top: 1px solid var(--color-coach-line); }
+.compose__box { display: flex; align-items: flex-end; gap: 8px; border: 1px solid var(--color-line-strong); border-radius: var(--radius-lg); padding: 8px 8px 8px 12px; background: var(--color-page); transition: border-color 150ms, box-shadow 150ms; }
+.compose__box:focus-within { border-color: var(--color-ink-2); box-shadow: var(--shadow-input-focus); }
+.compose textarea { flex: 1; resize: none; border: 0; outline: 0; background: transparent; min-height: 40px; line-height: 1.45; font-size: 13.5px; }
+.compose textarea::placeholder { color: var(--color-muted); opacity: 1; }
+.compose__box:has(textarea:disabled) { background: var(--color-sunken); border-color: var(--color-line); }
+.send { width: 34px; height: 34px; border-radius: var(--radius-md); border: 0; background: var(--color-ink); color: var(--color-white); display: grid; place-items: center; flex: none; transition: background-color 150ms; }
+.send:hover { background: var(--color-ink-2); }
+.send:disabled { background: var(--color-line-strong); }
+.stop { height: 34px; flex: none; }
+.compose__hint { margin-top: 6px; font-size: var(--text-caption); color: var(--color-muted); }
+/* folded rail */
+.rail { display: none; flex-direction: column; align-items: center; gap: 12px; padding: 12px 0; height: 100%; }
+.rail__open { width: 36px; height: 36px; border-radius: var(--radius-md); border: 0; background: none; display: grid; place-items: center; position: relative; }
+.rail__open:hover { background: oklch(0.21 0.02 340 / 0.06); }
+.rail__open .dot { position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--color-primary); box-shadow: 0 0 0 2px var(--color-coach); }
+.rail__label { writing-mode: vertical-rl; transform: rotate(180deg); font-size: var(--text-caption); font-weight: 600; color: var(--color-ink-2); letter-spacing: 0.01em; background: none; border: 0; padding: 6px 0; }
+.rail .ai-status { font-size: 0; gap: 0; }
+.coach-collapsed .coach__in > :not(.rail) { display: none; }
+.coach-collapsed .coach .rail { display: flex; }
+
+/* demo state visibility */
+body:not([data-demo="running"]) .only-running,
+body:not([data-demo="off"]) .only-off,
+body:not([data-demo="changed"]) .only-changed,
+body[data-demo="off"] .hide-off,
+body[data-demo="running"] .hide-running { display: none !important; }
+
+/* the one authored moment: spans are drawn in, in order */
+@keyframes draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.intro .bar { animation: draw 620ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 110ms + 120ms); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; } }
+
+@media (max-width: 1366px) { :root { --coach-w: 336px; } }
+@media (max-width: 1280px) { .chapter { grid-template-columns: minmax(0, 1fr) minmax(340px, 400px); gap: 20px 28px; } }
+/* below 1180 the coach becomes a drawer, opened from the shell */
+@media (max-width: 1180px) {
+  .frame, .coach-collapsed .frame { grid-template-columns: minmax(0, 1fr); }
+  .coach-toggle { display: inline-flex; }
+  .coach__in { position: static; height: 100%; min-height: 0; }
+  .coach { position: fixed; top: 0; right: 0; bottom: 0; height: auto; min-height: 0; width: min(380px, 100vw); z-index: var(--z-drawer); box-shadow: var(--shadow-pop); transform: translateX(100%); visibility: hidden; transition: transform 240ms var(--ease-out), visibility 0s linear 240ms; }
+  .coach-open .coach { transform: none; visibility: visible; transition-delay: 0s; }
+  .coach-collapsed .coach__in > :not(.rail) { display: flex; }
+  .coach-collapsed .coach__in > .compose { display: block; }
+  .coach .rail, .coach-collapsed .coach .rail { display: none; }
+  .coach__close { display: grid; }
+  .coach__fold { display: none; }
+  .graph-panel { grid-template-columns: minmax(0, 1fr); }
+  .legend { flex-direction: row; flex-wrap: wrap; gap: 8px 18px; }
+}
+@media (max-width: 900px) {
+  .chapter { grid-template-columns: minmax(0, 1fr); }
+  .toc__detail { grid-template-columns: minmax(0, 1fr); margin-left: 8px; }
+  .budget { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  :root { --pad: 18px; }
+  .shell { gap: 12px; flex-wrap: wrap; height: auto; padding-top: 8px; position: static; }
+  .stages { order: 3; margin: 0 calc(var(--pad) * -1); height: 46px; width: calc(100% + var(--pad) * 2); }
+  .who > span:last-child { display: none; }
+  .coach { top: 0; }
+  .sched { grid-template-columns: 112px 540px; }
+  .row__h { display: none; }
+  .toc__row { grid-template-columns: 26px minmax(0, 1fr) auto 32px; }
+  .toc__lead, .toc__dates { display: none; }
+  .continue__act .btn-go { flex: 1; justify-content: center; }
+  .demo p { margin-left: 0; }
+}
+
+/* screens.html only: artboards */
+.sheet { background: var(--color-sunken); }
+.sheet__head { padding: 28px 32px 8px; max-width: 1100px; }
+.sheet__head h1 { font-size: var(--text-page); font-weight: 650; letter-spacing: -0.02em; }
+.sheet__head p { margin-top: 6px; color: var(--color-ink-2); max-width: 80ch; }
+.sheet__index { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: var(--text-small); }
+.board { padding: 28px 0 8px; }
+.board__h { padding: 0 32px 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.board__h h2 { font-size: var(--text-lead); font-weight: 650; letter-spacing: -0.012em; }
+.board__h p { color: var(--color-muted); font-size: var(--text-small); max-width: 110ch; }
+.app { position: relative; width: 1440px; background: var(--color-ground); border-block: 1px solid var(--color-line-strong); overflow: hidden; }
+.app .shell { position: relative; }
+.app .coach__in { position: relative; top: 0; height: 844px; }
+.app .frame { min-height: 844px; }
+.fold { position: absolute; left: 0; right: 0; top: 900px; height: 0; border-top: 2px dashed oklch(0.55 0.13 70); z-index: 5; pointer-events: none; }
+.fold span { position: absolute; right: 8px; top: -22px; font-size: var(--text-tick); font-weight: 600; color: var(--color-partial-ink); background: var(--color-partial-tint); padding: 1px 6px; border-radius: var(--radius-xs); }
+.parts { display: flex; flex-wrap: wrap; gap: 24px; padding: 0 32px 8px; align-items: flex-start; }
+.part { display: flex; flex-direction: column; gap: 8px; }
+.part > p { font-size: var(--text-caption); color: var(--color-muted); max-width: 46ch; }
+.part .coach { width: 336px; height: 600px; border: 1px solid var(--color-coach-line); border-radius: var(--radius-lg); overflow: hidden; }
+.part .coach__in { position: relative; top: 0; height: 100%; min-height: 0; }
+.part .coach--rail { width: var(--rail-w); }
+.part .coach--rail .coach__in > :not(.rail) { display: none; }
+.part .coach--rail .rail { display: flex; }
+.shellbar { width: 1376px; border-radius: var(--radius-lg); overflow: hidden; }
+.shellbar .shell { position: relative; }
+.annot { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 24px; width: 1376px; font-size: var(--text-small); color: var(--color-ink-2); }
+.annot b { display: block; color: var(--color-ink); font-weight: 600; }
+
+/* start */
+.door { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.door label { font-size: var(--text-small); color: var(--color-on-primary-muted); }
+.door__row { display: flex; gap: 8px; }
+.door input { flex: 1; min-width: 0; height: 44px; border-radius: var(--radius-md); border: 1px solid oklch(1 0 0 / 0.5); background: var(--color-white); color: var(--color-ink); padding: 0 12px; font-size: 15px; }
+.door input:focus { outline: 2px solid var(--color-white); outline-offset: 2px; }
+.door small { font-size: var(--text-caption); color: var(--color-on-primary-muted); }
+.alt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: var(--text-small); color: var(--color-muted); }
+.flow { padding: 8px 20px 20px; }
+.flow svg { width: 100%; height: auto; display: block; }
+.flow text { font-family: var(--font-sans); }
+.footnote { font-size: var(--text-small); color: var(--color-muted); }
+
+/* profile + goal rows */
+.fams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 28px; padding: 0 20px 18px; align-items: start; }
+.fam + .fam { margin-top: 14px; }
+.fam h3 { display: flex; align-items: baseline; gap: 8px; font-size: var(--text-small); font-weight: 600; color: var(--color-ink-2); padding: 6px 8px; }
+.fam h3 span { font-weight: 400; color: var(--color-muted); }
+.srow { display: grid; grid-template-columns: minmax(0, 1fr) auto 30px; align-items: center; gap: 14px; min-height: 52px; padding: 6px 8px; border-top: 1px solid var(--color-line); border-radius: var(--radius-sm); }
+.srow__name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
+.srow__name .srow__meta { flex-basis: 100%; }
+.srow__name b { font-weight: 600; font-size: var(--text-base); white-space: nowrap; }
+.srow__meta { font-size: var(--text-caption); color: var(--color-muted); white-space: nowrap; }
+.meter { display: inline-flex; gap: 2px; align-items: center; }
+.meter i { width: 14px; height: 8px; border-radius: 2px; background: var(--color-line); }
+.meter i.on { background: var(--color-ink-2); }
+.meter--inferred i.on { background: var(--color-page); box-shadow: inset 0 0 0 1.5px var(--color-ink-2); background-image: repeating-linear-gradient(90deg, var(--color-ink-2) 0 2px, transparent 2px 4px); }
+.lvlword { font-size: var(--text-caption); color: var(--color-ink-2); min-width: 76px; white-space: nowrap; }
+.tag-inf { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 10px; border: 1px dashed var(--color-ink-2); font-size: var(--text-tick); font-weight: 600; color: var(--color-ink-2); }
+.srow-detail { margin: 2px 8px 10px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-sunken); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; font-size: var(--text-small); color: var(--color-ink-2); }
+.srow-detail .years { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-caption); color: var(--color-muted); }
+.srow-detail input { width: 64px; height: 30px; border-radius: var(--radius-sm); border: 1px solid var(--color-line-strong); padding: 0 8px; background: var(--color-page); }
+.srow-detail .sp { margin-left: auto; display: flex; gap: 6px; }
+.srow.is-open { background: var(--color-ground); }
+.importline { display: inline-flex; align-items: center; gap: 10px; font-size: var(--text-small); color: var(--color-ink-2); }
+.importline .bar-t { width: 120px; height: 4px; border-radius: 2px; background: var(--color-line); overflow: hidden; }
+.importline .bar-t i { display: block; height: 100%; width: 100%; background: var(--color-ink-2); }
+.gl { padding: 0 20px 16px; }
+.grow { display: grid; grid-template-columns: minmax(0, 1fr) 150px auto 130px 30px; align-items: center; gap: 14px; min-height: 48px; padding: 4px 8px; border-top: 1px solid var(--color-line); }
+.grow b { font-weight: 600; }
+.collapsed-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 20px; font-size: var(--text-small); color: var(--color-ink-2); }
+.collapsed-bar b { color: var(--color-ink); font-weight: 600; }
+.collapsed-bar .btn { margin-left: auto; }
+
+/* gap */
+.hero-graph { display: grid; grid-template-columns: minmax(0, 640px) 260px; justify-content: center; gap: 20px 40px; padding: 4px 20px 20px; }
+.hn h3 { display: flex; align-items: center; gap: 10px; font-size: var(--text-small); font-weight: 600; padding: 12px 8px 6px; color: var(--color-ink-2); }
+.hn h3 span { font-weight: 400; color: var(--color-muted); }
+.hnrow { display: grid; grid-template-columns: 26px 150px auto minmax(0, 1fr) 54px 30px; align-items: center; gap: 12px; min-height: 44px; padding: 4px 8px; border-top: 1px solid var(--color-line); }
+.hnrow b { font-weight: 600; }
+.track { display: inline-flex; gap: 2px; position: relative; padding-right: 6px; }
+.track i { width: 16px; height: 8px; border-radius: 2px; background: var(--color-page); box-shadow: inset 0 0 0 1px var(--color-line); }
+.track i.held { background: var(--color-ink-2); box-shadow: none; }
+.track i.need { box-shadow: inset 0 0 0 1.5px var(--color-primary); }
+.track i.need-p { box-shadow: inset 0 0 0 1.5px var(--color-partial-edge); }
+.track i.tgt { position: relative; }
+.track i.tgt::after { content: ""; position: absolute; right: -3px; top: -3px; bottom: -3px; width: 2px; background: var(--color-ink); border-radius: 1px; }
+.reason { font-size: var(--text-small); color: var(--color-muted); }
+.reason .save { color: var(--color-transfer); font-weight: 600; }
+.hours { font-size: var(--text-small); font-weight: 600; text-align: right; }
+.combo { display: flex; align-items: center; gap: 10px; margin: 8px 8px 0; padding: 0 12px; height: 40px; border-radius: var(--radius-md); border: 1px solid var(--color-line-strong); background: var(--color-page); color: var(--color-muted); font-size: var(--text-small); max-width: 420px; }
+
+/* progress */
+.week { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 16px; }
+.week__days { display: flex; gap: 4px; }
+.week__days li { display: grid; justify-items: center; gap: 2px; width: 30px; font-size: var(--text-tick); color: var(--color-muted); }
+.week__days i { font-style: normal; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: var(--text-tick); font-weight: 600; color: var(--color-ink-2); box-shadow: inset 0 0 0 1px var(--color-line-strong); background: var(--color-page); }
+.week__days li.off i { background: repeating-linear-gradient(135deg, var(--color-page) 0 3px, var(--color-line) 3px 4px); color: var(--color-muted); font-weight: 500; }
+.week__days li.done i { background: var(--color-target); color: var(--color-white); box-shadow: none; }
+.week__days li.miss i { box-shadow: inset 0 0 0 1.5px var(--color-line-graph); background: repeating-linear-gradient(135deg, var(--color-page) 0 3px, oklch(0.36 0.147 340 / 0.18) 3px 4px); }
+.week__days li.today i { box-shadow: inset 0 0 0 2px var(--color-ink); color: var(--color-ink); }
+.week__sum { font-size: var(--text-small); color: var(--color-muted); line-height: 1.4; }
+.week__sum b { color: var(--color-ink); font-weight: 600; }
+.dap { padding: 4px 20px 18px; }
+.daprow { display: grid; grid-template-columns: 26px 110px minmax(0, 1fr) 200px; align-items: center; gap: 12px; min-height: 44px; padding-block: 6px; border-top: 1px solid var(--color-line); }
+.daprow b { font-weight: 550; font-size: var(--text-small); }
+.dtrack { position: relative; height: 14px; }
+.dtrack .plan { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--color-line-strong); }
+.dtrack .done { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px 0 0 5px; background: var(--color-primary); }
+.dtrack .miss { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, transparent 0 3px, oklch(0.36 0.147 340 / 0.35) 3px 4px); }
+.dtrack .tick { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--color-ink); border-radius: 1px; }
+.dtext { font-size: var(--text-small); color: var(--color-muted); text-align: right; }
+.dtext b { color: var(--color-ink); font-weight: 600; }
+.dtext .behind { color: var(--color-ink-2); font-weight: 600; }
+.nextline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 14px 20px; font-size: var(--text-small); color: var(--color-ink-2); }
+.nextline b { color: var(--color-ink); font-weight: 600; }
+.nextline .link { margin-left: auto; }
+.banner--back { background: var(--color-page); }
+
+/* failures */
+.fails { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; padding: 0 32px 8px; }
+.fails .coach { width: 100%; height: 560px; border: 1px solid var(--color-coach-line); border-radius: var(--radius-lg); overflow: hidden; }
+.fails .coach__in { position: relative; top: 0; height: 100%; min-height: 0; }
+.fails h3 { font-size: var(--text-small); font-weight: 600; margin-bottom: 8px; }
+
+/* small frames */
+.mini { width: 1376px; margin: 0 32px; border-radius: var(--radius-lg); background: var(--color-ground); border: 1px solid var(--color-line-strong); padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.mini .card { box-shadow: none; }
+.pop-static { position: static; display: block; width: 340px; }
+.ext { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px; align-items: start; }
+
+.app--start .main { min-height: 844px; justify-content: center; padding-bottom: 72px; }
+.card--plain .gl { padding-inline: 0; }
+.card--plain .hnrow, .card--plain .daprow { border-top-color: var(--color-line-strong); }
+</style>
+</head>
+<body class="sheet">
+<header class="sheet__head"><h1>Switchback screens</h1><p>Companion to <a class="link" href="learning-path.html">learning-path.html</a>, the interactive reference. Each board is one screen at 1440 px wide, with the first viewport marked. Made-up learner and data; mock only.</p><nav class="sheet__index" aria-label="Boards"><a class="link" href="#shell">App shell</a><a class="link" href="#start">Start</a><a class="link" href="#profile">Skill profile</a><a class="link" href="#goal">Goal</a><a class="link" href="#gap">Gap analysis</a><a class="link" href="#progress">Progress check</a><a class="link" href="#changed">Path changed</a><a class="link" href="#fails">When the AI fails</a><a class="link" href="#ext">Extensions</a></nav></header>
+<section class="board" id="shell" aria-labelledby="shell-h"><div class="board__h"><h2 id="shell-h">App shell</h2><p>The cover band and the coach panel, shared by every page. The ribbon marks where to continue: the current tab when its continue field holds today's session, Progress check from any other page once a path exists, and the next stage before that. It is separate from the current-page underline.</p></div>
+<div class="parts">
+  <div class="part"><div class="shellbar"><header class="shell"><a class="brand" href="#" aria-label="Switchback, home"><svg width="24" height="24" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M3 21h14a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.5 1.8 23.2 5l-3.7 3.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Switchback</a>
+<nav class="stages" aria-label="Stages"><a href="#"><span class="n n--done" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M1.8 5.2l2 2 4.4-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Skill profile<span class="sr">, done</span></a><a href="#"><span class="n n--done" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M1.8 5.2l2 2 4.4-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Gap analysis<span class="sr">, done</span></a><a href="#" aria-current="page"><span class="n" aria-hidden="true">3</span>Learning path<span class="sr">, continue here</span><span class="rb" aria-hidden="true"></span></a><a href="#"><span class="n" aria-hidden="true">4</span>Progress check</a></nav><div class="shell__right"><button class="who" type="button"><span class="avatar" aria-hidden="true">A</span><span>Ana</span></button></div></header></div>
+  <div class="annot"><p><b>Done</b>Tick in a soft circle; ", done" for screen readers.</p><p><b>Current page</b>Filled number, white label, 3 px underline, aria-current.</p><p><b>Upcoming</b>Outlined number, muted label. Never disabled.</p><p><b>Continue here</b>The ribbon hangs from the top edge; ", continue here" for screen readers.</p></div></div>
+</div>
+<div class="parts" style="margin-top:16px">
+  <div class="part"><aside class="coach" aria-label="AI coach"><div class="coach__in">
+<div class="rail"><button class="rail__open" type="button" aria-label="Open the AI coach. AI on."><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span></button><span class="ai-status" aria-hidden="true"></span><span class="rail__label" aria-hidden="true">AI coach</span></div>
+<div class="coach__head"><h2><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>AI coach</h2><span class="ai-status">AI on</span><button class="icon-btn coach__fold" type="button" aria-label="Fold the AI coach to the side"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M10 3v10M5.5 6.2 7.3 8l-1.8 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div class="coach__log" role="log"><div class="msg msg--coach"><span class="msg__who">AI coach</span><p>Ask me to change your path, set your time, or argue with the order. Everything I do, you can also do on the page.</p></div></div>
+<form class="compose"><div class="compose__box"><textarea rows="2" placeholder="Ask for a change, paste a job ad, or argue with the order" aria-label="Message the AI coach"></textarea><button class="send" type="button" aria-label="Send"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></form>
+</div></aside><p>Open: 360 px (336 at 1366 and below). Its own cool surface and a full-height column; the content stays in view while the page scrolls. The fold button sends it to the rail.</p></div>
+  <div class="part"><aside class="coach coach--rail" aria-label="AI coach"><div class="coach__in">
+<div class="rail"><button class="rail__open" type="button" aria-label="Open the AI coach. AI on."><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="dot" aria-hidden="true"></span></button><span class="ai-status" aria-hidden="true"></span><span class="rail__label" aria-hidden="true">AI coach</span></div>
+<div class="coach__head"><h2><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>AI coach</h2><span class="ai-status">AI on</span><button class="icon-btn coach__fold" type="button" aria-label="Fold the AI coach to the side"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M10 3v10M5.5 6.2 7.3 8l-1.8 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div class="coach__log" role="log"></div>
+<form class="compose"><div class="compose__box"><textarea rows="2" placeholder="Ask for a change, paste a job ad, or argue with the order" aria-label="Message the AI coach"></textarea><button class="send" type="button" aria-label="Send"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></form>
+</div></aside><p>Folded: a 52 px rail with the mark, the status dot and a plum dot when the coach has something new. The work area takes the width.</p></div>
+  <div class="part" style="max-width:560px"><p style="font-size:var(--text-small);color:var(--color-ink-2);max-width:62ch">Below 1180 px the panel becomes a drawer from the right, opened by the "AI coach" button in the band, which carries the same status dot. Esc closes it and focus returns to the button. The fold state is remembered per browser. The coach unfolds by itself only when it asks a question or finishes a run the person started.</p>
+  <div class="shellbar" style="width:560px"><header class="shell"><a class="brand" href="#" aria-label="Switchback, home"><svg width="24" height="24" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M3 21h14a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.5 1.8 23.2 5l-3.7 3.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Switchback</a>
+<div class="shell__right"><button class="coach-toggle" type="button" style="display:inline-flex"><span class="ai-status" aria-hidden="true"></span>AI coach</button><button class="who" type="button"><span class="avatar" aria-hidden="true">A</span><span>Ana</span></button></div></header></div></div>
+</div></section><section class="board" id="start" aria-labelledby="start-h"><div class="board__h"><h2 id="start-h">Start</h2><p>Artboard 1, with the flow map (artboard 0) under it. One door in the plum field, two quiet doors beside the question. With the AI off, the CV door stays visible and disabled with "Needs the AI coach, which is off".</p></div><div class="app app--start"><header class="shell"><a class="brand" href="#" aria-label="Switchback, home"><svg width="24" height="24" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M3 21h14a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.5 1.8 23.2 5l-3.7 3.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Switchback</a>
+<nav class="stages" aria-label="Stages"><a href="#"><span class="n" aria-hidden="true">1</span>Skill profile</a><a href="#"><span class="n" aria-hidden="true">2</span>Gap analysis</a><a href="#"><span class="n" aria-hidden="true">3</span>Learning path</a><a href="#"><span class="n" aria-hidden="true">4</span>Progress check</a></nav><div class="shell__right"><button class="who" type="button"><span class="avatar" aria-hidden="true">A</span><span>Ana</span></button></div></header><div class="frame"><main class="main">
+<div class="chapter">
+  <div>
+    <h1 class="page-h">Where are you starting from?</h1>
+    <p class="lede">Switchback turns what you already know and the role you want into a path with dates. Start from your GitHub; you correct what it gets wrong on the next screen.</p>
+    <p class="alt" style="margin-top:18px"><span>Or:</span><button class="btn" type="button"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Paste a CV to the AI coach</button><button class="btn" type="button"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2 10l1-3 5.5-5.5 2 2L5 9z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>Pick skills by hand</button></p>
+  </div>
+  <section class="continue" aria-labelledby="door-h">
+    <span class="rb" aria-hidden="true"></span>
+    <h2 id="door-h">Start from your GitHub</h2>
+    <p class="continue__meta">Public repos only. Nothing is kept but the skills.</p>
+    <form class="door"><label for="gh">GitHub username</label><div class="door__row"><input id="gh" value="ana-sample" autocomplete="username"><button class="btn-go" type="button">Read my GitHub</button></div>
+    <small>About 12 requests. GitHub allows 60 an hour without a token.</small></form>
+  </section>
+</div>
+<section class="card" aria-labelledby="flow-h" style="margin-top:12px"><div class="card__h"><h2 id="flow-h">How it goes</h2><span class="key"><span><span class="mark-c" style="width:18px;height:18px;border-radius:5px" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>The AI coach can do any step with you. Every step works without it.</span></span></div><div class="flow"><svg viewBox="0 0 960 150" role="img" aria-label="How it goes: 1 Skill profile, 2 Goal and Gap analysis, 3 Learning path, 4 Progress check; a change or a missed day replans the path.">
+<defs><marker id="fa" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 .5 8 4 0 7.5z" fill="oklch(0.66 0.015 340)"/></marker></defs>
+<path d="M70 52 H890" stroke="var(--color-primary-soft)" stroke-width="7" stroke-linecap="round"/>
+<path d="M890 118 C890 142 616 142 616 118" fill="none" stroke="var(--color-line-graph)" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#fa)"/>
+<g font-size="12">
+<circle cx="70" cy="52" r="14" fill="var(--color-primary)"/><text x="70" y="56.5" text-anchor="middle" fill="#fff" font-weight="650">1</text>
+<text x="70" y="88" text-anchor="middle" fill="var(--color-ink)" font-weight="600" font-size="14">Skill profile</text><text x="70" y="106" text-anchor="middle" fill="var(--color-muted)">read from your repos</text>
+<circle cx="343" cy="52" r="14" fill="var(--color-primary)"/><text x="343" y="56.5" text-anchor="middle" fill="#fff" font-weight="650">2</text>
+<text x="343" y="88" text-anchor="middle" fill="var(--color-ink)" font-weight="600" font-size="14">Goal and Gap analysis</text><text x="343" y="106" text-anchor="middle" fill="var(--color-muted)">what you can skip</text>
+<circle cx="616" cy="52" r="14" fill="var(--color-primary)"/><text x="616" y="56.5" text-anchor="middle" fill="#fff" font-weight="650">3</text>
+<text x="616" y="88" text-anchor="middle" fill="var(--color-ink)" font-weight="600" font-size="14">Learning path</text><text x="616" y="106" text-anchor="middle" fill="var(--color-muted)">steps, hours and dates</text>
+<circle cx="890" cy="52" r="14" fill="var(--color-primary)"/><text x="890" y="56.5" text-anchor="middle" fill="#fff" font-weight="650">4</text>
+<text x="890" y="88" text-anchor="middle" fill="var(--color-ink)" font-weight="600" font-size="14">Progress check</text><text x="890" y="106" text-anchor="middle" fill="var(--color-muted)">20 minutes a day</text>
+<text x="753" y="146" text-anchor="middle" fill="var(--color-muted)">a change or a missed day replans</text>
+</g></svg></div></section>
+<p class="footnote">No account. Your progress stays in this browser, and a private link opens it elsewhere.</p></main><aside class="coach" aria-label="AI coach"><div class="coach__in">
+<div class="rail"><button class="rail__open" type="button" aria-label="Open the AI coach. AI on."><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span></button><span class="ai-status" aria-hidden="true"></span><span class="rail__label" aria-hidden="true">AI coach</span></div>
+<div class="coach__head"><h2><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>AI coach</h2><span class="ai-status">AI on</span><button class="icon-btn coach__fold" type="button" aria-label="Fold the AI coach to the side"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M10 3v10M5.5 6.2 7.3 8l-1.8 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div class="coach__log" role="log"><div class="msg msg--coach"><span class="msg__who">AI coach</span><p>Paste a CV or a job ad here and I will turn it into skills you can check. Or use the door on the left.</p></div></div>
+<form class="compose"><div class="compose__box"><textarea rows="2" placeholder="Ask for a change, paste a job ad, or argue with the order" aria-label="Message the AI coach"></textarea><button class="send" type="button" aria-label="Send"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></form>
+</div></aside></div><div class="fold" aria-hidden="true"><span>First viewport at 1440 × 900</span></div></div></section><section class="board" id="profile" aria-labelledby="profile-h"><div class="board__h"><h2 id="profile-h">Skill profile</h2><p>Artboard 2. One line per skill; evidence, years and Confirm open on request, one row at a time. Families in two columns, in the map's order. Inferred levels draw hatched meter cells and an "Inferred" tag. The coach interviews with reply buttons.</p></div><div class="app"><header class="shell"><a class="brand" href="#" aria-label="Switchback, home"><svg width="24" height="24" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M3 21h14a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.5 1.8 23.2 5l-3.7 3.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Switchback</a>
+<nav class="stages" aria-label="Stages"><a href="#" aria-current="page"><span class="n" aria-hidden="true">1</span>Skill profile</a><a href="#"><span class="n" aria-hidden="true">2</span>Gap analysis</a><a href="#"><span class="n" aria-hidden="true">3</span>Learning path</a><a href="#"><span class="n" aria-hidden="true">4</span>Progress check</a></nav><div class="shell__right"><button class="who" type="button"><span class="avatar" aria-hidden="true">A</span><span>Ana</span></button></div></header><div class="frame"><main class="main"><p class="runhead"><span><strong>Ana</strong>, from <strong>TypeScript (Node.js)</strong></span><span>No goal yet</span><a class="link" href="#">Set a goal</a></p>
+<div class="chapter">
+  <div><h1 class="page-h">Skill profile</h1>
+  <p class="lede">Read from <b>23 public repos</b>: 11 skills, with TypeScript (Node.js) as your home stack. <b>4 are inferred</b>: confirm them or change the level.</p></div>
+  <section class="continue" aria-labelledby="pnext-h"><span class="rb" aria-hidden="true"></span>
+    <h2 id="pnext-h">Next: set your goal</h2><p class="continue__meta">Your profile is enough to start. Inferred skills can be confirmed any time.</p>
+    <div class="continue__act"><a class="btn-go" href="#">Continue to Goal <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2.5 7h9M8 3.5 11.5 7 8 10.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
+  </section>
+</div>
+<section class="card" aria-labelledby="skills-h"><div class="card__h"><h2 id="skills-h">Your skills <span style="color:var(--color-muted);font-weight:400">11</span></h2>
+<span class="importline" role="status"><span class="bar-t"><i></i></span>Read 10 of 10 repos · 1 skipped: timed out</span>
+<div class="card__tools"><button class="btn" type="button"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2v8M2 6h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Add a skill</button><button class="btn" type="button">Confirm all 4 inferred</button></div></div>
+<div class="fams"><div><div class="fam"><h3>JavaScript family <span>6</span></h3><ul>
+<li class="srow"><div class="srow__name"><b>TypeScript</b><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.5 10.5c-2 .6-2-1-2.8-1.2M7.5 11V9.2c0-.6.1-1-.3-1.3 1.4-.2 2.8-.7 2.8-3a2.4 2.4 0 0 0-.6-1.6 2.2 2.2 0 0 0 0-1.6s-.5-.2-1.7.6a5.8 5.8 0 0 0-3 0C3.5 1.5 3 1.7 3 1.7a2.2 2.2 0 0 0 0 1.6 2.4 2.4 0 0 0-.6 1.6c0 2.3 1.4 2.8 2.8 3-.3.3-.3.7-.3 1.1V11" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>GitHub</span><span class="srow__meta">5 years · last used Dec 2026</span></div>
+<span style="display:inline-flex;align-items:center;gap:8px"><span class="meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span><span class="lvlword">4 · Strong</span></span>
+<button class="toc__more" type="button" aria-expanded="false" aria-label="Open TypeScript"><svg width="12" height="8" viewBox="0 0 12 8" fill="none" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>
+<li class="srow"><div class="srow__name"><b>JavaScript</b><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.5 10.5c-2 .6-2-1-2.8-1.2M7.5 11V9.2c0-.6.1-1-.3-1.3 1.4-.2 2.8-.7 2.8-3a2.4 2.4 0 0 0-.6-1.6 2.2 2.2 0 0 0 0-1.6s-.5-.2-1.7.6a5.8 5.8 0 0 0-3 0C3.5 1.5 3 1.7 3 1.7a2.2 2.2 0 0 0 0 1.6 2.4 2.4 0 0 0-.6 1.6c0 2.3 1.4 2.8 2.8 3-.3.3-.3.7-.3 1.1V11" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>GitHub</span><span class="srow__meta">7 years · last used Dec 2026</span></div>
+<span style="display:inline-flex;align-items:center;gap:8px"><span class="meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span><span class="lvlword">4 · Strong</span></span>
+<button class="toc__more" type="button" aria-expanded="false" aria-label="Open JavaScript"><svg width="12" height="8" viewBox="0 0 12 8" fill="none" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>
+<li class="srow"><div class="srow__name"><b>Node.js</b><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.5 10.5c-2 .6-2-1-2.8-1.2M7.5 11V9.2c0-.6.1-1-.3-1.3 1.4-.2 2.8-.7 2.8-3a2.4 2.4 0 0 0-.6-1.6 2.2 2.2 0 0 0 0-1.6s-.5-.2-1.7.6a5.8 5.8 0 0 0-3 0C3.5 1.5 3 1.7 3 1.7a2.2 2.2 0 0 0 0 1.6 2.4 2.4 0 0 0-.6 1.6c0 2.3 1.4 2.8 2.8 3-.3.3-.3.7-.3 1.1V11" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>GitHub</span><span class="srow__meta">5 years · last used Nov 2026</span></div>
+<span style="display:inline-flex;align-items:center;gap:8px"><span class="meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span><span class="lvlword">4 · Strong</span></span>
+<button class="toc__more" type="button" aria-expanded="false" aria-label="Open Node.js"><svg width="12" height="8" viewBox="0 0 12 8" fill="none" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>
+<li class="srow is-open"><div class="srow__name"><b>Express.js</b><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.5 10.5c-2 .6-2-1-2.8-1.2M7.5 11V9.2c0-.6.1-1-.3-1.3 1.4-.2 2.8-.7 2.8-3a2.4 2.4 0 0 0-.6-1.6 2.2 2.2 0 0 0 0-1.6s-.5-.2-1.7.6a5.8 5.8 0 0 0-3 0C3.5 1.5 3 1.7 3 1.7a2.2 2.2 0 0 0 0 1.6 2.4 2.4 0 0 0-.6 1.6c0 2.3 1.4 2.8 2.8 3-.3.3-.3.7-.3 1.1V11" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>GitHub</span><span class="tag-inf">Inferred</span><span class="srow__meta">3 years · last used Oct 2026</span></div>
+<span style="display:inline-flex;align-items:center;gap:8px"><span class="meter meter--inferred" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span><span class="lvlword">3 · Working</span></span>
+<button class="toc__more" type="button" aria-expanded="true" aria-label="Close Express.js"><svg width="12" height="8" viewBox="0 0 12 8" fill="none" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li><li class="srow-detail"><span><b style="color:var(--color-ink)">Evidence:</b> 6 repos list express in package.json; the newest was pushed 7 weeks ago.</span><span class="years">Years <input value="3" aria-label="Express.js years"></span><span class="sp"><button class="btn btn--sm" type="button">Confirm</button><button class="btn btn--sm btn--quiet" type="button">Remove</button></span></li>
+<li class="srow"><div class="srow__name"><b>React.js</b><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.5 10.5c-2 .6-2-1-2.8-1.2M7.5 11V9.2c0-.6.1-1-.3-1.3 1.4-.2 2.8-.7 2.8-3a2.4 2.4 0 0 0-.6-1.6 2.2 2.2 0 0 0 0-1.6s-.5-.2-1.7.6a5.8 5.8 0 0 0-3 0C3.5 1.5 3 1.7 3 1.7a2.2 2.2 0 0 0 0 1.6 2.4 2.4 0 0 0-.6 1.6c0 2.3 1.4 2.8 2.8 3-.3.3-.3.7-.3 1.1V11" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>GitHub</span><span class="tag-inf">Inferred</span><span class="srow__meta">3 years · last used Aug 2026</span></div>
+<span style="display:inline-flex;align-items:center;gap:8px"><span class="meter meter--inferred" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span><span class="lvlword">3 · Working</span></span>
+<button class="toc__more" type="button" aria-expanded="false" aria-label="Open React.js"><svg width="12" height="8" viewBox="0 0 12 8" fill="none" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>
+<li class="srow"><div class="srow__name"><b>Jest</b><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.5 10.5c-2 .6-2-1-2.8-1.2M7.5 11V9.2c0-.6.1-1-.3-1.3 1.4-.2 2.8-.7 2.8-3a2.4 2.4 0 0 0-.6-1.6 2.2 2.2 0 0 0 0-1.6s-.5-.2-1.7.6a5.8 5.8 0 0 0-3 0C3.5 1.5 3 1.7 3 1.7a2.2 2.2 0 0 0 0 1.6 2.4 2.4 0 0 0-.6 1.6c0 2.3 1.4 2.8 2.8 3-.3.3-.3.7-.3 1.1V11" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>GitHub</span><span class="srow__meta">4 years · last used Nov 2026</span></div>
+<span style="display:inline-flex;align-items:center;gap:8px"><span class="meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span><span class="lvlword">3 · Working</span></span>
+<button class="toc__more" type="button" aria-expanded="false" aria-label="Open Jest"><svg width="12" height="8" viewBox="0 0 12 8" fill="none" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>
+</ul></div></div><div><div class="fam"><h3>SQL <span>1</span></h3><ul><li class="srow"><div class="srow__name"><b>PostgreSQL</b><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.5 10.5c-2 .6-2-1-2.8-1.2M7.5 11V9.2c0-.6.1-1-.3-1.3 1.4-.2 2.8-.7 2.8-3a2.4 2.4 0 0 0-.6-1.6 2.2 2.2 0 0 0 0-1.6s-.5-.2-1.7.6a5.8 5.8 0 0 0-3 0C3.5 1.5 3 1.7 3 1.7a2.2 2.2 0 0 0 0 1.6 2.4 2.4 0 0 0-.6 1.6c0 2.3 1.4 2.8 2.8 3-.3.3-.3.7-.3 1.1V11" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>GitHub</span><span class="tag-inf">Inferred</span><span class="srow__meta">4 years · last used Sep 2026</span></div>
+<span style="display:inline-flex;align-items:center;gap:8px"><span class="meter meter--inferred" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span><span class="lvlword">3 · Working</span></span>
+<button class="toc__more" type="button" aria-expanded="false" aria-label="Open PostgreSQL"><svg width="12" height="8" viewBox="0 0 12 8" fill="none" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li></ul></div>
+<div class="fam"><h3>DevOps <span>3</span></h3><ul><li class="srow"><div class="srow__name"><b>GitHub Actions</b><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.5 10.5c-2 .6-2-1-2.8-1.2M7.5 11V9.2c0-.6.1-1-.3-1.3 1.4-.2 2.8-.7 2.8-3a2.4 2.4 0 0 0-.6-1.6 2.2 2.2 0 0 0 0-1.6s-.5-.2-1.7.6a5.8 5.8 0 0 0-3 0C3.5 1.5 3 1.7 3 1.7a2.2 2.2 0 0 0 0 1.6 2.4 2.4 0 0 0-.6 1.6c0 2.3 1.4 2.8 2.8 3-.3.3-.3.7-.3 1.1V11" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>GitHub</span><span class="srow__meta">3 years · last used Dec 2026</span></div>
+<span style="display:inline-flex;align-items:center;gap:8px"><span class="meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span><span class="lvlword">3 · Working</span></span>
+<button class="toc__more" type="button" aria-expanded="false" aria-label="Open GitHub Actions"><svg width="12" height="8" viewBox="0 0 12 8" fill="none" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li><li class="srow"><div class="srow__name"><b>Docker</b><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2 2.5h8v5.5H5.5L3 10V8H2z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>Your answer</span><span class="srow__meta">2 years · last used Jun 2026</span></div>
+<span style="display:inline-flex;align-items:center;gap:8px"><span class="meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span><span class="lvlword">2 · Beginner</span></span>
+<button class="toc__more" type="button" aria-expanded="false" aria-label="Open Docker"><svg width="12" height="8" viewBox="0 0 12 8" fill="none" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li><li class="srow"><div class="srow__name"><b>Kubernetes</b><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2 2.5h8v5.5H5.5L3 10V8H2z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>Your answer</span><span class="tag-inf">Inferred</span><span class="srow__meta">1 year · last used Mar 2026</span></div>
+<span style="display:inline-flex;align-items:center;gap:8px"><span class="meter meter--inferred" aria-hidden="true"><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span><span class="lvlword">1 · Novice</span></span>
+<button class="toc__more" type="button" aria-expanded="false" aria-label="Open Kubernetes"><svg width="12" height="8" viewBox="0 0 12 8" fill="none" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li></ul></div>
+<div class="fam"><h3>API <span>1</span></h3><ul><li class="srow"><div class="srow__name"><b>REST API</b><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.5 10.5c-2 .6-2-1-2.8-1.2M7.5 11V9.2c0-.6.1-1-.3-1.3 1.4-.2 2.8-.7 2.8-3a2.4 2.4 0 0 0-.6-1.6 2.2 2.2 0 0 0 0-1.6s-.5-.2-1.7.6a5.8 5.8 0 0 0-3 0C3.5 1.5 3 1.7 3 1.7a2.2 2.2 0 0 0 0 1.6 2.4 2.4 0 0 0-.6 1.6c0 2.3 1.4 2.8 2.8 3-.3.3-.3.7-.3 1.1V11" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></svg>GitHub</span><span class="srow__meta">6 years · last used Dec 2026</span></div>
+<span style="display:inline-flex;align-items:center;gap:8px"><span class="meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i></span><span class="lvlword">4 · Strong</span></span>
+<button class="toc__more" type="button" aria-expanded="false" aria-label="Open REST API"><svg width="12" height="8" viewBox="0 0 12 8" fill="none" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li></ul></div></div></div></section></main><aside class="coach" aria-label="AI coach"><div class="coach__in">
+<div class="rail"><button class="rail__open" type="button" aria-label="Open the AI coach. AI on."><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span></button><span class="ai-status" aria-hidden="true"></span><span class="rail__label" aria-hidden="true">AI coach</span></div>
+<div class="coach__head"><h2><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>AI coach</h2><span class="ai-status">AI on</span><button class="icon-btn coach__fold" type="button" aria-label="Fold the AI coach to the side"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M10 3v10M5.5 6.2 7.3 8l-1.8 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div class="coach__log" role="log"><div class="msg msg--coach"><span class="msg__who">AI coach</span><p>I read 23 public repos. Home stack: TypeScript (Node.js). Two things I can't see from public code.</p></div><div class="msg msg--coach"><span class="msg__who">AI coach</span><p>Is your Angular current? The last commit is from 2021.</p><p class="answered"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2 6.3l2.5 2.5L10 3.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>You chose <b>Not since 2021</b></p></div><ul class="did" aria-label="What the AI coach did"><li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" stroke="currentColor" stroke-width="1.4"/><path d="M4.8 8.2l2.2 2.2 4.2-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Removed Angular: not used since 2021</li></ul><div class="msg msg--coach"><span class="msg__who">AI coach</span><p>Do you use Kubernetes at work?</p><div class="replies" role="group" aria-label="Do you use Kubernetes at work?"><button class="btn" type="button">Yes, most days</button><button class="btn" type="button">A little</button><button class="btn" type="button">No</button></div></div></div>
+<form class="compose"><div class="compose__box"><textarea rows="2" placeholder="Ask for a change, paste a job ad, or argue with the order" aria-label="Message the AI coach"></textarea><button class="send" type="button" aria-label="Send"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></form>
+</div></aside></div><div class="fold" aria-hidden="true"><span>First viewport at 1440 × 900</span></div></div></section><section class="board" id="goal" aria-labelledby="goal-h"><div class="board__h"><h2 id="goal-h">Goal</h2><p>Artboard 3. The goal skills are the hero, with editable target meters and an "In the graph" or "New custom skill" chip. Templates and the manual form fold into "Change goal" until asked. With no goal yet, that chooser is open and is the hero, and its "Use this goal" button is the primary.</p></div><div class="app"><header class="shell"><a class="brand" href="#" aria-label="Switchback, home"><svg width="24" height="24" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M3 21h14a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.5 1.8 23.2 5l-3.7 3.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Switchback</a>
+<nav class="stages" aria-label="Stages"><a href="#"><span class="n" aria-hidden="true">1</span>Skill profile</a><a href="#"><span class="n" aria-hidden="true">2</span>Gap analysis</a><a href="#"><span class="n" aria-hidden="true">3</span>Learning path</a><a href="#"><span class="n" aria-hidden="true">4</span>Progress check</a></nav><div class="shell__right"><button class="who" type="button"><span class="avatar" aria-hidden="true">A</span><span>Ana</span></button></div></header><div class="frame"><main class="main"><p class="runhead"><span><strong>Ana</strong>, from <strong>TypeScript (Node.js)</strong></span><a class="link" href="#">Back to Skill profile</a></p>
+<div class="chapter">
+  <div><h1 class="page-h">Goal</h1>
+  <p class="lede"><b>Backend developer, Elixir</b>, set by the AI coach from a pasted job ad. It needs <b>9 skills</b>, all in the graph.</p>
+  <p class="runhead" style="margin-top:10px"><span class="dist"><span class="dist__bar" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span><b>Far</b><span>· a new language family, so the language step takes 25% longer</span></span></p></div>
+  <section class="continue" aria-labelledby="gnext-h"><span class="rb" aria-hidden="true"></span>
+    <h2 id="gnext-h">Next: see what you can skip</h2><p class="continue__meta">Gap analysis compares these 9 skills with your profile.</p>
+    <div class="continue__act"><a class="btn-go" href="#">See the gap <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2.5 7h9M8 3.5 11.5 7 8 10.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
+  </section>
+</div>
+<section class="card" aria-labelledby="gs-h"><div class="card__h"><h2 id="gs-h">Goal skills <span style="color:var(--color-muted);font-weight:400">9</span></h2><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>AI coach</span><div class="card__tools"><button class="btn" type="button"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2v8M2 6h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Add a skill</button></div></div>
+<ul class="gl"><li class="grow"><span class="srow__name"><b>Elixir</b><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="3" cy="6" r="1.6" stroke="currentColor" stroke-width="1.1"/><circle cx="9" cy="3" r="1.6" stroke="currentColor" stroke-width="1.1"/><circle cx="9" cy="9" r="1.6" stroke="currentColor" stroke-width="1.1"/><path d="M4.4 5.3 7.6 3.7M4.4 6.7l3.2 1.6" stroke="currentColor" stroke-width="1.1"/></svg>In the graph</span></span><span class="srow__meta">new to you</span>
+<span style="display:inline-flex;align-items:center;gap:8px" role="radiogroup" aria-label="Elixir target level"><span class="meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span></span><span class="lvlword">Target 3 · Working</span><button class="icon-btn" type="button" aria-label="Remove Elixir"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li><li class="grow"><span class="srow__name"><b>Phoenix</b><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="3" cy="6" r="1.6" stroke="currentColor" stroke-width="1.1"/><circle cx="9" cy="3" r="1.6" stroke="currentColor" stroke-width="1.1"/><circle cx="9" cy="9" r="1.6" stroke="currentColor" stroke-width="1.1"/><path d="M4.4 5.3 7.6 3.7M4.4 6.7l3.2 1.6" stroke="currentColor" stroke-width="1.1"/></svg>In the graph</span></span><span class="srow__meta">new to you</span>
+<span style="display:inline-flex;align-items:center;gap:8px" role="radiogroup" aria-label="Phoenix target level"><span class="meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span></span><span class="lvlword">Target 3 · Working</span><button class="icon-btn" type="button" aria-label="Remove Phoenix"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li><li class="grow"><span class="srow__name"><b>OTP</b><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="3" cy="6" r="1.6" stroke="currentColor" stroke-width="1.1"/><circle cx="9" cy="3" r="1.6" stroke="currentColor" stroke-width="1.1"/><circle cx="9" cy="9" r="1.6" stroke="currentColor" stroke-width="1.1"/><path d="M4.4 5.3 7.6 3.7M4.4 6.7l3.2 1.6" stroke="currentColor" stroke-width="1.1"/></svg>In the graph</span></span><span class="srow__meta">new to you</span>
+<span style="display:inline-flex;align-items:center;gap:8px" role="radiogroup" aria-label="OTP target level"><span class="meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span></span><span class="lvlword">Target 2 · Beginner</span><button class="icon-btn" type="button" aria-label="Remove OTP"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li><li class="grow"><span class="srow__name"><b>RabbitMQ</b><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="3" cy="6" r="1.6" stroke="currentColor" stroke-width="1.1"/><circle cx="9" cy="3" r="1.6" stroke="currentColor" stroke-width="1.1"/><circle cx="9" cy="9" r="1.6" stroke="currentColor" stroke-width="1.1"/><path d="M4.4 5.3 7.6 3.7M4.4 6.7l3.2 1.6" stroke="currentColor" stroke-width="1.1"/></svg>In the graph</span></span><span class="srow__meta">new to you</span>
+<span style="display:inline-flex;align-items:center;gap:8px" role="radiogroup" aria-label="RabbitMQ target level"><span class="meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span></span><span class="lvlword">Target 2 · Beginner</span><button class="icon-btn" type="button" aria-label="Remove RabbitMQ"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li><li class="grow"><span class="srow__name"><b>Docker</b><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="3" cy="6" r="1.6" stroke="currentColor" stroke-width="1.1"/><circle cx="9" cy="3" r="1.6" stroke="currentColor" stroke-width="1.1"/><circle cx="9" cy="9" r="1.6" stroke="currentColor" stroke-width="1.1"/><path d="M4.4 5.3 7.6 3.7M4.4 6.7l3.2 1.6" stroke="currentColor" stroke-width="1.1"/></svg>In the graph</span></span><span class="srow__meta">you have 2 of 5</span>
+<span style="display:inline-flex;align-items:center;gap:8px" role="radiogroup" aria-label="Docker target level"><span class="meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span></span><span class="lvlword">Target 3 · Working</span><button class="icon-btn" type="button" aria-label="Remove Docker"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li><li class="grow"><span class="srow__name"><b>GraphQL</b><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="3" cy="6" r="1.6" stroke="currentColor" stroke-width="1.1"/><circle cx="9" cy="3" r="1.6" stroke="currentColor" stroke-width="1.1"/><circle cx="9" cy="9" r="1.6" stroke="currentColor" stroke-width="1.1"/><path d="M4.4 5.3 7.6 3.7M4.4 6.7l3.2 1.6" stroke="currentColor" stroke-width="1.1"/></svg>In the graph</span></span><span class="srow__meta">new to you</span>
+<span style="display:inline-flex;align-items:center;gap:8px" role="radiogroup" aria-label="GraphQL target level"><span class="meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i></span></span><span class="lvlword">Target 2 · Beginner</span><button class="icon-btn" type="button" aria-label="Remove GraphQL"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li><li class="grow"><span class="srow__name"><b>PostgreSQL</b><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="3" cy="6" r="1.6" stroke="currentColor" stroke-width="1.1"/><circle cx="9" cy="3" r="1.6" stroke="currentColor" stroke-width="1.1"/><circle cx="9" cy="9" r="1.6" stroke="currentColor" stroke-width="1.1"/><path d="M4.4 5.3 7.6 3.7M4.4 6.7l3.2 1.6" stroke="currentColor" stroke-width="1.1"/></svg>In the graph</span></span><span class="srow__meta">you have 3 of 5</span>
+<span style="display:inline-flex;align-items:center;gap:8px" role="radiogroup" aria-label="PostgreSQL target level"><span class="meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span></span><span class="lvlword">Target 3 · Working</span><button class="icon-btn" type="button" aria-label="Remove PostgreSQL"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li><li class="grow"><span class="srow__name"><b>REST API</b><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="3" cy="6" r="1.6" stroke="currentColor" stroke-width="1.1"/><circle cx="9" cy="3" r="1.6" stroke="currentColor" stroke-width="1.1"/><circle cx="9" cy="9" r="1.6" stroke="currentColor" stroke-width="1.1"/><path d="M4.4 5.3 7.6 3.7M4.4 6.7l3.2 1.6" stroke="currentColor" stroke-width="1.1"/></svg>In the graph</span></span><span class="srow__meta">you have 4 of 5</span>
+<span style="display:inline-flex;align-items:center;gap:8px" role="radiogroup" aria-label="REST API target level"><span class="meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span></span><span class="lvlword">Target 3 · Working</span><button class="icon-btn" type="button" aria-label="Remove REST API"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li><li class="grow"><span class="srow__name"><b>GitHub Actions</b><span class="chip chip--src"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><circle cx="3" cy="6" r="1.6" stroke="currentColor" stroke-width="1.1"/><circle cx="9" cy="3" r="1.6" stroke="currentColor" stroke-width="1.1"/><circle cx="9" cy="9" r="1.6" stroke="currentColor" stroke-width="1.1"/><path d="M4.4 5.3 7.6 3.7M4.4 6.7l3.2 1.6" stroke="currentColor" stroke-width="1.1"/></svg>In the graph</span></span><span class="srow__meta">you have 3 of 5</span>
+<span style="display:inline-flex;align-items:center;gap:8px" role="radiogroup" aria-label="GitHub Actions target level"><span class="meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class=""></i><i class=""></i></span></span><span class="lvlword">Target 3 · Working</span><button class="icon-btn" type="button" aria-label="Remove GitHub Actions"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li></ul></section>
+<section class="card card--plain"><div class="collapsed-bar" style="padding-inline:0"><span><b>Change goal.</b> Pick a role or stack template, describe a project, or paste a job ad to the coach.</span><button class="btn" type="button" aria-expanded="false">Change goal<svg class="chev" width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5"/></svg></button></div></section></main><aside class="coach" aria-label="AI coach"><div class="coach__in">
+<div class="rail"><button class="rail__open" type="button" aria-label="Open the AI coach. AI on."><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span></button><span class="ai-status" aria-hidden="true"></span><span class="rail__label" aria-hidden="true">AI coach</span></div>
+<div class="coach__head"><h2><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>AI coach</h2><span class="ai-status">AI on</span><button class="icon-btn coach__fold" type="button" aria-label="Fold the AI coach to the side"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M10 3v10M5.5 6.2 7.3 8l-1.8 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div class="coach__log" role="log"><div class="msg msg--you"><span class="msg__who">Ana</span><span style="color:var(--color-muted)">Pasted job ad, 1,840 characters</span><br>Senior Backend Engineer (Elixir). We run Phoenix and OTP services that consume RabbitMQ, ship in Docker…</div><div class="msg msg--coach"><span class="msg__who">AI coach</span><p>This ad asks for 9 skills, all in the graph. GraphQL is listed as a plus, so I set its target to 2.</p></div><ul class="did" aria-label="What the AI coach did"><li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" stroke="currentColor" stroke-width="1.4"/><path d="M4.8 8.2l2.2 2.2 4.2-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Set the goal: Backend developer, Elixir</li><li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" stroke="currentColor" stroke-width="1.4"/><path d="M4.8 8.2l2.2 2.2 4.2-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Added 9 goal skills</li><li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" stroke="currentColor" stroke-width="1.4"/><path d="M4.8 8.2l2.2 2.2 4.2-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Saved the goal<button class="btn btn--quiet" type="button">Undo</button></li></ul><div class="msg msg--coach"><span class="msg__who">AI coach</span><p>Check the targets on the left. Then Gap analysis shows what you can skip.</p></div></div>
+<form class="compose"><div class="compose__box"><textarea rows="2" placeholder="Ask for a change, paste a job ad, or argue with the order" aria-label="Message the AI coach"></textarea><button class="send" type="button" aria-label="Send"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></form>
+</div></aside></div><div class="fold" aria-hidden="true"><span>First viewport at 1440 × 900</span></div></div></section><section class="board" id="gap" aria-labelledby="gap-h"><div class="board__h"><h2 id="gap-h">Gap analysis</h2><p>Artboard 4. The big skill graph is the hero; the have-against-need list sits below it, never beside. New and Part-way are open, Already there folds to one line. Before a path exists the continue field leads to Learning path and the ribbon sits on that tab. The search's last option adds a custom skill through an inline form. The coach is folded to the rail.</p></div><div class="app coach-collapsed"><header class="shell"><a class="brand" href="#" aria-label="Switchback, home"><svg width="24" height="24" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M3 21h14a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.5 1.8 23.2 5l-3.7 3.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Switchback</a>
+<nav class="stages" aria-label="Stages"><a href="#"><span class="n n--done" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M1.8 5.2l2 2 4.4-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Skill profile<span class="sr">, done</span></a><a href="#" aria-current="page"><span class="n" aria-hidden="true">2</span>Gap analysis</a><a href="#"><span class="n" aria-hidden="true">3</span>Learning path<span class="sr">, continue here</span><span class="rb" aria-hidden="true"></span></a><a href="#"><span class="n" aria-hidden="true">4</span>Progress check</a></nav><div class="shell__right"><button class="who" type="button"><span class="avatar" aria-hidden="true">A</span><span>Ana</span></button></div></header><div class="frame"><main class="main"><p class="runhead"><span><strong>Ana</strong>, from <strong>TypeScript (Node.js)</strong> to <strong>Backend developer, Elixir</strong></span><span class="dist"><span class="dist__bar" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span><b>Far</b><span>· the language step takes 25% longer</span></span><a class="link" href="#">Change goal</a></p>
+<div class="chapter">
+  <div><h1 class="page-h">Gap analysis</h1>
+  <p class="lede">The role needs <b>9 skills</b>. You already have <b>3</b>, one is part-way, and <b>5 are new</b>. What you know trims <span class="save">49 h</span> from the path.</p></div>
+  <section class="continue" aria-labelledby="gapnext-h"><span class="rb" aria-hidden="true"></span>
+    <h2 id="gapnext-h">Next: your learning path</h2><p class="continue__meta">6 steps, 60 h. Finish Fri 13 Aug 2027 at 20 minutes a day.</p>
+    <div class="continue__act"><a class="btn-go" href="#">Open Learning path <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2.5 7h9M8 3.5 11.5 7 8 10.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
+  </section>
+</div>
+<section class="card" aria-labelledby="map-h"><div class="card__h"><h2 id="map-h">Skill graph</h2><span class="key">Point at or focus a skill. Click to pin, Esc to clear.</span></div>
+<div class="hero-graph"><div class="graphwrap"><svg id="gapsvg" viewBox="0 0 504 392" role="group" aria-label="Skill graph: what you know on the left, the goal's six steps on the right in route order."></svg></div><div class="legend" id="gaplegend"></div></div></section>
+<section class="card card--plain" aria-labelledby="hn-h"><div class="card__h"><h2 id="hn-h">Have against need</h2><span class="key"><span><i class="sw-fill" style="background:var(--color-ink-2)"></i>You have</span><span><i class="sw-saved" style="border:1.5px solid var(--color-primary);background:none"></i>Still to learn</span><span><i style="width:2px;height:12px;background:var(--color-ink);display:inline-block"></i>Target</span></span></div>
+<div class="gl hn"><h3>New <span>5 · 57 h</span></h3><ul>
+<li class="hnrow"><span class="stepn" aria-hidden="true">1</span><b>Elixir</b><span class="track" aria-hidden="true"><i class="need"></i><i class="need"></i><i class="need tgt"></i><i class=""></i><i class=""></i></span><span class="reason">Far stack +7 h · <span class="save">−7 h, you know TypeScript</span></span><span class="hours">28 h</span><button class="icon-btn" type="button" aria-label="Remove Elixir"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li>
+<li class="hnrow"><span class="stepn" aria-hidden="true">2</span><b>Phoenix</b><span class="track" aria-hidden="true"><i class="need"></i><i class="need"></i><i class="need tgt"></i><i class=""></i><i class=""></i></span><span class="reason"><span class="save">−9 h, you know Express.js</span> · needs Elixir first</span><span class="hours">14 h</span><button class="icon-btn" type="button" aria-label="Remove Phoenix"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li>
+<li class="hnrow"><span class="stepn" aria-hidden="true">3</span><b>OTP</b><span class="track" aria-hidden="true"><i class="need"></i><i class="need tgt"></i><i class=""></i><i class=""></i><i class=""></i></span><span class="reason">Nothing you know shortens it</span><span class="hours">6 h</span><button class="icon-btn" type="button" aria-label="Remove OTP"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li>
+<li class="hnrow"><span class="stepn" aria-hidden="true">4</span><b>RabbitMQ</b><span class="track" aria-hidden="true"><i class="need"></i><i class="need tgt"></i><i class=""></i><i class=""></i><i class=""></i></span><span class="reason">Nothing you know shortens it</span><span class="hours">5 h</span><button class="icon-btn" type="button" aria-label="Remove RabbitMQ"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li>
+<li class="hnrow"><span class="stepn" aria-hidden="true">6</span><b>GraphQL</b><span class="track" aria-hidden="true"><i class="need"></i><i class="need tgt"></i><i class=""></i><i class=""></i><i class=""></i></span><span class="reason"><span class="save">−2 h, you know REST API</span></span><span class="hours">4 h</span><button class="icon-btn" type="button" aria-label="Remove GraphQL"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li>
+</ul><h3>Part-way <span>1 · 3 h</span></h3><ul><li class="hnrow"><span class="stepn stepn--partial" aria-hidden="true">5</span><b>Docker</b><span class="track" aria-hidden="true"><i class="held"></i><i class="held"></i><i class="need-p tgt"></i><i class=""></i><i class=""></i></span><span class="reason"><span class="save">−5 h, you are at level 2</span></span><span class="hours">3 h</span><button class="icon-btn" type="button" aria-label="Remove Docker"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li></ul>
+<h3>Already there <span>3 · skipped</span></h3><div class="collapsed-bar" style="padding:8px 8px;border-top:1px solid var(--color-line)"><span><b>PostgreSQL, REST API, GitHub Actions.</b> 26 h you don't spend.</span><button class="btn btn--sm" type="button" aria-expanded="false">Show<svg class="chev" width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5"/></svg></button></div>
+<div class="combo" role="combobox" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="4.25" stroke="currentColor" stroke-width="1.4"/><path d="M9.2 9.2 12.5 12.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>Add a skill, or a custom one the graph doesn't have</div></div></section></main><aside class="coach" aria-label="AI coach"><div class="coach__in">
+<div class="rail"><button class="rail__open" type="button" aria-label="Open the AI coach. AI on."><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="dot" aria-hidden="true"></span></button><span class="ai-status" aria-hidden="true"></span><span class="rail__label" aria-hidden="true">AI coach</span></div>
+<div class="coach__head"><h2><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>AI coach</h2><span class="ai-status">AI on</span><button class="icon-btn coach__fold" type="button" aria-label="Fold the AI coach to the side"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M10 3v10M5.5 6.2 7.3 8l-1.8 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div class="coach__log" role="log"></div>
+<form class="compose"><div class="compose__box"><textarea rows="2" placeholder="Ask for a change, paste a job ad, or argue with the order" aria-label="Message the AI coach"></textarea><button class="send" type="button" aria-label="Send"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></form>
+</div></aside></div><div class="fold" aria-hidden="true"><span>First viewport at 1440 × 900</span></div></div></section><section class="board" id="progress" aria-labelledby="progress-h"><div class="board__h"><h2 id="progress-h">Progress check, coming back</h2><p>Artboards 6 and 10. Coming back lands here: one "since your last visit" line on top (the path diff joins it as a second line when the path also changed), today's session in the continue field, then done against planned. After "Done for today" the field shows the logged line and Undo; when planned sessions run out it asks "Done, or need more?" in the same slot; completing a step adds one line: "Elixir is now level 3 in your Skill profile".</p></div><div class="app coach-collapsed"><header class="shell"><a class="brand" href="#" aria-label="Switchback, home"><svg width="24" height="24" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M3 21h14a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.5 1.8 23.2 5l-3.7 3.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Switchback</a>
+<nav class="stages" aria-label="Stages"><a href="#"><span class="n n--done" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M1.8 5.2l2 2 4.4-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Skill profile<span class="sr">, done</span></a><a href="#"><span class="n n--done" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M1.8 5.2l2 2 4.4-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Gap analysis<span class="sr">, done</span></a><a href="#"><span class="n n--done" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M1.8 5.2l2 2 4.4-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Learning path<span class="sr">, done</span></a><a href="#" aria-current="page"><span class="n" aria-hidden="true">4</span>Progress check<span class="sr">, continue here</span><span class="rb" aria-hidden="true"></span></a></nav><div class="shell__right"><button class="who" type="button"><span class="avatar" aria-hidden="true">A</span><span>Ana</span></button></div></header><div class="frame"><main class="main"><p class="runhead"><span><strong>Ana</strong>, from <strong>TypeScript (Node.js)</strong> to <strong>Backend developer, Elixir</strong></span><span class="dist"><span class="dist__bar" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span><b>Far</b><span>· the language step takes 25% longer</span></span><a class="link" href="#">Change goal</a></p>
+<section class="banner banner--back" role="status" aria-labelledby="back-h"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M3 6h10l-3-3M15 12H5l3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div><h2 id="back-h">Since Wednesday.</h2><span class="banner__line">2 sessions missed (Thu, Fri). Nothing is lost: the finish moved 2 study days, to Tue 17 Aug 2027.</span></div>
+<div class="banner__act"><button class="btn btn--sm btn--quiet" type="button">OK</button></div></section>
+<div class="chapter">
+  <div><h1 class="page-h">Progress check</h1>
+  <p class="lede">Elixir is <b>3 sessions</b> in. You are <b>2 sessions behind</b> the plan, and the finish is <b>Tue 17 Aug 2027</b>.</p>
+  <div class="week"><ol class="week__days" aria-label="Last week"><li class="done"><i><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2 6.3l2.5 2.5L10 3.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></i><span>M</span><span class="sr">7 Dec: done</span></li><li class="done"><i><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2 6.3l2.5 2.5L10 3.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></i><span>T</span><span class="sr">8 Dec: done</span></li><li class="done"><i><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2 6.3l2.5 2.5L10 3.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></i><span>W</span><span class="sr">9 Dec: done</span></li><li class="miss"><i>10</i><span>T</span><span class="sr">10 Dec: missed</span></li><li class="miss"><i>11</i><span>F</span><span class="sr">11 Dec: missed</span></li><li class="off"><i>12</i><span>S</span><span class="sr">12 Dec: off</span></li><li class="off"><i>13</i><span>S</span><span class="sr">13 Dec: off</span></li></ol><p class="week__sum">Last week<br><b>3 of 5</b> sessions</p><p class="week__sum">Next milestone<br><b>Elixir done Mon 5 Apr</b></p></div></div>
+  <section class="continue" aria-labelledby="ptoday-h"><span class="rb" aria-hidden="true"></span>
+    <h2 id="ptoday-h">Today: Elixir, session 4 of 84</h2><p class="continue__meta">Mon 14 Dec · 20 minutes · step 1 of 6</p>
+    <p class="continue__focus"><b>Focus:</b> Write a recursive function over a list with pattern matching on [head | tail].</p>
+    <div class="continue__act"><button class="btn-go" type="button"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" stroke="currentColor" stroke-width="1.4"/><path d="M4.8 8.2l2.2 2.2 4.2-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Done for today</button><button class="link" type="button">Done early with Elixir</button></div>
+  </section>
+</div>
+<section class="card" aria-labelledby="dap-h"><div class="card__h"><h2 id="dap-h">Done against planned</h2><span class="key"><span><i class="sw-fill"></i>Done</span><span><i class="sw-saved" style="border:1px solid var(--color-line-strong);background:none"></i>Planned</span><span><i class="sw-freed"></i>Missed</span><span><i style="width:2px;height:12px;background:var(--color-ink);display:inline-block"></i>Planned by today</span></span></div>
+<ol class="dap"><li class="daprow"><span class="row__n" aria-hidden="true">1</span><b>Elixir</b><span class="dtrack" aria-hidden="true"><span class="plan" style="width:100.0%"></span><span class="done" style="width:3.571428571428571%"></span><span class="miss" style="left:3.571428571428571%;width:2.380952380952381%"></span><span class="tick" style="left:5.952380952380952%"></span></span><span class="dtext"><b>3</b> of 84 sessions · <span class="behind">2 behind</span></span></li><li class="daprow"><span class="row__n" aria-hidden="true">2</span><b>Phoenix</b><span class="dtrack" aria-hidden="true"><span class="plan" style="width:50.0%"></span></span><span class="dtext"><b>0</b> of 42 sessions</span></li><li class="daprow"><span class="row__n" aria-hidden="true">3</span><b>OTP</b><span class="dtrack" aria-hidden="true"><span class="plan" style="width:21.428571428571427%"></span></span><span class="dtext"><b>0</b> of 18 sessions</span></li><li class="daprow"><span class="row__n" aria-hidden="true">4</span><b>RabbitMQ</b><span class="dtrack" aria-hidden="true"><span class="plan" style="width:17.857142857142858%"></span></span><span class="dtext"><b>0</b> of 15 sessions</span></li><li class="daprow"><span class="row__n row__n--partial" aria-hidden="true">5</span><b>Docker</b><span class="dtrack" aria-hidden="true"><span class="plan" style="width:10.714285714285714%"></span></span><span class="dtext"><b>0</b> of 9 sessions</span></li><li class="daprow"><span class="row__n" aria-hidden="true">6</span><b>GraphQL</b><span class="dtrack" aria-hidden="true"><span class="plan" style="width:14.285714285714285%"></span></span><span class="dtext"><b>0</b> of 12 sessions</span></li></ol></section>
+<section class="card card--plain"><p class="nextline" style="padding-inline:0"><span>After Elixir: <b>Phoenix</b>, from Tue 6 Apr, 42 sessions.</span><a class="link" href="#">See the whole path</a></p></section></main><aside class="coach" aria-label="AI coach"><div class="coach__in">
+<div class="rail"><button class="rail__open" type="button" aria-label="Open the AI coach. AI on."><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="dot" aria-hidden="true"></span></button><span class="ai-status" aria-hidden="true"></span><span class="rail__label" aria-hidden="true">AI coach</span></div>
+<div class="coach__head"><h2><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>AI coach</h2><span class="ai-status">AI on</span><button class="icon-btn coach__fold" type="button" aria-label="Fold the AI coach to the side"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M10 3v10M5.5 6.2 7.3 8l-1.8 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div class="coach__log" role="log"></div>
+<form class="compose"><div class="compose__box"><textarea rows="2" placeholder="Ask for a change, paste a job ad, or argue with the order" aria-label="Message the AI coach"></textarea><button class="send" type="button" aria-label="Send"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></form>
+</div></aside></div><div class="fold" aria-hidden="true"><span>First viewport at 1440 × 900</span></div></div></section><section class="board" id="changed" aria-labelledby="changed-h"><div class="board__h"><h2 id="changed-h">Path changed</h2><p>Artboard 7. One line until "What changed" opens the diff and the why. Changed steps carry a chip in their contents line. Dismissal is remembered per version. The live version is the "Path changed" state of learning-path.html.</p></div><div class="mini">
+<section class="banner" aria-labelledby="pc-h"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M3 6h10l-3-3M15 12H5l3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><div><h2 id="pc-h">Your path changed.</h2><span class="banner__line">Version 2 by the AI coach: Docker moved to step 5, GraphQL to step 6. The finish stays Fri 13 Aug 2027.</span></div>
+<div class="banner__act"><button class="btn btn--sm" type="button" aria-expanded="true">What changed<svg class="chev" width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="btn btn--sm btn--quiet" type="button">Dismiss</button></div>
+<div class="banner__more"><p>Why: Phoenix needs Elixir first, so Elixir moved to the front and the two steps you can do any time went last. Phoenix starts Fri 2 Apr instead of Mon 3 May.</p><p class="diff"><span>Kept <b>4</b></span><span>Moved <b>Docker to step 5, GraphQL to step 6</b></span><span>Added <b>none</b></span><span>Removed <b>none</b></span></p><p style="margin-top:8px"><button class="btn btn--sm" type="button">Restore v1</button></p></div></section>
+<section class="card"><ol class="toc" style="padding-top:8px">
+<li><div class="toc__row"><span class="stepn stepn--partial" aria-hidden="true">5</span><div class="toc__name"><h3>Docker</h3><small>level 2 → 3</small></div><span class="toc__lead"></span><span class="toc__dates"><span class="chip"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4 10V2M1.8 4.2 4 2l2.2 2.2M8 2v8M5.8 7.8 8 10l2.2-2.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Moved by the AI coach</span> 16 Jul → 28 Jul</span><span class="toc__h">3 h</span><button class="toc__more" type="button" aria-expanded="false" aria-label="Open Docker"><svg width="12" height="8" viewBox="0 0 12 8" fill="none" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></li>
+<li><div class="toc__row"><span class="stepn" aria-hidden="true">6</span><div class="toc__name"><h3>GraphQL</h3><small>level 0 → 2</small></div><span class="toc__lead"></span><span class="toc__dates"><span class="chip"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4 10V2M1.8 4.2 4 2l2.2 2.2M8 2v8M5.8 7.8 8 10l2.2-2.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Moved by the AI coach</span> 29 Jul → 13 Aug</span><span class="toc__h">4 h</span><button class="toc__more" type="button" aria-expanded="false" aria-label="Open GraphQL"><svg width="12" height="8" viewBox="0 0 12 8" fill="none" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></li>
+</ol></section></div></section><section class="board" id="fails" aria-labelledby="fails-h"><div class="board__h"><h2 id="fails-h">When the AI fails</h2><p>Artboard 8. Each failure is one notice: icon, bold first sentence, plain second sentence, at most one action. The status word changes with it. Danger colour only on the icons of key rejected and crash; no red fills.</p></div><div class="fails"><div><h3>No key</h3><aside class="coach" aria-label="AI coach"><div class="coach__in">
+<div class="rail"><button class="rail__open" type="button" aria-label="Open the AI coach. AI off."><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span></button><span class="ai-status ai-status--off" aria-hidden="true"></span><span class="rail__label" aria-hidden="true">AI coach</span></div>
+<div class="coach__head"><h2><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>AI coach</h2><span class="ai-status ai-status--off">AI off</span><button class="icon-btn coach__fold" type="button" aria-label="Fold the AI coach to the side"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M10 3v10M5.5 6.2 7.3 8l-1.8 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div class="coach__log" role="log"><div class="notice"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" stroke="currentColor" stroke-width="1.5"/><path d="M8 7v4.2M8 4.8v.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><div><p><b>AI coach is off: ANTHROPIC_API_KEY is not set. Everything else works.</b></p><p>Open a step to move it under the same rules, and set your minutes and study days from the schedule.</p></div></div></div>
+<form class="compose"><div class="compose__box"><textarea rows="2" placeholder="The AI coach is off. Everything else on this page works." aria-label="Message the AI coach" disabled></textarea><button class="send" type="button" aria-label="Send" disabled><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></form>
+</div></aside></div><div><h3>Key rejected</h3><aside class="coach" aria-label="AI coach"><div class="coach__in">
+<div class="rail"><button class="rail__open" type="button" aria-label="Open the AI coach. Key rejected."><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span></button><span class="ai-status ai-status--off" aria-hidden="true"></span><span class="rail__label" aria-hidden="true">AI coach</span></div>
+<div class="coach__head"><h2><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>AI coach</h2><span class="ai-status ai-status--off">Key rejected</span><button class="icon-btn coach__fold" type="button" aria-label="Fold the AI coach to the side"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M10 3v10M5.5 6.2 7.3 8l-1.8 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div class="coach__log" role="log"><div class="msg msg--you"><span class="msg__who">Ana</span>Make it 30 minutes a day.</div><div class="notice notice--bad"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5v4.2M8 11.2v.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><div><p><b>The API key was rejected.</b></p><p>Nothing was changed. The coach stays off until you try again.</p><button class="btn btn--sm" type="button">Try again</button></div></div></div>
+<form class="compose"><div class="compose__box"><textarea rows="2" placeholder="The AI coach is off until you try again." aria-label="Message the AI coach" disabled></textarea><button class="send" type="button" aria-label="Send" disabled><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></form>
+</div></aside></div><div><h3>Timeout after retries</h3><aside class="coach" aria-label="AI coach"><div class="coach__in">
+<div class="rail"><button class="rail__open" type="button" aria-label="Open the AI coach. AI on."><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span></button><span class="ai-status" aria-hidden="true"></span><span class="rail__label" aria-hidden="true">AI coach</span></div>
+<div class="coach__head"><h2><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>AI coach</h2><span class="ai-status">AI on</span><button class="icon-btn coach__fold" type="button" aria-label="Fold the AI coach to the side"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M10 3v10M5.5 6.2 7.3 8l-1.8 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div class="coach__log" role="log"><div class="msg msg--you"><span class="msg__who">Ana</span>Move RabbitMQ before OTP and make it 30 minutes a day.</div><ul class="did" aria-label="What the AI coach did before it stopped"><li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" stroke="currentColor" stroke-width="1.4"/><path d="M4.8 8.2l2.2 2.2 4.2-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Moved RabbitMQ to step 3</li><li class="notdone"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" stroke="currentColor" stroke-width="1.4"/><path d="M5 8h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Not done: set 30 minutes a day</li></ul><div class="notice"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><div><p><b>Timed out after one retry.</b></p><p>RabbitMQ moved and was saved as version 3. The minutes did not change.</p><button class="btn btn--sm" type="button">Try again</button></div></div></div>
+<form class="compose"><div class="compose__box"><textarea rows="2" placeholder="Ask for a change, paste a job ad, or argue with the order" aria-label="Message the AI coach"></textarea><button class="send" type="button" aria-label="Send"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></form>
+</div></aside></div><div><h3>Paused by Stop</h3><aside class="coach" aria-label="AI coach"><div class="coach__in">
+<div class="rail"><button class="rail__open" type="button" aria-label="Open the AI coach. AI on."><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span></button><span class="ai-status" aria-hidden="true"></span><span class="rail__label" aria-hidden="true">AI coach</span></div>
+<div class="coach__head"><h2><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>AI coach</h2><span class="ai-status">AI on</span><button class="icon-btn coach__fold" type="button" aria-label="Fold the AI coach to the side"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M10 3v10M5.5 6.2 7.3 8l-1.8 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div class="coach__log" role="log"><div class="msg msg--you"><span class="msg__who">Ana</span>Make it 30 minutes a day.</div><div class="notice"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" stroke="currentColor" stroke-width="1.5"/><path d="M8 7v4.2M8 4.8v.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><div><p><b>Stopped.</b></p><p>Nothing was changed: still 20 minutes a day.</p></div></div></div>
+<form class="compose"><div class="compose__box"><textarea rows="2" placeholder="Ask for a change, paste a job ad, or argue with the order" aria-label="Message the AI coach"></textarea><button class="send" type="button" aria-label="Send"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></form>
+</div></aside></div></div><p class="board__h" style="padding-top:12px;font-size:var(--text-small);color:var(--color-ink-2)">The workspace beside the coach stays as it is in every state; nothing outside the panel is disabled. "Working" and "Retrying (2 of 3)" with Stop are shown live in learning-path.html.</p></section><section class="board" id="ext" aria-labelledby="ext-h"><div class="board__h"><h2 id="ext-h">Extensions</h2><p>Artboard 9. Path history is a popover from the schedule card. The calendar export sits in the time-budget drawer, with the dates it exports.</p></div><div class="mini"><div class="ext"><div class="pop pop-static" role="dialog" aria-label="Path history"><h2>Path history</h2><ul>
+<li class="cur"><b>v2 · current</b><p>Docker moved to step 5, GraphQL to step 6. By the AI coach.</p></li>
+<li><b>v1</b><p>First path from the gap analysis.</p><button class="btn btn--sm" type="button">Restore</button></li></ul></div>
+<div class="card"><div class="card__h"><h2>Schedule</h2><div class="card__tools"><button class="btn" type="button" aria-expanded="true">20 min a day · Mon to Fri<svg class="chev" width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5"/></svg></button><button class="btn" type="button"><b>v2</b>History</button></div></div>
+<div class="budget" style="grid-template-columns:auto auto minmax(0,1fr) auto"><fieldset class="field"><legend>Minutes a day</legend><div class="seg"><label><input type="radio" name="m" checked><span>20</span></label><label><input type="radio" name="m"><span>30</span></label><label><input type="radio" name="m"><span>40</span></label></div></fieldset>
+<div class="field"><span class="lbl">Study days</span><div class="days"><button class="day" type="button" aria-pressed="true">M</button><button class="day" type="button" aria-pressed="true">T</button><button class="day" type="button" aria-pressed="true">W</button><button class="day" type="button" aria-pressed="true">T</button><button class="day" type="button" aria-pressed="true">F</button><button class="day" type="button" aria-pressed="false">S</button><button class="day" type="button" aria-pressed="false">S</button></div></div>
+<p class="budget__note">At 40 minutes a day you would finish on <b>Fri 9 Apr 2027</b>.</p><button class="btn btn--sm btn--quiet" type="button" style="align-self:center"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><rect x="1.75" y="2.75" width="10.5" height="9.5" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M1.75 5.5h10.5M4.5 1.5v2.5M9.5 1.5v2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>Add sessions to calendar (.ics)</button></div></div></div>
+<p class="footnote">Extension 1, the distance meter, sits in the running head on every stage. Extension 4 (JSON API) has no screen. Extension 5, coach metrics, lives in Phoenix LiveDashboard in dev and gets no link in the app.</p></div></section>
+<script>
+(function () {
+  "use strict";
+  var START = Date.UTC(2026, 11, 7);
+  var DAYN = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], WDS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"], MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var $ = function (id) { return document.getElementById(id); };
+  var each = function (list, fn) { Array.prototype.forEach.call(list, fn); };
+  function at(off) { return new Date(START + off * 864e5); }
+  function fFull(off) { var d = at(off); return DAYN[d.getUTCDay()] + " " + d.getUTCDate() + " " + MON[d.getUTCMonth()] + " " + d.getUTCFullYear(); }
+  function fDay(off) { var d = at(off); return DAYN[d.getUTCDay()] + " " + d.getUTCDate() + " " + MON[d.getUTCMonth()]; }
+/* sample data for the made-up learner */
+  var STEP = {
+    elixir:  { name: "Elixir", from: 0, to: 3, h: 28, base: 35, by: "TypeScript",
+               math: [["28 h base"], ["+ 7 h for a far stack"], ["− 7 h, you know TypeScript at level 4", 1]],
+               why: "First, because Phoenix and OTP both need it.",
+               focus: "Pattern matching: rewrite one small TypeScript function in Elixir with case and function heads." },
+    phoenix: { name: "Phoenix", from: 0, to: 3, h: 14, base: 23, by: "Express.js",
+               math: [["23 h base"], ["− 9 h, you know Express.js at level 3", 1]],
+               why: "Right after Elixir, its hard prerequisite, because it is the core of the job ad.",
+               focus: "Generate a Phoenix app and add one LiveView page." },
+    otp:     { name: "OTP", from: 0, to: 2, h: 6, base: 6,
+               math: [["6 h base. Nothing you know shortens it."]],
+               why: "Needs Elixir. Comes before RabbitMQ, whose consumers run as OTP processes.",
+               focus: "Start a GenServer under a supervisor and crash it on purpose." },
+    rmq:     { name: "RabbitMQ", from: 0, to: 2, h: 5, base: 5,
+               math: [["5 h base. Nothing you know shortens it."]],
+               why: "No hard prerequisite. Recommended after OTP, so its consumers can be supervised.",
+               focus: "Publish and consume one message from an Elixir process." },
+    docker:  { name: "Docker", from: 2, to: 3, h: 3, base: 8, partial: true, by: "your Docker level 2",
+               math: [["8 h from level 0"], ["− 5 h, you are at level 2", 1]],
+               why: "One level to go and no prerequisite, so it can sit anywhere.",
+               focus: "Write a multi-stage Dockerfile for a small Elixir release." },
+    gql:     { name: "GraphQL", from: 0, to: 2, h: 4, base: 6, by: "REST API",
+               math: [["6 h base"], ["− 2 h, you know REST API at level 4", 1]],
+               why: "No prerequisite. The job ad lists it as a plus, so it comes last.",
+               focus: "Expose one Phoenix query over GraphQL." }
+  };
+  var PRE = [["elixir", "phoenix"], ["elixir", "otp"]];
+  var REC = [["otp", "rmq", "RabbitMQ is recommended after OTP, so its consumers can run as supervised processes."]];
+  var XFER = [["ts", "elixir", 20], ["express", "phoenix", 40], ["rest", "gql", 30]];
+  var SKIPPED = { pg: 12, rest: 8, gha: 6 };
+
+  var S = {
+    minutes: 20,
+    days: [true, true, true, true, true, false, false],
+    done: {}, logged: false, confirmEarly: false,
+    versions: [
+      { v: 1, order: ["docker", "gql", "elixir", "phoenix", "otp", "rmq"], by: "First path", moved: [], note: "First path from the gap analysis." },
+      { v: 2, order: ["elixir", "phoenix", "otp", "rmq", "docker", "gql"], by: "the AI coach", moved: ["docker", "gql"], movedBy: "the AI coach",
+        note: "Docker moved to step 5, GraphQL to step 6.", effect: "Phoenix starts Fri 2 Apr instead of Mon 3 May." }
+    ],
+    rule: null, status: null, pinned: null, hover: null, open: {}, budgetOpen: false,
+    rov: { steps: "elixir", bars: "elixir", nodes: "ts" }
+  };
+  S.order = S.versions[1].order.slice();
+  var cur = function () { return S.versions[S.versions.length - 1]; };
+  var nextId = function () { return S.order.filter(function (q) { return !S.done[q]; })[0]; };
+
+  /* planning: cumulative rounding keeps the total exact */
+  var studyCache = {};
+  function study(days) {
+    var key = days.join(), c = studyCache[key] || (studyCache[key] = []);
+    return function (k) {
+      while (c.length <= k) {
+        var off = c.length ? c[c.length - 1] + 1 : 0;
+        while (!days[off % 7]) off++;
+        c.push(off);
+      }
+      return c[k];
+    };
+  }
+  function plan(order, minutes, days, done) {
+    var sd = study(days), cum = 0, prev = 0, out = [], by = {};
+    order.forEach(function (id) {
+      var s = STEP[id], p;
+      if (done[id]) { p = { id: id, done: true, n: 0 }; }
+      else {
+        cum += s.h * 60 / minutes;
+        var end = Math.round(cum), n = end - prev, nb = Math.max(n, Math.round(prev + s.base * 60 / minutes) - prev);
+        p = { id: id, start: prev, n: n, nb: nb, s0: sd(prev), e: sd(end - 1) + 1, eb: sd(prev + nb - 1) + 1 };
+        prev = end;
+      }
+      out.push(p); by[id] = p;
+    });
+    out.by = by; out.total = prev; out.finish = prev ? sd(prev - 1) : 0;
+    return out;
+  }
+  var MONFRI = [true, true, true, true, true, false, false];
+  function current() { return plan(S.order, S.minutes, S.days, S.done); }
+  function daysLabel(days) {
+    var on = days.map(function (d, i) { return d ? i : -1; }).filter(function (i) { return i >= 0; });
+    var run = on.every(function (v, k) { return k === 0 || v === on[k - 1] + 1; });
+    if (on.length === 7) return "every day";
+    if (run && on.length > 2) return WDS[on[0]] + " to " + WDS[on[on.length - 1]];
+    return on.map(function (i) { return WDS[i]; }).join(", ");
+  }
+
+  /* descriptions: one source for tips and accessible names */
+  var LEFT = {
+    ts: { t: "TypeScript", l: 4, k: "known" }, js: { t: "JavaScript", l: 4, k: "known" }, node: { t: "Node.js", l: 4, k: "known" },
+    express: { t: "Express.js", l: 3, k: "known" }, react: { t: "React.js", l: 3, k: "known" }, jest: { t: "Jest", l: 3, k: "known" },
+    pg: { t: "PostgreSQL", l: 3, k: "target" }, gha: { t: "GitHub Actions", l: 3, k: "target" }, rest: { t: "REST API", l: 4, k: "target" }
+  };
+  function savedH(id) { return STEP[id].base - STEP[id].h; }
+  function describe(id, P) {
+    P = P || current();
+    var s = STEP[id];
+    if (s) {
+      var p = P.by[id], k = S.order.indexOf(id) + 1;
+      if (p.done) return { t: s.name, s: "Done early · step " + k + " of 6", d: "Marked done today. Level " + s.to + " in your profile now." };
+      var d = "Level " + s.from + " to " + s.to + ". " + s.h + " h, " + p.n + " sessions, " + fDay(p.s0) + " to " + fFull(p.e - 1) + ".";
+      var x = savedH(id) ? savedH(id) + " h saved by " + s.by + "." : "Nothing you know shortens it.";
+      return { t: s.name, s: (s.partial ? "Partial" : "Missing") + " · step " + k + " of 6", d: d + " " + x };
+    }
+    var n = LEFT[id];
+    var tr = XFER.filter(function (x) { return x[0] === id; })[0];
+    if (n.k === "target") return { t: n.t, s: "Already at target", d: "Level " + n.l + " of 5. Skipped: you know it, so " + SKIPPED[id] + " h you don't spend." + (tr ? " Also trims " + savedH(tr[1]) + " h from " + STEP[tr[1]].name + "." : "") };
+    return { t: n.t, s: "Known", d: "Level " + n.l + " of 5." + (tr ? " Trims " + savedH(tr[1]) + " h from " + STEP[tr[1]].name + "." : " Already yours, not a step.") };
+  }
+
+  /* skill graph */
+  var NS = "http://www.w3.org/2000/svg", svg = $("gapsvg");
+  var LPOS = { ts: [176, 44], js: [54, 112], node: [150, 112], express: [252, 112], react: [150, 150], jest: [150, 186], pg: [168, 247], gha: [150, 305], rest: [150, 363] };
+  var CATS = [["sql", "SQL", 222], ["devops", "DevOps", 280], ["api", "API", 338]];
+  var BOXES = [[2, 22, 302, 188], [2, 222, 302, 48], [2, 280, 302, 48], [2, 338, 302, 48]];
+  var SLOTS = [44, 112, 180, 247, 305, 363], RX = 418;
+  var TAX = [["js", "ts"], ["js", "node"], ["node", "express"], ["js", "react"], ["js", "jest"]];
+  function el(name, attrs, parent) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+  function buildNode(parent, o) {
+    var cat = o.k === "cat", h = cat ? 24 : 28;
+    var g = el("g", { "class": "node node--" + o.k }, parent);
+    var bodyR = el("rect", { "class": "body", rx: cat ? 6 : 8, height: h }, g);
+    var ring = el("rect", { "class": "ring", rx: 10, x: -3, y: -3, height: h + 6 }, g);
+    var foc = el("rect", { "class": "focus", rx: 12, x: -6, y: -6, height: h + 12 }, g);
+    var badge = o.step || o.k === "target" || o.k === "done";
+    var name = el("text", { y: h / 2 + 4.2 }, g); name.textContent = o.t;
+    var lv = null;
+    if (o.l != null) { lv = el("text", { "class": "lvl", y: h / 2 + 4 }, g); lv.textContent = o.l; }
+    var nw = name.getComputedTextLength() || o.t.length * 6.6;
+    var lw = lv ? (lv.getComputedTextLength() || String(o.l).length * 6.2) : 0;
+    var w = (cat ? 18 : 16) + (badge ? 20 : 0) + nw + (lv ? 10 + lw : 0);
+    [bodyR, ring, foc].forEach(function (r, k) { r.setAttribute("width", w + [0, 6, 12][k]); });
+    var cx;
+    if (o.k === "done" || o.k === "target") { el("path", { "class": "tick", d: "M8.5 " + (h / 2 + 0.5) + "l3.2 3.2 6-6.8" }, g); cx = 28; }
+    else if (o.step) { el("circle", { "class": "bdg", cx: 15, cy: h / 2, r: 8.5 }, g); var bt = el("text", { "class": "bdg-t", x: 15, y: h / 2 + 3.8 }, g); bt.textContent = o.step; cx = 28; }
+    else cx = cat ? 9 : 10;
+    name.setAttribute("x", cx);
+    if (lv) lv.setAttribute("x", w - 8 - lw);
+    return { g: g, w: w, h: h };
+  }
+  function drawGraph() {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var defs = el("defs", {}, svg);
+    [["arr", "oklch(0.21 0.02 340)"], ["arrx", "oklch(0.50 0.15 258)"]].forEach(function (m) {
+      var mk = el("marker", { id: m[0], viewBox: "0 0 8 8", refX: "7", refY: "4", markerWidth: "7", markerHeight: "7", orient: "auto" }, defs);
+      el("path", { d: "M0 0.5 8 4 0 7.5z", fill: m[1] }, mk);
+    });
+    BOXES.forEach(function (b) { el("rect", { "class": "g-box", x: b[0], y: b[1], width: b[2], height: b[3], rx: 14 }, svg); });
+    el("text", { x: 4, y: 12, "class": "g-zone" }, svg).textContent = "What you know";
+    el("text", { x: 500, y: 12, "class": "g-zone", "text-anchor": "end" }, svg).textContent = "What the goal needs";
+    el("text", { x: 16, y: 40, "class": "g-zone g-zone--sub" }, svg).textContent = "JavaScript family";
+    el("line", { "class": "g-divider", x1: 322, y1: 22, x2: 322, y2: 386 }, svg);
+    var gE = el("g", {}, svg), gN = el("g", {}, svg), N = {};
+    function place(id, o, cx, cy, left) {
+      var b = buildNode(gN, o), lx = left != null ? left : cx - b.w / 2;
+      b.g.setAttribute("transform", "translate(" + lx + "," + (cy - b.h / 2) + ")");
+      N[id] = { el: b.g, left: lx, right: lx + b.w, y: cy, h: b.h, w: b.w };
+      return b.g;
+    }
+    CATS.forEach(function (c) { place(c[0], { t: c[1], k: "cat" }, 0, c[2], 12).setAttribute("aria-hidden", "true"); });
+    Object.keys(LPOS).forEach(function (id) { var n = LEFT[id]; place(id, { t: n.t, k: n.k, l: n.l }, LPOS[id][0], LPOS[id][1]).setAttribute("data-skill", id); });
+    S.order.forEach(function (id, i) {
+      var s = STEP[id], done = S.done[id];
+      place(id, { t: s.name, k: done ? "done" : (s.partial ? "partial" : "missing"), step: done ? null : i + 1, l: done ? String(s.to) : s.from + " → " + s.to }, RX, SLOTS[i]).setAttribute("data-skill", id);
+    });
+    var P = current();
+    each(gN.querySelectorAll("g.node[data-skill]"), function (g) {
+      var id = g.getAttribute("data-skill"), d = describe(id, P);
+      g.setAttribute("tabindex", S.rov.nodes === id ? "0" : "-1");
+      g.setAttribute("role", "button");
+      g.setAttribute("aria-label", d.t + ". " + d.s + ". " + d.d);
+    });
+    function edge(a, b, cls, d, marker) { var p = el("path", { "class": "g-edge " + cls, d: d, "data-a": a, "data-b": b }, gE); if (marker) p.setAttribute("marker-end", "url(#" + marker + ")"); return p; }
+    TAX.forEach(function (e) { var a = N[e[0]], b = N[e[1]], mx = (a.right + b.left) / 2; edge(e[0], e[1], "", "M" + a.right + " " + a.y + "C" + mx + " " + a.y + " " + mx + " " + b.y + " " + b.left + " " + b.y); });
+    var first = N[S.order[0]], last = N[S.order[S.order.length - 1]];
+    el("path", { "class": "route-under", d: "M" + RX + " " + first.y + "V" + last.y }, gE);
+    var dk = N.docker;
+    edge("devops", "docker", "", "M304 305C328 305 " + (dk.left - 24) + " " + dk.y + " " + (dk.left - 2) + " " + dk.y);
+    var bracket = 0;
+    PRE.forEach(function (pr) {
+      var a = N[pr[0]], b = N[pr[1]], ia = S.order.indexOf(pr[0]), ib = S.order.indexOf(pr[1]);
+      if (ib === ia + 1) { var vx = RX - 22; edge(pr[0], pr[1], "g-edge--pre", "M" + vx + " " + (a.y + a.h / 2) + "V" + (b.y - b.h / 2 - 2), "arr"); }
+      else {
+        var lo = Math.min(ia, ib), hi = Math.max(ia, ib), mxr = 0;
+        for (var k = lo; k <= hi; k++) mxr = Math.max(mxr, N[S.order[k]].right);
+        var bx = mxr + 10 + bracket * 8; bracket++;
+        edge(pr[0], pr[1], "g-edge--pre", "M" + (a.right - 6) + " " + (a.y - 5) + "H" + (bx - 6) + "Q" + bx + " " + (a.y - 5) + " " + bx + " " + (a.y + 1) + "V" + (b.y - 6) + "Q" + bx + " " + b.y + " " + (bx - 6) + " " + b.y + "H" + (b.right + 2), "arr");
+      }
+    });
+    XFER.forEach(function (t) {
+      var a = N[t[0]], b = N[t[1]], x1 = a.right + 2, x2 = b.left - 3;
+      edge(t[0], t[1], "g-edge--xfer", "M" + x1 + " " + a.y + "L" + x2 + " " + b.y, "arrx");
+      var cx = (x1 + x2) / 2, cy = (a.y + b.y) / 2;
+      var g = el("g", { "class": "g-chip", "data-a": t[0], "data-b": t[1] }, gE);
+      el("rect", { x: cx - 17, y: cy - 9, width: 34, height: 18, rx: 9 }, g);
+      el("text", { x: cx, y: cy + 3.8, "text-anchor": "middle" }, g).textContent = t[2] + "%";
+    });
+  }
+  function drawLegend() {
+    var items = [
+      [{ t: "Skill", k: "known", l: "3" }, "Known, level 0 to 5"],
+      [{ t: "Skill", k: "target", l: "4" }, "At target, skipped"],
+      [{ t: "Skill", k: "partial", step: 5, l: "2 → 3" }, "Partial, step number"],
+      [{ t: "Skill", k: "missing", step: 1, l: "0 → 3" }, "Missing, step number"],
+      ["route", "The route, in order"], ["pre", "Hard prerequisite"], ["xfer", "Transfer: % you skip"]
+    ];
+    var box = $("gaplegend"); box.innerHTML = '<p class="legend__how">Known skills on the left, the goal\'s steps on the right in route order. Point at a skill to see what it shortens.</p>';
+    items.forEach(function (it) {
+      var span = document.createElement("span");
+      var s = document.createElementNS(NS, "svg"); s.setAttribute("aria-hidden", "true");
+      span.appendChild(s); box.appendChild(span);
+      if (typeof it[0] === "object") {
+        var b = buildNode(s, it[0]);
+        s.setAttribute("width", Math.ceil(b.w)); s.setAttribute("height", 28); s.setAttribute("viewBox", "0 0 " + Math.ceil(b.w) + " 28");
+      } else {
+        s.setAttribute("width", 26); s.setAttribute("height", 12); s.setAttribute("viewBox", "0 0 26 12");
+        if (it[0] === "route") el("path", { "class": "route-under", d: "M4 6H22" }, s);
+        if (it[0] === "pre") el("path", { "class": "g-edge g-edge--pre", d: "M1 6H20", "marker-end": "url(#arr)" }, s);
+        if (it[0] === "xfer") el("path", { "class": "g-edge g-edge--xfer", d: "M1 6H20", "marker-end": "url(#arrx)" }, s);
+      }
+      span.appendChild(document.createTextNode(it[1]));
+    });
+  }
+
+  
+  drawGraph(); drawLegend();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { drawGraph(); drawLegend(); });
+})();
+</script>
+</body>
+</html>

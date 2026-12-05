@@ -38,6 +38,8 @@ Where the build agent leaves things that need the owner. Newest at the bottom. R
 
 - Look over `DESIGN.md` and `docs/design/improvements.md` (37 UX items, four rough edges fixed in the reference page); strike any item you do not want before the UI tasks build it.
 
+- **New look to review (TASK-061, D12):** you rejected the second look, so it was redesigned as a "technical book": a dark plum shell, one plum continue field per screen, a bookmark ribbon for where to continue, white cards on a warm ground, and a coach column that folds to a rail. Open `docs/design/learning-path.html` and `docs/design/screens.html` in a browser, or look at `docs/design/learning-path.png`, `learning-path-step-active.png` and `screens.png`. `docs/design/README.md` says what changed for each of your four points. Say if it is right before the restyle (UX-41) and the remaining UI tasks build it.
+
 ## Group 1 review concerns, not blocking (full notes in `nazgul/reviews/GROUP-1/consolidated-feedback.md`)
 
 - **Database CHECK constraints:** consider them for percent, strength and kind, and a unique index on shared skill names. Today these rules live only in changesets.

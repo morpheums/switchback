@@ -1,50 +1,86 @@
 # Accepted improvements
 
-From the designer review (TASK-006) of the revised reference page and the screens in design 5.8. None adds a feature or changes scope, architecture or stack: each changes how existing content is ranked, placed, worded or reached. `DESIGN.md` holds the full specs. TASK-050 marks each item built (with task) or deferred (with reason).
+These items come from the designer review (TASK-006) and the redesign after the owner's review (TASK-061, D12).
 
-"Ref" means it is already fixed in `docs/design/learning-path.html`.
+- None of them adds a feature or changes scope, architecture or stack. Each one changes how existing content is ranked, placed, worded or reached.
+- `DESIGN.md` holds the full specs.
+- TASK-050 marks each item built (with its task) or deferred (with a reason).
 
-| ID | What | Why | Screen | Built by |
+Status values:
+
+- **Kept**: still applies as written.
+- **Changed**: still applies, with the amendment noted.
+- **Superseded**: replaced by the item named; do not build it.
+- **Ref**: already done in `docs/design/learning-path.html`.
+
+## From the designer review (UX-1 to UX-37)
+
+| ID | What | Status | Screen | Built by |
 |---|---|---|---|---|
-| UX-1 | The rubric name is each page's `h1` ("Skill profile", "Gap analysis", "Learning path", "Progress check") at 22 px, heading the hero. The goal title stays at display size as persistent context, but is a `p`, not the heading. | Judges tick capabilities by name (design 11); screen-reader users land on the page name, not the goal repeated on every page. | All four stages | TASK-008 (shell), TASK-014, TASK-022, TASK-023, TASK-027 |
-| UX-2 | Stage tabs show done (tick), current (filled number, underline) and upcoming (outlined number), and are never disabled. A stage without data opens on its empty state naming the one action. | No dead ends; disabled links cannot be reached or explained from the keyboard. | Shell | TASK-008, TASK-050 |
-| UX-3 | The goal band shows a quiet "Change goal" link; before a goal exists it shows "No goal yet" with "Set a goal". | The Goal screen is not a tab, so it needs one stable way in. | Shell, Goal | TASK-008, TASK-015 |
-| UX-4 | "This week" and the next milestone move from the Today card to the goal column, under the goal. Ref. | Rough edge: empty space beside the goal title next to the taller Today panel. Now both columns balance and Today holds one action. | Learning path, Gap analysis, Progress check | TASK-023, TASK-027 |
-| UX-5 | On Progress check the band omits the Today card; today's session is the hero in the main column instead. | Avoid the same session twice on one screen. | Progress check | TASK-027 |
-| UX-6 | The saving label falls back from "−7 h · TypeScript" to "−7 h", then to nothing (the tip and accessible name keep it). Ref. | Rough edge: at 40 minutes a day the label did not fit, so the bar's saving showed no number. | Learning path | TASK-031 |
-| UX-7 | "Weeks you get back" hatch drops from 25% to 12% plum, 1 px every 8 px, drawn under the bars, with an in-place caption "18 weeks sooner than 20 min, Mon to Fri" (short form "12 weeks sooner"; omitted if it would meet the ghost flag). Ref. | Rough edge: at 40 minutes the loud hatch covered half the chart; the caption now carries the meaning, so the hatch can be quiet. | Learning path | TASK-031 |
-| UX-8 | Date labels that do not fit inside a bar go right, unless they would cross the finish line, then left; outside labels carry a 4 px white halo above the marker lines. Ref. | Rough edge: the RabbitMQ label touched the finish line (and at 40 minutes three labels crossed it). | Learning path | TASK-031 |
-| UX-9 | Connected-view dimming: text-bearing items (nodes, bars, badges, chips, pills) dim to 0.8, edges and route to 0.35; only inside the map, never the legend. Ref. | At 0.6 the reference dropped level text to 2.9:1 and white-on-plum to 4.0:1, below AA; and the legend dimmed with the map. | Learning path (and Gap if UX-13) | TASK-033 |
-| UX-10 | Start has one primary door (GitHub username and "Read my GitHub") and two secondary doors as quiet buttons below (paste a CV to the coach, pick skills by hand). With the AI off, the CV door stays visible, disabled, with "Needs the AI coach, which is off". | Three equal cards is the generic look the owner rejected; one thing at a time. Still three doors (design 5.8). | Start | TASK-013, TASK-045 |
-| UX-11 | Goal page: each goal skill row says "In the graph" or "New custom skill", with an editable target level meter; the distance meter and its effect sentence head the list. | Shows evidence before questions and makes custom skills visible as such. | Goal | TASK-015, TASK-052 |
-| UX-12 | The have-against-need chart is the gap list itself (rows with a 0 to 5 track, target tick, skip-credit reason, add and remove), placed below the map, never beside it. | One hero per stage; no separate table repeating the chart. | Gap analysis | TASK-032, TASK-022 |
-| UX-13 | Pointing at or focusing a gap row lights its node in the map, with the same dimming grammar. Deferrable. | Same connected-views grammar as Learning path, so the two screens read alike. | Gap analysis | TASK-050 |
-| UX-14 | Removing a goal skill is immediate with an inline "Removed Docker. Undo" line; adding is a search combobox whose last option adds a custom skill through an inline form. | Calm and reversible; no modal dialogs. | Gap analysis | TASK-022 |
-| UX-15 | Import progress is one line ("Reading 7 of 10 repos") with a thin bar and a repo list that fills in, skipped repos saying why; the live region announces only the summary. | Live without noise for screen readers. | Skill profile | TASK-045 |
-| UX-16 | Skill profile groups skills by the same families, in the same order, as the map's left column. | The profile and the map read as one picture across screens. | Skill profile | TASK-014 |
-| UX-17 | Inferred levels draw dashed meter cells with an "Inferred" tag; confirmed are solid. "Confirm" per row and "Confirm all". The meter is a radiogroup (arrow keys). | Design 5.2 marks inferred values until confirmed; dashed vs solid is the non-colour signal. | Skill profile | TASK-014, TASK-045 |
-| UX-18 | Reply buttons: up to four 32 px buttons under the question in a group labelled by it, suggested answer first, collapsing to "You chose X" once picked. | The reference shows only the answered state; this fixes the unanswered one. | Coach, all pages | TASK-038, TASK-046 |
-| UX-19 | Every coach failure is a notice (icon, bold sentence, plain sentence, at most one action); after a run that had acted, a list shows done lines (tick) and "Not done" lines (hollow circle with a dash). | Design 5.7: say what was done and what was not, plainly. | Coach (When the AI fails) | TASK-038 |
-| UX-20 | The status pill gains "Retrying", "Key rejected" and "Stopped", each with its word and a dot shape (filled, pulsing, hollow). | The state is readable without colour and without opening the log. | Coach | TASK-038 |
-| UX-21 | Diff banner adds the why line under kept/added/removed/moved; changed steps and bars carry a "Moved" or "Added" chip; dismissal is remembered per version. | Design 5.5 asks for the why; a dismissed banner should not return on reload. | Path changed | TASK-027 |
-| UX-22 | Coming back shows one banner: "since your last visit" first, the path diff as its second line when the path changed. | Never two banners at once. | Coming back | TASK-028 |
-| UX-23 | Missed-day wording is neutral and factual: "2 sessions missed (Thu, Fri). Nothing is lost: the finish moved 2 study days, to Tue 17 Aug 2027." No red, no streaks. | Anti-reference: streak guilt. Honest about time. | Progress check | TASK-048 |
-| UX-24 | Done-against-planned chart: one row per step in sessions; planned as outline, done as fill, a "planned by today" tick on the current step and missed sessions hatched, with "12 of 42" and "2 behind" in text. Sits directly under the enlarged Today card. | Uses the schedule's bar grammar, so it needs no new legend; shape carries the state. | Progress check | TASK-032, TASK-027 |
-| UX-25 | The step list's keyboard hint ("Up and down move, Enter pins, Alt with an arrow moves the step") becomes visible while the list has focus. | The Alt shortcut was screen-reader-only, so sighted keyboard users could not find it. | Learning path | TASK-023 |
-| UX-26 | The pinned step lives in the URL as `?step=2` through `push_patch`. | A pinned view survives reload and can be shown in the video by URL. | Learning path | TASK-033 |
-| UX-27 | Calendar export is a quiet small button "Add to calendar (.ics)" under the finish reason. | It belongs with the dates it exports, not in a menu. | Learning path (Extensions) | TASK-054 |
-| UX-28 | History rows say what changed and who ("By the AI coach"); Restore saves a new version rather than deleting any. | Makes the version list a diff log, and restoring safe. | Extensions | TASK-053 |
-| UX-29 | When a step's planned sessions are used, the Today card asks "Done, or need more?" in the primary action's slot ("Done with Elixir" primary, "Need more time" secondary). | Design 5.5; same slot keeps the hand where it was. | Progress check | TASK-027 |
-| UX-30 | Completing a step shows one line, "Elixir is now level 3 in your Skill profile", linking to it. No confetti. | Shows the profile rising (design 5.8 artboard 6) without gamification. | Progress check | TASK-027 |
-| UX-31 | Source tags as chips: GitHub, CV, Your answer, AI coach, By hand, each with its own icon. | Design 5.7: every AI-assisted result is labelled with its source. | Skill profile, Goal, Gap, Path | TASK-014, TASK-045, TASK-046 |
-| UX-32 | The schedule decides label fit on the server against a 728 px reference plot width with a per-character estimate; the component positions by percentage. | Server-rendered SVG cannot measure text; at 728 px (a 1280 px window) whatever fits also fits wider. | Learning path | TASK-031, TASK-029 |
-| UX-33 | Every list and chart has a one-sentence empty state with the one action that fills it, in place. | No blank panels; each stage says what to do next. | All | TASK-050 |
-| UX-34 | Form errors appear under the field with an icon and danger text, linked by `aria-describedby`, and the border thickens (not only changes colour). | WCAG 3.3.1 and colour-not-alone. | Start, Profile, Goal, Gap | TASK-008 |
-| UX-35 | Phoenix flash becomes a calm top-right notice that never auto-dismisses. | Replaces the daisyUI alert; WCAG 2.2.1 timing. | Shell | TASK-008 |
-| UX-36 | Loading is local: a pressed button keeps its width and shows a spinner with `aria-busy`; no page spinners or skeletons. | Server render is immediate; local feedback is calmer. | All | TASK-008 |
-| UX-37 | Every page has skip links: "Skip to [hero]" and "Skip to AI coach". | Ported from the reference to all screens. | All | TASK-008 |
+| UX-1 | The stage name is each page's `h1`. The goal title is no longer a heading on every page. | Changed: the `h1` is 34 px, and the goal title moved into the one-line running head (UX-38). Ref. | All four stages | TASK-008, TASK-014, TASK-022, TASK-023, TASK-027 |
+| UX-2 | Stage tabs show done, current and upcoming, and are never disabled. A stage without data opens on its empty state. | Kept. The tabs now sit in the dark shell (UX-40). Ref. | Shell | TASK-008, TASK-050 |
+| UX-3 | A quiet "Change goal" link; before a goal, "No goal yet" with "Set a goal". | Changed: it lives in the running head (UX-38). Ref. | Shell, Goal | TASK-008, TASK-015 |
+| UX-4 | "This week" and the next milestone under the goal, on three stages. | Superseded by UX-49: the week strip lives on Progress check only, beside the lede. | | |
+| UX-5 | On Progress check today's session is not repeated in a band. | Changed: on every stage, today's session appears only in the continue field (UX-39). | Progress check | TASK-027 |
+| UX-6 | The saving label falls back from "−7 h · TypeScript" to "−7 h", then to nothing. | Kept. The label now shows on hover, focus and pin (UX-43). Ref. | Learning path | TASK-031 |
+| UX-7 | A quiet "weeks you get back" hatch with an in-place caption. | Kept: it shows only while the budget drawer is open (UX-42). Ref. | Learning path | TASK-031 |
+| UX-8 | Outside date labels never cross the finish line, and sit on a halo. | Kept: they show only on hover, focus or pin (UX-43). Ref. | Learning path | TASK-031 |
+| UX-9 | Dimming: text-bearing items to 0.8, lines to 0.35, never the legend. | Kept. Ref. | Learning path, Gap | TASK-033 |
+| UX-10 | Start: one primary door, two quiet doors, and the CV door disabled with a reason when the AI is off. | Changed: the GitHub door is the continue field, and the quiet doors sit beside the question (UX-50). | Start | TASK-013, TASK-045 |
+| UX-11 | Goal skill rows say "In the graph" or "New custom skill", with an editable target meter and the distance meter. | Kept. The distance meter sits under the lede (UX-52). | Goal | TASK-015, TASK-052 |
+| UX-12 | The have-against-need chart is the gap list, below the map, never beside it. | Kept. "Already there" folds to one line (UX-53). | Gap analysis | TASK-032, TASK-022 |
+| UX-13 | Pointing at a gap row lights its node in the map. Deferrable. | Kept. | Gap analysis | TASK-050 |
+| UX-14 | Remove with inline Undo; add through a search whose last option adds a custom skill. | Kept. | Gap analysis | TASK-022 |
+| UX-15 | One import line with a thin bar and a repo list; the live region announces only the summary. | Kept: the line sits in the skills card head (UX-51). | Skill profile | TASK-045 |
+| UX-16 | The profile groups skills by the map's families, in the map's order. | Kept: in two columns (UX-51). | Skill profile | TASK-014 |
+| UX-17 | Inferred levels are drawn differently, with an "Inferred" tag; "Confirm" per row and "Confirm all"; the meter is a radiogroup. | Changed: inferred cells are hatched, not dashed (DESIGN 3.17). | Skill profile | TASK-014, TASK-045 |
+| UX-18 | Reply buttons under the coach's question, collapsing to "You chose X". | Kept. | Coach | TASK-038, TASK-046 |
+| UX-19 | Every coach failure is one notice; done and not-done lines after a run that acted. | Kept. | Coach | TASK-038 |
+| UX-20 | Status words "Retrying", "Key rejected" and "Stopped", with dot shapes. | Kept. | Coach | TASK-038 |
+| UX-21 | The diff banner says why; changed steps carry chips; dismissal is remembered per version. | Changed: the banner is one line, and "What changed" opens the diff and the why (UX-45). | Path changed | TASK-027 |
+| UX-22 | Coming back shows one banner, with the diff as its second line. | Kept. | Coming back | TASK-028 |
+| UX-23 | Neutral missed-day wording; no red, no streaks. | Kept. | Progress check | TASK-048 |
+| UX-24 | The done-against-planned chart, directly under today's session. | Changed: it is the hero card under the chapter head; today's session is in the continue field. | Progress check | TASK-032, TASK-027 |
+| UX-25 | The step list's keyboard hint shows while the list has focus. | Kept. Ref. | Learning path | TASK-023 |
+| UX-26 | The pinned step lives in the URL as `?step=2`. | Kept: pinning also opens that step's row. | Learning path | TASK-033 |
+| UX-27 | The calendar export is a quiet small button under the finish reason. | Changed: it sits in the budget drawer (UX-42), since the finish summary became the lede. | Learning path | TASK-054 |
+| UX-28 | History rows say what changed and who; Restore saves a new version. | Kept. | Extensions | TASK-053 |
+| UX-29 | Planned time used: "Done, or need more?" in the primary action's slot. | Kept: the slot is the continue field. | Progress check | TASK-027 |
+| UX-30 | Completing a step shows one line, "Elixir is now level 3 in your Skill profile". | Kept. | Progress check | TASK-027 |
+| UX-31 | Source tags as chips, each with its own icon. | Kept. | Profile, Goal, Gap, Path | TASK-014, TASK-045, TASK-046 |
+| UX-32 | Label fit is decided on the server against a 728 px reference plot. | Kept. | Learning path | TASK-031, TASK-029 |
+| UX-33 | One-sentence empty states with the one action that fills them. | Changed: when the action moves the person forward, it goes in the continue field. | All | TASK-050 |
+| UX-34 | Form errors under the field, with an icon and a thicker border. | Kept. | Start, Profile, Goal, Gap | TASK-008 |
+| UX-35 | The flash is a calm top-right notice that never auto-dismisses. | Kept. | Shell | TASK-008 |
+| UX-36 | Loading is local to the pressed button; no page spinners or skeletons. | Kept. | All | TASK-008 |
+| UX-37 | Skip links on every page. | Kept. Ref. | All | TASK-008 |
+
+## From the redesign (UX-38 onwards)
+
+Each item answers one of the owner's four complaints: (1) too much data, (2) the same colour everywhere, (3) no clear next step, (4) empty width.
+
+| ID | What | Answers | Screen | Built by |
+|---|---|---|---|---|
+| UX-38 | The goal band becomes a one-line running head: who, from, to, the distance meter and "Change goal". The goal title is no longer a display-size line. Ref. | 1 | All stages | TASK-008 (restyle under UX-41), TASK-052 |
+| UX-39 | One continue field per screen. It is the only saturated region: a plum field, top right of the chapter head, holding the screen's one primary button (white with plum text). There is no other plum button. Ref. | 3, 4 | All | TASK-013, TASK-014, TASK-015 (restyle under UX-41), TASK-022, TASK-023, TASK-027 |
+| UX-40 | Surfaces by job: a dark plum shell band, a warm grey endpaper, one white page per screen for the hero (secondary matter sits on the endpaper), sunken wells, and a cool slate coach column. These are new tokens (DESIGN 1.1), and the old names map to them (DESIGN 1.3). Ref. | 2 | All | TASK-050 (tokens), and UX-41 for the built pages |
+| UX-41 | **Restyle the built shell, Start, Skill profile and Goal to this look.** TASK-007, TASK-008, TASK-013, TASK-014 and TASK-015 shipped the earlier look. Change these: the tokens (DESIGN 1.3 renames); `Layouts.app` (the dark shell, the ribbon on the right tab, the running head in place of `goal_band`, and the coach column with its fold-to-rail); Start, Profile and Goal (the chapter head with a lede and a continue field, one-line skill and goal rows with one-at-a-time disclosure, and "Change goal" folded). The page tests keep their element ids. The boards in `screens.html` are the target. | 1, 2, 3, 4 | Shell, Start, Skill profile, Goal | TASK-050, or a follow-up task cut before it |
+| UX-42 | The time budget folds behind a button that states it ("20 min a day · Mon to Fri"). The 40-minute ghost and "weeks you get back" show only while it is open. The calendar export lives inside it. Ref. | 1 | Learning path | TASK-023, TASK-031, TASK-054 |
+| UX-43 | The schedule loses its week-number row. Outside date labels and saving labels show on hover, focus or pin. The lede carries the finish, the weeks and the hours saved, replacing the finish summary and the credit pill. Ref. | 1, 4 | Learning path | TASK-023, TASK-031 |
+| UX-44 | Steps become a contents page on the endpaper: one line per step with leader dots, dates and hours. All rows start folded; the current step carries the ribbon and "Today", and never repeats the focus shown in the continue field. One row open at a time, as a white page. The Gantt label column drops its hours. The compact graph moves to a "Skill graph" tab beside "Steps". Ref. | 1, 3 | Learning path | TASK-023, TASK-030 |
+| UX-45 | The path-changed banner is one line; "What changed" opens the diff, the why and Restore. Ref. | 1 | Path changed | TASK-027, TASK-053 |
+| UX-46 | The coach is a full-height column in its own colour, with content sticky in view. It folds to a 52 px rail (mark, status dot, new-message dot), remembered per browser, and unfolds by itself only for a question or a finished run the person started. Under 1180 px it is a drawer opened from the shell. Ref. | 2, 4 | All | TASK-038, and UX-41 for the layout |
+| UX-47 | The bookmark ribbon marks "continue here" on exactly one stage tab (the current tab when its continue field holds today's session, else Progress check once a path exists, else the next stage), on the continue field, and on the current step, with ", continue here" for screen readers. Ref. | 3 | Shell, Learning path, Progress check | TASK-008 (restyle under UX-41), TASK-023, TASK-027 |
+| UX-48 | The graph and its legend sit at a set width, centred in the card (the map at most 640 px on Gap and 680 px in the tab, the legend a 260 px column), so the card does not stretch the map or leave a hole. Ref. | 4 | Gap analysis, Learning path | TASK-030 |
+| UX-49 | Progress check: the week strip and the next milestone sit in the chapter head under the lede. "After Elixir: Phoenix, from Tue 6 Apr" is a one-line card with "See the whole path". | 1, 4 | Progress check | TASK-027, TASK-028 |
+| UX-50 | Start: the question and its lede on the left; the GitHub door in the continue field on the right; the quiet doors beside the question; the flow map (artboard 0) under them, using the width; the whole group centred in the first viewport. | 3, 4 | Start | TASK-013 (restyle under UX-41), TASK-045 |
+| UX-51 | Skill profile: one line per skill (name, source chip, "Inferred" tag, years and last used, meter and level word). Evidence, years and Confirm open one row at a time. Families in two columns. The import line sits in the card head. The continue field is "Continue to Goal". | 1, 4 | Skill profile | TASK-014 (restyle under UX-41), TASK-045 |
+| UX-52 | Goal: the goal skills are the hero; templates and the manual form fold into "Change goal", which is open as the hero when there is no goal yet. The continue field is "See the gap". | 1, 3 | Goal | TASK-015 (restyle under UX-41) |
+| UX-53 | Gap analysis: the lede states have, part-way, new and the hours saved. "Already there" folds to one line. Before a path exists, the continue field is "Open Learning path" and the ribbon sits on that tab. | 1, 3 | Gap analysis | TASK-022, TASK-032 |
+| UX-54 | The rule check after a manual move appears in the coach's colours inside the step, so it reads as the coach's voice. Ref. | 2 | Learning path | TASK-023 |
 
 ## Not accepted
 
-- Showing the saving label at rest inside every dashed outline: adds four labels to the hero; the credit pill already states the total. Revisit if the owner finds the outline unclear.
-- A burn-up line chart for Progress check: introduces a second chart grammar; the per-step rows reuse the schedule's.
+- **Showing the saving label at rest inside every dashed outline.** It adds labels to the hero, and the lede already states the total.
+- **A burn-up line chart for Progress check.** It introduces a second chart grammar; the per-step rows reuse the schedule's.
+- **Keeping the compact graph beside the steps on Learning path.** It halved both, and was the main source of the crowding. The tab keeps it one click away.
