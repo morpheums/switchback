@@ -610,3 +610,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Also:** `Gap.analyze` now attaches the credit (it replaces `Planning.with_credit`), `Layout` reads the helper from the credit instead of re-deriving it, and the route rows' skipped line reads "Skipped, you know it:" (`layout.ex` and `route_rows.ex` are outside the task's list; `gap_live.ex` needed no change).
   - **Why:** strongest source first is the design's wording; one credit, one owner of the pick.
   - **How to reverse:** change the `@taxonomy` and `@tiers` maps in `skip_credit.ex`; to drop a source, remove it from the list in `best/3`.
+- **TASK-048 the demo clock is gated by a `:demo_clock` flag, not by `Mix.env`.**
+  - **The call:** `Clock.offset/0` returns 0 and `Clock.set_offset/1` returns `{:error, :disabled}` unless `config :switchback, demo_clock: true`, which only `config/dev.exs` and `config/test.exs` set. `DemoLive` (dev only) gets a "Demo clock" section with buttons for one or two more days ahead and a reset. The missed-day notice, `Paths.since_last_visit/2` and the `clock_offset_days` key already existed, so `paths.ex` and `progress_live.ex` are unchanged.
+  - **Why:** a runtime flag lets a test prove prod ignores the offset; a compile-time check could not be tested. `config/dev.exs` and `config/test.exs` are outside the manifest's list.
+  - **How to reverse:** delete the flag from both configs and the `enabled?/0` check in `clock.ex`.

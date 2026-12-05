@@ -132,3 +132,6 @@ The done-against-planned chart on Progress check now shows a skill icon before e
 
 ## Look at the skipped line on Gap analysis (TASK-047)
 The route rows' skipped line now reads "Skipped, you know it:", and the "Helped by" column can now name a parent, child, sibling or nearby-language skill, not only an authored transfer. Tested, not seen. Please check it at 1440 and 390 px.
+
+## Try the demo clock (TASK-048)
+On `/dev/demo` the new Demo clock section moves today forward by days. Click "2 ahead", then open Progress check: the notice should name the missed days and say how far the finish moved. Tested, not seen. Please check it at 1440 and 390 px.
