@@ -489,3 +489,22 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - the gap between the cards and "How it goes" is tighter than the mock's.
 
   Not checked yet: 390 px (headless Chrome clamps the width), and the reading state with a live key.
+- **TASK-023, the Learning path page, merged.** 512 tests pass.
+  - **Defect found:** "Move anyway" on a recommended-order move saves the learner's order, but `Planner.plan` always puts a step after its recommended prerequisite. That goes against design 5.6: "pushes back once … then complies if the user insists". The page says so honestly ("Saved your order, but the recommended order keeps X at step N").
+  - **Fix:** a new Group 4 task. It records each insisted waiver on the learner, and the planner drops exactly those recommended edges. Hard prerequisites stay binding. Ordinary preferences still lose to the recommended order, as design 6 line 147 says.
+  - **Why not fixed here:** it changes the data model and the planner, both outside TASK-023.
+  - **Agent's calls accepted (how to reverse each is in the manifest notes):**
+    - The step table lists only steps still to learn.
+    - Steps use `:for` rather than a stream, because each step has a detail row.
+    - It wrote its own wording for refusing to move a prerequisite later.
+    - The budget note compares against 40 minutes.
+    - The banner is built from the diff, without the author.
+    - History is an inline list.
+    - The days toolbar has a colocated arrow-key hook.
+  - **Not built:**
+    - Restore, which needs a `Paths` function.
+    - Route buttons on a refusal (TASK-049).
+    - The schedule chart and the compact graph (TASK-030 to TASK-032).
+    - Skill icons (TASK-064).
+    - The "moved by the AI coach" chip.
+    - Linking between views (TASK-033).
