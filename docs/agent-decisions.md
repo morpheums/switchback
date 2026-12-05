@@ -400,3 +400,4 @@ Format: date, the call, why, and how to reverse it if you disagree.
     - GitHub service failures do not mark the username invalid;
     - the folded rail shows a danger dot with a label.
   - **How to reverse it all:** revert the merge commit.
+- **Owner approved the states gallery and the error hierarchy (2026-12-05): "Design approved".** `docs/design/states.html` and DESIGN 3.29 are now the reference for every state and message. The mock slip in the last Gap example, where Docker's step number is red and should be amber, is not to be copied into the app.
