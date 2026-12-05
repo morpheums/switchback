@@ -271,3 +271,12 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Spend limit:** detected as a 429 with error type `billing_error`. That is a guess; it's on the owner's live API check list.
   - **Key:** taken only from config, and an empty key counts as no key. A test asserts the key never appears in logs or errors.
   - **Reverse:** `http_error/2` and `@default_timeout` in `lib/switchback/coach/anthropic.ex`.
+- **TASK-044, GitHub client (`Switchback.GitHub`, D11).**
+  - **Caching:** only complete imports are cached, for an hour, keyed by the lowercased username. A partial import isn't cached, so a retry can fill the gap.
+  - **Skipped repos:** they keep their language and topics as evidence.
+  - **Size caps:** 2 MB per JSON response, 200 KB per manifest, 100 repos and 5000 tree entries.
+  - **URL safety:** usernames, repo names and branch names are checked before they reach a URL.
+  - **Token:** sent to the API host only, never to the raw-file host.
+  - **Errors:** it has its own error shape, because a rate limit carries a reset time rather than a retry-after.
+  - **Reverse:** `lib/switchback/github.ex`.
+- **Merge conflict (TASK-035 and TASK-044).** Both added config lines and a work-log entry, and I kept both sides. The work log is now 168 of its 200 allowed lines. Before it overflows, I'll shorten the empty "Commits / Looking back" placeholders.
