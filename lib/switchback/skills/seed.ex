@@ -6,9 +6,44 @@ defmodule Switchback.Skills.Seed do
 
   @kit_path Path.expand("../../../skills.json", __DIR__)
   @external_resource @kit_path
+  # Embedded at compile time so a release needs no file at the repo root.
+  @kit_json File.read!(@kit_path)
 
   @doc "Reads the kit's skills from `skills.json`."
-  def kit_skills!, do: @kit_path |> File.read!() |> Jason.decode!()
+  def kit_skills!, do: Jason.decode!(@kit_json)
+
+  @doc "Reads the goal templates from `priv/data/goal_templates.json`, roles then stacks."
+  def goal_templates! do
+    data =
+      :switchback
+      |> :code.priv_dir()
+      |> Path.join("data/goal_templates.json")
+      |> File.read!()
+      |> Jason.decode!()
+
+    templates(data["roles"], :role) ++ templates(data["stacks"], :stack)
+  end
+
+  @doc "Template skill names that match no skill in the kit or the overlay."
+  def unresolved_template_skills do
+    known =
+      MapSet.new(
+        Enum.map(kit_skills!(), & &1["name"]) ++ Enum.map(overlay!()["added"], & &1["name"])
+      )
+
+    for t <- goal_templates!(), s <- t.skills, s.skill not in known, do: s.skill
+  end
+
+  defp templates(rows, kind) do
+    for %{"slug" => slug, "name" => name, "skills" => skills} <- rows do
+      %{
+        slug: slug,
+        name: name,
+        kind: kind,
+        skills: Enum.map(skills, &%{skill: &1["skill"], level: &1["level"]})
+      }
+    end
+  end
 
   @doc "Reads the authored overlay from `priv/data/skill_overlay.json`."
   def overlay!,
