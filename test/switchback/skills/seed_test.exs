@@ -29,8 +29,11 @@ defmodule Switchback.Skills.SeedTest do
     assert Repo.aggregate(Skill, :count) == 110
     assert Repo.aggregate(from(s in Skill, where: s.added_by_us), :count) == 10
     assert Repo.aggregate(from(s in Skill, where: not is_nil(s.kit_id)), :count) == 100
-    assert Repo.aggregate(Prerequisite, :count) >= 50
-    assert Repo.aggregate(Transfer, :count) >= 40
+    overlay = Seed.overlay!()
+    assert Repo.aggregate(Prerequisite, :count) == length(overlay["prerequisites"])
+    assert length(overlay["prerequisites"]) == 53
+    assert Repo.aggregate(Transfer, :count) == length(overlay["transfers"])
+    assert length(overlay["transfers"]) == 41
 
     phoenix = Repo.get_by!(Skill, name: "Phoenix")
     assert Repo.get!(Skill, phoenix.parent_id).name == "Elixir"
