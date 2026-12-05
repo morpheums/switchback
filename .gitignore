@@ -46,5 +46,5 @@ nazgul/
 .mcp.json
 # Nazgul Framework — end local mode
 
-# Raw agent session transcripts; only scrubbed copies are committed.
-/.session-logs/raw/
+# Agent session transcripts. Scrubbed copies are force-added only after the owner has read them.
+/.session-logs/

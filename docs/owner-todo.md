@@ -29,3 +29,10 @@ Fix, in the build profile's own `settings.json` (outside this repo), then restar
 ## Tidewave
 
 Restart the session to load Tidewave, then run `/nazgul:start --yolo`. It only connects while the dev server is running on port 4000, and it answers 403 on a server that has `ANTHROPIC_API_KEY` set.
+
+## Session logs
+
+- `elixir scripts/scrub_session_logs.exs` turns `.session-logs/raw/` into `.session-logs/scrubbed/` and fails if a home path, email, key pattern or listed term is left. The whole folder is git-ignored so no agent can commit a transcript by accident.
+- Before submission: read the scrubbed copies, add anything private you spot to `.session-logs/scrub-terms.txt` (never committed), run the script again, then `git add -f .session-logs/scrubbed`. A commit cannot be taken back.
+- The first session listed the neighbouring project folders. Distinctive names are on the terms list; generic ones (single common words) are not, so check that listing by eye.
+- Only main-session transcripts are archived. Subagent transcripts stay in the build profile's `projects/` folder and are not copied.
