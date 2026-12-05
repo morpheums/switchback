@@ -317,3 +317,12 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Existing hooks:** the installer refuses, rather than chains, if a foreign hook is already there.
   - **Known snag:** `test/switchback/coach/loop_test.exs` holds a 17-character fake `api_key` value that the generic pattern would flag. The gate only scans added lines, so this bites only when that line is next edited; rename the value then.
   - **Reverse:** `lib/mix/tasks/switchback.commit_gate.ex`, and delete `.git/hooks/pre-commit` and `.git/hooks/commit-msg`.
+- **TASK-042, CI (`.github/workflows/ci.yml`).**
+  - **Toolchain:** `erlef/setup-beam@v1` with OTP 29 and Elixir 1.20.5. Both are confirmed on its README and the hex.pm builds list.
+  - **Actions:** `checkout@v7` and `cache@v6`, pinned by major version, not by commit SHA.
+  - **Cache key:** resolved toolchain versions plus `mix.lock`.
+  - **Gates:** format, compile with warnings as errors, credo, test.
+  - **Not included:** asset setup, because no test needs esbuild or tailwind.
+  - **First run** on the feature branch (run 47556273711): success.
+  - **Reverse:** delete the workflow file.
+- **Redesign (TASK-061) held for the owner.** The branch is pushed but not merged. No screen work starts until the owner approves the look, as they asked.
