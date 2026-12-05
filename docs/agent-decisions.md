@@ -518,3 +518,5 @@ Format: date, the call, why, and how to reverse it if you disagree.
     - The session meta line sits in the action row, because `continue_field` has no meta id.
   - **Not built:** the "Focus:" line, skill icons (TASK-064), and completed steps in the table.
   - **Follow-up for the Group 5 review:** make "Need more time" move later dates. That needs per-step extra sessions on the learner.
+- **The account popover, Start over and the invalid-resume-link bar moved from TASK-065 to TASK-028.** TASK-065 sits above TASK-063, so it is blocked. TASK-028 owns the coming-back flow and can run now. TASK-065 keeps the connection bar, the toast, field errors and error summary, and the 404 and 500 pages, and will switch TASK-028's bar to the shared app-bar component.
+  - **How to reverse:** move the items back in both manifests.
