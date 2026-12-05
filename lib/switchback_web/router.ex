@@ -28,6 +28,7 @@ defmodule SwitchbackWeb.Router do
     live_session :learner, on_mount: [{SwitchbackWeb.LearnerAuth, :mount_scope}] do
       live "/", StartLive
       live "/profile", ProfileLive
+      live "/goal", GoalLive
     end
   end
 

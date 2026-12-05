@@ -8,11 +8,14 @@ defmodule SwitchbackWeb.GoalLiveTest do
   alias Switchback.Repo
   alias Switchback.Skills.Skill
 
-  @backend ~w(SQL PostgreSQL REST\ API Docker Git Microservices)
+  @backend ["SQL", "PostgreSQL", "REST API", "Docker", "Git", "Microservices"]
 
   setup %{conn: conn} do
     {:ok, learner} = Learners.create_learner()
-    learner = learner |> Ecto.Changeset.change(home_stack: "TypeScript (Node.js)") |> Repo.update!()
+
+    learner =
+      learner |> Ecto.Changeset.change(home_stack: "TypeScript (Node.js)") |> Repo.update!()
+
     scope = Scope.for_learner(learner)
 
     skills =
@@ -148,7 +151,8 @@ defmodule SwitchbackWeb.GoalLiveTest do
     {:ok, view, _html} = live(conn, ~p"/profile")
     assert find_live_child(view, "coach-live")
 
-    {:ok, goal_view, _html} = live_redirect(view, to: ~p"/goal")
+    {:ok, goal_view, _html} =
+      view |> element("#to-goal") |> render_click() |> follow_redirect(conn, ~p"/goal")
 
     assert find_live_child(goal_view, "coach-live")
   end
