@@ -1,0 +1,71 @@
+defmodule Switchback.GitHubFixtures do
+  @moduledoc "Invented GitHub API data and a Req.Test router. No real accounts."
+
+  @user "octo-test"
+
+  def username, do: @user
+
+  def user, do: %{"login" => @user, "created_at" => "2019-03-01T10:00:00Z"}
+
+  def repo(name, attrs \\ %{}) do
+    Map.merge(
+      %{
+        "name" => name,
+        "language" => "JavaScript",
+        "topics" => [],
+        "description" => "Demo repo #{name}",
+        "fork" => false,
+        "archived" => false,
+        "size" => 120,
+        "created_at" => "2020-01-01T00:00:00Z",
+        "pushed_at" => "2026-11-20T00:00:00Z",
+        "default_branch" => "main"
+      },
+      attrs
+    )
+  end
+
+  def repos do
+    [repo("alpha-api"), repo("beta-ui"), repo("gamma-fork", %{"fork" => true})]
+  end
+
+  def tree(paths), do: %{"tree" => Enum.map(paths, &%{"path" => &1, "type" => "blob"})}
+
+  def package_json do
+    Jason.encode!(%{"dependencies" => %{"react" => "^19.0.0"}})
+  end
+
+  @doc """
+  Installs a Req.Test stub for `Switchback.GitHub`. Every request notifies the caller with
+  `{:hit, host, path}`. Options: `:repos`, `:user`, `:tree` (fun of conn and repo name),
+  `:manifest` (binary).
+  """
+  def stub(opts \\ []) do
+    parent = self()
+
+    Req.Test.stub(Switchback.GitHub, fn conn ->
+      send(parent, {:hit, conn.host, conn.request_path})
+      route(conn, conn.host, conn.path_info, opts)
+    end)
+  end
+
+  defp route(conn, "raw.githubusercontent.com", [_owner, _repo, _branch, _file], opts) do
+    Plug.Conn.send_resp(conn, 200, Keyword.get(opts, :manifest, package_json()))
+  end
+
+  defp route(conn, _api, ["users", @user], opts),
+    do: Req.Test.json(conn, Keyword.get(opts, :user, user()))
+
+  defp route(conn, _api, ["users", @user, "repos"], opts),
+    do: Req.Test.json(conn, Keyword.get(opts, :repos, repos()))
+
+  defp route(conn, _api, ["users", _other], _opts),
+    do: conn |> Plug.Conn.put_status(404) |> Req.Test.json(%{"message" => "Not Found"})
+
+  defp route(conn, _api, ["repos", @user, name, "git", "trees", _branch], opts) do
+    case Keyword.get(opts, :tree) do
+      nil -> Req.Test.json(conn, tree(["package.json", "src/app.js"]))
+      fun -> fun.(conn, name)
+    end
+  end
+end
