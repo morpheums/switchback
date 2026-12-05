@@ -1,5 +1,5 @@
 defmodule SwitchbackWeb.DesignSystemTest do
-  use SwitchbackWeb.ConnCase, async: true
+  use SwitchbackWeb.ConnCase, async: false
 
   test "Geist variable font is served from /fonts/", %{conn: conn} do
     conn = get(conn, "/fonts/GeistVF.woff2")
