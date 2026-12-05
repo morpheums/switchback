@@ -41,9 +41,9 @@ defmodule Switchback.Learners.GoalTest do
 
     test "a stack template records the target stack", %{a: a} do
       assert {:ok, %Goal{kind: :stack, target_stack: stack}} =
-               Learners.set_goal(a, %{template: "elixir-phoenix"})
+               Learners.set_goal(a, %{template: "stack-elixir"})
 
-      assert stack == Skills.get_template("elixir-phoenix").name
+      assert stack == Skills.get_template("stack-elixir").name
     end
 
     test "an unknown template is an error and keeps the old goal", %{a: a} do
