@@ -54,7 +54,10 @@ defmodule SwitchbackWeb.ChartsTest do
     end
 
     test "marks missed sessions only on the current step, and says none when on plan" do
-      rows = [progress_row(7, "Elixir", 1, 4, 10, true), progress_row(9, "Phoenix", 2, 0, 6, false)]
+      rows = [
+        progress_row(7, "Elixir", 1, 4, 10, true),
+        progress_row(9, "Phoenix", 2, 0, 6, false)
+      ]
 
       behind = progress(rows, 3)
       assert has?(behind, "#missed-bar-7")
