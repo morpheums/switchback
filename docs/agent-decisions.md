@@ -241,3 +241,14 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Reasons:** fixed sentences built from the two plans. The diff can't name which skill now needs an added prerequisite, because it doesn't take the graph. If the "Path changed" screen needs that, the coach or the page can add it from the graph.
   - **Finish date and hours:** the finish shift is empty for a first plan, which has no old plan to compare. The hours delta treats the old total as 0.
   - **Reverse:** `classify/5` in `lib/switchback/planning/diff.ex`.
+- **TASK-029, graph-map layout (`Planning.Layout`).**
+  - **Geometry:** integer coordinates only. Known skills sit in family boxes on the left (grouped by parent, or by kind). Goal stops sit in one column on the right, in route order.
+  - **Edges:** route lines are straight. Transfers are straight and carry their percent. Hard prerequisites between stops bow out by 16 px, which keeps the Elixir → OTP arrow tight. Recommended prerequisites are not drawn, because the design's map has no such edge.
+  - **Parameters:** sizes are options, so the redesign can retune them.
+  - **Guard workaround:** the implementer made one edit with `perl`, because the scope guard was bound to another task (a known plugin issue).
+  - **Reverse:** `lib/switchback/planning/layout.ex`.
+- **Unblocking the Claude and GitHub clients.**
+  - **The problem:** the planner chained every task to the one before it, so TASK-035 (Claude API client) waited on TASK-033 and TASK-044 (GitHub client) on TASK-042. Neither uses anything from those tasks, and every screen task is paused for the owner's redesign review, so the whole build would have stalled.
+  - **The change:** I cut both tasks' dependencies down to what they really use: TASK-034 for both, plus TASK-043 for the GitHub client.
+  - **Priority:** section 9's order still holds for review and merging, because groups are still reviewed in order.
+  - **Reverse:** restore the "Depends on" lines in their manifests.
