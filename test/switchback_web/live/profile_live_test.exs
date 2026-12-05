@@ -54,7 +54,7 @@ defmodule SwitchbackWeb.ProfileLiveTest do
     view |> form("#add-skill-form", %{"add" => %{"q" => "elix"}}) |> render_change()
     assert has_element?(view, "#search-result-#{elixir.id}")
 
-    view |> element("#search-result-#{elixir.id}") |> render_click()
+    view |> element("#result-button-#{elixir.id}") |> render_click()
 
     assert has_element?(view, "#skill-#{elixir.id}")
     refute has_element?(view, "#profile-empty")
@@ -99,7 +99,7 @@ defmodule SwitchbackWeb.ProfileLiveTest do
     {:ok, view, _html} = live(conn, ~p"/profile")
 
     assert has_element?(view, "#levels-#{elixir.id}[role=radiogroup][aria-labelledby]")
-    assert has_element?(view, "#levels-#{elixir.id} input[type=radio]", "")
+    assert has_element?(view, "#levels-#{elixir.id} input[type=radio]")
     assert render(view) =~ "Elixir level"
   end
 
@@ -166,7 +166,7 @@ defmodule SwitchbackWeb.ProfileLiveTest do
 
     assert has_element?(view, "#family-language #skill-#{elixir.id}")
     assert has_element?(view, "#family-tool #skill-#{docker.id}")
-    refute has_element?(view, "#family-framework")
+    assert has_element?(view, "#family-framework[hidden]")
   end
 
   test "the Skill profile tab is the current page", %{conn: conn} do

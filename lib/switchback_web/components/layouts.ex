@@ -11,6 +11,9 @@ defmodule SwitchbackWeb.Layouts do
     progress: {"Progress check", "/progress"}
   ]
 
+  defp stage_path(:profile, _path), do: ~p"/profile"
+  defp stage_path(_key, path), do: path
+
   @doc """
   Renders the app shell: skip links, top bar with the four stage tabs (UX-2, UX-37),
   the reading column and the sticky coach column.
@@ -91,7 +94,7 @@ defmodule SwitchbackWeb.Layouts do
         <.link
           :for={{{key, {label, path}}, index} <- @stages}
           id={"stage-#{key}"}
-          navigate={path}
+          navigate={stage_path(key, path)}
           aria-current={@active == key && "page"}
           class={[
             "relative flex h-full items-center gap-2 px-4 whitespace-nowrap transition-colors duration-(--dur-base) hover:text-ink focus-visible:-outline-offset-4",
