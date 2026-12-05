@@ -76,3 +76,7 @@ Run these on your keyed server. The build has no key and must not use one.
 - Run `mix switchback.smoke` on the keyed server, in your own terminal with `ANTHROPIC_API_KEY` set. It writes key-free fixtures to `test/support/fixtures/anthropic/live/` and prints each call's latency.
 - Check those fixtures for anything private before committing them. They hold request and response bodies only, no headers, and the task refuses to write a body that contains the key.
 - Choose the coach model and effort for the recording from the measured latency (design 16.3). A 429 is not provoked: record one only if it happens.
+
+## Restyled pages (TASK-062)
+
+- Look at the rebuilt Start, Skill profile and Goal pages. Start is unchanged apart from losing the coach column; a redesign is pending.

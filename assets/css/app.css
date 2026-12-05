@@ -18,19 +18,31 @@
 @theme {
   --color-*: initial;
   --color-white: oklch(1 0 0);
-  --color-bg: oklch(1 0 0);
-  --color-surface: oklch(0.972 0.004 340);
+
+  --color-ground: oklch(0.948 0.005 75);
+  --color-page: oklch(1 0 0);
+  --color-sunken: oklch(0.918 0.007 75);
+  --color-shell: oklch(0.25 0.065 340);
+  --color-shell-hover: oklch(0.31 0.075 340);
+  --color-on-shell: oklch(0.97 0.008 340);
+  --color-on-shell-muted: oklch(0.80 0.035 340);
+  --color-ribbon: oklch(0.82 0.09 340);
+  --color-coach: oklch(0.935 0.018 245);
+  --color-coach-line: oklch(0.86 0.02 245);
+
   --color-ink: oklch(0.21 0.02 340);
   --color-ink-2: oklch(0.32 0.02 340);
   --color-muted: oklch(0.45 0.02 340);
   --color-line: oklch(0.915 0.006 340);
   --color-line-strong: oklch(0.80 0.01 340);
   --color-line-graph: oklch(0.66 0.015 340);
+
   --color-primary: oklch(0.36 0.147 340);
   --color-primary-hover: oklch(0.30 0.14 340);
   --color-primary-tint: oklch(0.965 0.02 340);
   --color-primary-soft: oklch(0.88 0.06 340);
-  --color-primary-on-lvl: oklch(0.9 0.05 340);
+  --color-on-primary-muted: oklch(0.90 0.035 340);
+
   --color-known: oklch(0.38 0.02 340);
   --color-target: oklch(0.47 0.11 165);
   --color-target-ink: oklch(0.40 0.10 165);
@@ -48,95 +60,93 @@
 
   --font-sans: "Geist", "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
 
-  --text-badge: 10.5px;
   --text-tick: 11px;
-  --text-note: 11.5px;
   --text-caption: 12px;
-  --text-meta: 12.5px;
   --text-small: 13px;
-  --text-prose: 13.5px;
   --text-base: 14px;
   --text-base--line-height: 1.5;
-  --text-button-lg: 15px;
   --text-title: 16px;
-  --text-section: 17px;
-  --text-lead: 19px;
-  --text-page: 22px;          /* New, UX-1: the rubric-name h1 */
-  --text-page--line-height: 1.2;
-  --text-figure: 26px;
-  --text-figure--line-height: 1.15;
-  --text-display: clamp(28px, 3.2vw, 40px);
-  --text-display--line-height: 1.08;
+  --text-lead: 17px;
+  --text-lead--line-height: 1.5;
+  --text-page: 34px;
+  --text-page--line-height: 1.1;
 
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-label: 550;
   --font-weight-semibold: 600;
   --font-weight-heavy: 650;
-  --font-weight-bold: 700;
 
-  --tracking-display: -0.028em;
-  --tracking-figure: -0.02em;
-  --tracking-lead: -0.014em;
-  --tracking-title: -0.012em;
-  --tracking-section: -0.01em;
+  --tracking-page: -0.025em;
+  --tracking-lead: -0.012em;
+  --tracking-title: -0.01em;
 
-  --leading-tight: 1.35;
-  --leading-snug: 1.45;
-
-  --radius-hair: 2px;
-  --radius-tail: 3px;
-  --radius-tag: 4px;
-  --radius-bar: 5px;
-  --radius-inner: 6px;
-  --radius-btn: 7px;
-  --radius-btn-lg: 8px;
-  --radius-seg: 9px;
-  --radius-panel: 10px;
-  --radius-card: 12px;
-  --radius-family: 14px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
   --radius-full: 999px;
 
+  --shadow-card: 0 1px 2px oklch(0.2 0.04 340 / 0.06), 0 2px 8px -4px oklch(0.2 0.04 340 / 0.08);
+  --shadow-continue: 0 14px 28px -16px oklch(0.36 0.147 340 / 0.7);
   --shadow-pop: 0 8px 24px -6px oklch(0.2 0.05 340 / 0.22), 0 2px 4px oklch(0.2 0.05 340 / 0.10);
-  --shadow-primary: 0 6px 14px -6px oklch(0.36 0.147 340 / 0.55), inset 0 1px 0 oklch(1 0 0 / 0.14);
-  --shadow-primary-hover: 0 9px 18px -6px oklch(0.36 0.147 340 / 0.6);
   --shadow-raised: 0 1px 3px oklch(0.2 0.05 340 / 0.16), 0 0 0 1px oklch(0.80 0.01 340);
   --shadow-bar: 0 2px 5px -1px oklch(0.36 0.147 340 / 0.4);
-  --shadow-bar-partial: inset 0 0 0 1px oklch(0.55 0.13 70), 0 2px 5px -1px oklch(0.6 0.14 70 / 0.4);
   --shadow-input-focus: 0 0 0 3px oklch(0.21 0.02 340 / 0.10);
 
   --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
 }
 
 :root {
-  --pad: 32px;            /* page gutter; 18px under 760px */
-  --coach-w: 348px;       /* 320px at 1366px and below; drawer under 1180px */
-  --focus: var(--color-ink);
-  --z-sticky: 10; --z-tip: 30; --z-drawer: 35; --z-pop: 40;   /* schedule labels use z 2 inside the chart */
-  --dur-tip: 140ms; --dur-fast: 150ms; --dur-base: 160ms; --dur-link: 180ms;
-  --dur-drawer: 240ms; --dur-reflow: 260ms; --dur-rise: 300ms; --dur-draw: 620ms;
-  --stagger: 110ms; --dur-route: 1.6s;
-  --hover-intent: 90ms; --leave-grace: 120ms;
-  --dim-text: 0.8;        /* New, UX-9 */
-  --dim-line: 0.35;       /* New, UX-9 */
+  --pad: 32px;
+  --shell-h: 56px;
+  --coach-w: 360px;
+  --rail-w: 52px;
+  --z-sticky: 10; --z-shell: 20; --z-tip: 30; --z-drawer: 35; --z-pop: 40;
 }
+
+@media (max-width: 1366px) { :root { --coach-w: 336px; } }
+@media (max-width: 760px) { :root { --pad: 18px; } }
 
 @custom-variant phx-click-loading (.phx-click-loading&, .phx-click-loading &);
 @custom-variant phx-submit-loading (.phx-submit-loading&, .phx-submit-loading &);
 @custom-variant phx-change-loading (.phx-change-loading&, .phx-change-loading &);
 
-@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
-
 [data-phx-session], [data-phx-teleported-src] { display: contents }
 
-body {
-  font-family: var(--font-sans);
-  font-size: var(--text-base);
-  line-height: 1.5;
-  font-variant-numeric: tabular-nums;
-  background: var(--color-bg);
-  color: var(--color-ink);
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: calc(var(--shell-h) + 16px);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    background: var(--color-ground);
+    color: var(--color-ink);
+  }
+
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  button:not(:disabled), [role="button"] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  input, textarea { caret-color: var(--color-primary); }
+  ::selection { background: var(--color-primary-soft); color: var(--color-ink); }
+  [hidden] { display: none !important; }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+    border-radius: var(--radius-xs);
+  }
+  [tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
+  * { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
 }
 
-h1, h2, h3 { text-wrap: balance; }
-p { text-wrap: pretty; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
+}

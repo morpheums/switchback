@@ -103,5 +103,23 @@ defmodule Switchback.SkillsTest do
       refute Map.has_key?(Skills.graph(nil).skills, mine.id)
       assert map_size(Skills.graph(b).skills) == 110
     end
+
+    test "graph/1 leaves out a prerequisite row whose required skill is another learner's", %{
+      a: a,
+      b: b,
+      mine: mine
+    } do
+      phoenix = Skills.get_by_name("Phoenix")
+
+      Repo.insert!(%Skills.Prerequisite{
+        skill_id: phoenix.id,
+        requires_id: mine.id,
+        strength: :hard
+      })
+
+      assert mine.id in Map.fetch!(Skills.graph(a).hard, phoenix.id)
+      refute mine.id in Map.fetch!(Skills.graph(b).hard, phoenix.id)
+      refute Enum.any?(Skills.graph(nil).hard, fn {_k, v} -> mine.id in v end)
+    end
   end
 end

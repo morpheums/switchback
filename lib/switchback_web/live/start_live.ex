@@ -10,11 +10,11 @@ defmodule SwitchbackWeb.StartLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} socket={@socket} hero="the doors">
+    <Layouts.app flash={@flash} socket={@socket} coach={false} hero="the doors">
       <div class="mx-auto max-w-[620px] pt-6">
         <h1
           id="start-heading"
-          class="scroll-mt-20 text-display font-heavy tracking-section text-ink"
+          class="scroll-mt-20 text-(length:--text-page) leading-[1.1] font-heavy tracking-page text-ink"
         >
           Where are you starting from?
         </h1>
@@ -27,7 +27,7 @@ defmodule SwitchbackWeb.StartLive do
           for={%{}}
           action={~p"/start"}
           method="post"
-          class="mt-8 rounded-card border border-line-strong p-5"
+          class="mt-8 rounded-lg border border-line-strong p-5"
         >
           <h2 class="text-title font-semibold text-ink">Start from your GitHub</h2>
           <p id="door-github-hint" class="mt-1 mb-4 text-small text-muted">
@@ -40,7 +40,7 @@ defmodule SwitchbackWeb.StartLive do
             value=""
             autocomplete="username"
             aria-describedby="door-github-hint"
-            class="scroll-mt-20 block h-11 w-full rounded-btn border border-line-strong bg-white px-3 text-ink placeholder:text-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
+            class="scroll-mt-20 block h-11 w-full rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
           />
           <.button id="door-github-submit" type="submit" name="door" value="github" variant="primary">
             Read my GitHub

@@ -105,4 +105,44 @@ defmodule Switchback.LearnersTest do
       |> Repo.insert()
     end
   end
+
+  test "set_goal rolls back, keeping the previous goal, when a goal-skill insert fails", %{
+    scope: scope
+  } do
+    [a, b] =
+      for name <- ["Alpha", "Beta"] do
+        Repo.insert!(%Skill{
+          name: name,
+          slug: String.downcase(name),
+          kind: :tool,
+          base_hours: 1.0
+        })
+      end
+
+    {:ok, old} =
+      Learners.set_goal(scope, %{
+        kind: :project,
+        title: "Old goal",
+        skills: [%{skill_id: a.id, target_level: 2}]
+      })
+
+    Repo.query!("""
+    CREATE TRIGGER fail_goal_skill BEFORE INSERT ON goal_skills
+    WHEN NEW.skill_id = #{b.id}
+    BEGIN SELECT RAISE(ABORT, 'insert refused'); END
+    """)
+
+    assert_raise Exqlite.Error, fn ->
+      Learners.set_goal(scope, %{
+        kind: :role,
+        title: "New goal",
+        skills: [%{skill_id: a.id, target_level: 3}, %{skill_id: b.id, target_level: 3}]
+      })
+    end
+
+    assert %{id: id, title: "Old goal"} = Learners.get_goal(scope)
+    assert id == old.id
+    assert [%{skill_id: skill_id, target_level: 2}] = Learners.list_goal_skills(scope)
+    assert skill_id == a.id
+  end
 end
