@@ -252,3 +252,14 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The change:** I cut both tasks' dependencies down to what they really use: TASK-034 for both, plus TASK-043 for the GitHub client.
   - **Priority:** section 9's order still holds for review and merging, because groups are still reviewed in order.
   - **Reverse:** restore the "Depends on" lines in their manifests.
+- **Group 3 fixes merged** from `feat/FEAT-001/GROUP-3-fix`.
+  - **Bugs fixed:** all blocking findings. The worst were that adding a held skill reset its level, failed saves were silently ignored, and tampered ids crashed the page.
+  - **Resume link:** it is now `/resume?token=…`, not `/resume/:token`, because Phoenix logs the request path verbatim and the token would land in logs. The query string isn't logged, and `token` is filtered from logged parameters. Reverse: the route in `router.ex` and `ResumeController`.
+  - **Session cookie:** lasts 180 days, matching the token, and is `secure` in production.
+  - **Last seen:** recorded at most once a day.
+  - **Profile skills:** the program alone sets source, confidence and evidence, through `Learners.record_profile_skill/3`. The coach and GitHub tasks must use it.
+  - **Skill graph:** `Skills.graph(scope)` now includes the learner's custom skills and hides other learners' ones. `Skills.fetch_skill/2` is the learner-safe lookup.
+  - **Not done:**
+    - **Focus after confirm or remove:** left for the restyle task.
+    - **Coach staying alive across pages:** the test checks the condition that keeps it alive, not that it does. The owner's browser check confirms it.
+    - **Template skills missing from the graph:** `set_goal` still drops them silently. All 24 templates resolve today.
