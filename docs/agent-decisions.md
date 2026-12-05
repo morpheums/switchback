@@ -102,3 +102,20 @@ Format: date, the call, why, and how to reverse it if you disagree.
     - The page's exact radii and weights are kept, so Geist is self-hosted as the variable font.
     - Danger red is a token.
   - **Your review:** a line in `docs/owner-todo.md` asks you to strike any UX item you don't want before the UI tasks build it.
+- **TASK-007, design system.**
+  - **daisyUI removed:** the `DESIGN.md` tokens are ported verbatim into `@theme`.
+  - **Geist:** self-hosted from the official v1.9.2 release as `priv/static/fonts/GeistVF.woff2` (renamed to drop the brackets), with its OFL licence beside it.
+  - **New test:** a small `design_system_test.exs` was added so the task has a real failing-first test. It checks that the font is served, that `@theme` is present, and that there is no daisyUI and no `@apply`.
+  - **Interim state:** generator pages render unstyled until TASK-008 rewrites `core_components.ex` and the layouts.
+- **TASK-009, learner and scope (D6).**
+  - **Learner foreign key:** `skills.learner_id` now references `learners`, with delete-cascade. SQLite can't add a foreign key to an existing column, so the migration drops the empty column and re-adds it with the reference. No data existed yet, so nothing was lost.
+  - **Resume token:** `verify_resume_token/2` returns `{:error, :expired | :invalid | :missing | :not_found}`, and checks that the learner still exists.
+  - **Storage:** weekdays are ISO numbers 1 to 7, default Monday to Friday. `order_preferences` is a list of skill ids. Both are stored as JSON arrays.
+  - **Limits:** 1 to 480 minutes a day, names up to 80 characters.
+  - **Reverse:** edit `lib/switchback/learners/learner.ex`; anything else needs a new migration.
+- **TASK-016, stack tiers.**
+  - **Direction:** distance is read from the home stack's row only, since the table is directional. A target missing from that row is `:unknown`.
+  - **Names:** matching ignores case and surrounding spaces. There are no aliases ("TS" is not "TypeScript").
+  - **Time factors:** same 1.0, close 1.05, medium 1.1, far 1.25, unknown 1.0. The agent first chose far 1.5. I changed it to 1.25 because the approved reference page tells the user a far stack takes 25% longer, and the design gives no number.
+  - **Reverse:** `@factors` in `lib/switchback/tiers.ex`.
+- **Test database note.** Never run `MIX_ENV=test mix ecto.reset`: it seeds the test database and breaks the schema tests. `mix test` creates and migrates the database itself.
