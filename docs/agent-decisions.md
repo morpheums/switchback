@@ -413,3 +413,12 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **TASK-038 coach panel, decided before its turn:**
   - Failure rows 12 (GitHub) and 13 (CV) render through the shared `notice/1` and are tested as components. Their flows (TASK-045, TASK-046) wire them up.
   - Rows are matched by name. The manifest's "row 11" and "row 12" are DESIGN's crash and Stop rows.
+- **The CV is read on Start, not handed to Skill profile (TASK-063).** The paused TASK-063 attempt planned an in-memory GenServer to carry the file from Start to Profile. Design §6 says "No custom GenServer", and the owner wants the file never stored, so that plan was rejected.
+  - **New flow:**
+    1. Start consumes the upload in memory and creates the learner.
+    2. Start runs the existing coach tool loop under `start_async`, showing progress lines under the Reading… button.
+    3. It posts a short-lived signed token to `POST /start`, which sets the cookie and redirects.
+    4. Only the saved skills cross pages.
+  - **What this costs:** the "coach reading the CV" drawing on Skill profile becomes progress lines in the Start card. This was the designer's documented reversal 8. The person still lands on a filled table with an Undo toast, and then the coach interview.
+  - **How to reverse:** allow one process (design change), or upload on Skill profile instead of Start.
+  - **Pending:** the DESIGN.md 3.23 and 3.27 wording is written into TASK-063 for its implementer to apply. The file-scope guard keeps me out of DESIGN.md while TASK-022 is in progress.
