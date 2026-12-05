@@ -295,3 +295,9 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Progress tool:** `record_progress` answers "not available yet" until TASK-024 builds progress tracking.
   - **Reverse:** `lib/switchback/coach/tools.ex`.
 - **Work log compaction.** Each entry's empty "Commits:" and "Looking back:" lines are now one line, with the commits filled in from the `Decision: Dn` trailers. The log went from 180 to 169 lines, leaving room under the 200-line cap. "Looking back" stays for the owner to fill in.
+- **TASK-037, coach tool loop (`Coach.Loop`).**
+  - **Limits:** 8 model turns, and 2 minutes overall on a monotonic clock. Each request's timeout shrinks to fit the time left.
+  - **Failed runs:** a failure returns `{:error, error, tools_already_run}` and no history, so a cut-off run never leaves a tool call without its result.
+  - **Odd replies:** unknown stop reasons, or a `tool_use` stop with no tool block, count as malformed, and no tool runs.
+  - **Effort:** the request sends `output_config.effort: "low"`. The agent first left it out. I checked the current Claude docs (opus-5-5 defaults to medium, and `low` is valid) and added it, because the design asks for low effort.
+  - **Reverse:** `@max_turns`, `@deadline_ms` and `@effort` in `lib/switchback/coach/loop.ex`.
