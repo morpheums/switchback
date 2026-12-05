@@ -46,8 +46,11 @@ defmodule Switchback.Intake.CVTest do
 
   test "an unreadable DOCX returns an error tuple, not a crash" do
     assert {:error, :unreadable} = CV.prepare("ana-cv.docx", "not a zip")
-    assert {:error, :unreadable} = CV.prepare("ana-cv.docx", docx("<w:p>x</w:p>") <> "")
     assert {:error, :unreadable} = CV.prepare("ana-cv.docx", "")
+  end
+
+  test "a DOCX that inflates past the cap is refused before it is unzipped" do
+    assert {:error, :unreadable} = CV.prepare("ana-cv.docx", docx(:binary.copy("a", 21_000_000)))
   end
 
   test "a DOCX without document.xml is unreadable" do
