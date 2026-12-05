@@ -7,6 +7,7 @@ defmodule Switchback.Planning.GapTest do
   alias Switchback.Skills.{Graph, Skill}
 
   doctest Switchback.Planning.Gap
+  doctest Switchback.Planning.GapItem
 
   defp graph(ids, hard) do
     %Graph{
