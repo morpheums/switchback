@@ -390,8 +390,30 @@ defmodule SwitchbackWeb.PathLiveTest do
       assert has_element?(view, "#steps-status", "RabbitMQ")
       assert has_element?(view, "#undo-move")
 
-      stored = Learners.get_learner(scope.learner.id).order_preferences
-      assert Enum.find_index(stored, &(&1 == rabbit)) == 2
+      assert has_element?(view, "#steps-status", "Moved RabbitMQ to step")
+      refute has_element?(view, "#steps-status", "recommended order keeps")
+
+      assert Enum.find_index(step_ids(view), &(&1 == rabbit)) <
+               Enum.find_index(step_ids(view), &(&1 == skills["OTP"].id))
+    end
+
+    test "Undo after Move anyway puts the order and the recommended edge back", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      rabbit = skills["RabbitMQ"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+      before = step_ids(view)
+
+      view |> element("#open-#{rabbit}") |> render_click()
+      view |> element("#move-up-#{rabbit}") |> render_click()
+      view |> element("#move-anyway") |> render_click()
+      view |> element("#undo-move") |> render_click()
+
+      assert step_ids(view) == before
+      assert Learners.get_learner(scope.learner.id).order_waivers == []
     end
 
     test "a saved move shows the path-changed banner, and Dismiss hides it", %{
@@ -535,6 +557,71 @@ defmodule SwitchbackWeb.PathLiveTest do
 
       stored = Learners.get_learner(scope.learner.id).order_preferences
       assert Enum.find_index(stored, &(&1 == rabbit)) == position - 1
+    end
+
+    test "an insisted recommended-order move changes the plan: it lands before its predecessor",
+         %{
+           scope: scope,
+           skills: skills
+         } do
+      set_goal(scope, skills)
+      %{"RabbitMQ" => %{id: rabbit}, "OTP" => %{id: otp}} = skills
+      position = Enum.find_index(order(scope), &(&1 == otp)) + 1
+      assert Enum.find_index(order(scope), &(&1 == rabbit)) > position - 1
+
+      assert {:ok, plan} = Paths.reorder(scope, rabbit, position, true)
+
+      planned = Enum.map(plan.steps, & &1.skill_id)
+      assert Enum.find_index(planned, &(&1 == rabbit)) < Enum.find_index(planned, &(&1 == otp))
+      assert order(scope) == planned
+      assert Learners.get_learner(scope.learner.id).order_waivers == [[rabbit, otp]]
+    end
+
+    test "an ordinary preference still loses to the recommended order", %{
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      %{"RabbitMQ" => %{id: rabbit}, "OTP" => %{id: otp}} = skills
+      {:ok, _} = Learners.set_order_preferences(scope, [rabbit | order(scope) -- [rabbit]])
+
+      planned = order(scope)
+      assert Enum.find_index(planned, &(&1 == otp)) < Enum.find_index(planned, &(&1 == rabbit))
+    end
+
+    test "a hard-prerequisite move stays refused with insist and writes no waiver", %{
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      before = order(scope)
+
+      assert {:refused, _, _} = Paths.reorder(scope, skills["Phoenix"].id, 1, true)
+
+      assert order(scope) == before
+      assert Learners.get_learner(scope.learner.id).order_waivers == []
+    end
+
+    test "waivers cannot be cast from params", %{scope: scope} do
+      {:ok, learner} =
+        scope.learner
+        |> Switchback.Learners.Learner.changeset(%{"order_waivers" => [[1, 2]]})
+        |> Repo.update()
+
+      assert learner.order_waivers == []
+    end
+
+    test "a waiver is dropped once its edge no longer applies", %{scope: scope, skills: skills} do
+      set_goal(scope, skills)
+      %{"RabbitMQ" => %{id: rabbit}, "OTP" => %{id: otp}, "Docker" => %{id: docker}} = skills
+      position = Enum.find_index(order(scope), &(&1 == otp)) + 1
+      {:ok, _} = Paths.reorder(scope, rabbit, position, true)
+      assert Learners.get_learner(scope.learner.id).order_waivers == [[rabbit, otp]]
+
+      {:ok, _} = Learners.remove_goal_skill(scope, otp)
+      assert {:ok, _} = Paths.reorder(scope, docker, 1)
+
+      assert Learners.get_learner(scope.learner.id).order_waivers == []
     end
 
     test "a skill that is not in the path, or no goal, is an error", %{

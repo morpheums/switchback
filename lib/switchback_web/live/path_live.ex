@@ -81,8 +81,12 @@ defmodule SwitchbackWeb.PathLive do
 
   def handle_event("dismiss_rule", _params, socket), do: {:noreply, socket}
 
-  def handle_event("undo_move", _params, %{assigns: %{status: %{undo: previous}}} = socket) do
-    case Learners.set_order_preferences(socket.assigns.current_scope, previous) do
+  def handle_event(
+        "undo_move",
+        _params,
+        %{assigns: %{status: %{undo: {order, waivers}}}} = socket
+      ) do
+    case Learners.set_order(socket.assigns.current_scope, order, waivers) do
       {:ok, _learner} ->
         {:noreply, socket |> assign(status: nil) |> load()}
 
@@ -165,19 +169,17 @@ defmodule SwitchbackWeb.PathLive do
 
   defp request_move(socket, id, position, dir, insist?) do
     scope = socket.assigns.current_scope
-    previous = Learners.get_learner(scope.learner.id).order_preferences
+    learner = Learners.get_learner(scope.learner.id)
+    previous = {learner.order_preferences, learner.order_waivers}
 
     case Paths.reorder(scope, id, position, insist?) do
       {:ok, _plan} ->
-        wanted =
-          Enum.find_value(socket.assigns.rows, &(&1.step.position == position && &1.number))
-
         socket = socket |> assign(rule: nil) |> load()
         name = Enum.find_value(socket.assigns.rows, &(&1.id == id && &1.step.skill_name))
         number = Enum.find_value(socket.assigns.rows, &(&1.id == id && &1.number))
 
         socket
-        |> assign(status: %{text: moved_text(name, number, wanted), undo: previous})
+        |> assign(status: %{text: "Moved #{name} to step #{number}.", undo: previous})
         |> push_event("sb:focus", %{to: "#open-#{id}"})
 
       {:refused, chain, _routes} ->
@@ -192,12 +194,6 @@ defmodule SwitchbackWeb.PathLive do
         put_flash(socket, :error, "That step is not in your path.")
     end
   end
-
-  # The planner puts a step after its recommended prerequisite whatever the stored order says.
-  defp moved_text(name, number, number), do: "Moved #{name} to step #{number}."
-
-  defp moved_text(name, number, _wanted),
-    do: "Saved your order, but the recommended order keeps #{name} at step #{number}."
 
   defp parse_minutes(text) do
     case Integer.parse(text) do
