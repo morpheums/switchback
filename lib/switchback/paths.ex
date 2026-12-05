@@ -10,7 +10,38 @@ defmodule Switchback.Paths do
 
   @doc "The learner's current plan, or `{:error, :no_goal}` when they have no goal. Stores nothing."
   @spec current(Scope.t()) :: {:ok, Planning.Plan.t()} | {:error, :no_goal}
-  def current(%Scope{learner: learner} = scope) do
+  def current(%Scope{} = scope) do
+    with {:ok, inputs} <- inputs(scope) do
+      {:ok, build(inputs, logged_minutes(scope))}
+    end
+  end
+
+  @doc """
+  The current plan with its stored version and the diff to the version before it.
+
+  Versions snapshot the plan without logged progress, so studying is not a path change; a
+  new one is stored (and broadcast) only when that differs from the latest. The diff is
+  against the previous version, nil on the first.
+  """
+  @spec current_with_version(Scope.t()) ::
+          {:ok, %{plan: Plan.t(), version: PlanVersion.t(), diff: Diff.t()}}
+          | {:error, :no_goal}
+  def current_with_version(%Scope{} = scope) do
+    with {:ok, inputs} <- inputs(scope) do
+      plan = build(inputs, logged_minutes(scope))
+      baseline = build(inputs, %{})
+      {version, previous} = store_if_changed(scope, baseline, "plan changed", 3)
+
+      {:ok,
+       %{
+         plan: plan,
+         version: version,
+         diff: Diff.between(previous && previous.snapshot, baseline)
+       }}
+    end
+  end
+
+  defp inputs(%Scope{learner: learner} = scope) do
     case Learners.get_goal(scope) do
       nil ->
         {:error, :no_goal}
@@ -18,45 +49,24 @@ defmodule Switchback.Paths do
       goal ->
         learner = Learners.get_learner(learner.id)
 
-        prefs = %{
-          minutes_per_day: learner.minutes_per_day,
-          weekdays: learner.weekdays,
-          order_preferences: learner.order_preferences,
-          home_stack: learner.home_stack,
-          logged_minutes: logged_minutes(scope)
-        }
-
-        goal = %{skills: Learners.list_goal_skills(scope), target_stack: goal.target_stack}
-
-        plan =
-          Planning.plan(
-            Learners.list_profile(scope),
-            goal,
-            Skills.graph(scope),
-            prefs,
-            Clock.today()
-          )
-
-        {:ok, plan}
+        {:ok,
+         %{
+           profile: Learners.list_profile(scope),
+           goal: %{skills: Learners.list_goal_skills(scope), target_stack: goal.target_stack},
+           graph: Skills.graph(scope),
+           prefs: %{
+             minutes_per_day: learner.minutes_per_day,
+             weekdays: learner.weekdays,
+             order_preferences: learner.order_preferences,
+             home_stack: learner.home_stack
+           }
+         }}
     end
   end
 
-  @doc """
-  The current plan with its stored version and the diff to the version before it.
-
-  A new version is stored (and broadcast) only when the plan content differs from the latest
-  one. The diff is against the previous version, nil on the first.
-  """
-  @spec current_with_version(Scope.t()) ::
-          {:ok, %{plan: Plan.t(), version: PlanVersion.t(), diff: Diff.t()}}
-          | {:error, :no_goal}
-  def current_with_version(%Scope{} = scope) do
-    with {:ok, plan} <- current(scope) do
-      {version, previous} = store_if_changed(scope, plan, "plan changed", 3)
-
-      {:ok,
-       %{plan: plan, version: version, diff: Diff.between(previous && previous.snapshot, plan)}}
-    end
+  defp build(inputs, logged) do
+    prefs = Map.put(inputs.prefs, :logged_minutes, logged)
+    Planning.plan(inputs.profile, inputs.goal, inputs.graph, prefs, Clock.today())
   end
 
   @doc "Stores `plan` as the learner's next version and broadcasts it."
