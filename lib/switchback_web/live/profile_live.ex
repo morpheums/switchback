@@ -280,6 +280,10 @@ defmodule SwitchbackWeb.ProfileLive do
             </li>
           </ul>
         </section>
+
+        <.button id="to-goal" navigate={~p"/goal"} variant="default" class="mt-8 mb-16">
+          Next: set your goal
+        </.button>
       </div>
     </Layouts.app>
     """
