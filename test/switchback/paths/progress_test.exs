@@ -179,6 +179,64 @@ defmodule Switchback.Paths.ProgressTest do
     assert Paths.session_days(other) == [Date.add(@today, -1)]
   end
 
+  describe "since_last_visit" do
+    defp visited(scope, at),
+      do: Scope.for_learner(%{scope.learner | last_seen_at: at})
+
+    test "is nil with nothing logged and no earlier visit", %{scope: scope, big: big} do
+      set_goal(scope, [big])
+      assert Paths.since_last_visit(scope, @today) == nil
+    end
+
+    test "counts the study days missed since the last session, with the finish", %{
+      scope: scope,
+      big: big
+    } do
+      set_goal(scope, [big])
+      {:ok, _} = Paths.record_session(scope, ~D[2026-12-01])
+
+      assert %{since: ~D[2026-12-01], missed: missed, moved: 3, finish: %Date{}, diff: nil} =
+               Paths.since_last_visit(scope, @today)
+
+      assert missed == [~D[2026-12-02], ~D[2026-12-03], ~D[2026-12-04]]
+    end
+
+    test "counts only the days after the previous visit", %{scope: scope, big: big} do
+      set_goal(scope, [big])
+      {:ok, _} = Paths.record_session(scope, ~D[2026-12-01])
+      scope = visited(scope, ~U[2026-12-03 09:00:00Z])
+
+      assert %{since: ~D[2026-12-03], missed: [~D[2026-12-04]], moved: 1} =
+               Paths.since_last_visit(scope, @today)
+    end
+
+    test "carries the diff when the path changed after the last visit", %{
+      scope: scope,
+      big: big,
+      small: small
+    } do
+      set_goal(scope, [big])
+      {:ok, _} = Paths.current_with_version(scope)
+
+      Repo.update_all(Switchback.Paths.PlanVersion,
+        set: [inserted_at: DateTime.add(DateTime.utc_now(), -5 * 86_400) |> DateTime.truncate(:second)]
+      )
+
+      set_goal(scope, [big, small])
+      {:ok, _} = Paths.current_with_version(scope)
+      before_change = visited(scope, DateTime.add(DateTime.utc_now(), -2 * 86_400))
+
+      assert %{diff: %Switchback.Planning.Diff{added: [_ | _]}} =
+               Paths.since_last_visit(before_change, Switchback.Clock.today())
+    end
+
+    test "has no diff when nothing changed after the visit", %{scope: scope, big: big} do
+      set_goal(scope, [big])
+      {:ok, _} = Paths.current_with_version(scope)
+      assert Paths.since_last_visit(visited(scope, ~U[2020-01-01 00:00:00Z]), @today) == nil
+    end
+  end
+
   test "without a goal there is nothing to log", %{scope: scope} do
     assert {:error, :no_goal} = Paths.record_session(scope, @today)
     assert {:error, :no_goal} = Paths.session_state(scope, @today)
