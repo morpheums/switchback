@@ -22,25 +22,33 @@ defmodule SwitchbackWeb.StartLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    socket =
-      socket
-      |> assign(
-        page_title: "Start",
-        coach: Coach.status(),
-        username: "",
-        github_error: nil,
-        github_go: false,
-        cv_error: nil,
-        read: nil,
-        handoff: nil
-      )
-      |> allow_upload(:cv,
-        accept: ~w(.pdf .docx .txt),
-        max_entries: 1,
-        max_file_size: @max_cv_bytes
-      )
+    if returning?(socket.assigns.current_scope) do
+      {:ok, push_navigate(socket, to: ~p"/progress")}
+    else
+      {:ok, start(socket), layout: false}
+    end
+  end
 
-    {:ok, socket, layout: false}
+  defp returning?(nil), do: false
+  defp returning?(scope), do: Learners.get_goal(scope) != nil
+
+  defp start(socket) do
+    socket
+    |> assign(
+      page_title: "Start",
+      coach: Coach.status(),
+      username: "",
+      github_error: nil,
+      github_go: false,
+      cv_error: nil,
+      read: nil,
+      handoff: nil
+    )
+    |> allow_upload(:cv,
+      accept: ~w(.pdf .docx .txt),
+      max_entries: 1,
+      max_file_size: @max_cv_bytes
+    )
   end
 
   @impl true
@@ -264,7 +272,36 @@ defmodule SwitchbackWeb.StartLive do
       |> assign(:kinds, @kinds)
 
     ~H"""
-    <Layouts.app flash={@flash} socket={@socket} coach={false} hero="the ways in">
+    <Layouts.app
+      flash={Map.delete(@flash, "error")}
+      current_scope={@current_scope}
+      head={false}
+      socket={@socket}
+      coach={false}
+      hero="the ways in"
+    >
+      <:bar :if={Phoenix.Flash.get(@flash, :error)}>
+        <div
+          id="resume-bar"
+          role="alert"
+          class="flex items-center gap-3 border-b border-line-strong bg-page px-(--pad) py-2.75 text-[14px] text-ink-2"
+        >
+          <.icon name="hero-exclamation-circle" class="size-4 shrink-0 text-danger" />
+          <p class="min-w-0 flex-1">
+            <b class="font-semibold text-ink">That resume link is no longer valid.</b>
+            Resume links last 180 days. You can start a new path here.
+          </p>
+          <button
+            id="resume-bar-close"
+            type="button"
+            aria-label="Close"
+            phx-click={JS.push("lv:clear-flash", value: %{key: "error"})}
+            class="grid size-7 shrink-0 cursor-pointer place-items-center rounded-sm text-muted hover:bg-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-ink"
+          >
+            <.icon name="hero-x-mark" class="size-4" />
+          </button>
+        </div>
+      </:bar>
       <div class="pt-10 max-[760px]:pt-3">
         <div class="max-w-[640px]">
           <h1
