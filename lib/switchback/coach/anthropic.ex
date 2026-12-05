@@ -1,0 +1,143 @@
+defmodule Switchback.Coach.Anthropic do
+  @moduledoc """
+  Req client for `POST /v1/messages` (design 6.3). Retries through `Coach.Retry`, never Req's own.
+
+  Options: `:api_key` (default from app env), `:sleep` (1-arity, ms), `:notify` (1-arity, gets
+  `{:retrying, error, retry_number, delay_ms}`), `:receive_timeout` (ms).
+  """
+
+  alias Switchback.Coach.Error
+  alias Switchback.Coach.Retry
+
+  require Logger
+
+  @url "https://api.anthropic.com/v1/messages"
+  @version "2026-10-21"
+  @fallback_beta "server-side-fallback-2026-07-01"
+  @default_model "claude-opus-5-5"
+  @default_timeout 120_000
+
+  @type result :: {:ok, map()} | {:error, Error.t()}
+
+  @spec messages(map(), keyword()) :: result()
+  def messages(body, opts \\ []) when is_map(body) do
+    case api_key(opts) do
+      nil -> {:error, Error.new(:no_key, message: "ANTHROPIC_API_KEY is not set.")}
+      key -> attempt(prepare(body), key, opts, 0)
+    end
+  end
+
+  defp api_key(opts) do
+    case Keyword.get_lazy(opts, :api_key, fn ->
+           Application.get_env(:switchback, :anthropic_api_key)
+         end) do
+      key when key in [nil, ""] -> nil
+      key -> key
+    end
+  end
+
+  defp prepare(body) do
+    body
+    |> Map.put_new("model", model())
+    |> Map.put("fallbacks", "default")
+  end
+
+  defp model, do: Application.get_env(:switchback, :coach_model) || @default_model
+
+  defp attempt(body, key, opts, n) do
+    result = traced(body, key, opts, n)
+
+    with {:error, error} <- result,
+         {:retry, delay} <- Retry.decide(error, n) do
+      notify(opts, {:retrying, error, n + 1, delay})
+      sleep(opts, delay)
+      attempt(body, key, opts, n + 1)
+    else
+      _ -> result
+    end
+  end
+
+  defp traced(body, key, opts, n) do
+    :telemetry.span([:switchback, :coach, :request], %{attempt: n}, fn ->
+      result = request(body, key, opts)
+      {result, %{attempt: n, outcome: outcome(result)}}
+    end)
+  end
+
+  defp outcome({:ok, _}), do: :ok
+  defp outcome({:error, %Error{kind: kind}}), do: kind
+
+  defp request(body, key, opts) do
+    result =
+      [
+        url: @url,
+        json: body,
+        retry: false,
+        receive_timeout: Keyword.get(opts, :receive_timeout, @default_timeout),
+        headers: [
+          {"x-api-key", key},
+          {"anthropic-version", @version},
+          {"anthropic-beta", @fallback_beta}
+        ]
+      ]
+      |> Keyword.merge(Application.get_env(:switchback, __MODULE__, [])[:req_options] || [])
+      |> Req.new()
+      |> Req.post()
+      |> handle()
+
+    with {:error, error} <- result do
+      Logger.warning("coach request failed: kind=#{error.kind} status=#{inspect(error.status)}")
+    end
+
+    result
+  end
+
+  defp handle({:ok, %Req.Response{status: 200, body: body}}) when is_map(body), do: {:ok, body}
+
+  defp handle({:ok, %Req.Response{status: 200}}),
+    do: {:error, Error.new(:malformed, status: 200, message: "The reply was not a JSON object.")}
+
+  defp handle({:ok, %Req.Response{status: status} = response}),
+    do: {:error, http_error(status, response)}
+
+  defp handle({:error, %Req.TransportError{reason: :timeout}}),
+    do: {:error, Error.new(:timeout, message: "The request timed out.")}
+
+  defp handle({:error, %Jason.DecodeError{}}),
+    do: {:error, Error.new(:malformed, status: 200, message: "The reply was not valid JSON.")}
+
+  defp handle({:error, _other}),
+    do: {:error, Error.new(:connection, message: "The connection failed.")}
+
+  defp http_error(status, response) do
+    {kind, message} =
+      case status do
+        s when s in [401, 403] -> {:auth, "The API key was rejected."}
+        404 -> {:not_found, "The model or endpoint was not found."}
+        413 -> {:too_large, "The request was too large."}
+        429 -> rate_limit(response)
+        s when s >= 500 -> {:server, "The API had a server error."}
+        _ -> {:bad_request, "The request was rejected as invalid."}
+      end
+
+    Error.new(kind, status: status, retry_after: retry_after(response), message: message)
+  end
+
+  defp rate_limit(%Req.Response{body: %{"error" => %{"type" => "billing_error"}}}),
+    do: {:spend_limit, "The spend limit was reached."}
+
+  defp rate_limit(_response), do: {:rate_limited, "The API rate limit was hit."}
+
+  defp retry_after(response) do
+    with [value | _] <- Req.Response.get_header(response, "retry-after"),
+         {seconds, ""} when seconds >= 0 <- Integer.parse(value) do
+      seconds
+    else
+      _ -> nil
+    end
+  end
+
+  defp notify(opts, event), do: if(fun = opts[:notify], do: fun.(event))
+
+  defp sleep(opts, ms), do: Keyword.get(opts, :sleep, &Process.sleep/1).(ms)
+end

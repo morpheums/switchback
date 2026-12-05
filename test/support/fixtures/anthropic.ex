@@ -19,5 +19,6 @@ defmodule Switchback.Fixtures.Anthropic do
     }
   end
 
-  def error(type, message), do: %{"type" => "error", "error" => %{"type" => type, "message" => message}}
+  def error(type, message),
+    do: %{"type" => "error", "error" => %{"type" => type, "message" => message}}
 end

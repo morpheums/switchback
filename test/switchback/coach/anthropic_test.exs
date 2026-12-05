@@ -1,6 +1,8 @@
 defmodule Switchback.Coach.AnthropicTest do
   use ExUnit.Case, async: false
 
+  @moduletag :capture_log
+
   import ExUnit.CaptureLog
 
   alias Switchback.Coach.Anthropic
@@ -200,7 +202,7 @@ defmodule Switchback.Coach.AnthropicTest do
     Logger.configure(level: :debug)
     on_exit(fn -> Logger.configure(level: previous) end)
 
-    {log, results} =
+    {results, log} =
       with_log([level: :debug], fn ->
         for setup <- failures do
           setup.()

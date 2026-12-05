@@ -139,6 +139,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:**
 - **Looking back:**
 
+### D9. Our own Claude client and failure strategy
+
+- **When:** day 1
+- **Area:** coach
+- **Context:** the coach is the one outside dependency that can fail, and the page must show each failure state and stay usable by hand.
+- **Options considered:** `req_llm`; Req's built-in retry; a thin Req client with our own retry.
+- **Choice:** `Coach.Anthropic` posts to `/v1/messages` with `retry: false` and an explicit `receive_timeout`. A recursive function asks the pure `Coach.Retry.decide/2`, sleeps through an injected function and tells the caller it is retrying. Every outcome becomes a `%Coach.Error{}` by status and error type, never by text. Each attempt is a telemetry span. The key comes from `config/runtime.exs`, is never logged, and never appears in an error.
+- **Why:** Req's retry has one `max_retries`, follows `Retry-After` without a cap and tells the page nothing. Our own loop gives each failure row its own policy and a visible notice, and a test per row proves it. Trade-off: about 150 lines to maintain, and the spend-limit marker needs the live check.
+- **Agent's role:** the agent wrote the seven failure-row tests and the log-capture test first, then the client.
+- **Commits:**
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
