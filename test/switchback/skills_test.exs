@@ -104,6 +104,24 @@ defmodule Switchback.SkillsTest do
       assert map_size(Skills.graph(b).skills) == 110
     end
 
+    test "create_custom_skill/2 stores hard prerequisites the learner can see", %{a: a, b: b} do
+      elixir = Skills.get_by_name("Elixir")
+
+      attrs = %{name: "Gleam", kind: :language, base_hours: 30, prerequisites: [elixir.id]}
+      assert {:ok, gleam} = Skills.create_custom_skill(a, attrs)
+
+      assert elixir.id in Map.fetch!(Skills.graph(a).hard, gleam.id)
+      refute Map.has_key?(Skills.graph(b).skills, gleam.id)
+    end
+
+    test "create_custom_skill/2 refuses a prerequisite the learner cannot see", %{a: a, b: b} do
+      {:ok, theirs} = Skills.create_custom_skill(b, %{name: "Theirs", kind: :tool, base_hours: 3})
+      attrs = %{name: "Mine too", kind: :tool, base_hours: 3, prerequisites: [theirs.id]}
+
+      assert {:error, :unknown_prerequisite} = Skills.create_custom_skill(a, attrs)
+      assert Repo.get_by(Skill, slug: "mine-#{a.learner.id}-mine-too") == nil
+    end
+
     test "graph/1 leaves out a prerequisite row whose required skill is another learner's", %{
       a: a,
       b: b,

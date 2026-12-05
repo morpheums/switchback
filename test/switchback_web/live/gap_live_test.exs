@@ -1,0 +1,227 @@
+defmodule SwitchbackWeb.GapLiveTest do
+  use SwitchbackWeb.ConnCase, async: false
+
+  import Phoenix.LiveViewTest
+
+  alias Switchback.Learners
+  alias Switchback.Learners.Scope
+  alias Switchback.Repo
+  alias Switchback.Skills.{Prerequisite, Skill}
+
+  setup %{conn: conn} do
+    {:ok, learner} = Learners.create_learner()
+    scope = Scope.for_learner(learner)
+
+    skills =
+      for name <- ["Elixir", "Phoenix", "Docker", "Git", "PostgreSQL"], into: %{} do
+        slug = name |> String.downcase() |> String.replace(~r/[^a-z0-9]+/, "-")
+        {name, Repo.insert!(%Skill{name: name, slug: slug, kind: :tool, base_hours: 10.0})}
+      end
+
+    Repo.insert!(%Prerequisite{
+      skill_id: skills["Phoenix"].id,
+      requires_id: skills["Elixir"].id,
+      strength: :hard
+    })
+
+    %{
+      conn: init_test_session(conn, %{"learner_id" => learner.id}),
+      scope: scope,
+      skills: skills
+    }
+  end
+
+  defp set_goal(scope, skills, rows) do
+    {:ok, _} =
+      Learners.set_goal(scope, %{
+        kind: :role,
+        title: "Backend developer, Elixir",
+        skills: for({name, level} <- rows, do: %{skill_id: skills[name].id, target_level: level})
+      })
+  end
+
+  test "without a learner it goes back to the start page" do
+    assert {:error, {:redirect, %{to: "/"}}} = live(build_conn(), ~p"/gap")
+  end
+
+  test "without a goal it says so and leads to Goal", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    assert has_element?(view, "h1#gap-heading", "Gap analysis")
+    assert has_element?(view, "#gap-no-goal", "No goal yet. Set one to see what you need.")
+    assert has_element?(view, "#continue-field-title", "Next: choose a goal")
+    assert has_element?(view, "#to-goal")
+    refute has_element?(view, "#route-rows-slot")
+  end
+
+  test "lists each goal skill with its status and labels the prerequisites it adds", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    set_goal(scope, skills, [{"Phoenix", 3}, {"Docker", 3}, {"Git", 2}])
+    Learners.put_profile_skill(scope, %{skill_id: skills["Docker"].id, level: 2})
+    Learners.put_profile_skill(scope, %{skill_id: skills["Git"].id, level: 4})
+
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    assert has_element?(view, "#route-rows-slot")
+    assert has_element?(view, "#gap-row-#{skills["Phoenix"].id}[data-status=missing]")
+    assert has_element?(view, "#gap-row-#{skills["Docker"].id}[data-status=partial]")
+    assert has_element?(view, "#held-skills #held-#{skills["Git"].id}")
+    refute has_element?(view, "#gap-row-#{skills["Git"].id}")
+
+    assert has_element?(view, "#gap-row-#{skills["Elixir"].id}[data-auto=true]")
+    assert has_element?(view, "#reason-#{skills["Elixir"].id}", "Hard prerequisite of Phoenix")
+    refute has_element?(view, "#remove-#{skills["Elixir"].id}")
+
+    assert has_element?(view, "#continue-field-title", "Next: your learning path")
+    assert has_element?(view, "#to-path")
+  end
+
+  test "when every skill is at target it says there is nothing to learn", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    set_goal(scope, skills, [{"Git", 2}])
+    Learners.put_profile_skill(scope, %{skill_id: skills["Git"].id, level: 3})
+
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    assert has_element?(view, "#gap-nothing", "You already meet the goal: nothing to learn.")
+    assert has_element?(view, "#held-#{skills["Git"].id}")
+  end
+
+  test "adding a goal skill updates the gap list", %{conn: conn, scope: scope, skills: skills} do
+    set_goal(scope, skills, [{"Git", 2}])
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    view |> form("#add-goal-skill-form", %{"add" => %{"q" => "Doc"}}) |> render_change()
+    view |> element("#result-button-#{skills["Docker"].id}") |> render_click()
+
+    assert has_element?(view, "#gap-row-#{skills["Docker"].id}[data-status=missing]")
+    assert Enum.any?(Learners.list_goal_skills(scope), &(&1.skill_id == skills["Docker"].id))
+  end
+
+  test "removing a goal skill drops its row and Undo puts it back", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    set_goal(scope, skills, [{"Docker", 4}, {"Git", 2}])
+    id = skills["Docker"].id
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    view |> element("#remove-#{id}") |> render_click()
+
+    refute has_element?(view, "#gap-row-#{id}")
+    assert has_element?(view, "#gap-toast", "Removed Docker from the goal.")
+
+    view |> element("#undo-toast") |> render_click()
+
+    assert has_element?(view, "#gap-row-#{id}")
+    refute has_element?(view, "#gap-toast")
+    assert Enum.find(Learners.list_goal_skills(scope), &(&1.skill_id == id)).target_level == 4
+  end
+
+  test "the toast closes", %{conn: conn, scope: scope, skills: skills} do
+    set_goal(scope, skills, [{"Docker", 3}])
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    view |> element("#remove-#{skills["Docker"].id}") |> render_click()
+    view |> element("#close-toast") |> render_click()
+
+    refute has_element?(view, "#gap-toast")
+  end
+
+  test "the search offers a custom skill and the form adds it to the goal", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    set_goal(scope, skills, [{"Git", 2}])
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    view |> form("#add-goal-skill-form", %{"add" => %{"q" => "Gleam"}}) |> render_change()
+    view |> element("#add-custom-option") |> render_click()
+
+    assert has_element?(view, "#custom-name[value=Gleam]")
+
+    view
+    |> form("#custom-skill-form", %{"custom" => %{"name" => "Gleam", "kind" => "language"}})
+    |> render_change()
+
+    view
+    |> form("#custom-skill-form", %{
+      "custom" => %{"name" => "Gleam", "kind" => "language", "base_hours" => "30"}
+    })
+    |> render_submit()
+
+    assert has_element?(view, "#gap-toast", "Added Gleam, a custom skill: 30 h.")
+    assert has_element?(view, "#gap-row-#{custom_id(scope)}")
+    assert has_element?(view, "#custom-chip-#{custom_id(scope)}", "Custom")
+    refute has_element?(view, "#custom-skill-form")
+
+    view |> element("#undo-toast") |> render_click()
+    refute has_element?(view, "#gap-row-#{custom_id(scope)}")
+  end
+
+  test "a custom skill form with mistakes lists them in a summary", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    set_goal(scope, skills, [{"Git", 2}])
+    {:ok, view, _html} = live(conn, ~p"/gap")
+    view |> form("#add-goal-skill-form", %{"add" => %{"q" => "Gleam"}}) |> render_change()
+    view |> element("#add-custom-option") |> render_click()
+
+    view
+    |> form("#custom-skill-form", %{
+      "custom" => %{"name" => "Gleam", "kind" => "", "base_hours" => "0"}
+    })
+    |> render_submit()
+
+    assert has_element?(view, "#custom-errors[role=alert]", "2 things to fix")
+    assert has_element?(view, "#custom-errors a[href='#custom-kind']", "Choose what kind of skill it is")
+
+    assert has_element?(
+             view,
+             "#custom-errors a[href='#custom-base-hours']",
+             "Enter the hours to learn it, from 1 to 500"
+           )
+
+    assert has_element?(view, "#custom-kind-error", "Choose what kind of skill it is.")
+    assert has_element?(view, "#custom-base-hours-help", "From zero to a working level.")
+    assert has_element?(view, "#custom-skill-form")
+  end
+
+  test "a custom skill shows a glyph from its kind and no other learner sees it", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    set_goal(scope, skills, [{"Git", 2}])
+    {:ok, view, _html} = live(conn, ~p"/gap")
+    view |> form("#add-goal-skill-form", %{"add" => %{"q" => "Gleam"}}) |> render_change()
+    view |> element("#add-custom-option") |> render_click()
+
+    view
+    |> form("#custom-skill-form", %{
+      "custom" => %{"name" => "Gleam", "kind" => "language", "base_hours" => "30"}
+    })
+    |> render_submit()
+
+    assert has_element?(view, "#glyph-#{custom_id(scope)}[data-kind=language]")
+
+    {:ok, other} = Learners.create_learner()
+    other_conn = init_test_session(build_conn(), %{"learner_id" => other.id})
+    {:ok, other_view, _html} = live(other_conn, ~p"/gap")
+    refute has_element?(other_view, "#gap-row-#{custom_id(scope)}")
+  end
+
+  defp custom_id(scope) do
+    scope |> Learners.list_goal_skills() |> Enum.find(&(&1.skill.name == "Gleam")) |> Map.fetch!(:skill_id)
+  end
+end
