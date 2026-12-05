@@ -5,6 +5,7 @@ defmodule SwitchbackWeb.StartLiveTest do
 
   alias Switchback.Fixtures.Anthropic, as: Fixture
   alias Switchback.Learners
+  alias Switchback.Repo
   alias Switchback.Learners.Learner
   alias Switchback.Skills.Skill
 
@@ -183,6 +184,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       read_cv(view)
 
       assert_receive {:request, %{"messages" => [%{"content" => [document | _]}]}}
+
       assert document["source"] == %{
                "type" => "text",
                "media_type" => "text/plain",
@@ -214,7 +216,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       assert has_element?(view, "#start-cv-choose[aria-describedby~=start-cv-error]")
       assert has_element?(view, "#start-cv-zone.drop--err")
       refute has_element?(view, "#start-cv-read")
-      refute has_element?(view, "#start-cv-handoff")
+      refute has_element?(view, "#start-cv-handoff[phx-trigger-action]")
       assert Repo.aggregate(Learner, :count) == 0
     end
 
@@ -229,7 +231,7 @@ defmodule SwitchbackWeb.StartLiveTest do
                "ana-cv.pages is not a PDF, DOCX or TXT file. Export it as PDF and choose it again."
              )
 
-      refute has_element?(view, "#start-cv-handoff")
+      refute has_element?(view, "#start-cv-handoff[phx-trigger-action]")
       assert Repo.aggregate(Learner, :count) == 0
     end
 
@@ -239,7 +241,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       read_cv(view)
 
       assert has_element?(view, "#start-cv-error[role=alert]", "ana-cv.docx could not be read")
-      assert has_element?(view, "#start-cv-read")
+      assert has_element?(view, "#start-cv-choose[aria-describedby~=start-cv-error]")
       refute has_element?(view, "#start-cv-handoff[phx-trigger-action]")
     end
 
@@ -364,7 +366,8 @@ defmodule SwitchbackWeb.StartLiveTest do
       render_async(view)
 
       assert has_element?(view, "#start-cv-error[role=alert]", "ana-cv.txt could not be read")
-      assert has_element?(view, "#start-cv-read:not([aria-busy])")
+      assert has_element?(view, "#start-cv-choose:not([aria-busy])")
+      refute has_element?(view, "#start-cv-read")
       refute has_element?(view, "#start-cv-handoff[phx-trigger-action]")
     end
 
