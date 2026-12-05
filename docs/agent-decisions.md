@@ -28,3 +28,18 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **TASK-001: two Credo checks switched off in `.credo.exs`.** `Design.AliasUsage` (3 hits in generator files `core_components.ex` and `test/support/data_case.ex`) and `Readability.ParenthesesOnZeroArityDefs` (the generator's `skip_migrations?()`). Why: fixing them would edit generator files outside the task's scope. Every other `--strict` check stays on, and a TODO still fails the build. Reverse: re-enable both in `.credo.exs` and fix the 4 call sites. The design 7 review at the end is a natural place to do it.
 - **TASK-001: `credo --strict` runs in `mix precommit` after `format` and before `test`.** Lint is cheaper than tests, so it runs first.
 - **TASK-001: `AGENTS.md` project line reads "Switchback is a Phoenix LiveView app that builds learning paths for engineers."** This is the agent's own wording; adjust it if you prefer yours. The line saying Req ships by default was false, so it now says Req is in `mix.exs`.
+- **TASK-005, the design pass:** judgment calls the critique didn't dictate. Each can be undone in `docs/design/learning-path.html`.
+  - **Saving colour:** the time a known skill saves is drawn in transfer blue, as a dashed outline, so "what you know" has one colour everywhere (the graph already uses blue for transfer).
+  - **Skip chips:** the skip-credit chips came off the step cards. Each card's sum line ("28 h base + 7 h far stack − 7 h, you know TypeScript at level 4 = 28 h") now carries the credit, so the chips would repeat it.
+  - **Sticky graph:** the skill graph stays in view while the steps scroll past, so the connected views are visible together.
+  - **Narrower coach:** the coach column narrows to 320 px at 1366 px and below, so the graph fits at 1280.
+  - **Baseline and axis:**
+    - "Weeks you get back" is measured against the saved 20 minutes a day, Monday to Friday.
+    - The 40-minute ghost marker hides when 40 is already chosen.
+    - The time axis keeps its 20-minute length, so a bigger budget visibly shortens the bars instead of rescaling the axis.
+  - **Ink, not plum:** the current-stage tab, the Today marker and the Finish flag are ink. Plum is reserved for the primary action and missing skills.
+  - **Reorder pushback:** a recommended-order move (RabbitMQ before OTP) pushes back once, with "Move anyway". A hard prerequisite is refused outright. The refusal reads "Same rule as the AI coach".
+  - **Done early:** it recomputes the plan rather than only showing a message.
+  - **Holidays:** they count as study days. The design has no time-off feature, so a note says so.
+  - **Demo states:** a "Mock only" strip at the very top switches between: AI coach working, AI coach off, and the path-changed banner. It is not part of the app.
+  - **Sample hours:** the sample hours were re-authored so every sum adds up (49 h saved in total). Real hours will come from the app's tables.

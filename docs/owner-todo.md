@@ -12,3 +12,12 @@ Where the build agent leaves things that need the owner. Newest at the bottom. R
 ## Skills and plugins outside the allowed list (2026-12-05, build start)
 
 - Visible in this session and not used by the build: the `dataviz` skill, the `claude-platform` docs plugin and the `easel` chart plugin. I could not tell whether these ship with Claude Code, so they are listed here for you to check.
+
+## Look at the revised reference page (TASK-005, impeccable pass)
+
+- Open `docs/design/learning-path.png`, or `docs/design/learning-path.html` in a browser once TASK-005 is merged. Judge whether the dashed "time saved by what you know" outline in each schedule bar reads at a glance. That is the new hero idea.
+- Known rough edges, to be handled in the designer review (TASK-006):
+  - at 40 minutes a day the saving label is too narrow to show (the tooltip still has it);
+  - the 25% hatch for "weeks you get back" is loud at 40 minutes;
+  - there is empty space beside the goal title next to the taller Today panel;
+  - the RabbitMQ date label grazes the finish line.
