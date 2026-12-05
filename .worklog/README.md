@@ -67,6 +67,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:**
 - **Looking back:**
 
+### D3. Tidewave for current library docs, refused on a keyed server
+
+- **When:** day 1
+- **Area:** agent setup
+- **Context:** Phoenix 1.8, LiveView 1.2 and Req 0.7 are newer than the agent's training data, so calls written from memory would be wrong. The tool that fixes this can also evaluate code in the running app, and so could read the API key.
+- **Options considered:** let the agent read hexdocs pages by hand; Tidewave in dev on every server; Tidewave in dev, switched off wherever a key is configured.
+- **Choice:** Tidewave 0.9 in dev only, behind a plug that answers 403 when `ANTHROPIC_API_KEY` is set.
+- **Why:** docs for the exact installed versions cost one tool call, and the agent's server never has a key. The refusal keeps that true by construction on the owner's keyed server instead of by habit. Trade-off: no agent tooling on the keyed server, which is the point.
+- **Agent's role:** the agent installed it and wrote the refusal test first. I required the refusal in the design after a review pointed out that the evaluation tool could read a real key.
+- **Commits:**
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.

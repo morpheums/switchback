@@ -30,6 +30,7 @@ defmodule SwitchbackWeb.Endpoint do
   # Code reloading can be explicitly enabled under the
   # :code_reloader configuration of your endpoint.
   if Mix.env() == :dev do
+    plug SwitchbackWeb.Plugs.KeylessDevTools
     plug Tidewave
   end
 

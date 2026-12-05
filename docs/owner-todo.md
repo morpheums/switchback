@@ -26,6 +26,6 @@ Fix, in the build profile's own `settings.json` (outside this repo), then restar
 - Local mode keeps Nazgul's plan, task and review records out of git. The work log and the commit history are then the only build record judges see.
 - Discovery generated nine reviewers that must all approve each task. If reviews run slow, the dependency, performance and accessibility reviewers are the cheapest to disable.
 
-## Tidewave and the keyed server
+## Tidewave
 
-Tidewave is plugged into the dev endpoint and answers on port 4000. It does not yet refuse requests on a server that has an API key configured (design section 8). Until the build adds that, do not point an agent session at the keyed server on port 4001.
+Restart the session to load Tidewave, then run `/nazgul:start --yolo`. It only connects while the dev server is running on port 4000, and it answers 403 on a server that has `ANTHROPIC_API_KEY` set.
