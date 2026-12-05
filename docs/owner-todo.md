@@ -56,3 +56,6 @@ Where the build agent leaves things that need the owner. Newest at the bottom. R
 ## Outside this folder (not touched by the build)
 
 - Two empty folders sit next to the project: `~/Documents/Software` (dated March 2026) and `~/Documents/Software%20Development` (dated 14 November). Both are older than this build. They look like the result of a path with a space that wasn't quoted. Delete them if they are yours to delete. The build may not write outside this folder, so it left them.
+
+## Review gate, group 3 (concerns, no action needed to proceed)
+- GROUP-3 got CHANGES_REQUESTED; the coordinator fixes on a fix branch. Concerns for you: resume token appears in the logged request path, and the session cookie has no secure or max_age (TASK-010); GoalBand is not mounted by any page (TASK-015); the red-run capture records files, not failing cases; the GitHub door ignores the typed username until the import exists. Details in nazgul/reviews/GROUP-3/.
