@@ -422,3 +422,12 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **What this costs:** the "coach reading the CV" drawing on Skill profile becomes progress lines in the Start card. This was the designer's documented reversal 8. The person still lands on a filled table with an Undo toast, and then the coach interview.
   - **How to reverse:** allow one process (design change), or upload on Skill profile instead of Start.
   - **Pending:** the DESIGN.md 3.23 and 3.27 wording is written into TASK-063 for its implementer to apply. The file-scope guard keeps me out of DESIGN.md while TASK-022 is in progress.
+
+## TASK-038: coach panel judgment calls
+
+- **Retry label:** rate limit shows "Retrying (n of 3)"; server and transient errors show tries ("n+1 of 3" or "of 2"). Reverse: change `retry_label/2` in `coach_live.ex`.
+- **Second sentences:** the design's example sentences name saved changes the loop cannot know, so a failure after tool lines says "What was done before it is listed above." plus a "Not done: the rest of your request" line, else "Nothing was changed." Reverse: edit `unchanged/1` and `did_list/1` in `coach_components.ex`.
+- **Final rate-limit and connection failures** draw the "did not answer after N tries" row. Reverse: `row_for/1`.
+- **Session:** `Layouts.app` passes the learner id to the sticky coach as session data; the child reads it with `LearnerAuth.on_mount/4`. Reverse: pass no session and mount the scope another way.
+- **Test hook:** `:coach_run_opts` app env (a no-op `sleep` in tests) is passed to each run. Reverse: drop it and stub the sleep elsewhere.
+- **Not built:** the plum "something new" dot on the rail (fold state is client-side only).

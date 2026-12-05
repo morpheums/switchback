@@ -127,8 +127,8 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
       assert_receive {:body, %{"messages" => messages}}
       assert List.last(messages)["content"] == "A little"
-      assert has_element?(coach, "#coach-answered", "A little")
-      refute has_element?(coach, "#coach-replies")
+      assert has_element?(coach, "[id^=coach-answered]", "A little")
+      refute has_element?(coach, "[id^=coach-replies]")
     end
   end
 
