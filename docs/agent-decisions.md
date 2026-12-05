@@ -263,3 +263,11 @@ Format: date, the call, why, and how to reverse it if you disagree.
     - **Focus after confirm or remove:** left for the restyle task.
     - **Coach staying alive across pages:** the test checks the condition that keeps it alive, not that it does. The owner's browser check confirms it.
     - **Template skills missing from the graph:** `set_goal` still drops them silently. All 24 templates resolve today.
+- **TASK-035, Claude API client (`Coach.Anthropic`, D9).**
+  - **Request:** the headers, the refusal fallback (beta header plus `"fallbacks": "default"`), `retry: false` and an explicit timeout, all as design 6.3 says.
+  - **Timeout:** 120 s by default, because the model thinks before answering. Tune it after measuring.
+  - **Telemetry:** one span per attempt, so retries show in metrics.
+  - **Status mapping:** 401 and 403 → auth, 404 → not found, 413 → too large, 429 → rate limited, other 4xx → bad request, 5xx → server.
+  - **Spend limit:** detected as a 429 with error type `billing_error`. That is a guess; it's on the owner's live API check list.
+  - **Key:** taken only from config, and an empty key counts as no key. A test asserts the key never appears in logs or errors.
+  - **Reverse:** `http_error/2` and `@default_timeout` in `lib/switchback/coach/anthropic.ex`.

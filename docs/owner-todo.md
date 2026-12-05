@@ -59,3 +59,12 @@ Where the build agent leaves things that need the owner. Newest at the bottom. R
 
 ## Review gate, group 3 (concerns, no action needed to proceed)
 - GROUP-3 got CHANGES_REQUESTED; the coordinator fixes on a fix branch. Concerns for you: resume token appears in the logged request path, and the session cookie has no secure or max_age (TASK-010); GoalBand is not mounted by any page (TASK-015); the red-run capture records files, not failing cases; the GitHub door ignores the typed username until the import exists. Details in nazgul/reviews/GROUP-3/.
+
+## Live API check (TASK-035, the Claude client)
+
+Run these on your keyed server. The build has no key and must not use one.
+- **Spend limit:** what the API returns when the spend limit is reached. The client assumes a 429 with error type `billing_error`, and does not retry it.
+- **Model parameters:** whether `claude-opus-5-5` accepts the body the design describes, including `max_tokens` and `output_config.effort`.
+- **Refusal fallback:** whether the headers and body work (`anthropic-beta: server-side-fallback-2026-07-01` plus `"fallbacks": "default"`).
+- **Timeout:** typical latency, to tune the 120 s `receive_timeout`.
+- **Retry timing:** whether `retry-after` ever arrives as an HTTP date. Only integer seconds are honoured.
