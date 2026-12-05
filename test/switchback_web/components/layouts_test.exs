@@ -11,10 +11,10 @@ defmodule SwitchbackWeb.LayoutsTest do
   @tabs ~w(profile gap path progress)
 
   defp shell(attrs \\ %{}) do
-    assigns = Map.merge(%{flash: %{}, active: :path, done: [:profile, :gap]}, attrs)
+    assigns = Map.merge(%{flash: %{}, active: :path, done: [:profile, :gap], ribbon: nil}, attrs)
 
     rendered_to_string(~H"""
-    <Layouts.app flash={@flash} active={@active} done={@done}>
+    <Layouts.app flash={@flash} active={@active} done={@done} ribbon={@ribbon}>
       <h1 id="page-h1">Learning path</h1>
     </Layouts.app>
     """)

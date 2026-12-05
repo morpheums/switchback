@@ -222,7 +222,7 @@ defmodule SwitchbackWeb.ProfileLive do
       <div class="mx-auto max-w-[760px] pt-6">
         <h1
           id="profile-heading"
-          class="scroll-mt-20 text-[22px] leading-tight font-heavy tracking-section text-ink"
+          class="scroll-mt-20 text-page font-heavy tracking-page text-ink"
         >
           Skill profile
         </h1>
@@ -245,7 +245,7 @@ defmodule SwitchbackWeb.ProfileLive do
             label="Add a skill"
             placeholder="Search skills, for example Elixir"
             phx-debounce="150"
-            class="scroll-mt-20 block h-11 w-full rounded-btn border border-line-strong bg-white px-3 text-ink placeholder:text-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
+            class="scroll-mt-20 block h-11 w-full rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
           />
         </.form>
         <p :if={@searched? and not @results?} id="search-empty" class="mt-1 text-small text-muted">
@@ -288,7 +288,7 @@ defmodule SwitchbackWeb.ProfileLive do
         <p
           :if={@total == 0}
           id="profile-empty"
-          class="mt-4 rounded-card border border-dashed border-line-strong p-5 text-ink-2"
+          class="mt-4 rounded-lg border border-dashed border-line-strong p-5 text-ink-2"
         >
           Nothing here yet. Search for a skill above and press Enter to add your first one.
         </p>
@@ -339,7 +339,7 @@ defmodule SwitchbackWeb.ProfileLive do
           <span class="text-title font-semibold text-ink">{@row.name}</span>
           <span
             id={"source-#{@row.skill_id}"}
-            class="inline-flex h-[22px] items-center gap-1 rounded-full bg-white px-2 text-caption font-medium text-ink-2 ring-1 ring-line-strong ring-inset"
+            class="inline-flex h-[22px] items-center gap-1 rounded-full bg-page px-2 text-caption font-medium text-ink-2 ring-1 ring-line-strong ring-inset"
           >
             <.icon name={@source_icon} class="size-3 text-muted" /> {@source_label}
           </span>
@@ -385,13 +385,13 @@ defmodule SwitchbackWeb.ProfileLive do
               />
               <label
                 for={"level-#{@row.skill_id}-#{n}"}
-                class="flex h-6 w-5 cursor-pointer items-center justify-center rounded-hair peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-ink"
+                class="flex h-6 w-5 cursor-pointer items-center justify-center rounded-xs peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-ink"
               >
                 <span class="sr-only">{n}, {Enum.at(@level_names, n - 1)}</span>
                 <span
                   aria-hidden="true"
                   class={[
-                    "block h-2 w-4 rounded-hair transition-colors duration-(--dur-fast)",
+                    "block h-2 w-4 rounded-xs transition-colors duration-(--dur-fast)",
                     if(n <= @row.level, do: "bg-ink-2", else: "bg-line"),
                     n <= @row.level && !@row.confirmed &&
                       "outline-1 -outline-offset-2 outline-white outline-dashed"
@@ -413,7 +413,7 @@ defmodule SwitchbackWeb.ProfileLive do
           max="80"
           step="0.5"
           phx-debounce="400"
-          class="block h-9 w-20 rounded-btn border border-line-strong bg-white px-2 text-ink focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
+          class="block h-9 w-20 rounded-md border border-line-strong bg-page px-2 text-ink focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
         />
       </.form>
     </div>

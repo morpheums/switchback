@@ -23,7 +23,7 @@ defmodule SwitchbackWeb.CoreComponents do
       :if={msg = render_slot(@inner_block) || Phoenix.Flash.get(@flash, @kind)}
       id={@id}
       role={if @kind == :error, do: "alert", else: "status"}
-      class="flex w-80 max-w-[calc(100vw-2rem)] items-start gap-3 rounded-panel border border-line-strong bg-white p-3 text-small shadow-pop sm:w-96"
+      class="flex w-80 max-w-[calc(100vw-2rem)] items-start gap-3 rounded-lg border border-line-strong bg-page p-3 text-small shadow-pop sm:w-96"
       {@rest}
     >
       <.icon
@@ -46,7 +46,7 @@ defmodule SwitchbackWeb.CoreComponents do
         aria-label="Close"
         phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
         class={[
-          "-m-1 grid size-7 shrink-0 cursor-pointer place-items-center rounded-inner text-muted transition-colors duration-(--dur-fast) hover:bg-surface hover:text-ink",
+          "-m-1 grid size-7 shrink-0 cursor-pointer place-items-center rounded-sm text-muted transition-colors duration-150 hover:bg-sunken hover:text-ink",
           focus_ring()
         ]}
       >
@@ -59,17 +59,26 @@ defmodule SwitchbackWeb.CoreComponents do
   @doc """
   Renders a button, or a link when `href`, `navigate` or `patch` is given.
 
-  Variants: `primary` (one per view), `default`, `small`, `quiet`, `danger`.
+  Variants: `go` (white, inside the continue field), `primary` (plum, Start only), `default`, `small`, `quiet`, `icon`, `danger`.
   While a `phx-click` is in flight the spinner shows and the width is kept (UX-36).
   """
   attr :rest, :global, include: ~w(href navigate patch method download name value disabled type)
   attr :class, :any, default: nil
-  attr :variant, :string, default: "default", values: ~w(primary default small quiet danger)
+
+  attr :variant, :string,
+    default: "default",
+    values: ~w(primary go default small quiet icon danger)
+
   attr :busy, :boolean, default: false, doc: "marks the button as loading"
   slot :inner_block, required: true
 
   def button(%{rest: rest} = assigns) do
-    assigns = assign(assigns, :classes, [button_class(assigns.variant), @focus, assigns.class])
+    assigns =
+      assign(assigns, :classes, [
+        button_class(assigns.variant),
+        assigns.variant != "go" && @focus,
+        assigns.class
+      ])
 
     if rest[:href] || rest[:navigate] || rest[:patch] do
       ~H"""
@@ -94,7 +103,11 @@ defmodule SwitchbackWeb.CoreComponents do
   end
 
   defp button_class("primary") do
-    "inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-btn-lg bg-primary px-5 text-button-lg font-semibold text-white shadow-primary transition duration-(--dur-fast) ease-out hover:-translate-y-px hover:bg-primary-hover hover:shadow-primary-hover active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none focus-visible:outline-offset-3"
+    "inline-flex h-12 min-w-41 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-5 text-[15px] font-heavy text-white shadow-[0_8px_16px_-10px_oklch(0.36_0.147_340/0.8)] transition duration-150 ease-out hover:-translate-y-px hover:bg-primary-hover focus-visible:outline-offset-3 aria-busy:pointer-events-none"
+  end
+
+  defp button_class("go") do
+    "inline-flex h-11 cursor-pointer items-center gap-2 rounded-md bg-white pr-4.5 pl-4 text-[15px] font-heavy whitespace-nowrap text-primary shadow-[0_6px_14px_-8px_oklch(0.15_0.08_340/0.7)] transition duration-150 ease-out hover:-translate-y-px hover:bg-primary-tint focus-visible:outline-white focus-visible:outline-offset-3 aria-busy:pointer-events-none"
   end
 
   defp button_class("small") do
@@ -102,7 +115,11 @@ defmodule SwitchbackWeb.CoreComponents do
   end
 
   defp button_class("quiet") do
-    "inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-btn px-2 text-small font-label text-ink-2 underline decoration-line-strong underline-offset-3 transition-colors duration-(--dur-fast) hover:bg-surface hover:decoration-muted disabled:cursor-not-allowed disabled:opacity-50"
+    "inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-md px-1.5 text-small font-label text-ink-2 underline decoration-line-strong underline-offset-3 transition-colors duration-150 hover:bg-sunken hover:decoration-muted disabled:cursor-not-allowed disabled:text-muted disabled:no-underline"
+  end
+
+  defp button_class("icon") do
+    "inline-grid size-8 cursor-pointer place-items-center rounded-sm text-ink-2 transition-colors duration-150 hover:bg-ink/6"
   end
 
   defp button_class("danger") do
@@ -110,7 +127,55 @@ defmodule SwitchbackWeb.CoreComponents do
   end
 
   defp button_class(_default) do
-    "inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-btn border border-line-strong bg-white px-3 text-small font-label text-ink transition-colors duration-(--dur-fast) hover:border-muted hover:bg-surface disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted"
+    "inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-md border border-line-strong bg-page px-3 text-small font-label whitespace-nowrap text-ink transition-colors duration-150 hover:border-muted hover:bg-sunken aria-expanded:border-ink-2 aria-expanded:bg-sunken disabled:cursor-not-allowed disabled:bg-sunken disabled:text-muted"
+  end
+
+  @doc "The bookmark ribbon: where to continue. Decoration only; the words come from screen-reader text beside it."
+  attr :class, :any, default: nil
+
+  def ribbon(assigns) do
+    ~H"""
+    <span
+      data-ribbon
+      aria-hidden="true"
+      class={[
+        "block h-4.5 w-3 bg-ribbon [clip-path:polygon(0_0,100%_0,100%_100%,50%_74%,0_100%)]",
+        @class
+      ]}
+    />
+    """
+  end
+
+  @words %{close: "Close", medium: "Medium", far: "Far"}
+  @segments %{close: 1, medium: 2, far: 3}
+
+  @doc "The distance meter: three segments, the word, and what it costs in time (UX-38)."
+  attr :distance, :atom, required: true, values: [:close, :medium, :far]
+  attr :effect, :boolean, default: true
+
+  def distance_meter(assigns) do
+    assigns =
+      assign(assigns,
+        word: @words[assigns.distance],
+        filled: @segments[assigns.distance],
+        extra: round((Switchback.Tiers.factor(assigns.distance) - 1) * 100)
+      )
+
+    ~H"""
+    <span data-distance={@distance} class="inline-flex items-center gap-x-2 text-small text-muted">
+      <span aria-hidden="true" class="flex gap-0.5">
+        <span
+          :for={n <- 1..3}
+          class={[
+            "block h-1.5 w-3.5 rounded-[2px]",
+            if(n <= @filled, do: "bg-ink-2", else: "bg-line-strong")
+          ]}
+        />
+      </span>
+      <b class="font-semibold text-ink">{@word}</b>
+      <span :if={@effect and @extra > 0}>· about {@extra}% more time than a stack you know</span>
+    </span>
+    """
   end
 
   @doc """
@@ -149,6 +214,7 @@ defmodule SwitchbackWeb.CoreComponents do
   attr :multiple, :boolean, default: false, doc: "the multiple flag for select inputs"
   attr :class, :any, default: nil, doc: "the input class to use over defaults"
   attr :error_class, :any, default: nil, doc: "the input error class to use over defaults"
+  attr :wrapper_class, :any, default: "mb-2", doc: "classes of the element around label and input"
 
   attr :rest, :global,
     include: ~w(accept autocomplete capture cols disabled form list max maxlength min minlength
@@ -178,7 +244,7 @@ defmodule SwitchbackWeb.CoreComponents do
       end)
 
     ~H"""
-    <div class="mb-2">
+    <div class={@wrapper_class}>
       <label for={@id} class="inline-flex items-center gap-2 text-small text-ink">
         <input
           type="hidden"
@@ -207,7 +273,7 @@ defmodule SwitchbackWeb.CoreComponents do
 
   def input(%{type: "select"} = assigns) do
     ~H"""
-    <div class="mb-2">
+    <div class={@wrapper_class}>
       <label for={@id}>
         <span :if={@label} class="mb-1 block text-caption text-muted">{@label}</span>
         <select
@@ -230,7 +296,7 @@ defmodule SwitchbackWeb.CoreComponents do
 
   def input(%{type: "textarea"} = assigns) do
     ~H"""
-    <div class="mb-2">
+    <div class={@wrapper_class}>
       <label for={@id}>
         <span :if={@label} class="mb-1 block text-caption text-muted">{@label}</span>
         <textarea
@@ -252,7 +318,7 @@ defmodule SwitchbackWeb.CoreComponents do
 
   def input(assigns) do
     ~H"""
-    <div class="mb-2">
+    <div class={@wrapper_class}>
       <label for={@id}>
         <span :if={@label} class="mb-1 block text-caption text-muted">{@label}</span>
         <input
@@ -272,10 +338,10 @@ defmodule SwitchbackWeb.CoreComponents do
   end
 
   defp field_class do
-    "block h-9 w-full rounded-btn border border-line-strong bg-white px-3 text-ink placeholder:text-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none disabled:border-line disabled:bg-surface"
+    "block h-9 w-full rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none disabled:border-line disabled:bg-sunken"
   end
 
-  defp error_border, do: "!border-[1.5px] !border-ink-2"
+  defp error_border, do: "!border-[1.5px] !border-danger"
 
   defp focus_ring, do: @focus
 
@@ -300,7 +366,7 @@ defmodule SwitchbackWeb.CoreComponents do
     ~H"""
     <header class={[@actions != [] && "flex items-center justify-between gap-6", "pb-4"]}>
       <div>
-        <h1 class="text-page font-semibold tracking-section">
+        <h1 class="text-page font-heavy tracking-page">
           {render_slot(@inner_block)}
         </h1>
         <p :if={@subtitle != []} class="text-small text-muted">
@@ -360,7 +426,7 @@ defmodule SwitchbackWeb.CoreComponents do
           <td
             :for={col <- @col}
             phx-click={@row_click && @row_click.(row)}
-            class={["px-3 py-2.5", @row_click && "cursor-pointer hover:bg-surface"]}
+            class={["px-3 py-2.5", @row_click && "cursor-pointer hover:bg-sunken"]}
           >
             {render_slot(col, @row_item.(row))}
           </td>

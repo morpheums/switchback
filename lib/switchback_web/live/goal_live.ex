@@ -4,7 +4,6 @@ defmodule SwitchbackWeb.GoalLive do
 
   alias Switchback.Learners
   alias Switchback.Skills
-  alias SwitchbackWeb.GoalBand
   alias SwitchbackWeb.Params
 
   @level_names ~w(Novice Beginner Competent Proficient Expert)
@@ -136,7 +135,12 @@ defmodule SwitchbackWeb.GoalLive do
     rows = scope |> Learners.list_goal_skills() |> Enum.map(&build_row/1)
 
     socket
-    |> assign(goal: goal, distance: GoalBand.distance(scope, goal), total: length(rows))
+    |> assign(
+      goal: goal,
+      distance:
+        Switchback.Tiers.distance_to_stack(scope.learner.home_stack, goal && goal.target_stack),
+      total: length(rows)
+    )
     |> stream(:goal_skills, rows, reset: true)
   end
 
@@ -169,7 +173,7 @@ defmodule SwitchbackWeb.GoalLive do
       <div class="mx-auto max-w-[760px] pt-6">
         <h1
           id="goal-heading"
-          class="scroll-mt-20 text-[22px] leading-tight font-heavy tracking-section text-ink"
+          class="scroll-mt-20 text-page font-heavy tracking-page text-ink"
         >
           Goal
         </h1>
@@ -236,13 +240,13 @@ defmodule SwitchbackWeb.GoalLive do
           </h2>
           <p :if={@goal} id="goal-title" class="mt-1 text-lead text-ink">{@goal.title}</p>
           <div id="distance-slot" class="mt-2">
-            <GoalBand.distance_meter :if={@distance} distance={@distance} />
+            <.distance_meter :if={@distance} distance={@distance} />
           </div>
 
           <p
             :if={@total == 0}
             id="goal-empty"
-            class="mt-4 rounded-card border border-dashed border-line-strong p-5 text-ink-2"
+            class="mt-4 rounded-lg border border-dashed border-line-strong p-5 text-ink-2"
           >
             No goal skills yet. Pick a template above, or describe a goal and add skills to it.
           </p>
@@ -343,7 +347,7 @@ defmodule SwitchbackWeb.GoalLive do
         <span class="text-title font-semibold text-ink">{@row.name}</span>
         <span
           id={"source-#{@row.skill_id}"}
-          class="inline-flex h-[22px] items-center gap-1 rounded-full bg-white px-2 text-caption font-medium text-ink-2 ring-1 ring-line-strong ring-inset"
+          class="inline-flex h-[22px] items-center gap-1 rounded-full bg-page px-2 text-caption font-medium text-ink-2 ring-1 ring-line-strong ring-inset"
         >
           <.icon
             name={if(@row.custom?, do: "hero-sparkles", else: "hero-share")}
@@ -373,13 +377,13 @@ defmodule SwitchbackWeb.GoalLive do
             />
             <label
               for={"target-#{@row.skill_id}-#{n}"}
-              class="flex h-6 w-5 cursor-pointer items-center justify-center rounded-hair peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-ink"
+              class="flex h-6 w-5 cursor-pointer items-center justify-center rounded-xs peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-ink"
             >
               <span class="sr-only">{n}, {Enum.at(@level_names, n - 1)}</span>
               <span
                 aria-hidden="true"
                 class={[
-                  "block h-2 w-4 rounded-hair transition-colors duration-(--dur-fast)",
+                  "block h-2 w-4 rounded-xs transition-colors duration-(--dur-fast)",
                   if(n <= @row.level, do: "bg-ink-2", else: "bg-line")
                 ]}
               />

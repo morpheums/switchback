@@ -2,6 +2,8 @@ defmodule SwitchbackWeb.Layouts do
   @moduledoc "App shell, root layout and flash group."
   use SwitchbackWeb, :html
 
+  alias Switchback.Tiers
+
   embed_templates "layouts/*"
 
   @stages [
@@ -11,17 +13,19 @@ defmodule SwitchbackWeb.Layouts do
     progress: {"Progress check", "/progress"}
   ]
 
-  # `~p` verifies a route at compile time, so a stage joins it once its page exists.
+  # `~p` verifies at compile time, so a stage whose page does not exist yet goes through the unverified helper.
   defp stage_path(:profile, _path), do: ~p"/profile"
-  defp stage_path(_key, path), do: path
+
+  defp stage_path(_key, path),
+    do: Phoenix.VerifiedRoutes.unverified_path(SwitchbackWeb.Endpoint, SwitchbackWeb.Router, path)
 
   @doc """
-  Renders the app shell: skip links, top bar with the four stage tabs (UX-2, UX-37),
-  the reading column and the sticky coach column.
+  Renders the app shell: skip links, the plum band with the four stage tabs (UX-2, UX-37),
+  the running head (UX-38), the reading column and the coach column (UX-46).
 
   ## Examples
 
-      <Layouts.app flash={@flash} active={:path} done={[:profile, :gap]} socket={@socket}>
+      <Layouts.app flash={@flash} active={:path} done={[:profile, :gap]} ribbon={:progress} socket={@socket}>
         <h1>Learning path</h1>
       </Layouts.app>
   """
@@ -39,6 +43,15 @@ defmodule SwitchbackWeb.Layouts do
     doc: "the current stage"
 
   attr :done, :list, default: [], doc: "the stages already done, shown with a tick"
+
+  attr :ribbon, :atom,
+    values: [nil | Keyword.keys(@stages)],
+    default: nil,
+    doc: "the one stage tab that holds the place to continue (UX-47); nil on Start"
+
+  attr :goal, :any, default: nil, doc: "the learner's `%Goal{}` for the running head, or nil"
+  attr :on_goal, :boolean, default: false, doc: "true on the Goal page, whose head links back"
+  attr :coach, :boolean, default: true, doc: "false renders the page without the coach column"
   attr :hero, :string, default: "main content", doc: "the name the first skip link announces"
 
   slot :inner_block, required: true
@@ -48,27 +61,24 @@ defmodule SwitchbackWeb.Layouts do
 
     ~H"""
     <div class="absolute top-2 left-2 z-(--z-pop) flex gap-2">
-      <a id="skip-main" href="#main" class={[skip_class(), focus_ring()]}>Skip to {@hero}</a>
-      <a id="skip-coach" href="#coach" class={[skip_class(), focus_ring()]}>Skip to AI coach</a>
+      <a id="skip-main" href="#main" class={skip_class()}>Skip to {@hero}</a>
+      <a :if={@coach} id="skip-coach" href="#coach" class={skip_class()}>Skip to AI coach</a>
     </div>
 
-    <header class="flex h-14 items-center gap-8 border-b border-line px-(--pad)">
+    <header class="sticky top-0 z-(--z-shell) flex h-(--shell-h) items-center gap-7 bg-shell px-(--pad) text-on-shell max-[760px]:static max-[760px]:h-auto max-[760px]:flex-wrap max-[760px]:gap-x-3 max-[760px]:pt-2">
       <.link
         navigate={~p"/"}
         id="brand"
         aria-label="Switchback, home"
-        class={[
-          "flex items-center gap-2.5 rounded-tag text-title font-heavy tracking-section text-ink",
-          focus_ring()
-        ]}
+        class="flex items-center gap-2.5 text-title font-heavy tracking-title text-on-shell focus-visible:outline-on-shell"
       >
         <svg
-          width="26"
-          height="26"
+          width="24"
+          height="24"
           viewBox="0 0 26 26"
           fill="none"
           aria-hidden="true"
-          class="text-primary"
+          class="text-ribbon"
         >
           <path
             d="M3 21h14a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h14"
@@ -90,7 +100,7 @@ defmodule SwitchbackWeb.Layouts do
       <nav
         id="stages"
         aria-label="Stages"
-        class="mx-auto flex h-full overflow-x-auto [scrollbar-width:none]"
+        class="flex h-full overflow-x-auto [scrollbar-width:none] max-[760px]:order-3 max-[760px]:-mx-(--pad) max-[760px]:h-11.5 max-[760px]:w-[calc(100%+var(--pad)*2)]"
       >
         <.link
           :for={{{key, {label, path}}, index} <- @stages}
@@ -98,57 +108,208 @@ defmodule SwitchbackWeb.Layouts do
           navigate={stage_path(key, path)}
           aria-current={@active == key && "page"}
           class={[
-            "relative flex h-full items-center gap-2 px-4 whitespace-nowrap transition-colors duration-(--dur-base) hover:text-ink focus-visible:-outline-offset-4",
-            focus_ring(),
-            if(@active == key, do: "font-semibold text-ink", else: "text-muted")
+            "relative flex h-full items-center gap-2 px-3.5 font-medium whitespace-nowrap transition-colors duration-150 ease-out hover:bg-shell-hover hover:text-on-shell focus-visible:-outline-offset-4 focus-visible:outline-on-shell",
+            if(@active == key, do: "font-semibold text-on-shell", else: "text-on-shell-muted")
           ]}
         >
           <span
             aria-hidden="true"
             class={[
-              "grid size-5 place-items-center rounded-full border text-tick font-semibold",
+              "grid size-5 place-items-center rounded-full text-tick font-heavy",
               cond do
-                @active == key -> "border-ink bg-ink text-white"
-                key in @done -> "border-line-strong bg-surface text-ink-2"
-                true -> "border-line-strong text-muted"
+                @active == key -> "bg-on-shell text-shell"
+                key in @done -> "bg-on-shell/14 text-on-shell"
+                true -> "shadow-[inset_0_0_0_1px_var(--color-on-shell-muted)]"
               end
             ]}
           >
             <.icon :if={key in @done and @active != key} name="hero-check-micro" class="size-3" />
             <span :if={key not in @done or @active == key}>{index}</span>
           </span>
-          {label}<span :if={key in @done} class="sr-only">, done</span>
+          {label}<span :if={key in @done} class="sr-only">, done</span><span
+            :if={@ribbon == key}
+            class="sr-only"
+          >, continue here</span>
+          <.ribbon :if={@ribbon == key} class="absolute top-0 left-4.5" />
           <span
             :if={@active == key}
             aria-hidden="true"
-            class="absolute inset-x-4 -bottom-px h-0.5 bg-ink"
+            class="absolute inset-x-3.5 bottom-0 h-0.75 rounded-t-[3px] bg-on-shell"
           />
         </.link>
       </nav>
+      <div class="ml-auto flex items-center gap-2">
+        <button
+          :if={@coach}
+          id="coach-toggle"
+          type="button"
+          aria-controls="coach"
+          aria-expanded="false"
+          data-coach-action="drawer-open"
+          class="hidden h-8.5 items-center gap-2 rounded-md border border-on-shell/28 px-3 text-small font-label text-on-shell hover:bg-shell-hover focus-visible:outline-on-shell max-[1179px]:inline-flex"
+        >
+          AI coach
+        </button>
+        <span
+          :if={@current_scope}
+          id="account"
+          class="inline-flex h-9 items-center gap-2 pr-2.5 pl-1 font-medium max-[760px]:[&>span:last-child]:hidden"
+        >
+          <span
+            aria-hidden="true"
+            class="grid size-7 place-items-center rounded-full bg-on-shell/14 text-caption font-heavy"
+          >
+            {account_initial(@current_scope)}
+          </span>
+          <span>{@current_scope.learner.display_name || "You"}</span>
+        </span>
+      </div>
     </header>
 
-    <div class="grid min-[1180px]:grid-cols-[minmax(0,1fr)_var(--coach-w)]">
-      <main id="main" tabindex="-1" class="min-w-0 px-(--pad) pt-7 pb-16 focus:outline-none">
+    <div
+      id="frame"
+      phx-hook=".CoachFold"
+      class={[
+        "group/frame grid grid-cols-[minmax(0,1fr)] items-start transition-[grid-template-columns] duration-240 ease-out",
+        @coach &&
+          "min-[1180px]:grid-cols-[minmax(0,1fr)_var(--coach-w)] in-data-[coach=folded]:min-[1180px]:grid-cols-[minmax(0,1fr)_var(--rail-w)]"
+      ]}
+    >
+      <main
+        id="main"
+        tabindex="-1"
+        class="flex min-w-0 flex-col gap-5 px-(--pad) pt-4.5 pb-14 focus:outline-none"
+      >
+        <.running_head :if={@current_scope} scope={@current_scope} goal={@goal} on_goal={@on_goal} />
         {render_slot(@inner_block)}
       </main>
 
       <div
+        :if={@coach}
         id="coach"
         tabindex="-1"
-        class="border-t border-line focus:outline-none min-[1180px]:sticky min-[1180px]:top-0 min-[1180px]:h-screen min-[1180px]:overflow-y-auto min-[1180px]:border-t-0 min-[1180px]:border-l"
+        class="border-l border-coach-line bg-coach focus:outline-none min-[1180px]:self-stretch max-[1179px]:invisible max-[1179px]:fixed max-[1179px]:inset-y-0 max-[1179px]:right-0 max-[1179px]:z-(--z-drawer) max-[1179px]:w-[min(380px,100vw)] max-[1179px]:translate-x-full max-[1179px]:shadow-pop max-[1179px]:transition-transform max-[1179px]:duration-240 max-[1179px]:ease-out in-data-[drawer=open]:max-[1179px]:visible in-data-[drawer=open]:max-[1179px]:translate-x-0"
       >
         {@socket && live_render(@socket, SwitchbackWeb.CoachLive, id: "coach-live", sticky: true)}
       </div>
     </div>
 
     <.flash_group flash={@flash} />
+
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".CoachFold">
+      export default {
+        mounted() {
+          const root = document.documentElement
+          const key = "switchback:coach"
+          if (localStorage.getItem(key) === "folded") root.dataset.coach = "folded"
+
+          const closeDrawer = () => {
+            if (root.dataset.drawer !== "open") return
+            delete root.dataset.drawer
+            document.getElementById("main")?.removeAttribute("inert")
+            const toggle = document.getElementById("coach-toggle")
+            toggle?.setAttribute("aria-expanded", "false")
+            toggle?.focus()
+          }
+
+          this.onClick = (e) => {
+            const target = e.target.closest("[data-coach-action]")
+            if (!target) return
+            const action = target.dataset.coachAction
+            if (action === "fold" || action === "unfold") {
+              root.dataset.coach = action === "fold" ? "folded" : "open"
+              localStorage.setItem(key, root.dataset.coach)
+            } else if (action === "drawer-open") {
+              root.dataset.drawer = "open"
+              document.getElementById("main")?.setAttribute("inert", "")
+              target.setAttribute("aria-expanded", "true")
+              document.querySelector("#coach [data-coach-action=drawer-close]")?.focus()
+            } else if (action === "drawer-close") {
+              closeDrawer()
+            }
+          }
+          this.onKey = (e) => { if (e.key === "Escape") closeDrawer() }
+          document.addEventListener("click", this.onClick)
+          document.addEventListener("keydown", this.onKey)
+        },
+        destroyed() {
+          document.removeEventListener("click", this.onClick)
+          document.removeEventListener("keydown", this.onKey)
+        }
+      }
+    </script>
     """
   end
 
-  defp focus_ring, do: "focus-visible:outline-2 focus-visible:outline-ink"
+  defp account_initial(%{learner: %{display_name: name}}) when is_binary(name) and name != "",
+    do: name |> String.first() |> String.upcase()
+
+  defp account_initial(_scope), do: "Y"
+
+  attr :scope, :map, required: true
+  attr :goal, :any, default: nil
+  attr :on_goal, :boolean, default: false
+
+  defp running_head(assigns) do
+    learner = assigns.scope.learner
+
+    distance =
+      assigns.goal && Tiers.distance_to_stack(learner.home_stack, assigns.goal.target_stack)
+
+    assigns =
+      assign(assigns,
+        learner: learner,
+        distance: distance,
+        who: learner.display_name || "You"
+      )
+
+    ~H"""
+    <p
+      :if={@on_goal}
+      id="running-head"
+      class="flex flex-wrap items-center gap-x-4.5 gap-y-1 pr-6 text-small text-muted"
+    >
+      <span>
+        <strong class="font-semibold text-ink">{@who}</strong><span :if={@learner.home_stack}>, from
+        <strong class="font-semibold text-ink">{@learner.home_stack}</strong></span>
+      </span>
+      <.link id="back-to-profile" navigate={~p"/profile"} class={quiet_link()}>
+        Back to Skill profile
+      </.link>
+    </p>
+    <p
+      :if={!@on_goal and @goal}
+      id="running-head"
+      class="flex flex-wrap items-center gap-x-4.5 gap-y-1 pr-6 text-small text-muted"
+    >
+      <span>
+        <strong class="font-semibold text-ink">{@who}</strong><span :if={@learner.home_stack}>, from <strong class="font-semibold text-ink">{@learner.home_stack}</strong></span>, to
+        <strong class="font-semibold text-ink">{@goal.title}</strong>
+      </span>
+      <.distance_meter :if={@distance} distance={@distance} />
+      <.link id="change-goal" navigate={~p"/goal"} class={quiet_link()}>Change goal</.link>
+    </p>
+    <p
+      :if={!@on_goal and !@goal}
+      id="no-goal"
+      class="flex flex-wrap items-center gap-x-4.5 gap-y-1 pr-6 text-small text-muted"
+    >
+      <span>
+        <strong class="font-semibold text-ink">{@who}</strong><span :if={@learner.home_stack}>, from
+        <strong class="font-semibold text-ink">{@learner.home_stack}</strong></span>
+      </span>
+      <span>No goal yet</span>
+      <.link id="set-goal" navigate={~p"/goal"} class={quiet_link()}>Set a goal</.link>
+    </p>
+    """
+  end
+
+  defp quiet_link do
+    "rounded-xs text-ink-2 underline decoration-line-strong underline-offset-3 hover:text-ink hover:decoration-muted"
+  end
 
   defp skip_class do
-    "sr-only rounded-btn-lg bg-ink px-3 py-2 font-semibold whitespace-nowrap text-white focus:not-sr-only"
+    "sr-only rounded-md bg-ink px-3 py-2 font-semibold whitespace-nowrap text-white focus:not-sr-only"
   end
 
   @doc """

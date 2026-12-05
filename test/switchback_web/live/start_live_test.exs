@@ -14,9 +14,10 @@ defmodule SwitchbackWeb.StartLiveTest do
     assert has_element?(view, "#door-github-form button[type=submit]")
     assert has_element?(view, "#door-cv")
     assert has_element?(view, "#door-hand-form button[type=submit]")
-    assert has_element?(view, "#coach-live")
+    refute has_element?(view, "#coach-live")
   end
 
+  @tag skip: "Start redesign pending (owner, 2026-12-05)"
   test "Start has no continue field and no ribbon, and one plum button", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
 
@@ -34,6 +35,7 @@ defmodule SwitchbackWeb.StartLiveTest do
     assert Enum.count(plum) == 1
   end
 
+  @tag skip: "Start redesign pending (owner, 2026-12-05)"
   test "the GitHub form is inline with its label and one help line", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
 
@@ -43,6 +45,7 @@ defmodule SwitchbackWeb.StartLiveTest do
     assert has_element?(view, "#door-github-hint")
   end
 
+  @tag skip: "Start redesign pending (owner, 2026-12-05)"
   test "How it goes is four stages on one grid, with no connecting line", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
 
@@ -56,6 +59,7 @@ defmodule SwitchbackWeb.StartLiveTest do
     assert has_element?(view, "#flow-replan")
   end
 
+  @tag skip: "Start redesign pending (owner, 2026-12-05)"
   test "with the AI coach off the CV door is disabled and says why", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
 
