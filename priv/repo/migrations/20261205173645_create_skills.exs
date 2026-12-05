@@ -11,7 +11,7 @@ defmodule Switchback.Repo.Migrations.CreateSkills do
       add :base_hours, :float, null: false
       add :added_by_us, :boolean, null: false, default: false
       add :category, :string
-      # learners table arrives in TASK-009; the foreign key is added there
+      # SQLite cannot ALTER ADD a foreign key; TASK-009 drops and re-adds this column with one
       add :learner_id, :integer
 
       timestamps(type: :utc_datetime)
