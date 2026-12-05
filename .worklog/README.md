@@ -55,6 +55,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:**
 - **Looking back:**
 
+### D2. Coach as a sticky LiveView running supervised tasks, no GenServer
+
+- **When:** day 1
+- **Area:** architecture
+- **Context:** the coach panel sits on every page and a run can take many seconds. It must survive moving between pages without a process of our own to keep it alive.
+- **Options considered:** a GenServer per conversation; one workspace LiveView with patch navigation; a nested LiveView rendered with `sticky: true` from the layout, running its work with `start_async` under a `Task.Supervisor`.
+- **Choice:** the sticky nested LiveView with `start_async`.
+- **Why:** the conversation need not outlive the page, so a custom process would be state without a reason. Unverified in the docs was whether a sticky view inside the Phoenix 1.8 function-component layout keeps a running task across a live navigation. A one-hour spike checked it in headless Chrome: the coach mounted once, the page navigated, and the task started before the navigation delivered its result to the same process afterwards. Trade-off: the layout needs the socket passed in, and all pages must share one `live_session`.
+- **Agent's role:** the agent wrote and ran the spike, then removed the throwaway pages. I had asked for the spike before any build work, with the single-LiveView fallback if it failed.
+- **Commits:**
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.

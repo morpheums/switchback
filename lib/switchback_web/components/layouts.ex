@@ -31,6 +31,8 @@ defmodule SwitchbackWeb.Layouts do
     default: nil,
     doc: "the current [scope](https://phoenix.hexdocs.pm/scopes.html)"
 
+  attr :socket, :any, default: nil, doc: "the LiveView socket, needed to render the sticky coach"
+
   slot :inner_block, required: true
 
   def app(assigns) do
@@ -67,6 +69,8 @@ defmodule SwitchbackWeb.Layouts do
         {render_slot(@inner_block)}
       </div>
     </main>
+
+    {@socket && live_render(@socket, SwitchbackWeb.CoachLive, id: "coach", sticky: true)}
 
     <.flash_group flash={@flash} />
     """

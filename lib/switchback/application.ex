@@ -14,6 +14,7 @@ defmodule Switchback.Application do
        repos: Application.fetch_env!(:switchback, :ecto_repos), skip: skip_migrations?()},
       {DNSCluster, query: Application.get_env(:switchback, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Switchback.PubSub},
+      {Task.Supervisor, name: Switchback.TaskSupervisor},
       # Start a worker by calling: Switchback.Worker.start_link(arg)
       # {Switchback.Worker, arg},
       # Start to serve requests, typically the last entry
