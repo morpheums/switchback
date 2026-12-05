@@ -118,7 +118,7 @@ defmodule SwitchbackWeb.GapLive do
         {:noreply,
          socket
          |> assign(custom_form: custom_form(params), custom_errors: custom_errors(changeset))
-         |> push_event("sb:focus", %{to: "#custom-errors"})}
+         |> push_event("sb:focus", %{to: first_invalid(custom_errors(changeset))})}
 
       {:error, _} ->
         {:noreply, put_flash(socket, :error, "That skill could not be saved.")}
@@ -375,9 +375,9 @@ defmodule SwitchbackWeb.GapLive do
         </:field>
       </.chapter>
 
-      <div id="toast-host" role="status" class="min-h-0">
-        <.toast :if={@toast} text={@toast.text} />
-      </div>
+      <.toast :if={@toast} id="gap-toast" on_undo="undo" on_close="close_toast">
+        {@toast.text}
+      </.toast>
 
       <div :if={@goal} id="route-rows-slot">
         <.card aria-labelledby="route-title">
@@ -495,30 +495,6 @@ defmodule SwitchbackWeb.GapLive do
   defp skills(1), do: "skill"
   defp skills(_), do: "skills"
 
-  attr :text, :string, required: true
-
-  defp toast(assigns) do
-    ~H"""
-    <div
-      id="gap-toast"
-      class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line-strong bg-page px-4 py-2.5 text-small shadow-pop"
-    >
-      <.icon name="hero-check-circle" class="size-5 shrink-0 text-target-ink" />
-      <p class="min-w-0 flex-1">{@text}</p>
-      <.button id="undo-toast" type="button" variant="small" phx-click="undo">Undo</.button>
-      <.button
-        id="close-toast"
-        type="button"
-        variant="icon"
-        phx-click="close_toast"
-        aria-label="Close"
-      >
-        <.icon name="hero-x-mark-micro" class="size-4" />
-      </.button>
-    </div>
-    """
-  end
-
   attr :add_form, :any, required: true
   attr :query, :string, required: true
   attr :searched?, :boolean, required: true
@@ -607,28 +583,7 @@ defmodule SwitchbackWeb.GapLive do
       phx-submit="add_custom"
       class="mt-3 grid gap-3"
     >
-      <div
-        :if={@errors != []}
-        id="custom-errors"
-        role="alert"
-        tabindex="-1"
-        aria-labelledby="custom-errors-title"
-        class="flex gap-2.5 rounded-md border-[1.5px] border-danger bg-page px-3.5 py-3 text-small"
-      >
-        <.icon name="hero-exclamation-circle" class="mt-0.5 size-4 shrink-0 text-danger" />
-        <div>
-          <h3 id="custom-errors-title" class="font-semibold text-danger">
-            {length(@errors)} {if length(@errors) == 1, do: "thing", else: "things"} to fix
-          </h3>
-          <ul class="mt-1 list-none">
-            <li :for={{field, message} <- @errors}>
-              <a href={"##{field_id(field)}"} class="text-ink underline underline-offset-3">
-                {message}
-              </a>
-            </li>
-          </ul>
-        </div>
-      </div>
+      <.error_summary id="custom-errors" problems={problems(@errors)} />
 
       <h3 class="text-base font-semibold">New custom skill</h3>
       <div class="grid grid-cols-3 gap-3 max-[760px]:grid-cols-1">
@@ -712,10 +667,7 @@ defmodule SwitchbackWeb.GapLive do
     <div class="flex flex-col gap-1">
       <label for={@id} class="text-caption font-label text-muted">{@label}</label>
       {render_slot(@inner_block)}
-      <p :if={@message} id={"#{@id}-error"} class="flex items-start gap-1.5 text-small text-danger">
-        <.icon name="hero-exclamation-circle" class="mt-0.5 size-4 shrink-0" />
-        <span>{@message}.</span>
-      </p>
+      <.field_error id={"#{@id}-error"} message={@message && @message <> "."} />
       <p :if={@help} id={"#{@id}-help"} class="text-caption text-muted">{@help}</p>
     </div>
     """
@@ -724,11 +676,16 @@ defmodule SwitchbackWeb.GapLive do
   defp field_id(:base_hours), do: "custom-base-hours"
   defp field_id(field), do: "custom-#{field}"
 
+  defp problems(errors), do: for({field, message} <- errors, do: {field_id(field), message})
+
+  defp first_invalid([{field, _message}]), do: "#" <> field_id(field)
+  defp first_invalid(_several), do: "#custom-errors"
+
   defp name_or("", fallback), do: fallback
   defp name_or(name, _fallback), do: name
 
   defp input_class do
-    "block h-9 w-full rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-[1.5px] aria-[invalid=true]:border-danger"
+    "block h-9 w-full rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-2 aria-[invalid=true]:border-danger"
   end
 
   attr :id, :string, required: true

@@ -163,6 +163,7 @@ defmodule SwitchbackWeb.Layouts do
       </div>
     </header>
 
+    <.connection_bar />
     {render_slot(@bar)}
 
     <div
@@ -462,6 +463,26 @@ defmodule SwitchbackWeb.Layouts do
     "sr-only rounded-md bg-ink px-3 py-2 font-semibold whitespace-nowrap text-white focus:not-sr-only"
   end
 
+  @doc "Reconnecting and server-error bars under the shell (3.24); app.css shows them from LiveView's own state classes."
+  def connection_bar(assigns) do
+    ~H"""
+    <div id="connection-bar">
+      <div class="conn-wait">
+        <.app_bar id="conn-reconnecting" kind={:status}>
+          <:title>Reconnecting to Switchback.</:title>
+          Everything saved so far is safe; what you do now saves once the connection is back.
+        </.app_bar>
+      </div>
+      <div class="conn-fail">
+        <.app_bar id="conn-server-error" kind={:error}>
+          <:title>Switchback hit a problem on its side.</:title>
+          Reconnecting now. Everything saved so far is safe.
+        </.app_bar>
+      </div>
+    </div>
+    """
+  end
+
   @doc """
   Shows the flash group with standard titles and content.
 
@@ -477,36 +498,6 @@ defmodule SwitchbackWeb.Layouts do
     <div id={@id} class="fixed top-16 right-4 z-(--z-pop) flex flex-col gap-2">
       <.flash kind={:info} flash={@flash} />
       <.flash kind={:error} flash={@flash} />
-
-      <.flash
-        id="client-error"
-        kind={:error}
-        title="We can't find the internet"
-        phx-disconnected={
-          show(".phx-client-error #client-error")
-          |> JS.remove_attribute("hidden", to: ".phx-client-error #client-error")
-        }
-        phx-connected={hide("#client-error") |> JS.set_attribute({"hidden", ""})}
-        hidden
-      >
-        Attempting to reconnect
-        <.icon name="hero-arrow-path" class="ml-1 size-3 motion-safe:animate-spin" />
-      </.flash>
-
-      <.flash
-        id="server-error"
-        kind={:error}
-        title="Something went wrong!"
-        phx-disconnected={
-          show(".phx-server-error #server-error")
-          |> JS.remove_attribute("hidden", to: ".phx-server-error #server-error")
-        }
-        phx-connected={hide("#server-error") |> JS.set_attribute({"hidden", ""})}
-        hidden
-      >
-        Attempting to reconnect
-        <.icon name="hero-arrow-path" class="ml-1 size-3 motion-safe:animate-spin" />
-      </.flash>
     </div>
     """
   end

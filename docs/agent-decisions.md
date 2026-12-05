@@ -556,3 +556,11 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Why:** "Move anyway" saved the order but the planner put the step back after its recommended prerequisite, so nothing changed. A waiver per edge changes only what the learner insisted on.
   - **Also:** the coach `reorder` tool now calls `Paths.reorder` (it had a second write path that would have skipped waivers), and PathLive's Undo restores order and waivers together. The "Saved your order, but the recommended order keeps X" message was removed.
   - **How to reverse:** roll back the migration and drop the waivers argument from `Planner.plan`.
+
+- **TASK-065 (app-wide states) built the shared parts and touched two files outside its list.**
+  - **The call:** `field_error`, `error_summary`, `app_bar` and `toast` are public components in `core_components.ex`. The summary shows only for two or more problems, and focus goes to the single bad field or to the summary. The Gap analysis custom-skill form (`gap_live.ex`) and the open Profile row (`profile_live.ex`) use them, so those two files changed although the manifest lists neither. TASK-066 does not touch them.
+  - **Why:** the manifest asks for the components to be "used by the existing Profile and custom-skill forms", and those forms live in those two files. Gap's own toast had no timer and its own summary showed for one problem, so both now use the shared parts.
+  - **Connection bar:** two always-present bars inside `#connection-bar`, shown by CSS from LiveView's `phx-client-error` and `phx-server-error` classes, and the server one wins when both are set. This is the mechanism the generated flashes used, minus the spinner.
+  - **Error pages:** `ErrorHTML` renders the root layout around a shell band with only the brand, because `render_errors` has `layout: false`. "Reload the page" is a link with an empty `href`, so it needs no script on a page that may have none.
+  - **Left alone:** the account popover's copy-link toast keeps its own timer in the `.Account` hook, because the copy happens on the client with no server round trip.
+  - **How to reverse:** the components are additive; point Gap and Profile back at their local markup, and restore the two flashes in `flash_group`.

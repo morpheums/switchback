@@ -456,7 +456,7 @@ defmodule SwitchbackWeb.CoreComponents do
     "block h-9 w-full rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none disabled:border-line disabled:bg-sunken"
   end
 
-  defp error_border, do: "!border-[1.5px] !border-danger"
+  defp error_border, do: "!border-2 !border-danger"
 
   defp focus_ring, do: @focus
 
@@ -465,10 +465,171 @@ defmodule SwitchbackWeb.CoreComponents do
 
   defp error(assigns) do
     ~H"""
-    <p :if={@errors != []} id={@id} class="mt-1.5 flex items-center gap-2 text-small text-danger">
-      <.icon name="hero-exclamation-circle" class="size-4 shrink-0" />
-      <span>{Enum.join(@errors, ", ")}</span>
+    <.field_error id={@id} message={if @errors != [], do: Enum.join(@errors, ", ")} />
+    """
+  end
+
+  @doc "The message under a field (UX-61): a 16 px exclamation and danger text. Renders nothing without a message."
+  attr :id, :string, required: true
+  attr :message, :string, default: nil
+
+  def field_error(assigns) do
+    ~H"""
+    <p :if={@message} id={@id} class="mt-1.5 flex items-start gap-2 text-base font-medium text-danger">
+      <.icon name="hero-exclamation-circle" class="mt-0.5 size-4 shrink-0" />
+      <span>{@message}</span>
     </p>
+    """
+  end
+
+  @doc """
+  The "N things to fix" box that leads a form when one submit finds two or more problems (UX-61).
+  Each problem is `{field_dom_id, message}`; it renders nothing for fewer than two.
+  """
+  attr :id, :string, required: true
+  attr :problems, :list, required: true
+
+  def error_summary(assigns) do
+    ~H"""
+    <div
+      :if={length(@problems) >= 2}
+      id={@id}
+      role="alert"
+      tabindex="-1"
+      aria-labelledby={"#{@id}-title"}
+      class="flex gap-2.5 rounded-md border-2 border-danger bg-page px-3.5 py-3 focus:outline-none"
+    >
+      <.icon name="hero-exclamation-circle" class="mt-0.5 size-4 shrink-0 text-danger" />
+      <div>
+        <h3 id={"#{@id}-title"} class="text-base font-semibold text-danger">
+          {length(@problems)} things to fix
+        </h3>
+        <ul class="mt-1 list-none">
+          <li :for={{field, message} <- @problems}>
+            <a
+              href={"##{field}"}
+              class="text-small font-medium text-danger underline underline-offset-3 hover:text-ink"
+            >
+              {message}
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+    """
+  end
+
+  @doc """
+  A full-width bar under the shell (UX-35): a bold first sentence, a plain second one, and an optional close.
+  Stays until the problem is gone. `:status` is a wait, `:error` a failure.
+  """
+  attr :id, :string, required: true
+  attr :kind, :atom, values: [:status, :error], default: :error
+  attr :on_close, :any, default: nil, doc: "a `JS` command or event name for the close button"
+  attr :rest, :global
+  slot :title, required: true
+  slot :inner_block
+
+  def app_bar(assigns) do
+    ~H"""
+    <div
+      id={@id}
+      role={if @kind == :error, do: "alert", else: "status"}
+      class="flex items-center gap-3 border-b border-line-strong bg-page px-(--pad) py-2.75 text-base text-ink-2"
+      {@rest}
+    >
+      <.icon
+        name={if @kind == :error, do: "hero-exclamation-circle", else: "hero-arrow-path"}
+        class={["size-4 shrink-0", @kind == :error && "text-danger"]}
+      />
+      <p class="min-w-0 flex-1">
+        <b class="font-semibold text-ink">{render_slot(@title)}</b> {render_slot(@inner_block)}
+      </p>
+      <button
+        :if={@on_close}
+        id={"#{@id}-close"}
+        type="button"
+        aria-label="Close"
+        phx-click={@on_close}
+        class={[
+          "grid size-7 shrink-0 cursor-pointer place-items-center rounded-sm text-muted hover:bg-sunken hover:text-ink",
+          focus_ring()
+        ]}
+      >
+        <.icon name="hero-x-mark" class="size-4" />
+      </button>
+    </div>
+    """
+  end
+
+  @doc """
+  A success toast with an optional Undo (UX-61). Never for an error.
+  The `.Toast` hook sends `on_close` after 8 s, holds the clock while the toast is hovered or focused,
+  and restarts it when a newer toast replaces this one (WCAG 2.2.1).
+  """
+  attr :id, :string, required: true
+  attr :on_close, :string, required: true
+  attr :on_undo, :string, default: nil
+  slot :inner_block, required: true
+
+  def toast(assigns) do
+    ~H"""
+    <div
+      id={@id}
+      role="status"
+      phx-hook=".Toast"
+      data-close={@on_close}
+      class="fixed bottom-4 left-4 z-(--z-pop) flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-[10px] border border-line-strong bg-page py-2 pr-2 pl-3 text-small shadow-pop motion-safe:animate-[toast-in_150ms_ease-out]"
+    >
+      <.icon name="hero-check-circle" class="size-4 shrink-0 text-target" />
+      <p class="min-w-0 flex-1">{render_slot(@inner_block)}</p>
+      <.button :if={@on_undo} id={"#{@id}-undo"} type="button" variant="small" phx-click={@on_undo}>
+        Undo
+      </.button>
+      <button
+        id={"#{@id}-close"}
+        type="button"
+        aria-label="Close"
+        phx-click={@on_close}
+        class={[
+          "grid size-7 cursor-pointer place-items-center rounded-sm text-muted hover:bg-sunken hover:text-ink",
+          focus_ring()
+        ]}
+      >
+        <.icon name="hero-x-mark" class="size-4" />
+      </button>
+    </div>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".Toast">
+      export default {
+        mounted() {
+          this.held = false
+          const hold = () => { this.held = true; this.stop() }
+          const release = () => {
+            this.held = this.el.matches(":hover, :focus-within")
+            this.arm()
+          }
+          this.el.addEventListener("mouseenter", hold)
+          this.el.addEventListener("focusin", hold)
+          this.el.addEventListener("mouseleave", release)
+          this.el.addEventListener("focusout", release)
+          this.arm()
+        },
+        updated() {
+          this.arm()
+        },
+        destroyed() {
+          this.stop()
+        },
+        arm() {
+          this.stop()
+          if (this.held) return
+          this.timer = setTimeout(() => this.pushEvent(this.el.dataset.close, {}), 8000)
+        },
+        stop() {
+          clearTimeout(this.timer)
+        }
+      }
+    </script>
     """
   end
 
