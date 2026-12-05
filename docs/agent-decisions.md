@@ -309,3 +309,11 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Own request body:** the command builds its own request with a `smoke_echo` tool rather than reusing the coach loop. The loop would run real tools against the database.
   - **What isn't saved:** saved request bodies omit the `fallbacks` field and the beta header the client adds when it sends.
   - **Reverse:** `lib/mix/tasks/switchback.smoke.ex`.
+- **TASK-041, the commit gate (`mix switchback.commit_gate`).**
+  - **Pre-commit:** scans the added lines of the staged diff for keys, home-folder paths and personal email addresses. It also refuses a work log of 200 or more lines.
+  - **Commit-msg:** scans the commit message with the same patterns, a check added beyond the task text, and checks every `Decision: Dn` trailer against the work-log headings.
+  - **Allowed through:** noreply addresses, example.com/org, and placeholder home paths such as `/Users/<name>/`.
+  - **Install:** `mix hooks.install`, which `mix setup` now runs, copies the shims into `.git/hooks`, where Nazgul's hooks chain to them. `core.hooksPath` is unchanged. I installed it in this checkout after the merge.
+  - **Existing hooks:** the installer refuses, rather than chains, if a foreign hook is already there.
+  - **Known snag:** `test/switchback/coach/loop_test.exs` holds a 17-character fake `api_key` value that the generic pattern would flag. The gate only scans added lines, so this bites only when that line is next edited; rename the value then.
+  - **Reverse:** `lib/mix/tasks/switchback.commit_gate.ex`, and delete `.git/hooks/pre-commit` and `.git/hooks/commit-msg`.
