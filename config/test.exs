@@ -36,3 +36,5 @@ config :switchback, Switchback.Coach.Anthropic,
 
 config :switchback, Switchback.GitHub,
   req_options: [plug: {Req.Test, Switchback.GitHub}, retry: false]
+
+config :switchback, demo_clock: true
