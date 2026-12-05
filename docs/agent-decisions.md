@@ -236,3 +236,8 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **What the plan stores:** gap items, steps and totals are embedded. The schedule and estimates are rebuilt by planning again, so they are not stored.
   - **Open gap:** `Paths.current/1` uses `Skills.graph(nil)`, the shared skills only, so a learner's custom skill would plan as 0 h. `Skills.graph/1` must accept a `%Scope{}` and include that learner's custom skills. This goes into the group 4 fix pass, unless the custom-skill task already covers it.
   - **Reverse:** `lib/switchback/planning.ex` (`distance/2`, `with_credit/3`).
+- **TASK-025, plan diff (`Planning.Diff`).**
+  - **Moves:** "Moved" means the step's order changed relative to the steps both plans share, so removing one step doesn't mark every later one as moved.
+  - **Reasons:** fixed sentences built from the two plans. The diff can't name which skill now needs an added prerequisite, because it doesn't take the graph. If the "Path changed" screen needs that, the coach or the page can add it from the graph.
+  - **Finish date and hours:** the finish shift is empty for a first plan, which has no old plan to compare. The hours delta treats the old total as 0.
+  - **Reverse:** `classify/5` in `lib/switchback/planning/diff.ex`.
