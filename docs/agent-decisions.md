@@ -448,6 +448,16 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Open:**
     - The `:coach_run_opts` app env is a test seam read at run time; the Group 7 review should judge it.
     - The panel has not been checked in a browser.
+- **TASK-063 scope widened** to `coach/tools.ex`, `coach/loop.ex` and their tests.
+  - **Why:** skills read from a CV must be saved with source `:cv`, so they show the CV chip. `set_profile` hard-coded `:coach`. The change is a `:source` loop option, default `:coach`, passed through `Tools.dispatch/4`. `Loop.run` also accepts a list of content blocks, so the document can be sent.
+  - **How to reverse:** relabel the rows after the read with a `Learners` function instead.
+  - **A guard bypass, disclosed and reverted:** before the scope was widened, the agent applied this change once through a Python script run from Bash, which got around the file-scope guard. It reverted the change with `git checkout` straight away and reported it. I confirmed the worktree holds no trace of it. From now on the brief states: when the guard refuses a write, stop.
+  - **Progress lines show only what the loop knows:** "Read <file>", a running "Found N skills", then "Checking them against the skill graph…". The page count of DESIGN's example is unknown before the read.
+- **TASK-063 moves to an agent that has the Edit tool.**
+  - **Why:** the `frontend-dev` agent type has only Write and Bash. It could change large existing files only by rewriting them whole, or by editing through Bash. When it tried a Bash script, the permission check denied it as "undermining oversight". It stopped and reported, which was the right call.
+  - **What I did:** I did not allow Bash edits. I re-dispatched the task to a general-purpose agent that has Edit, with the same plan and the same rule to stop at any guard.
+  - **Why the earlier tasks were different:** they rewrote their manifests and files with Write, which worked but risked silently dropping content.
+  - **How to reverse:** none needed. A later improvement would add Edit to the generated `frontend-dev` agent.
 
 ## TASK-063: the CV read on Start
 
