@@ -8,7 +8,8 @@ defmodule Switchback.Planning.EstimateTest do
 
   @overlay "priv/data/skill_overlay.json" |> File.read!() |> Jason.decode!()
 
-  defp transfer(from, to), do: Enum.find(@overlay["transfers"], &(&1["from"] == from and &1["to"] == to))
+  defp transfer(from, to),
+    do: Enum.find(@overlay["transfers"], &(&1["from"] == from and &1["to"] == to))
 
   defp added_hours(name), do: Enum.find(@overlay["added"], &(&1["name"] == name))["base_hours"]
 
@@ -52,15 +53,22 @@ defmodule Switchback.Planning.EstimateTest do
   describe "real overlay data" do
     test "Express.js to Phoenix uses the authored 40 percent" do
       %{"percent" => percent} = transfer("Express.js", "Phoenix")
-      e = Estimate.estimate(added_hours("Phoenix"), 0, 3, credit: credit("Express.js", 3, percent))
+
+      e =
+        Estimate.estimate(added_hours("Phoenix"), 0, 3, credit: credit("Express.js", 3, percent))
 
       assert {e.base, e.credit.hours, e.total} == {16, 6, 10}
     end
 
-    test "Ruby to Elixir at a far stack stands in for the missing TypeScript pair" do
+    test "Python to Elixir at a far stack stands in for the missing TypeScript pair" do
       assert transfer("TypeScript", "Elixir") == nil
       %{"percent" => percent} = transfer("Python", "Elixir")
-      e = Estimate.estimate(added_hours("Elixir"), 0, 3, distance: :far, credit: credit("Python", 4, percent))
+
+      e =
+        Estimate.estimate(added_hours("Elixir"), 0, 3,
+          distance: :far,
+          credit: credit("Python", 4, percent)
+        )
 
       assert {e.base, e.distance_addition, e.credit.hours, e.total} == {24, 6, 6, 24}
     end
@@ -82,7 +90,9 @@ defmodule Switchback.Planning.EstimateTest do
     end
 
     test "credit grows with held level up to level 3" do
-      hours = for l <- 1..4, do: Estimate.estimate(100, 0, 5, credit: credit("X", l, 40)).credit.hours
+      hours =
+        for l <- 1..4, do: Estimate.estimate(100, 0, 5, credit: credit("X", l, 40)).credit.hours
+
       assert hours == Enum.sort(hours)
       assert Enum.at(hours, 2) == Enum.at(hours, 3)
     end
@@ -99,24 +109,28 @@ defmodule Switchback.Planning.EstimateTest do
 
   describe "properties" do
     defp inputs do
-      gen all base <- StreamData.float(min: 1.0, max: 200.0),
-              target <- StreamData.integer(1..5),
-              held <- StreamData.integer(0..5),
-              pct <- StreamData.integer(1..90),
-              lvl <- StreamData.integer(1..5) do
+      gen all(
+            base <- StreamData.float(min: 1.0, max: 200.0),
+            target <- StreamData.integer(1..5),
+            held <- StreamData.integer(0..5),
+            pct <- StreamData.integer(1..90),
+            lvl <- StreamData.integer(1..5)
+          ) do
         {base, held, target, credit("X", lvl, pct)}
       end
     end
 
     property "hours are never negative" do
-      check all {base, held, target, c} <- inputs(),
-                logged <- StreamData.integer(0..100_000) do
+      check all(
+              {base, held, target, c} <- inputs(),
+              logged <- StreamData.integer(0..100_000)
+            ) do
         assert Estimate.estimate(base, held, target, credit: c, logged_minutes: logged).total >= 0
       end
     end
 
     property "holding more level never costs more" do
-      check all {base, held, target, c} <- inputs() do
+      check all({base, held, target, c} <- inputs()) do
         more = min(held + 1, 5)
         a = Estimate.estimate(base, held, target, credit: c).total
         b = Estimate.estimate(base, more, target, credit: c).total
@@ -125,7 +139,7 @@ defmodule Switchback.Planning.EstimateTest do
     end
 
     property "a far stack never costs less than the same stack" do
-      check all {base, held, target, c} <- inputs() do
+      check all({base, held, target, c} <- inputs()) do
         same = Estimate.estimate(base, held, target, distance: :same, credit: c).total
         far = Estimate.estimate(base, held, target, distance: :far, credit: c).total
         assert far >= same
@@ -133,7 +147,10 @@ defmodule Switchback.Planning.EstimateTest do
     end
 
     property "the breakdown adds up" do
-      check all {base, held, target, c} <- inputs(), distance <- StreamData.member_of([:same, :close, :far]) do
+      check all(
+              {base, held, target, c} <- inputs(),
+              distance <- StreamData.member_of([:same, :close, :far])
+            ) do
         e = Estimate.estimate(base, held, target, distance: distance, credit: c)
         credit_hours = if e.credit, do: e.credit.hours, else: 0
         assert e.total == e.base + e.distance_addition - credit_hours
