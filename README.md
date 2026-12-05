@@ -16,3 +16,7 @@ Ready to run in production? Please [check our deployment guides](https://phoenix
 * Docs: https://phoenix.hexdocs.pm
 * Forum: https://elixirforum.com/c/phoenix-forum
 * Source: https://github.com/phoenixframework/phoenix
+
+## Agent setup
+
+How the coding agent was configured, and where its session logs are: [docs/agent-setup.md](docs/agent-setup.md).

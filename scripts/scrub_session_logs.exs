@@ -27,21 +27,21 @@ defmodule ScrubSessionLogs do
     File.rm_rf!(@out_dir)
     File.mkdir_p!(@out_dir)
 
-    {leaks, _uuids} =
-      Enum.flat_map_reduce(files, %{}, fn file, uuids ->
-        {text, uuids} = file |> File.read!() |> scrub(terms, uuids)
-        {name, uuids} = file |> Path.relative_to(@raw_dir) |> replace_uuids(uuids)
+    leaks =
+      Enum.flat_map(files, fn file ->
+        text = file |> File.read!() |> scrub(terms)
+        name = file |> Path.relative_to(@raw_dir) |> replace_uuids()
         out = Path.join(@out_dir, name)
         File.mkdir_p!(Path.dirname(out))
         File.write!(out, text)
-        {Enum.map(leaks(text, terms), &{name, &1}), uuids}
+        Enum.map(leaks(text, terms), &{name, &1})
       end)
 
     IO.puts("Scrubbed #{length(files)} transcript(s) into #{@out_dir}.")
     report(leaks)
   end
 
-  defp scrub(text, terms, uuids) do
+  defp scrub(text, terms) do
     text =
       text
       |> String.replace(@image, "\\1[image dropped]\"")
@@ -50,7 +50,7 @@ defmodule ScrubSessionLogs do
 
     text = Enum.reduce(@keys, text, &String.replace(&2, &1, "[key]"))
     text = Enum.reduce(terms, text, &String.replace(&2, &1, "[redacted]"))
-    replace_uuids(text, uuids)
+    replace_uuids(text)
   end
 
   defp replace_emails(text) do
@@ -63,19 +63,13 @@ defmodule ScrubSessionLogs do
     Regex.match?(@kept_emails, address) or String.downcase(ending) in @file_endings
   end
 
-  # The same id always becomes the same placeholder, so links between records survive.
-  defp replace_uuids(text, uuids) do
-    found = @uuid |> Regex.scan(text) |> List.flatten() |> Enum.uniq()
+  # A hash keeps placeholders the same on every run, so re-scrubbing does not rewrite old logs.
+  defp replace_uuids(text), do: Regex.replace(@uuid, text, &placeholder/1)
 
-    uuids =
-      Enum.reduce(found, uuids, fn uuid, acc ->
-        Map.put_new_lazy(acc, uuid, fn -> placeholder(map_size(acc) + 1) end)
-      end)
-
-    {Regex.replace(@uuid, text, &Map.fetch!(uuids, &1)), uuids}
+  defp placeholder(uuid) do
+    hash = :sha256 |> :crypto.hash(uuid) |> Base.encode16(case: :lower)
+    "id-" <> binary_part(hash, 0, 10)
   end
-
-  defp placeholder(n), do: "uuid-" <> String.pad_leading(Integer.to_string(n), 5, "0")
 
   defp leaks(text, terms) do
     patterns = [{"home path", @home} | Enum.map(@keys, &{"key pattern", &1})]
