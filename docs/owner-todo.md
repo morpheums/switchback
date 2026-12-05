@@ -21,3 +21,7 @@ Where the build agent leaves things that need the owner. Newest at the bottom. R
   - the 25% hatch for "weeks you get back" is loud at 40 minutes;
   - there is empty space beside the goal title next to the taller Today panel;
   - the RabbitMQ date label grazes the finish line.
+
+## Designer review (TASK-006)
+
+- Look over `DESIGN.md` and `docs/design/improvements.md` (37 UX items, four rough edges fixed in the reference page); strike any item you do not want before the UI tasks build it.

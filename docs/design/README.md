@@ -19,3 +19,7 @@ A fresh critique (28/40, 60 findings) was fixed in full. The look, palette, Geis
 - **States.** AI coach working (Stop, "Retrying (2 of 3)"), AI coach off, and the path-changed banner, each where the spec puts it.
 - **Access.** Skip links, one tab stop per collection with arrow keys (about 22 stops, down from 43), a focus ring distinct from the related-skill ring, click or Enter to pin and Esc to clear, a single hoverable detail tip, a live region for the coach log, and dimming that never drops text below AA.
 - **Colour.** Plum now means the primary action and the route's missing skills only; navigation, flags, chips and the avatar went neutral. "Moved" chips are neutral with an icon, so amber means partial only.
+
+## Designer review (TASK-006, 5 Dec)
+
+`DESIGN.md` (repo root) holds the tokens and component specs; `improvements.md` lists the accepted UX-n items. Fixed in this page: this week and the next milestone moved under the goal (UX-4); the saving label falls back to "−7 h" (UX-6); a quieter "weeks you get back" hatch with an in-place caption (UX-7); date labels never cross the finish line (UX-8); dimming keeps every label at AA and spares the legend (UX-9). Screenshots retaken.

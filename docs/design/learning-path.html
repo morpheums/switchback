@@ -181,7 +181,8 @@ h1 { font-size: clamp(28px, 3.2vw, 40px); line-height: 1.08; letter-spacing: -0.
 .logged svg { flex: none; }
 .today__act .note { font-size: 13px; color: var(--muted); }
 .confirm-line { font-size: 13px; color: var(--ink-2); flex-basis: 100%; }
-.week { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px 18px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+/* this week sits under the goal, so the band's two columns balance and Today holds one action */
+.week { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px 18px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); max-width: 640px; }
 .week__days { display: flex; align-items: center; gap: 4px; }
 .week__days li { display: grid; justify-items: center; gap: 2px; width: 30px; font-size: 11px; color: var(--muted); }
 .week__days i { font-style: normal; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 600; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
@@ -273,12 +274,15 @@ h2.t { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .bar__saved span { opacity: 0; transition: opacity 160ms var(--ease); }
 .bar:hover .bar__saved span, .bar:focus-visible .bar__saved span, .bar.is-active .bar__saved span { opacity: 1; }
 .bar--partial .bar__fill { background: var(--partial); color: var(--ink); box-shadow: inset 0 0 0 1px var(--partial-edge), 0 2px 5px -1px oklch(0.6 0.14 70 / 0.4); }
-.bar__out { position: absolute; top: 8px; line-height: 24px; font-size: 12px; font-weight: 550; color: var(--ink-2); white-space: nowrap; pointer-events: none; }
+.bar__out { position: absolute; top: 8px; z-index: 1; padding: 0 4px; border-radius: 4px; background: var(--bg); line-height: 24px; font-size: 12px; font-weight: 550; color: var(--ink-2); white-space: nowrap; pointer-events: none; }
 .bar__out--l { text-align: right; }
 .done-note { position: absolute; top: 8px; left: 6px; line-height: 24px; font-size: 12px; font-weight: 550; color: var(--target-ink); display: inline-flex; align-items: center; gap: 6px; }
 .s1 { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: -3px; border-radius: 50%; background: #fff; color: var(--primary); font-style: normal; font-size: 10.5px; font-weight: 700; line-height: 1; }
 .bar:focus-visible { outline-offset: 2px; }
-.freed { position: absolute; top: 0; bottom: 0; pointer-events: none; background: repeating-linear-gradient(135deg, transparent 0 6px, oklch(0.36 0.147 340 / 0.25) 6px 7px); }
+/* quiet on purpose: at 40 minutes it covers half the chart, so the caption carries the meaning */
+.freed { position: absolute; top: 0; bottom: 0; pointer-events: none; background: repeating-linear-gradient(135deg, transparent 0 7px, oklch(0.36 0.147 340 / 0.12) 7px 8px); }
+.freed__cap { position: absolute; top: 6px; height: 24px; display: flex; align-items: center; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.freed__cap b { color: var(--ink); font-weight: 600; margin-right: 4px; }
 .mark { position: absolute; top: 0; bottom: 0; width: 0; pointer-events: none; }
 .mark::before { content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 2px; background: var(--ink); }
 .mark--ghost::before { background: none; border-left: 2px dashed var(--muted); width: 0; opacity: .7; }
@@ -293,7 +297,7 @@ h2.t { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .sw-fill { width: 16px; height: 10px; border-radius: 2px; background: var(--primary); }
 .sw-part { width: 16px; height: 10px; border-radius: 2px; background: var(--partial); box-shadow: inset 0 0 0 1px var(--partial-edge); }
 .sw-saved { width: 16px; height: 10px; border-radius: 2px; border: 1.5px dashed var(--transfer); background: var(--transfer-tint); }
-.sw-freed { width: 16px; height: 10px; border-radius: 2px; background: repeating-linear-gradient(135deg, transparent 0 2px, oklch(0.36 0.147 340 / 0.4) 2px 3px); box-shadow: inset 0 0 0 1px var(--line); }
+.sw-freed { width: 16px; height: 10px; border-radius: 2px; background: repeating-linear-gradient(135deg, transparent 0 2px, oklch(0.36 0.147 340 / 0.3) 2px 3px); box-shadow: inset 0 0 0 1px var(--line); }
 .sched__foot .note { margin-left: auto; }
 
 /* steps and graph */
@@ -384,10 +388,11 @@ h2.t { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .legend span { display: inline-flex; align-items: center; gap: 7px; }
 .legend svg { flex: none; overflow: visible; }
 
-/* connected views: dim the rest, never below a readable floor */
-.linking .node:not(.on), .linking .g-edge:not(.hot), .linking .g-chip:not(.hot), .linking .route-under { opacity: .6; }
-.linking .bar:not(.on) { opacity: .6; }
-.linking .steps li:not(.on) .stepn, .linking .steps li:not(.on) .chips { opacity: .6; }
+/* connected views: anything carrying text dims to 0.8, the lowest opacity at which every label keeps 4.5:1; lines fade further */
+.linking .graphwrap .node:not(.on), .linking .graphwrap .g-chip:not(.hot) { opacity: .8; }
+.linking .graphwrap .g-edge:not(.hot), .linking .graphwrap .route-under { opacity: .35; }
+.linking .bar:not(.on) { opacity: .8; }
+.linking .steps li:not(.on) .stepn, .linking .steps li:not(.on) .chips { opacity: .8; }
 .steps li, .bar, .node { transition: opacity 180ms var(--ease), background-color 180ms var(--ease), box-shadow 180ms var(--ease); }
 .steps li.on { background: var(--surface); }
 .steps li.is-active { background: var(--primary-tint); }
@@ -569,6 +574,11 @@ body[data-demo="running"] .hide-running { display: none !important; }
         <ul id="historyList"></ul>
       </div>
     </div>
+    <div class="week">
+      <ol class="week__days" id="weekDays" aria-label="This week"></ol>
+      <p class="week__sum" id="weekSum"></p>
+      <p class="milestone" id="milestone"></p>
+    </div>
   </div>
 
   <section class="today" aria-labelledby="today-h">
@@ -576,11 +586,6 @@ body[data-demo="running"] .hide-running { display: none !important; }
     <p class="today__what" id="todayWhat">Elixir <span>· session 1 of 84</span></p>
     <p class="today__focus" id="todayFocus"></p>
     <div class="today__act" id="todayAct" aria-live="polite"></div>
-    <div class="week">
-      <ol class="week__days" id="weekDays" aria-label="This week"></ol>
-      <p class="week__sum" id="weekSum"></p>
-      <p class="milestone" id="milestone"></p>
-    </div>
   </section>
 </section>
 
@@ -1130,21 +1135,38 @@ body[data-demo="running"] .hide-running { display: none !important; }
       var first = i === 0 || S.order.slice(0, i).every(function (q) { return P.by[q].done; });
       var fillPx = (p.e - p.s0) * dayW, need = textW(lbl) + 16 + (first ? 22 : 0);
       var inside = need <= fillPx;
-      var savedTxt = saves ? "−" + savedH(id) + " h · " + s.by : "";
-      var savedPx = (right - p.e) * dayW, savedFits = textW(savedTxt) + 10 <= savedPx;
+      var savedPx = (right - p.e) * dayW, savedTxt = "";
+      if (saves) {
+        var longTxt = "−" + savedH(id) + " h · " + s.by, shortTxt = "−" + savedH(id) + " h";
+        savedTxt = textW(longTxt) + 10 <= savedPx ? longTxt : textW(shortTxt) + 10 <= savedPx ? shortTxt : "";
+      }
+      var savedFits = !!savedTxt;
       var aria = s.name + ", step " + (i + 1) + ". " + d.d + (first ? " Today's session is session 1." : "");
       th += '<div class="trk"><button type="button" class="bar' + (s.partial ? " bar--partial" : "") + (saves ? " bar--saves" : "") + '" style="--i:' + i + ';left:' + x(left) + ';width:calc(' + ((right - left) / total * 100) + '% - 2px)" data-skill="' + id + '" tabindex="' + (S.rov.bars === id ? 0 : -1) + '" aria-label="' + aria + '" aria-pressed="false">' +
         '<span class="bar__fill" style="width:' + fillPct + '%">' + (first ? '<i class="s1" aria-hidden="true">1</i>' : '') + (inside ? '<span aria-hidden="true">' + lbl + '</span>' : '') + '</span>' +
         (saves ? '<span class="bar__saved" aria-hidden="true">' + (savedFits ? '<span>' + savedTxt + '</span>' : '') + '</span>' : '') + '</button>';
       if (!inside) {
-        var outX = right * dayW + 6, tw = textW(lbl);
-        th += outX + tw > plotW ? '<span class="bar__out bar__out--l" aria-hidden="true" style="right:calc(' + (100 - left / total * 100) + '% + 6px)">' + lbl + '</span>'
-                                : '<span class="bar__out" aria-hidden="true" style="left:calc(' + x(right) + ' + 6px)">' + lbl + '</span>';
+        var outX = right * dayW + 6, tw = textW(lbl) + 8, finX = (P.finish + 1) * dayW;
+        var limit = right * dayW < finX - 1 ? finX - 6 : plotW;
+        var goLeft = outX + tw > limit && left * dayW - 6 - tw >= 0;
+        th += goLeft ? '<span class="bar__out bar__out--l" aria-hidden="true" style="right:calc(' + (100 - left / total * 100) + '% + 6px)">' + lbl + '</span>'
+                     : '<span class="bar__out" aria-hidden="true" style="left:calc(' + x(right) + ' + 2px)">' + lbl + '</span>';
       }
       th += '</div>';
     });
 
     var fin = P.finish + 1, freed = fin < base.finish + 1;
+    var freedCap = "";
+    if (freed) {
+      var wkBack = Math.round((base.finish + 1 - fin) / 7), zoneEnd = (base.finish + 1) * dayW, zoneW = (base.finish + 1 - fin) * dayW;
+      var ghostRight = g40 ? (g40.finish + 1) * dayW + textW("At 40 min a day: " + fFull(g40.finish)) + 28 : -1;
+      [" sooner than 20 min, Mon to Fri", " sooner"].some(function (tail) {
+        var capW = textW(wkBack + " weeks" + tail) + 8;
+        if (capW > zoneW || zoneEnd - capW <= ghostRight) return false;
+        freedCap = '<span class="freed__cap" style="right:calc(' + (100 - (base.finish + 1) / total * 100) + '%)"><b class="num">' + wkBack + ' weeks</b>' + tail.trim() + '</span>';
+        return true;
+      });
+    }
     var finFlag = '<svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path d="M1 1v10M1 1.5h7L6 4l2 2.5H1" fill="#fff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>Finish ' + fFull(P.finish);
     var ghost = "";
     if (g40) {
@@ -1155,10 +1177,10 @@ body[data-demo="running"] .hide-running { display: none !important; }
       '<div class="plot__top"><div class="mark" style="left:0;top:0;height:0"><div class="flag flag--today"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="#fff"/></svg>Today · Mon 7 Dec</div></div>' +
       '<div class="mark" style="left:' + x(fin) + ';top:0;height:0"><div class="flag flag--finish">' + finFlag + '</div></div></div>' +
       '<div class="axis-m" aria-hidden="true">' + mh + '</div><div class="axis-w" aria-hidden="true">' + wh + '</div>' +
-      '<div class="tracks" style="background-size:calc(100% / ' + weeks + ') 100%">' + th +
-        (freed ? '<div class="freed" style="left:' + x(fin) + ';width:' + ((base.finish + 1 - fin) / total * 100) + '%"></div>' : '') + '</div>' +
+      '<div class="tracks" style="background-size:calc(100% / ' + weeks + ') 100%">' +
+        (freed ? '<div class="freed" style="left:' + x(fin) + ';width:' + ((base.finish + 1 - fin) / total * 100) + '%"></div>' : '') + th + '</div>' +
       '<div class="marks"><div class="mark" style="left:0"></div><div class="mark" style="left:' + x(fin) + '"></div>' + (g40 ? '<div class="mark mark--ghost" style="left:' + x(g40.finish + 1) + '"></div>' : '') + '</div>' +
-      '<div class="plot__bottom">' + ghost + '</div>';
+      '<div class="plot__bottom">' + ghost + freedCap + '</div>';
     $("freedKey").hidden = !freed;
     plot.setAttribute("aria-label", "Schedule: " + weeks + " weeks from Mon 7 Dec 2026, one span per step. Arrow keys move between spans.");
 
