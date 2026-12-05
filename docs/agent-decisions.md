@@ -121,3 +121,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **Test database note.** Never run `MIX_ENV=test mix ecto.reset`: it seeds the test database and breaks the schema tests. `mix test` creates and migrates the database itself.
 - **Group 1 review: a security finding went to CHANGES_REQUESTED, not BLOCKED.** The finding is that the skill changeset accepts program-set fields. Nazgul's AFK protocol sends a security rejection to BLOCKED, which waits for a human. This risk is latent (only the seed calls the changeset today) and the fix is mechanical, so it is being fixed now on `feat/FEAT-001/GROUP-1-fix`. The reviewers' non-blocking items are folded into the same pass. Reverse: move TASK-002 to BLOCKED.
 - **Review fixes land on a separate fix branch** (`feat/FEAT-001/GROUP-n-fix`), cut from the feature branch and merged back with a plain merge commit. The task branches are already merged, so fixes can't go there without rewriting history.
+- **TASK-011, profile skills.**
+  - **Unknown skills:** a skill id is checked before insert, and an unknown one returns `{:error, :unknown_skill}`.
+  - **Custom skills:** a learner's custom skills are visible only to that learner.
+  - **Row lookup:** remove and confirm look a row up by skill id, since there is one row per learner and skill.
+  - **Defaults and limits:** source defaults to manual, confidence to 100, confirmed to false. Years are capped at 80.
+  - **Program-set fields:** `learner_id` and `confirmed` are never cast.
+  - **Reverse:** `lib/switchback/learners.ex` and `lib/switchback/learners/profile_skill.ex`.
