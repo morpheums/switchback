@@ -5,8 +5,8 @@ defmodule SwitchbackWeb.StartLiveTest do
 
   alias Switchback.Fixtures.Anthropic, as: Fixture
   alias Switchback.Learners
-  alias Switchback.Repo
   alias Switchback.Learners.Learner
+  alias Switchback.Repo
   alias Switchback.Skills.Skill
 
   @moduletag :capture_log

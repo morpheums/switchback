@@ -3,6 +3,7 @@ defmodule SwitchbackWeb.StartControllerTest do
 
   alias Switchback.Learners
   alias Switchback.Learners.Learner
+  alias Switchback.Repo
   alias SwitchbackWeb.StartController
 
   defp read(learner, extra \\ %{}) do
@@ -24,7 +25,7 @@ defmodule SwitchbackWeb.StartControllerTest do
 
   test "a forged token falls back to a fresh learner", %{conn: conn} do
     {:ok, learner} = Learners.create_learner()
-    forged = Phoenix.Token.sign("not the secret", "cv read", read(learner))
+    forged = Phoenix.Token.sign(String.duplicate("x", 64), "cv read", read(learner))
 
     conn = post(conn, ~p"/start", %{"cv_token" => forged})
 
