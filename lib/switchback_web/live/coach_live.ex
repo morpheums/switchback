@@ -44,14 +44,16 @@ defmodule SwitchbackWeb.CoachLive do
     end
   end
 
-  def handle_event("reply", %{"text" => text}, socket) do
-    if can_send?(socket) and socket.assigns.turn do
+  def handle_event("reply", %{"text" => text, "turn" => id}, socket) do
+    if can_send?(socket) and match?(%{id: ^id}, socket.assigns.turn) do
       turn = %{socket.assigns.turn | chosen: text}
       {:noreply, socket |> assign(turn: turn) |> begin_turn(text)}
     else
       {:noreply, socket}
     end
   end
+
+  def handle_event("reply", _params, socket), do: {:noreply, socket}
 
   def handle_event("retry", _params, %{assigns: %{turn: %{error: error} = turn}} = socket)
       when error != nil do

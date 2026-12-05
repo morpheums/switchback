@@ -5,10 +5,9 @@ defmodule SwitchbackWeb.ProgressLive do
   import SwitchbackWeb.Charts, only: [progress_chart: 1, progress_key: 1]
   import SwitchbackWeb.PlanComponents
 
-  alias Switchback.{Clock, Learners, Paths, Skills}
+  alias Switchback.{Clock, Learners, Paths}
 
   @hatch "bg-[repeating-linear-gradient(135deg,transparent_0_3px,oklch(0.36_0.147_340/0.35)_3px_4px)]"
-  @letters ~w(M T W T F S S)
 
   on_mount {SwitchbackWeb.LearnerAuth, :require_scope}
 
@@ -108,6 +107,9 @@ defmodule SwitchbackWeb.ProgressLive do
           since: nil,
           behind: 0,
           scale: 1,
+          strip: [],
+          week_sum: {0, 0},
+          next_session: nil,
           finished: nil
         )
     end
@@ -115,146 +117,22 @@ defmodule SwitchbackWeb.ProgressLive do
 
   defp load_plan(socket, scope, plan, version, diff) do
     today = Clock.today()
-    learner = scope.learner
-    days = Paths.session_days(scope)
-
-    session =
-      case Paths.session_state(scope, today) do
-        {:ok, state} -> session(state, learner.minutes_per_day)
-        {:error, _} -> nil
-      end
-
-    rows = rows(plan, session, learner.minutes_per_day, Skills.graph(scope))
-    behind = behind(days, today, learner.weekdays)
+    progress = Paths.progress(scope, today, plan)
 
     assign(socket,
       plan: plan,
-      rows: rows,
-      session: session,
-      banner: banner(version, diff, Map.new(rows, &{&1.id, &1.number}), plan),
-      days: days,
+      rows: progress.rows,
+      session: progress.session,
+      banner: banner(version, diff, Map.new(progress.rows, &{&1.id, &1.number}), plan),
+      days: progress.days,
+      strip: progress.strip,
+      week_sum: progress.week_sum,
+      next_session: progress.next_session,
       since: Paths.since_last_visit(scope, today),
-      behind: behind,
-      finished: if(rows == [], do: finished(scope, days, today)),
-      scale: rows |> Enum.map(& &1.planned) |> Enum.max(fn -> 1 end) |> max(1)
+      behind: progress.behind,
+      finished: progress.finished,
+      scale: progress.scale
     )
-  end
-
-  defp session(state, minutes) do
-    done = div(state.logged_minutes, minutes)
-    planned = div(state.planned_minutes, minutes)
-    number = if state.logged_today?, do: done, else: done + 1
-
-    Map.merge(state, %{
-      done: done,
-      planned: max(planned, number),
-      number: number,
-      prompt?: state.state == :done_or_more
-    })
-  end
-
-  # Steps still to learn, in order; sessions come from the planned hours and the daily minutes.
-  defp rows(plan, session, minutes, graph) do
-    slots = Enum.filter(plan.schedule.steps, &(&1.step.held_level < &1.step.target_level))
-
-    for {slot, number} <- Enum.with_index(slots, 1) do
-      step = slot.step
-      current? = number == 1 and session != nil
-
-      done =
-        if current?,
-          do: session.done,
-          else: div(plan.estimates[step.skill_id].logged * 60, minutes)
-
-      planned = if current?, do: session.planned, else: done + slot.sessions
-
-      %{
-        id: step.skill_id,
-        number: number,
-        name: step.skill_name,
-        skill: icon_ref(graph, step.skill_id),
-        slot: slot,
-        step: step,
-        current?: current?,
-        done: done,
-        planned: planned
-      }
-    end
-  end
-
-  defp icon_ref(graph, id) do
-    case Map.get(graph.skills, id) do
-      nil -> %{icon: nil, kind: :practice, custom?: false}
-      skill -> %{icon: skill.icon, kind: skill.kind, custom?: skill.learner_id != nil}
-    end
-  end
-
-  defp finished(scope, days, today) do
-    largest =
-      scope
-      |> Paths.versions()
-      |> Enum.map(& &1.snapshot)
-      |> Enum.max_by(& &1.total_hours, fn -> nil end)
-
-    %{
-      steps: largest && length(largest.steps),
-      hours: largest && largest.total_hours,
-      from: List.first(days) || today,
-      on: List.last(days) || today
-    }
-  end
-
-  defp study_day?(date, weekdays), do: Date.day_of_week(date) in weekdays
-
-  defp between(first, last) do
-    if Date.compare(first, last) == :gt, do: [], else: Enum.to_list(Date.range(first, last))
-  end
-
-  # Study days from the first session to yesterday with no session.
-  defp behind([], _today, _weekdays), do: 0
-
-  defp behind([first | _] = days, today, weekdays) do
-    logged = MapSet.new(days)
-
-    first
-    |> between(Date.add(today, -1))
-    |> Enum.count(&(study_day?(&1, weekdays) and not MapSet.member?(logged, &1)))
-  end
-
-  defp strip(days, today, weekdays) do
-    logged = MapSet.new(days)
-    first = List.first(days)
-
-    for date <- between(Date.add(today, -6), today) do
-      state =
-        cond do
-          MapSet.member?(logged, date) -> :done
-          date == today -> :today
-          not study_day?(date, weekdays) -> :off
-          first && Date.compare(date, first) != :lt -> :missed
-          true -> :off
-        end
-
-      %{date: date, state: state, letter: Enum.at(@letters, Date.day_of_week(date) - 1)}
-    end
-  end
-
-  defp week_sum(strip, days, weekdays) do
-    first = List.first(days)
-
-    planned =
-      Enum.count(strip, fn d ->
-        first != nil and Date.compare(d.date, first) != :lt and study_day?(d.date, weekdays)
-      end)
-
-    {Enum.count(strip, &(&1.state == :done)), planned}
-  end
-
-  defp next_session(today, weekdays) do
-    today
-    |> Date.add(1)
-    |> Stream.iterate(&Date.add(&1, 1))
-    |> Enum.find(&study_day?(&1, weekdays))
   end
 
   defp short_date(date), do: Calendar.strftime(date, "%a %-d %b")
@@ -272,13 +150,7 @@ defmodule SwitchbackWeb.ProgressLive do
 
   @impl true
   def render(assigns) do
-    today = Clock.today()
-
-    assigns =
-      assign(assigns,
-        today: today,
-        strip: strip(assigns.days, today, assigns.current_scope.learner.weekdays)
-      )
+    assigns = assign(assigns, today: Clock.today())
 
     ~H"""
     <Layouts.app
@@ -312,7 +184,7 @@ defmodule SwitchbackWeb.ProgressLive do
         <.week_strip
           :if={@plan && !@finished}
           strip={@strip}
-          sum={week_sum(@strip, @days, @current_scope.learner.weekdays)}
+          sum={@week_sum}
           milestone={milestone(@rows)}
         />
         <:field>
@@ -385,7 +257,7 @@ defmodule SwitchbackWeb.ProgressLive do
                     Logged: {@session.step.skill_name}, session {@session.number} of {@session.planned}
                   </span>
                   <span class="text-on-primary-muted">
-                    Next session {short_date(next_session(@today, @current_scope.learner.weekdays))}.
+                    Next session {short_date(@next_session)}.
                   </span>
                   <.link_button id="undo-session" click="undo_session">Undo</.link_button>
                 </span>

@@ -16,6 +16,9 @@ defmodule Switchback.Planning.Estimate do
   defstruct [:base, :distance, :distance_addition, :credit, :logged, :total, :reason]
 
   @type credit :: %{
+          optional(:skill_id) => pos_integer(),
+          optional(:source) => String.t(),
+          optional(:reason) => String.t(),
           skill_name: String.t(),
           level: 1..5,
           percent: 1..90,
@@ -34,8 +37,8 @@ defmodule Switchback.Planning.Estimate do
   @doc """
   Hours from `held` to `target`, with the breakdown.
 
-  Options: `:distance` (default `:same`), `:credit` (`%{skill_name:, level:, percent:}` from a
-  transfer the learner holds) and `:logged_minutes` already spent on this skill.
+  Options: `:distance` (default `:same`), `:credit` (a `Switchback.Planning.SkipCredit`, at least
+  `%{skill_name:, level:, percent:}`) and `:logged_minutes` already spent on this skill.
 
       iex> e = Switchback.Planning.Estimate.estimate(70, 0, 3, distance: :far)
       iex> {e.base, e.distance_addition, e.total}

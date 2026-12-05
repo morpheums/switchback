@@ -151,6 +151,37 @@
   *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
 }
 
+/* Connected views (DESIGN 3.14): the lit step keeps its colour, the rest falls to soft tints and a line-graph ring, never to opacity. */
+:is(
+  [data-step][data-lit="off"],
+  #gap-rows:not(:has([data-lit])):has(> tr:is(:hover, :focus-within)) > tr:not(:hover, :focus-within)
+) {
+  [data-part="badge"] { background: var(--color-primary-soft); color: var(--color-ink-2); box-shadow: inset 0 0 0 1px var(--color-line-graph); }
+  &[data-status="partial"] [data-part="badge"] { background: var(--color-partial-tint); color: var(--color-ink); }
+  [data-part="name"] { color: var(--color-ink-2); }
+  [data-part="meter"] > [data-filled] { background: var(--color-line-graph); }
+  [data-part="meter"] > :not([data-filled]) { border-color: var(--color-line-graph); }
+  [data-part="helper-bar"] > * { background: var(--color-line-graph); }
+  [data-part="saving"] { color: var(--color-muted); }
+  [data-part="fill"] { background: var(--color-primary-soft); color: var(--color-ink-2); box-shadow: inset 0 0 0 1px var(--color-line-graph); }
+  &[data-status="partial"] [data-part="fill"] { background: var(--color-partial-tint); color: var(--color-ink); }
+  [data-part="saved"] { border-color: var(--color-line-graph); background: var(--color-page); color: var(--color-muted); }
+}
+
+[data-step][data-lit="on"] [data-part="helper"] { background: var(--color-transfer-tint); box-shadow: inset 0 0 0 1px var(--color-transfer); }
+tbody[data-step][data-lit="on"] > tr:not([data-open]) { background: var(--color-primary-tint); }
+tbody[data-step][data-lit="need"] > tr:not([data-open]) { background: var(--color-sunken); }
+tbody[data-step][data-lit="on"] [data-part="badge"] { background: var(--color-primary); color: var(--color-white); }
+button[data-step][data-lit="on"] { box-shadow: 0 0 0 2px var(--color-page), 0 0 0 4px var(--color-primary); }
+button[data-step][data-lit="on"][data-status="partial"] { box-shadow: 0 0 0 2px var(--color-page), 0 0 0 4px var(--color-partial-edge); }
+button[data-step][data-lit="on"] [data-part="saved"] > span,
+[id^="track-"]:has(> button[data-lit="on"]) > span.pointer-events-none { opacity: 1; }
+[data-part="badge"], [data-part="fill"], [data-part="saved"] { transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out); }
+
+/* The one authored moment: schedule spans draw in left to right, staggered by step. */
+@keyframes draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+#schedule-plot button[data-step] { animation: draw 620ms var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 110ms + 120ms); }
+
 /* Start: three equal ways in. Each card is a subgrid over the shared head, line, body, action and help rows. */
 @layer components {
   .ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(5, auto); gap: 0 20px; margin-top: 28px; }

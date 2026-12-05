@@ -122,3 +122,18 @@ The import is tested by element and role, not seen. With a real public account t
 ## TASK-031 browser check
 - Open Learning path with a goal set and look at the schedule card: bars sit under the right weeks, today's disc shows in the first bar, the finish flag and month axis do not collide, and the labels column drops its icons under 760 px. Open the budget drawer: the ghost flag shows, and the hatch shows when the other budget is slower. Tab through the bars (one stop each). No browser was available to the agent, so none of this was checked by eye.
 - The draw-in animation (620 ms, 110 ms stagger) is not built: it needs `@keyframes draw` in `assets/css/app.css`.
+
+## Two Nazgul behaviours seen with parallel tasks (for you as the plugin's author)
+- **The file-scope guard picks the wrong task.** With several tasks IN_PROGRESS, `task-state-guard.sh` checks writes against one task's scope, apparently the newest IN_PROGRESS task, not the task whose worktree the file is in. It blocked the coordinator's edit to TASK-046's `loop_test.exs` while TASK-032 was in progress, and it blocked TASK-031's implementer while TASK-062 was. TASK-031's implementer then wrote its file through Bash. That file was in its own scope, but the write still went around the guard. Implementers are now told to stop and report instead. A fix would resolve the task from the file's worktree path (`.worktrees/TASK-NNN/`).
+- **A resumed subagent is stopped at once.** Sending a follow-up to a finished implementer with SendMessage resumes it, but a stop hook tells it to make no more tool calls, so it reports and does nothing. Fresh dispatches work.
+
+## Look at the Progress check chart with icons (TASK-032)
+The done-against-planned chart on Progress check now shows a skill icon before each name, and bars on one shared scale. It is tested, not seen. Please check it at 1440 and 390 px. `have_need_chart/1` is built but not mounted on Gap analysis, because DESIGN 3.19 and UX-56 fold it into the route rows' "Have → need" column. Say if you want it shown as a separate card.
+
+## Look at the skipped line on Gap analysis (TASK-047)
+The route rows' skipped line now reads "Skipped, you know it:", and the "Helped by" column can now name a parent, child, sibling or nearby-language skill, not only an authored transfer. Tested, not seen. Please check it at 1440 and 390 px.
+## Look at the connected views on Learning path and Gap analysis (TASK-033)
+Learning path now lights one step everywhere, tested by attribute and not seen. Please check at 1440 and 390 px, against `docs/design/learning-path.html`: point at a schedule bar, a step row and a Gap row (the bar, label and row light, the rest drops to soft tints with a grey ring, the known skill's saving label shows); click a bar to pin (the step opens, "Pinned: ... Clear" shows, the URL reads `?step=`); Esc clears. Tab into the schedule: one stop, then arrows, Home and End move between bars. Reload the page and watch the bars draw in (620 ms, 110 ms stagger); with reduced motion on they should simply appear. Pointing at a Gap row without a pin dims the others by CSS alone, so check that too.
+
+## Try the demo clock (TASK-048)
+On `/dev/demo` the new Demo clock section moves today forward by days. Click "2 ahead", then open Progress check: the notice should name the missed days and say how far the finish moved. Tested, not seen. Please check it at 1440 and 390 px.

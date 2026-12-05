@@ -1,6 +1,8 @@
 defmodule Switchback.Coach.LoopTest do
   use Switchback.DataCase, async: false
 
+  @key "test-key-not-real"
+
   @moduletag :capture_log
 
   alias Switchback.Coach
@@ -44,7 +46,7 @@ defmodule Switchback.Coach.LoopTest do
     opts =
       Keyword.merge(
         [
-          api_key: "test-key-not-real",
+          api_key: @key,
           ref: ref,
           sleep: fn _ -> :ok end,
           now: fn -> 0 end
@@ -60,6 +62,14 @@ defmodule Switchback.Coach.LoopTest do
       {:request, _} -> requests(n + 1)
     after
       0 -> n
+    end
+  end
+
+  defp flush_requests do
+    receive do
+      {:request, _} -> flush_requests()
+    after
+      0 -> :ok
     end
   end
 
@@ -85,7 +95,8 @@ defmodule Switchback.Coach.LoopTest do
     refute Map.has_key?(one, "is_error")
     assert %{"tool_use_id" => "toolu_2", "is_error" => true} = two
     assert second["system"] == Coach.Prompt.system()
-    assert length(second["tools"]) == 10
+    assert length(second["tools"]) == length(Coach.Tools.specs())
+    assert "import_from_github" in Enum.map(second["tools"], & &1["name"])
     assert length(history) == 4
 
     assert_received {:coach_progress, ^ref, {:tool, "search_skills", :ok}}
@@ -178,7 +189,14 @@ defmodule Switchback.Coach.LoopTest do
     Req.Test.stub(Anthropic, fn conn -> Plug.Conn.send_resp(conn, 529, "{}") end)
 
     assert {:error, %Error{kind: :server}, ["add_custom_skill"]} = run(scope, ref, [], history)
-    assert history == [%{"role" => "user", "content" => "Earlier"}]
+
+    flush_requests()
+    script([Fixture.text("Fine.")])
+    assert {:ok, %{text: "Fine."}} = run(scope, ref, [], history)
+
+    assert_received {:request, %{"messages" => [first, last]}}
+    assert first == %{"role" => "user", "content" => "Earlier"}
+    assert %{"role" => "user", "content" => "Hello"} = last
   end
 
   test "status is derived from config presence and never exposes the key" do
