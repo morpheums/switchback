@@ -1,0 +1,37 @@
+defmodule Switchback.Learners.ProfileSkill do
+  @moduledoc "One skill a learner has, with how well, where we learned it and whether they confirmed it."
+
+  use Ecto.Schema
+  import Ecto.Changeset
+
+  @sources [:manual, :github, :cv, :answer, :coach]
+
+  schema "profile_skills" do
+    field :level, :integer
+    field :years, :float
+    field :last_used_on, :date
+    field :source, Ecto.Enum, values: @sources, default: :manual
+    field :confidence, :integer, default: 100
+    field :evidence, :string
+    field :confirmed, :boolean, default: false
+
+    belongs_to :learner, Switchback.Learners.Learner
+    belongs_to :skill, Switchback.Skills.Skill
+
+    timestamps(type: :utc_datetime)
+  end
+
+  @doc "Evidence sources a profile row can carry."
+  def sources, do: @sources
+
+  @doc false
+  def changeset(profile_skill, attrs) do
+    profile_skill
+    |> cast(attrs, [:skill_id, :level, :years, :last_used_on, :source, :confidence, :evidence])
+    |> validate_required([:skill_id, :level])
+    |> validate_number(:level, greater_than_or_equal_to: 1, less_than_or_equal_to: 5)
+    |> validate_number(:years, greater_than_or_equal_to: 0, less_than_or_equal_to: 80)
+    |> validate_number(:confidence, greater_than_or_equal_to: 0, less_than_or_equal_to: 100)
+    |> validate_length(:evidence, max: 2000)
+  end
+end
