@@ -128,3 +128,9 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Defaults and limits:** source defaults to manual, confidence to 100, confirmed to false. Years are capped at 80.
   - **Program-set fields:** `learner_id` and `confirmed` are never cast.
   - **Reverse:** `lib/switchback/learners.ex` and `lib/switchback/learners/profile_skill.ex`.
+- **Group 1 fixes merged** from `feat/FEAT-001/GROUP-1-fix`.
+  - **Skill changeset:** `Skill.changeset/2` now casts only user fields. A separate `seed_changeset/2` sets kit and parent fields.
+  - **Templates and overlay:** both are embedded at compile time.
+  - **LIKE escaping:** a simpler function, guarded by a test. That test passes on the old code too, because the old code also escaped correctly.
+  - **Other fixes:** self-link checks skip nil ids. Count asserts are exact (53 and 41).
+  - **Red-run evidence:** the fix commits are recorded under TASK-002. Its red-run for the new tests needed `MIX_DEPS_PATH` to point at the main checkout's `deps`, because the pre-change tree still lists daisyUI.
