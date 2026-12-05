@@ -357,3 +357,8 @@ Format: date, the call, why, and how to reverse it if you disagree.
     - The CV and by-hand doors are one quiet line below it.
     - There is no ribbon or continue card on Start.
   - **Reverse:** restore UX-50 from commit 656a26b.
+- **Group 2 (redesign) review closed: TASK-061 DONE.**
+  - **Round 3:** the full board of six reviewers ran and all approved. None was skipped.
+  - **What blocked closing:** a leftover round-2 verdict file from the a11y reviewer (an APPROVE, not in the roster) still carried the old round's token.
+  - **What I did:** I moved that file to `nazgul/reviews/GROUP-2/round-2/` instead of deleting it or re-stamping it, so it stays on record unchanged. No verdict was written or altered by hand.
+  - **Non-blocking concerns carried to TASK-062:** rule 3 wording, units in the Progress table heads, the ring on dimmed badges, `.toc__name` dimming, and `title` on shortened names.
