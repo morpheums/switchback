@@ -80,3 +80,9 @@ Run these on your keyed server. The build has no key and must not use one.
 ## Restyled pages (TASK-062)
 
 - Look at the rebuilt Start, Skill profile and Goal pages. Start is unchanged apart from losing the coach column; a redesign is pending.
+
+## Rule question: a test that cannot fail first (TASK-062)
+The group 3 review asked for a test proving that a failed `set_goal` leaves the previous goal intact. That behaviour already worked, so the new test in `test/switchback/learners_test.exs` passes before the change: `red-run.sh` shows 13 passed at the base. Nazgul's IMPLEMENTED gate needs a red run for every changed test file, and none of its exemptions (docs-only, comment-only, revert, fixture-capture-only, harness-undiscoverable) honestly fits. I have not faked a red run or claimed an exemption. TASK-062 is merged and its tests are green, but it stays IN_PROGRESS until you choose one of these:
+1. Allow a "regression guard" exemption for this file.
+2. Move the test out of TASK-062 into a coverage-only change.
+3. Drop the test.

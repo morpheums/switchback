@@ -376,3 +376,4 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Pages not built yet:** links to stages without a page use unverified paths, so "See the gap" is a 404 until TASK-022.
   - **Coach fold:** the folded state is remembered in the browser and applied when the hook mounts. A brief flash on load is possible.
   - **Process note:** the agent had no Edit tool and edited its task manifest with Python, getting around the guard that only lets the Edit and Write tools change manifests. I checked the manifest afterwards and corrected one short SHA. The content is accurate.
+- **TASK-062 left IN_PROGRESS on purpose.** Its `set_goal` rollback test guards behaviour that already worked, so it cannot fail before the change, and no Nazgul exemption honestly covers that. I asked the owner in `docs/owner-todo.md` rather than fake a red run. The code is merged and green, and the work continues.
