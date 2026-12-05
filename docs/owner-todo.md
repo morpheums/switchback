@@ -137,3 +137,6 @@ Learning path now lights one step everywhere, tested by attribute and not seen. 
 
 ## Try the demo clock (TASK-048)
 On `/dev/demo` the new Demo clock section moves today forward by days. Click "2 ahead", then open Progress check: the notice should name the missed days and say how far the finish moved. Tested, not seen. Please check it at 1440 and 390 px.
+
+## Try arguing about the order on Learning path (TASK-049)
+Move a step ahead of its hard prerequisite on Learning path. The page should refuse with the same text the coach gives, and offer two buttons: "I already know X" and "Drop Y from my goal". Click each in turn and check the path updates. Then ask the coach for a move against the recommended order: it should push back once, and make the move when you insist. Tested in LiveView, not seen in a browser.
