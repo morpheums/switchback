@@ -29,6 +29,8 @@ defmodule SwitchbackWeb.GapLive do
 
   @impl true
   def mount(_params, _session, socket) do
+    if connected?(socket), do: Paths.subscribe(socket.assigns.current_scope)
+
     socket =
       socket
       |> stream_configure(:rows, dom_id: &"gap-row-#{&1.skill_id}")
@@ -224,6 +226,9 @@ defmodule SwitchbackWeb.GapLive do
   end
 
   defp slug_message(_changeset, _field), do: nil
+
+  @impl true
+  def handle_info({:plan_changed, _version}, socket), do: {:noreply, load(socket)}
 
   defp load(socket) do
     scope = socket.assigns.current_scope
