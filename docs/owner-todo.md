@@ -104,3 +104,6 @@ Skill icons are tested by element, not seen. Please open Skill profile, Goal and
 
 ## Look at the app-wide states in a browser (TASK-065)
 The states are tested by role and element, not seen. Please check at 1440 and 390 px: the 404 page (open any unknown address) and the 500 page (force an error in dev); the reconnecting bar (stop the dev server with a page open) and the server-error bar under the shell; a toast after removing a skill on Gap analysis, left alone for 8 s, then hovered or tabbed into to see the timer hold; and the "2 things to fix" summary on the custom-skill form and an open Profile row, with focus landing on the summary or on the single bad field.
+
+## Look at the demo controls in a browser (TASK-039)
+`/dev/demo` is tested at the HTTP layer, not seen. In dev, open `/dev/demo`: pick each fault and press "Send a test message" to see its error kind; turn the scripted reply on and check the reply starts with "Scripted stand-in, not the real coach." Decision for you: to see the scripted reply inside the coach panel without a key, `Coach.status/0` and `Anthropic.messages/2` must treat `Demo.scripted?/0` as ready (a small change in `coach.ex` and `anthropic.ex`, dev only). Say if you want it.

@@ -570,3 +570,9 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Error pages:** `ErrorHTML` renders the root layout around a shell band with only the brand, because `render_errors` has `layout: false`. "Reload the page" is a link with an empty `href`, so it needs no script on a page that may have none.
   - **Left alone:** the account popover's copy-link toast keeps its own timer in the `.Account` hook, because the copy happens on the client with no server round trip.
   - **How to reverse:** the components are additive; point Gap and Profile back at their local markup, and restore the two flashes in `flash_group`.
+
+- **TASK-039 (demo controls) injects faults with a Req plugin and keeps the scripted stand-in key-gated.**
+  - **The call:** `Coach.Demo` is a Req plugin (`attach/1`) that short-circuits the request with a built response or `TransportError`, so `Coach.Anthropic` runs its real error handling. Only `config/dev.exs` adds it to `req_options`; the module and the `/dev/demo` page compile only in dev (the module also in test, for its tests). State is `:persistent_term`. A fault wins over the scripted reply.
+  - **Why:** a plugin needs no change to `anthropic.ex`. Compiling the page only in dev keeps it out of prod builds.
+  - **Limit:** `Anthropic.messages` and `Coach.status/0` refuse without a key before any request is built, so the scripted reply fills the coach panel only once a key exists. The demo page's "Send a test message" passes an obviously fake key in scripted mode to show the labelled reply. Making the panel itself accept the stand-in needs a change in `coach.ex` and `anthropic.ex`, outside this task; it is in `docs/owner-todo.md`.
+  - **How to reverse:** delete `demo.ex`, `demo_live.ex`, the router line and the dev `req_options`.
