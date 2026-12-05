@@ -6,7 +6,7 @@ defmodule SwitchbackWeb.PathLiveTest do
   alias Switchback.{Learners, Paths}
   alias Switchback.Learners.Scope
   alias Switchback.Repo
-  alias Switchback.Skills.{Prerequisite, Skill}
+  alias Switchback.Skills.{Prerequisite, Skill, Transfer}
 
   setup %{conn: conn} do
     {:ok, learner} = Learners.create_learner()
@@ -131,6 +131,32 @@ defmodule SwitchbackWeb.PathLiveTest do
   end
 
   describe "an open step" do
+    test "names the known skill that shortens it, with the share it skips", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills, [{"Phoenix", 3}, {"Elixir", 3}])
+      Learners.put_profile_skill(scope, %{skill_id: skills["Docker"].id, level: 3})
+
+      Repo.insert!(%Transfer{
+        from_id: skills["Docker"].id,
+        to_id: skills["Phoenix"].id,
+        percent: 40
+      })
+
+      phoenix = skills["Phoenix"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+      view |> element("#open-#{phoenix}") |> render_click()
+
+      assert has_element?(view, "#helped-by-#{phoenix}", "Docker")
+      assert has_element?(view, "#helped-by-#{phoenix}", "40% of the step skipped")
+      assert has_element?(view, "#needs-first-#{phoenix}", "Elixir")
+
+      view |> element("#open-#{skills["Elixir"].id}") |> render_click()
+      assert has_element?(view, "#helped-by-#{skills["Elixir"].id}", "Nothing you know")
+    end
+
     test "shows what it needs first, the math and the why; one row is open at a time", %{
       conn: conn,
       scope: scope,
