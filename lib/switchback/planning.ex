@@ -16,7 +16,7 @@ defmodule Switchback.Planning do
   The plan for `profile` (profile skills) towards `goal`, scheduled from `today`.
 
   `goal` is `%{skills: [goal skills], target_stack: stack or nil}`. `prefs` is a map with
-  optional `:minutes_per_day`, `:weekdays`, `:order_preferences`, `:home_stack` and
+  optional `:minutes_per_day`, `:weekdays`, `:order_preferences`, `:order_waivers` (`[{dependent, prerequisite}]`), `:home_stack` and
   `:logged_minutes` (`%{skill_id => minutes}`).
 
   The distance factor applies only to a language step, from the home stack to the goal's
@@ -31,7 +31,14 @@ defmodule Switchback.Planning do
     gap_items =
       profile |> Gap.analyze(goal_skills, graph) |> Enum.map(&with_credit(&1, held, graph))
 
-    steps = Planner.plan(gap_items, graph, Map.get(prefs, :order_preferences, []))
+    steps =
+      Planner.plan(
+        gap_items,
+        graph,
+        Map.get(prefs, :order_preferences, []),
+        Map.get(prefs, :order_waivers, [])
+      )
+
     items = Map.new(gap_items, &{&1.skill_id, &1})
     distance = distance(Map.get(prefs, :home_stack), Map.get(goal, :target_stack))
     logged = Map.get(prefs, :logged_minutes, %{})

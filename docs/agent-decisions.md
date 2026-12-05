@@ -551,3 +551,8 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - The slug lives in the overlay's new `icons` map (skill name to Simple Icons slug) and only `seed_changeset` casts it, so user params cannot set it. GitHub has no skill, so its mark is used by name from the component.
   - The sprite is read at compile time and inlined once by the root layout, as 3.28 describes; Simple Icons v16.39.0, CC0.
   - **How to reverse:** drop the `icon` column (the migration rolls back), delete the overlay `icons` map and call `<.skill_icon>` with no icon to get glyphs only.
+- **TASK-066: insisted moves are stored as waivers on the learner (D8 stays a pure function).**
+  - **The call:** `learners.order_waivers` holds `[dependent, prerequisite]` pairs, one per recommended edge an insisted move broke. `Planner.plan/4` drops exactly those edges. Hard prerequisites are never waived. `Paths.reorder` keeps a waiver only while the new order still breaks its edge, and `current_with_version` prunes waivers whose skill or edge left the path.
+  - **Why:** "Move anyway" saved the order but the planner put the step back after its recommended prerequisite, so nothing changed. A waiver per edge changes only what the learner insisted on.
+  - **Also:** the coach `reorder` tool now calls `Paths.reorder` (it had a second write path that would have skipped waivers), and PathLive's Undo restores order and waivers together. The "Saved your order, but the recommended order keeps X" message was removed.
+  - **How to reverse:** roll back the migration and drop the waivers argument from `Planner.plan`.

@@ -99,3 +99,4 @@ I am doing option 2 until you say otherwise.
 
 ## Look at the icons in a browser (TASK-064)
 Skill icons are tested by element, not seen. Please open Skill profile, Goal and Start at 1440 and 390 px and check: the brand mark or category glyph sits before every skill name with names on one edge, the GitHub mark shows on the Start card and on the GitHub source chip, and nothing is coloured.
+- TASK-066: in a browser, move RabbitMQ above OTP on Learning path with Move anyway, then press Undo; check the order changes and comes back.

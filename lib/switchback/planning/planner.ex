@@ -3,6 +3,8 @@ defmodule Switchback.Planning.Planner do
   Orders gap items into a path, gives each step its reason, and classifies requested moves.
 
   Order: hard prerequisites first, then recommended order, then the learner's preferences.
+  A waiver `{dependent, prerequisite}` drops that one recommended edge (an insisted move);
+  hard prerequisites are never waived.
   Among skills still tied, the lower skill id goes first, so the same input always gives the
   same plan whatever order the items arrive in. A hard cycle in the data is broken at the
   skill with the best preference rank, then lowest id, and that step's reason says so.
@@ -34,13 +36,14 @@ defmodule Switchback.Planning.Planner do
       iex> Enum.map(Planner.plan(items, graph, []), &{&1.skill_name, &1.reason})
       [{"OTP", "Nothing else in your path has to come before it"}, {"Phoenix", "After OTP, which it needs"}]
   """
-  @spec plan([GapItem.t()], Graph.t(), [pos_integer()]) :: [Step.t()]
-  def plan(items, %Graph{} = graph, preferences) do
+  @spec plan([GapItem.t()], Graph.t(), [pos_integer()], [{pos_integer(), pos_integer()}]) ::
+          [Step.t()]
+  def plan(items, %Graph{} = graph, preferences, waivers \\ []) do
     by_id = items |> Enum.sort_by(& &1.skill_id) |> Map.new(&{&1.skill_id, &1})
     ids = by_id |> Map.keys() |> Enum.sort()
     ranks = ranks(preferences)
     hard = in_path(graph.hard, ids)
-    soft = in_path(graph.recommended, ids)
+    soft = graph.recommended |> waive(waivers) |> in_path(ids)
 
     ids
     |> order(hard, soft, ranks, [], MapSet.new())
@@ -83,6 +86,28 @@ defmodule Switchback.Planning.Planner do
     end
   end
 
+  @doc "The waivers whose recommended edge still exists between two skills in `skill_ids`."
+  @spec live_waivers([{pos_integer(), pos_integer()}], [pos_integer()], Graph.t()) ::
+          [{pos_integer(), pos_integer()}]
+  def live_waivers(waivers, skill_ids, %Graph{} = graph) do
+    Enum.filter(waivers, fn {dependent, prerequisite} ->
+      dependent in skill_ids and prerequisite in skill_ids and
+        prerequisite in Map.get(graph.recommended, dependent, [])
+    end)
+  end
+
+  @doc "Recommended edges `{dependent, prerequisite}` that `order` puts the wrong way round."
+  @spec broken_edges([pos_integer()], Graph.t()) :: [{pos_integer(), pos_integer()}]
+  def broken_edges(order, %Graph{} = graph) do
+    index = order |> Enum.with_index() |> Map.new()
+
+    for dependent <- order,
+        prerequisite <- graph.recommended |> Map.get(dependent, []) |> Enum.sort(),
+        Map.has_key?(index, prerequisite),
+        index[dependent] < index[prerequisite],
+        do: {dependent, prerequisite}
+  end
+
   @doc "Moves a step to `new_position` and renumbers; the step's reason says the learner chose it."
   @spec move([Step.t()], pos_integer(), integer()) :: [Step.t()]
   def move(steps, skill_id, new_position) do
@@ -93,6 +118,12 @@ defmodule Switchback.Planning.Planner do
     |> List.insert_at(index, %{step | reason: "You moved it here"})
     |> Enum.with_index(1)
     |> Enum.map(fn {s, position} -> %{s | position: position} end)
+  end
+
+  defp waive(edges, waivers) do
+    Enum.reduce(waivers, edges, fn {dependent, prerequisite}, acc ->
+      Map.update(acc, dependent, [], &List.delete(&1, prerequisite))
+    end)
   end
 
   defp ranks(preferences) do

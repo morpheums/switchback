@@ -29,6 +29,7 @@ defmodule Switchback.Paths do
   def current_with_version(%Scope{} = scope) do
     with {:ok, inputs} <- inputs(scope) do
       plan = build(inputs, logged_minutes(scope))
+      prune_waivers(scope, inputs, plan)
       baseline = build(inputs, %{})
       {version, previous} = store_if_changed(scope, baseline, "plan changed", 3)
 
@@ -58,6 +59,7 @@ defmodule Switchback.Paths do
              minutes_per_day: learner.minutes_per_day,
              weekdays: learner.weekdays,
              order_preferences: learner.order_preferences,
+             order_waivers: Enum.map(learner.order_waivers, &List.to_tuple/1),
              home_stack: learner.home_stack
            }
          }}
@@ -73,7 +75,8 @@ defmodule Switchback.Paths do
   Moves a step to `position` after the rule check the coach uses.
 
   A free move, or a recommended-order move with `insist?`, is stored as the learner's order
-  preferences and returns the new plan. A hard-prerequisite move is refused with its chain and
+  preferences and returns the new plan. An insisted move also records a waiver for each
+  recommended edge it breaks, so the planner honours it; this is the only writer of waivers. A hard-prerequisite move is refused with its chain and
   routes, and a recommended-order move is pushed back; neither stores anything.
   """
   @spec reorder(Scope.t(), pos_integer(), integer(), boolean()) ::
@@ -86,16 +89,43 @@ defmodule Switchback.Paths do
       plan = build(inputs, logged_minutes(scope))
 
       case Planner.classify_move(plan.steps, skill_id, position, inputs.graph, insist: insist?) do
-        :allowed -> apply_move(scope, plan, skill_id, position)
+        :allowed -> apply_move(scope, inputs, plan, {skill_id, position}, insist?)
         other -> other
       end
     end
   end
 
-  defp apply_move(scope, plan, skill_id, position) do
+  defp apply_move(scope, inputs, plan, {skill_id, position}, insist?) do
     ids = plan.steps |> Planner.move(skill_id, position) |> Enum.map(& &1.skill_id)
+    existing = live_waivers(inputs, plan)
+    candidates = if insist?, do: existing ++ edges_of(skill_id, ids, inputs.graph), else: existing
+    waivers = ids |> Planner.broken_edges(inputs.graph) |> Enum.filter(&(&1 in candidates))
 
-    with {:ok, _learner} <- Learners.set_order_preferences(scope, ids), do: current(scope)
+    with {:ok, _learner} <- Learners.set_order(scope, ids, Enum.map(waivers, &Tuple.to_list/1)),
+         do: current(scope)
+  end
+
+  defp edges_of(skill_id, ids, graph),
+    do: ids |> Planner.broken_edges(graph) |> Enum.filter(&(skill_id in Tuple.to_list(&1)))
+
+  defp live_waivers(inputs, plan),
+    do:
+      Planner.live_waivers(
+        inputs.prefs.order_waivers,
+        Enum.map(plan.steps, & &1.skill_id),
+        inputs.graph
+      )
+
+  defp prune_waivers(scope, inputs, plan) do
+    live = live_waivers(inputs, plan)
+
+    if live != inputs.prefs.order_waivers do
+      Learners.set_order(
+        scope,
+        inputs.prefs.order_preferences,
+        Enum.map(live, &Tuple.to_list/1)
+      )
+    end
   end
 
   @doc "The plan as it would be with `attrs` (`:minutes_per_day`, `:weekdays`) in place of the saved budget."
