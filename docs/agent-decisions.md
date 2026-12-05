@@ -448,3 +448,11 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Open:**
     - The `:coach_run_opts` app env is a test seam read at run time; the Group 7 review should judge it.
     - The panel has not been checked in a browser.
+
+## TASK-063: the CV read on Start
+
+- **The read runs in Start's own process.** "Read my CV" consumes the upload in memory, makes the learner, and runs `Coach.run/4` under `start_async` with `source: :cv`. No process, table or cookie holds the file between pages, and a signed `Phoenix.Token` (own salt, 300 s) carries only the learner id and the toast numbers to `POST /start`. Reverse: hand the document to a holder process and read on Skill profile.
+- **A failed or empty read leaves one unused learner row** (no cookie points at it). Reverse: add `Learners.delete_learner/1` and call it in `fail_read/2`.
+- **DOCX size cap** is read from the zip's central directory (`:zip.list_dir/1`, 20 MB) before inflating. A forged directory could understate it; accepted because the upload is capped at 5 MB and unzip is limited to one entry.
+- **Board against 3.27:** the board shows "Read ana-cv-2026.pdf: 2 pages". The page count is unknown for TXT and DOCX, so the line is "Read <file>". The GitHub tile uses a temporary Heroicon until the Simple Icons sprite lands.
+- **Handoff form always rendered**, with `phx-trigger-action` flipped on, so the browser posts exactly once when the read ends.
