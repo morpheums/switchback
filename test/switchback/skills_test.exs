@@ -1,8 +1,11 @@
 defmodule Switchback.SkillsTest do
   use Switchback.DataCase, async: false
 
+  alias Switchback.Learners
+  alias Switchback.Learners.Scope
+  alias Switchback.Repo
   alias Switchback.Skills
-  alias Switchback.Skills.{Graph, Seed}
+  alias Switchback.Skills.{Graph, Seed, Skill}
 
   setup do
     Seed.run!()
@@ -61,5 +64,44 @@ defmodule Switchback.SkillsTest do
   test "get_template/1 finds by slug" do
     assert %{slug: "stack-elixir", kind: :stack} = Skills.get_template("stack-elixir")
     assert Skills.get_template("nope") == nil
+  end
+
+  describe "learner-scoped skills" do
+    setup do
+      {:ok, a} = Learners.create_learner()
+      {:ok, b} = Learners.create_learner()
+
+      mine =
+        Repo.insert!(%Skill{
+          name: "Mine",
+          slug: "mine",
+          kind: :tool,
+          base_hours: 2.0,
+          learner_id: a.id
+        })
+
+      %{a: Scope.for_learner(a), b: Scope.for_learner(b), mine: mine}
+    end
+
+    test "fetch_skill/2 finds shared skills and the learner's own custom ones", %{
+      a: a,
+      b: b,
+      mine: mine
+    } do
+      elixir = Skills.get_by_name("Elixir")
+
+      assert {:ok, %Skill{name: "Elixir"}} = Skills.fetch_skill(a, elixir.id)
+      assert {:ok, %Skill{name: "Mine"}} = Skills.fetch_skill(a, mine.id)
+      assert {:error, :not_found} = Skills.fetch_skill(b, mine.id)
+      assert {:error, :not_found} = Skills.fetch_skill(a, 0)
+      assert {:error, :not_found} = Skills.fetch_skill(a, "abc")
+    end
+
+    test "graph/1 with a scope adds that learner's custom skills only", %{a: a, b: b, mine: mine} do
+      assert Map.has_key?(Skills.graph(a).skills, mine.id)
+      refute Map.has_key?(Skills.graph(b).skills, mine.id)
+      refute Map.has_key?(Skills.graph(nil).skills, mine.id)
+      assert map_size(Skills.graph(b).skills) == 110
+    end
   end
 end

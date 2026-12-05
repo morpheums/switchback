@@ -32,6 +32,13 @@ defmodule SwitchbackWeb.ProfileLiveTest do
     row
   end
 
+  defp record!(scope, skill, attrs) do
+    {:ok, row} =
+      Learners.record_profile_skill(scope, Map.merge(%{skill_id: skill.id, level: 2}, attrs))
+
+    row
+  end
+
   test "without a learner it goes back to the start page calmly" do
     assert {:error, {:redirect, %{to: "/"}}} = live(build_conn(), ~p"/profile")
   end
@@ -60,6 +67,90 @@ defmodule SwitchbackWeb.ProfileLiveTest do
     refute has_element?(view, "#profile-empty")
     assert [%{skill_id: id, source: :manual}] = Learners.list_profile(scope)
     assert id == elixir.id
+  end
+
+  test "a search with no matches shows the empty state", %{conn: conn, elixir: elixir} do
+    {:ok, view, _html} = live(conn, ~p"/profile")
+
+    view |> form("#add-skill-form", %{"add" => %{"q" => "zzzz"}}) |> render_change()
+    assert has_element?(view, "#search-empty")
+
+    view |> form("#add-skill-form", %{"add" => %{"q" => "elix"}}) |> render_change()
+    refute has_element?(view, "#search-empty")
+    assert has_element?(view, "#search-result-#{elixir.id}")
+
+    view |> form("#add-skill-form", %{"add" => %{"q" => ""}}) |> render_change()
+    refute has_element?(view, "#search-empty")
+  end
+
+  test "adding a skill already held keeps its level and says so", %{
+    conn: conn,
+    scope: scope,
+    elixir: elixir
+  } do
+    put!(scope, elixir, %{level: 4})
+    {:ok, view, _html} = live(conn, ~p"/profile")
+
+    render_hook(view, "add_result", %{"id" => to_string(elixir.id)})
+
+    assert has_element?(view, "#flash-info", "already in your profile")
+    assert [%{level: 4}] = Learners.list_profile(scope)
+  end
+
+  describe "bad client input" do
+    test "non-numeric ids neither crash nor change anything", %{
+      conn: conn,
+      scope: scope,
+      elixir: elixir
+    } do
+      put!(scope, elixir, %{level: 3})
+      {:ok, view, _html} = live(conn, ~p"/profile")
+
+      for {event, payload} <- [
+            {"add_result", %{"id" => "abc"}},
+            {"confirm", %{"id" => "abc"}},
+            {"remove", %{"id" => "abc"}},
+            {"update_row", %{"row" => %{"skill_id" => "abc", "level" => "2", "years" => "1"}}},
+            {"update_row", %{"row" => %{"level" => "2"}}}
+          ] do
+        assert render_hook(view, event, payload) =~ "profile-heading"
+      end
+
+      assert has_element?(view, "#flash-error")
+      assert [%{level: 3}] = Learners.list_profile(scope)
+    end
+
+    test "another learner's custom skill is refused calmly", %{conn: conn, scope: scope} do
+      {:ok, other} = Learners.create_learner()
+
+      foreign =
+        Repo.insert!(%Skill{
+          name: "Theirs",
+          slug: "theirs",
+          kind: :tool,
+          base_hours: 1.0,
+          learner_id: other.id
+        })
+
+      {:ok, view, _html} = live(conn, ~p"/profile")
+      render_hook(view, "add_result", %{"id" => to_string(foreign.id)})
+
+      assert has_element?(view, "#flash-error")
+      assert Learners.list_profile(scope) == []
+    end
+
+    test "confirming or removing a skill that is not held flashes an error", %{
+      conn: conn,
+      elixir: elixir
+    } do
+      {:ok, view, _html} = live(conn, ~p"/profile")
+
+      render_hook(view, "confirm", %{"id" => to_string(elixir.id)})
+      assert has_element?(view, "#flash-error")
+
+      render_hook(view, "remove", %{"id" => to_string(elixir.id)})
+      assert has_element?(view, "#flash-error")
+    end
   end
 
   test "submitting the search adds the first match, or says nothing matched", %{
@@ -109,8 +200,8 @@ defmodule SwitchbackWeb.ProfileLiveTest do
     elixir: elixir,
     docker: docker
   } do
-    put!(scope, elixir, %{source: :github, evidence: "6 repos use it"})
-    put!(scope, docker, %{source: :cv})
+    record!(scope, elixir, %{source: :github, evidence: "6 repos use it"})
+    record!(scope, docker, %{source: :cv})
     {:ok, view, _html} = live(conn, ~p"/profile")
 
     assert has_element?(view, "#skill-#{elixir.id} [data-inferred]")
@@ -132,8 +223,8 @@ defmodule SwitchbackWeb.ProfileLiveTest do
     elixir: elixir,
     docker: docker
   } do
-    put!(scope, elixir, %{source: :github})
-    put!(scope, docker, %{source: :answer})
+    record!(scope, elixir, %{source: :github})
+    record!(scope, docker, %{source: :answer})
     {:ok, view, _html} = live(conn, ~p"/profile")
 
     view |> element("#confirm-all") |> render_click()

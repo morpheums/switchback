@@ -32,9 +32,28 @@ defmodule Switchback.LearnersTest do
     assert {:ok, %Learner{last_seen_at: ^at}} = Learners.touch_last_seen(scope, at)
   end
 
-  test "the changeset rejects bad minutes and weekdays" do
-    changeset = Learner.changeset(%Learner{}, %{minutes_per_day: 0, weekdays: [8]})
-    refute changeset.valid?
+  test "the general changeset never casts the time budget or last_seen_at" do
+    changeset =
+      Learner.changeset(%Learner{}, %{
+        minutes_per_day: 999,
+        weekdays: [8],
+        last_seen_at: ~U[2026-01-01 00:00:00Z],
+        home_stack: "Elixir"
+      })
+
+    assert changeset.valid?
+    assert changeset.changes == %{home_stack: "Elixir"}
+  end
+
+  test "the budget changeset accepts 10 and 240 minutes and rejects 9 and 241" do
+    for {minutes, valid?} <- [{9, false}, {10, true}, {240, true}, {241, false}] do
+      changeset = Learner.budget_changeset(%Learner{}, %{minutes_per_day: minutes, weekdays: [1]})
+      assert changeset.valid? == valid?, "#{minutes} minutes"
+    end
+  end
+
+  test "the budget changeset needs at least one weekday" do
+    refute Learner.budget_changeset(%Learner{}, %{minutes_per_day: 30, weekdays: []}).valid?
   end
 
   test "a token round-trips to the same learner", %{scope: scope, learner: learner} do

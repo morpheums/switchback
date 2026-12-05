@@ -5,6 +5,7 @@ defmodule SwitchbackWeb.ProfileLive do
   alias Switchback.Learners
   alias Switchback.Skills
   alias Switchback.Skills.Skill
+  alias SwitchbackWeb.Params
 
   @kinds Skill.kinds()
   @family_names %{
@@ -23,11 +24,12 @@ defmodule SwitchbackWeb.ProfileLive do
     coach: {"AI coach", "hero-sparkles"}
   }
 
-  @impl true
-  def mount(_params, _session, %{assigns: %{current_scope: nil}} = socket) do
-    {:ok, redirect(socket, to: ~p"/")}
-  end
+  on_mount {SwitchbackWeb.LearnerAuth, :require_scope}
 
+  @unavailable "That skill is not available."
+  @not_held "That skill is not in your profile."
+
+  @impl true
   def mount(_params, _session, socket) do
     socket =
       Enum.reduce(@kinds, socket, fn kind, acc ->
@@ -38,7 +40,12 @@ defmodule SwitchbackWeb.ProfileLive do
       socket
       |> stream_configure(:results, dom_id: &"search-result-#{&1.id}")
       |> stream(:results, [])
-      |> assign(page_title: "Skill profile", add_form: add_form("", []), results?: false)
+      |> assign(
+        page_title: "Skill profile",
+        add_form: add_form("", []),
+        results?: false,
+        searched?: false
+      )
       |> load(reset: true)
 
     {:ok, socket, layout: false}
@@ -50,7 +57,11 @@ defmodule SwitchbackWeb.ProfileLive do
 
     {:noreply,
      socket
-     |> assign(add_form: add_form(q, []), results?: results != [])
+     |> assign(
+       add_form: add_form(q, []),
+       results?: results != [],
+       searched?: String.trim(q) != ""
+     )
      |> stream(:results, results, reset: true)}
   end
 
@@ -65,28 +76,33 @@ defmodule SwitchbackWeb.ProfileLive do
   end
 
   def handle_event("add_result", %{"id" => id}, socket) do
-    {:noreply, add_skill(socket, Skills.get_skill!(id))}
+    case fetch_skill(socket, id) do
+      {:ok, skill} -> {:noreply, add_skill(socket, skill)}
+      _ -> {:noreply, put_flash(socket, :error, @unavailable)}
+    end
   end
 
   def handle_event("update_row", %{"row" => params}, socket) do
     scope = socket.assigns.current_scope
-    skill_id = String.to_integer(params["skill_id"])
 
-    attrs = %{skill_id: skill_id, level: params["level"], years: params["years"]}
-
-    case Learners.put_profile_skill(scope, attrs) do
-      {:ok, _row} ->
-        Learners.confirm_profile_skill(scope, skill_id)
-        {:noreply, load(socket, only: skill_id)}
-
-      {:error, _} ->
-        {:noreply, put_flash(socket, :error, "That level or number of years was not valid.")}
+    with {:ok, skill_id} <- Params.parse_id(params["skill_id"]),
+         attrs = %{skill_id: skill_id, level: params["level"], years: params["years"]},
+         {:ok, _row} <- Learners.put_profile_skill(scope, attrs, confirm: true) do
+      {:noreply, load(socket, only: skill_id)}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "That level or number of years was not valid.")}
     end
   end
 
   def handle_event("confirm", %{"id" => id}, socket) do
-    Learners.confirm_profile_skill(socket.assigns.current_scope, String.to_integer(id))
-    {:noreply, load(socket, only: String.to_integer(id))}
+    scope = socket.assigns.current_scope
+
+    with {:ok, skill_id} <- Params.parse_id(id),
+         {:ok, _row} <- Learners.confirm_profile_skill(scope, skill_id) do
+      {:noreply, load(socket, only: skill_id)}
+    else
+      _ -> {:noreply, put_flash(socket, :error, @not_held)}
+    end
   end
 
   def handle_event("confirm_all", _params, socket) do
@@ -95,29 +111,46 @@ defmodule SwitchbackWeb.ProfileLive do
   end
 
   def handle_event("remove", %{"id" => id}, socket) do
-    Learners.remove_profile_skill(socket.assigns.current_scope, String.to_integer(id))
-    {:noreply, load(socket, reset: true)}
+    scope = socket.assigns.current_scope
+
+    with {:ok, skill_id} <- Params.parse_id(id),
+         {:ok, _row} <- Learners.remove_profile_skill(scope, skill_id) do
+      {:noreply, load(socket, reset: true)}
+    else
+      _ -> {:noreply, put_flash(socket, :error, @not_held)}
+    end
+  end
+
+  defp fetch_skill(socket, id) do
+    with {:ok, skill_id} <- Params.parse_id(id),
+         do: Skills.fetch_skill(socket.assigns.current_scope, skill_id)
   end
 
   defp add_skill(socket, skill) do
     scope = socket.assigns.current_scope
 
-    case Learners.put_profile_skill(scope, %{skill_id: skill.id, level: 1, source: :manual}) do
-      {:ok, _row} ->
-        Learners.confirm_profile_skill(scope, skill.id)
+    if held?(scope, skill.id) do
+      put_flash(socket, :info, "#{skill.name} is already in your profile.")
+    else
+      case Learners.put_profile_skill(scope, %{skill_id: skill.id, level: 1}, confirm: true) do
+        {:ok, _row} ->
+          socket
+          |> assign(add_form: add_form("", []), results?: false, searched?: false)
+          |> stream(:results, [], reset: true)
+          |> load(reset: true)
 
-        socket
-        |> assign(add_form: add_form("", []), results?: false)
-        |> stream(:results, [], reset: true)
-        |> load(reset: true)
-
-      {:error, _} ->
-        put_flash(socket, :error, "That skill could not be added.")
+        {:error, _} ->
+          put_flash(socket, :error, "That skill could not be added.")
+      end
     end
   end
 
+  defp held?(scope, skill_id), do: skill_id in held_ids(scope)
+
+  defp held_ids(scope), do: scope |> Learners.list_profile() |> Enum.map(& &1.skill_id)
+
   defp search(socket, q) do
-    held = socket.assigns.current_scope |> Learners.list_profile() |> MapSet.new(& &1.skill_id)
+    held = socket.assigns.current_scope |> held_ids() |> MapSet.new()
     q |> Skills.search() |> Enum.reject(&MapSet.member?(held, &1.id))
   end
 
@@ -142,14 +175,14 @@ defmodule SwitchbackWeb.ProfileLive do
         end)
 
       [only: skill_id] ->
-        row = Enum.find(rows, &(&1.skill_id == skill_id))
-        stream_insert(socket, row.kind, row)
+        case Enum.find(rows, &(&1.skill_id == skill_id)) do
+          nil -> socket
+          row -> stream_insert(socket, row.kind, row)
+        end
     end
   end
 
-  defp build_row(profile_skill) do
-    skill = Skills.get_skill!(profile_skill.skill_id)
-
+  defp build_row(%{skill: skill} = profile_skill) do
     %{
       skill_id: skill.id,
       kind: skill.kind,
@@ -215,6 +248,9 @@ defmodule SwitchbackWeb.ProfileLive do
             class="scroll-mt-20 block h-11 w-full rounded-btn border border-line-strong bg-white px-3 text-ink placeholder:text-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
           />
         </.form>
+        <p :if={@searched? and not @results?} id="search-empty" class="mt-1 text-small text-muted">
+          No skill matches that name, or you already have it.
+        </p>
         <ul
           id="search-results"
           phx-update="stream"

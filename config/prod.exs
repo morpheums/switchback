@@ -20,6 +20,8 @@ config :switchback, SwitchbackWeb.Endpoint,
     ]
   ]
 
+config :switchback, :secure_cookie, true
+
 # Do not print debug messages in production
 config :logger, level: :info
 

@@ -5,16 +5,16 @@ defmodule SwitchbackWeb.GoalLive do
   alias Switchback.Learners
   alias Switchback.Skills
   alias SwitchbackWeb.GoalBand
+  alias SwitchbackWeb.Params
 
   @level_names ~w(Novice Beginner Competent Proficient Expert)
   @kinds %{"role" => :role, "project" => :project, "stack" => :stack}
   @default_level 3
+  @unavailable "That skill is not available."
+
+  on_mount {SwitchbackWeb.LearnerAuth, :require_scope}
 
   @impl true
-  def mount(_params, _session, %{assigns: %{current_scope: nil}} = socket) do
-    {:ok, redirect(socket, to: ~p"/")}
-  end
-
   def mount(_params, _session, socket) do
     templates = Skills.list_templates()
 
@@ -29,7 +29,8 @@ defmodule SwitchbackWeb.GoalLive do
         stacks: Enum.filter(templates, &(&1.kind == :stack)),
         manual_form: manual_form(%{}, []),
         add_form: add_form(""),
-        results?: false
+        results?: false,
+        searched?: false
       )
       |> load()
 
@@ -71,41 +72,52 @@ defmodule SwitchbackWeb.GoalLive do
 
     {:noreply,
      socket
-     |> assign(add_form: add_form(q), results?: results != [])
+     |> assign(
+       add_form: add_form(q),
+       results?: results != [],
+       searched?: String.trim(q) != ""
+     )
      |> stream(:results, results, reset: true)}
   end
 
   def handle_event("add_result", %{"id" => id}, socket) do
-    attrs = %{skill_id: String.to_integer(id), target_level: @default_level}
+    scope = socket.assigns.current_scope
 
-    case Learners.add_goal_skill(socket.assigns.current_scope, attrs) do
-      {:ok, _row} ->
-        {:noreply,
-         socket
-         |> assign(add_form: add_form(""), results?: false)
-         |> stream(:results, [], reset: true)
-         |> load()}
-
-      {:error, _} ->
-        {:noreply, put_flash(socket, :error, "That skill could not be added.")}
+    with {:ok, skill_id} <- Params.parse_id(id),
+         {:ok, skill} <- Skills.fetch_skill(scope, skill_id),
+         {:ok, _row} <-
+           Learners.add_goal_skill(scope, %{skill_id: skill.id, target_level: @default_level}) do
+      {:noreply,
+       socket
+       |> assign(add_form: add_form(""), results?: false, searched?: false)
+       |> stream(:results, [], reset: true)
+       |> load()}
+    else
+      _ -> {:noreply, put_flash(socket, :error, @unavailable)}
     end
   end
 
   def handle_event("set_level", %{"row" => params}, socket) do
-    attrs = %{
-      skill_id: String.to_integer(params["skill_id"]),
-      target_level: params["level"]
-    }
+    scope = socket.assigns.current_scope
 
-    case Learners.add_goal_skill(socket.assigns.current_scope, attrs) do
-      {:ok, _row} -> {:noreply, load(socket)}
-      {:error, _} -> {:noreply, put_flash(socket, :error, "That level was not valid.")}
+    with {:ok, skill_id} <- Params.parse_id(params["skill_id"]),
+         attrs = %{skill_id: skill_id, target_level: params["level"]},
+         {:ok, _row} <- Learners.add_goal_skill(scope, attrs) do
+      {:noreply, load(socket)}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "That level was not valid.")}
     end
   end
 
   def handle_event("remove", %{"id" => id}, socket) do
-    Learners.remove_goal_skill(socket.assigns.current_scope, String.to_integer(id))
-    {:noreply, load(socket)}
+    scope = socket.assigns.current_scope
+
+    with {:ok, skill_id} <- Params.parse_id(id),
+         {:ok, _row} <- Learners.remove_goal_skill(scope, skill_id) do
+      {:noreply, load(socket)}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "That skill is not in your goal.")}
+    end
   end
 
   defp search(socket, q) do
@@ -128,9 +140,7 @@ defmodule SwitchbackWeb.GoalLive do
     |> stream(:goal_skills, rows, reset: true)
   end
 
-  defp build_row(goal_skill) do
-    skill = Skills.get_skill!(goal_skill.skill_id)
-
+  defp build_row(%{skill: skill} = goal_skill) do
     %{
       skill_id: skill.id,
       name: skill.name,
@@ -265,6 +275,13 @@ defmodule SwitchbackWeb.GoalLive do
               phx-debounce="150"
             />
           </.form>
+          <p
+            :if={@searched? and not @results?}
+            id="search-empty"
+            class="mt-1 text-small text-muted"
+          >
+            No skill matches that name, or it is already in your goal.
+          </p>
           <ul
             id="search-results"
             phx-update="stream"

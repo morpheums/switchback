@@ -28,9 +28,12 @@ defmodule SwitchbackWeb.LayoutsTest do
   test "the top bar has the four rubric tabs in order, as links" do
     doc = shell()
 
-    for tab <- @tabs do
-      assert LazyHTML.query(doc, "#stage-#{tab}") |> Enum.count() == 1
-    end
+    ids =
+      doc
+      |> LazyHTML.query("nav#stages a")
+      |> Enum.flat_map(&LazyHTML.attribute(&1, "id"))
+
+    assert ids == Enum.map(@tabs, &"stage-#{&1}")
 
     assert text(doc, "#stage-profile") =~ "Skill profile"
     assert text(doc, "#stage-gap") =~ "Gap analysis"

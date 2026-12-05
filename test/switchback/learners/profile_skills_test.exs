@@ -25,14 +25,81 @@ defmodule Switchback.Learners.ProfileSkillsTest do
     %{a: Scope.for_learner(a), b: Scope.for_learner(b), skill: graph, custom: custom}
   end
 
-  test "changesets validate level, years, confidence and source" do
+  test "changesets validate level, years and, on the program path, confidence and source" do
     base = %{skill_id: 1, level: 3}
     assert ProfileSkill.changeset(%ProfileSkill{}, base).valid?
     refute ProfileSkill.changeset(%ProfileSkill{}, %{base | level: 0}).valid?
     refute ProfileSkill.changeset(%ProfileSkill{}, %{base | level: 6}).valid?
     refute ProfileSkill.changeset(%ProfileSkill{}, Map.put(base, :years, -1)).valid?
-    refute ProfileSkill.changeset(%ProfileSkill{}, Map.put(base, :confidence, 101)).valid?
-    refute ProfileSkill.changeset(%ProfileSkill{}, Map.put(base, :source, :nope)).valid?
+
+    refute ProfileSkill.program_changeset(%ProfileSkill{}, Map.put(base, :confidence, 101)).valid?
+    refute ProfileSkill.program_changeset(%ProfileSkill{}, Map.put(base, :source, :nope)).valid?
+    assert ProfileSkill.program_changeset(%ProfileSkill{}, Map.put(base, :source, :cv)).valid?
+  end
+
+  test "the user changeset never casts source, confidence or evidence" do
+    changeset =
+      ProfileSkill.changeset(%ProfileSkill{}, %{
+        skill_id: 1,
+        level: 3,
+        source: :github,
+        confidence: 5,
+        evidence: "forged"
+      })
+
+    assert changeset.valid?
+    refute Map.has_key?(changeset.changes, :source)
+    refute Map.has_key?(changeset.changes, :confidence)
+    refute Map.has_key?(changeset.changes, :evidence)
+  end
+
+  test "a second row for the same learner and skill is a changeset error, not a raise", %{
+    a: a,
+    skill: skill
+  } do
+    {:ok, _} = Learners.put_profile_skill(a, %{skill_id: skill.id, level: 2})
+
+    assert {:error, changeset} =
+             %ProfileSkill{learner_id: a.learner.id}
+             |> ProfileSkill.changeset(%{skill_id: skill.id, level: 3})
+             |> Repo.insert()
+
+    assert changeset.errors[:learner_id] || changeset.errors[:skill_id]
+  end
+
+  test "list_profile preloads the skill", %{a: a, skill: skill} do
+    {:ok, _} = Learners.put_profile_skill(a, %{skill_id: skill.id, level: 2})
+    assert [%ProfileSkill{skill: %Skill{name: "Elixir"}}] = Learners.list_profile(a)
+  end
+
+  test "manual entry is stored as manual whatever the caller sends", %{a: a, skill: skill} do
+    assert {:ok, %ProfileSkill{source: :manual, confidence: 100, evidence: nil}} =
+             Learners.put_profile_skill(a, %{
+               skill_id: skill.id,
+               level: 2,
+               source: :github,
+               confidence: 3,
+               evidence: "forged"
+             })
+  end
+
+  test "the program path sets source, confidence and evidence", %{a: a, skill: skill} do
+    assert {:ok, %ProfileSkill{source: :github, confidence: 70, evidence: "6 repos"}} =
+             Learners.record_profile_skill(a, %{
+               skill_id: skill.id,
+               level: 2,
+               source: :github,
+               confidence: 70,
+               evidence: "6 repos"
+             })
+
+    assert {:error, :unknown_skill} =
+             Learners.record_profile_skill(a, %{skill_id: 0, level: 2, source: :cv})
+  end
+
+  test "put with confirm: true writes the row already confirmed", %{a: a, skill: skill} do
+    assert {:ok, %ProfileSkill{confirmed: true}} =
+             Learners.put_profile_skill(a, %{skill_id: skill.id, level: 2}, confirm: true)
   end
 
   test "learner_id is never cast" do
@@ -42,7 +109,7 @@ defmodule Switchback.Learners.ProfileSkillsTest do
 
   test "put inserts then updates one row per skill", %{a: a, skill: skill} do
     assert {:ok, %ProfileSkill{level: 2, confirmed: false}} =
-             Learners.put_profile_skill(a, %{skill_id: skill.id, level: 2, source: :github})
+             Learners.put_profile_skill(a, %{skill_id: skill.id, level: 2})
 
     assert {:ok, %ProfileSkill{level: 4}} =
              Learners.put_profile_skill(a, %{skill_id: skill.id, level: 4})

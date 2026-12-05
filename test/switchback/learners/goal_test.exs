@@ -173,6 +173,74 @@ defmodule Switchback.Learners.GoalTest do
     end
   end
 
+  describe "goal integrity" do
+    test "list_goal_skills preloads the skill", %{a: a, skills: skills} do
+      git = skill(skills, "Git")
+      {:ok, _} = Learners.set_goal(a, %{kind: :project, title: "X"})
+      {:ok, _} = Learners.add_goal_skill(a, %{skill_id: git.id, target_level: 3})
+
+      assert [%GoalSkill{skill: %Skill{name: "Git"}}] = Learners.list_goal_skills(a)
+    end
+
+    test "duplicate skill ids in a manual goal keep the highest target level", %{
+      a: a,
+      skills: skills
+    } do
+      git = skill(skills, "Git")
+      docker = skill(skills, "Docker")
+
+      assert {:ok, _} =
+               Learners.set_goal(a, %{
+                 kind: :project,
+                 title: "X",
+                 skills: [
+                   %{skill_id: git.id, target_level: 2},
+                   %{skill_id: docker.id, target_level: 3},
+                   %{skill_id: git.id, target_level: 5},
+                   %{skill_id: git.id, target_level: 4}
+                 ]
+               })
+
+      by_skill = Map.new(Learners.list_goal_skills(a), &{&1.skill_id, &1.target_level})
+      assert by_skill == %{git.id => 5, docker.id => 3}
+    end
+
+    test "the database refuses a second goal or a repeated goal skill as a changeset error", %{
+      a: a,
+      skills: skills
+    } do
+      git = skill(skills, "Git")
+      {:ok, goal} = Learners.set_goal(a, %{kind: :project, title: "X"})
+      {:ok, _} = Learners.add_goal_skill(a, %{skill_id: git.id, target_level: 3})
+
+      assert {:error, %Ecto.Changeset{errors: [learner_id: _]}} =
+               %Goal{learner_id: a.learner.id}
+               |> Goal.changeset(%{kind: :project, title: "Y"})
+               |> Repo.insert()
+
+      assert {:error, %Ecto.Changeset{}} =
+               %GoalSkill{goal_id: goal.id}
+               |> GoalSkill.changeset(%{skill_id: git.id, target_level: 2})
+               |> Repo.insert()
+    end
+
+    test "a failed replacement leaves the old goal in place", %{a: a, skills: skills} do
+      git = skill(skills, "Git")
+      {:ok, _} = Learners.set_goal(a, %{kind: :project, title: "Old"})
+      {:ok, _} = Learners.add_goal_skill(a, %{skill_id: git.id, target_level: 3})
+
+      assert {:error, :unknown_skill} =
+               Learners.set_goal(a, %{
+                 kind: :project,
+                 title: "New",
+                 skills: [%{skill_id: 0, target_level: 3}]
+               })
+
+      assert %Goal{title: "Old"} = Learners.get_goal(a)
+      assert [_] = Learners.list_goal_skills(a)
+    end
+  end
+
   describe "order preferences" do
     test "stores skill ids in order and rejects unknown or repeated ones", %{a: a, skills: skills} do
       [x, y | _] = skills

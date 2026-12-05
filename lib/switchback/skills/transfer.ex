@@ -24,9 +24,9 @@ defmodule Switchback.Skills.Transfer do
   end
 
   defp validate_not_self(changeset) do
-    a = get_field(changeset, :from_id)
+    from_id = get_field(changeset, :from_id)
 
-    if a && a == get_field(changeset, :to_id) do
+    if from_id && from_id == get_field(changeset, :to_id) do
       add_error(changeset, :to_id, "cannot be the skill itself")
     else
       changeset

@@ -27,7 +27,7 @@ defmodule Switchback.Paths do
           Planning.plan(
             Learners.list_profile(scope),
             goal,
-            Skills.graph(nil),
+            Skills.graph(scope),
             prefs,
             Clock.today()
           )

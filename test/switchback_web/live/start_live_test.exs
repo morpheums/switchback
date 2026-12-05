@@ -20,7 +20,14 @@ defmodule SwitchbackWeb.StartLiveTest do
   test "the CV door focuses the coach panel", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
 
-    assert view |> element("#door-cv") |> render() =~ "focus"
+    [click] =
+      view
+      |> element("#door-cv")
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.attribute("phx-click")
+
+    assert [["focus", %{"to" => "#coach"}]] = Jason.decode!(click)
   end
 
   test "picking skills by hand creates a learner and goes to Skill profile", %{conn: conn} do
@@ -56,7 +63,7 @@ defmodule SwitchbackWeb.StartLiveTest do
   end
 
   test "an invalid resume link shows its error flash calmly", %{conn: conn} do
-    conn = get(conn, ~p"/resume/not-a-token")
+    conn = get(conn, ~p"/resume?token=not-a-token")
     {:ok, view, _html} = conn |> recycle() |> live(~p"/")
 
     assert has_element?(view, "#flash-error", "no longer valid")

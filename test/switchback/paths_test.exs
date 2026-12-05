@@ -37,4 +37,25 @@ defmodule Switchback.PathsTest do
              &(Date.day_of_week(&1) in [1, 2, 3])
            )
   end
+
+  test "a custom skill of the learner is planned, so the graph carries it", %{scope: scope} do
+    custom =
+      Repo.insert!(%Skill{
+        name: "Internal tool",
+        slug: "internal-tool",
+        kind: :tool,
+        base_hours: 6.0,
+        learner_id: scope.learner.id
+      })
+
+    {:ok, _} =
+      Learners.set_goal(scope, %{
+        kind: :project,
+        title: "Ship",
+        skills: [%{skill_id: custom.id, target_level: 2}]
+      })
+
+    assert {:ok, %Plan{steps: [step]}} = Paths.current(scope)
+    assert step.skill_id == custom.id
+  end
 end

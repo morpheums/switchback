@@ -21,7 +21,7 @@ defmodule Switchback.Learners do
   @doc "Records a visit at `at`, which defaults to now."
   def touch_last_seen(%Scope{learner: %Learner{} = learner}, at \\ DateTime.utc_now()) do
     learner
-    |> Learner.changeset(%{last_seen_at: DateTime.truncate(at, :second)})
+    |> Ecto.Changeset.change(last_seen_at: DateTime.truncate(at, :second))
     |> Repo.update()
   end
 
@@ -44,15 +44,31 @@ defmodule Switchback.Learners do
 
   @doc "The scope's profile rows, in skill order."
   def list_profile(%Scope{learner: %Learner{id: id}}) do
-    Repo.all(from p in ProfileSkill, where: p.learner_id == ^id, order_by: p.skill_id)
+    Repo.all(
+      from p in ProfileSkill,
+        where: p.learner_id == ^id,
+        order_by: p.skill_id,
+        preload: :skill
+    )
   end
 
   @doc """
-  Inserts or updates the learner's row for `attrs.skill_id`.
+  Inserts or updates the learner's row for `attrs.skill_id` from what the learner typed.
 
-  The skill must be in the graph or be this learner's own custom skill.
+  New rows are `:manual`; source, confidence and evidence in `attrs` are ignored. Pass
+  `confirm: true` to store the row already confirmed. The skill must be in the graph or be
+  this learner's own custom skill.
   """
-  def put_profile_skill(%Scope{learner: %Learner{id: id}}, attrs) when is_map(attrs) do
+  def put_profile_skill(scope, attrs, opts \\ []) when is_map(attrs) do
+    upsert_profile_skill(scope, attrs, &ProfileSkill.changeset/2, opts)
+  end
+
+  @doc "Like `put_profile_skill/3`, for the coach and the GitHub import: also sets source, confidence and evidence."
+  def record_profile_skill(scope, attrs, opts \\ []) when is_map(attrs) do
+    upsert_profile_skill(scope, attrs, &ProfileSkill.program_changeset/2, opts)
+  end
+
+  defp upsert_profile_skill(%Scope{learner: %Learner{id: id}}, attrs, changeset_fun, opts) do
     skill_id = attrs[:skill_id] || attrs["skill_id"]
 
     if skill_visible?(id, skill_id) do
@@ -60,9 +76,14 @@ defmodule Switchback.Learners do
         Repo.get_by(ProfileSkill, learner_id: id, skill_id: skill_id) ||
           %ProfileSkill{learner_id: id}
 
-      row
-      |> ProfileSkill.changeset(attrs)
-      |> Repo.insert_or_update()
+      changeset = changeset_fun.(row, attrs)
+
+      changeset =
+        if opts[:confirm],
+          do: Ecto.Changeset.put_change(changeset, :confirmed, true),
+          else: changeset
+
+      Repo.insert_or_update(changeset)
     else
       {:error, :unknown_skill}
     end
@@ -99,7 +120,12 @@ defmodule Switchback.Learners do
         []
 
       goal ->
-        query = from g in GoalSkill, where: g.goal_id == ^goal.id, order_by: g.skill_id
+        query =
+          from g in GoalSkill,
+            where: g.goal_id == ^goal.id,
+            order_by: g.skill_id,
+            preload: :skill
+
         query = if opts[:include_removed], do: query, else: from(g in query, where: not g.removed)
         Repo.all(query)
     end
@@ -179,7 +205,8 @@ defmodule Switchback.Learners do
   @doc "Stores the learner's preferred skill order as skill ids. Returns the updated learner."
   def set_order_preferences(%Scope{learner: %Learner{id: id}}, skill_ids)
       when is_list(skill_ids) do
-    if skill_ids == Enum.uniq(skill_ids) and Enum.all?(skill_ids, &skill_visible?(id, &1)) do
+    if skill_ids == Enum.uniq(skill_ids) and Enum.all?(skill_ids, &is_integer/1) and
+         visible_count(id, skill_ids) == length(skill_ids) do
       Learner
       |> Repo.get!(id)
       |> Ecto.Changeset.change(order_preferences: skill_ids)
@@ -194,12 +221,18 @@ defmodule Switchback.Learners do
 
     with {:ok, resolved} <- resolve_rows(learner_id, rows, changeset.valid?),
          true <- changeset.valid? || {:error, %{changeset | action: :insert}} do
-      Repo.transaction(fn ->
-        Repo.delete_all(from g in Goal, where: g.learner_id == ^learner_id)
-        goal = Repo.insert!(changeset)
-        Enum.each(resolved, &insert_goal_skill(goal, learner_id, &1))
-        goal
-      end)
+      Repo.transaction(fn -> write_goal(changeset, learner_id, resolved) end)
+    end
+  end
+
+  defp write_goal(changeset, learner_id, resolved) do
+    Repo.delete_all(from g in Goal, where: g.learner_id == ^learner_id)
+
+    with {:ok, goal} <- Repo.insert(changeset),
+         :ok <- insert_goal_skills(goal, learner_id, resolved) do
+      goal
+    else
+      {:error, reason} -> Repo.rollback(reason)
     end
   end
 
@@ -210,21 +243,52 @@ defmodule Switchback.Learners do
       changeset = GoalSkill.changeset(%GoalSkill{}, %{skill_id: skill_id, target_level: level})
 
       cond do
-        not skill_visible?(learner_id, skill_id) -> {:halt, {:error, :unknown_skill}}
-        not changeset.valid? -> {:halt, {:error, changeset}}
-        true -> {:cont, {:ok, [{skill_id, level} | acc]}}
+        not skill_visible?(learner_id, skill_id) ->
+          {:halt, {:error, :unknown_skill}}
+
+        not changeset.valid? ->
+          {:halt, {:error, changeset}}
+
+        true ->
+          {:cont, {:ok, [{skill_id, Ecto.Changeset.get_field(changeset, :target_level)} | acc]}}
       end
     end)
     |> case do
-      {:ok, acc} -> {:ok, Enum.reverse(acc)}
+      {:ok, acc} -> {:ok, acc |> Enum.reverse() |> highest_level_per_skill()}
       error -> error
     end
   end
 
-  defp insert_goal_skill(goal, learner_id, {skill_id, level}) do
-    %GoalSkill{goal_id: goal.id, level_at_add: held_level(learner_id, skill_id)}
-    |> GoalSkill.changeset(%{skill_id: skill_id, target_level: level})
-    |> Repo.insert!()
+  defp highest_level_per_skill(rows) do
+    maxima =
+      Enum.reduce(rows, %{}, fn {id, level}, acc ->
+        Map.update(acc, id, level, &max(&1, level))
+      end)
+
+    rows |> Enum.uniq_by(&elem(&1, 0)) |> Enum.map(fn {id, _} -> {id, Map.fetch!(maxima, id)} end)
+  end
+
+  defp insert_goal_skills(goal, learner_id, rows) do
+    Enum.reduce_while(rows, :ok, fn {skill_id, level}, :ok ->
+      result =
+        %GoalSkill{goal_id: goal.id, level_at_add: held_level(learner_id, skill_id)}
+        |> GoalSkill.changeset(%{skill_id: skill_id, target_level: level})
+        |> Repo.insert()
+
+      case result do
+        {:ok, _row} -> {:cont, :ok}
+        {:error, _} = error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp visible_count(learner_id, skill_ids) do
+    Repo.aggregate(
+      from(s in Skill,
+        where: s.id in ^skill_ids and (is_nil(s.learner_id) or s.learner_id == ^learner_id)
+      ),
+      :count
+    )
   end
 
   defp held_level(learner_id, skill_id) do
