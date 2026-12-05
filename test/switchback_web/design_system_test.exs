@@ -18,4 +18,17 @@ defmodule SwitchbackWeb.DesignSystemTest do
     refute css =~ "daisyui"
     refute css =~ "@apply"
   end
+
+  test "no old token name is used in lib" do
+    old =
+      ~r/\b(bg-bg|bg-surface|hover:bg-surface|text-(badge|note|meta|prose|button-lg|section|display)|rounded-(hair|tail|tag|bar|inner|btn|btn-lg|seg|panel|card|family)|shadow-primary(-hover)?|primary-on-lvl)\b/
+
+    hits =
+      for path <- Path.wildcard("lib/**/*.{ex,heex}"),
+          line <- path |> File.read!() |> String.split("\n"),
+          Regex.match?(old, line),
+          do: path
+
+    assert hits == []
+  end
 end

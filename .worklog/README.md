@@ -164,6 +164,18 @@ The first command should list the commits for that decision. The second should s
 - **Agent's role:** the agent chose to cache only complete imports and to keep a skipped repo's metadata, and wrote the failure row 13 and 14 tests first.
 - **Commits:** d51c5d3 · **Looking back:**
 
+### D12. Look redesigned after owner review
+
+- **When:** day 1
+- **Area:** UX / design
+- **Context:** I rejected the second look: too much data on screen, every section the same colour, no clear next step, and a large empty area beside the text.
+- **Options considered:** trim the second look; a dashboard with a fixed sidebar; a "technical book" in which each stage is a chapter.
+- **Choice:** the book. A dark plum cover band holds the stage tabs. Each screen opens with its conclusion in one sentence and one plum continue field holding the only primary button. A bookmark ribbon marks where to continue. Detail opens one item at a time. The coach sits in its own colour and folds to a rail.
+- **Why:** each complaint gets a visible rule: disclosure for the data, a surface per job for the colour, one continue field for the next step, and a two-column chapter head with a full-height coach for the width. The product, screens, graphs and coach states stay as approved. After the owner's review of this look, the skill map was replaced by route rows: one table of steps with what each needs first, what you know that shortens it and the hours saved. The owner called that "clean and readable" and asked for it everywhere, so DESIGN.md now opens with those rules and every screen follows them.
+- **Agent's role:** the agent ran impeccable by hand, built the reference page and a board per screen, checked them in headless Chrome at 1440 and 390, and rewrote DESIGN.md and the UX items. A restyle item (UX-41) carries the look to the shell, Start, Profile and Goal, which were already built.
+- **Commits:**
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.

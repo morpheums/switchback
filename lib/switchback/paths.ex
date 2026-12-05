@@ -6,11 +6,43 @@ defmodule Switchback.Paths do
   alias Switchback.{Clock, Learners, Planning, Repo, Skills}
   alias Switchback.Learners.Scope
   alias Switchback.Paths.{PlanVersion, SessionLog}
-  alias Switchback.Planning.{Diff, Plan}
+  alias Switchback.Planning.{Diff, Plan, Planner}
 
   @doc "The learner's current plan, or `{:error, :no_goal}` when they have no goal. Stores nothing."
   @spec current(Scope.t()) :: {:ok, Planning.Plan.t()} | {:error, :no_goal}
-  def current(%Scope{learner: learner} = scope) do
+  def current(%Scope{} = scope) do
+    with {:ok, inputs} <- inputs(scope) do
+      {:ok, build(inputs, logged_minutes(scope))}
+    end
+  end
+
+  @doc """
+  The current plan with its stored version and the diff to the version before it.
+
+  Versions snapshot the plan without logged progress, so studying is not a path change; a
+  new one is stored (and broadcast) only when that differs from the latest. The diff is
+  against the previous version, nil on the first.
+  """
+  @spec current_with_version(Scope.t()) ::
+          {:ok, %{plan: Plan.t(), version: PlanVersion.t(), diff: Diff.t()}}
+          | {:error, :no_goal}
+  def current_with_version(%Scope{} = scope) do
+    with {:ok, inputs} <- inputs(scope) do
+      plan = build(inputs, logged_minutes(scope))
+      prune_waivers(scope, inputs, plan)
+      baseline = build(inputs, %{})
+      {version, previous} = store_if_changed(scope, baseline, "plan changed", 3)
+
+      {:ok,
+       %{
+         plan: plan,
+         version: version,
+         diff: Diff.between(previous && previous.snapshot, baseline)
+       }}
+    end
+  end
+
+  defp inputs(%Scope{learner: learner} = scope) do
     case Learners.get_goal(scope) do
       nil ->
         {:error, :no_goal}
@@ -18,44 +50,90 @@ defmodule Switchback.Paths do
       goal ->
         learner = Learners.get_learner(learner.id)
 
-        prefs = %{
-          minutes_per_day: learner.minutes_per_day,
-          weekdays: learner.weekdays,
-          order_preferences: learner.order_preferences,
-          home_stack: learner.home_stack,
-          logged_minutes: logged_minutes(scope)
-        }
-
-        goal = %{skills: Learners.list_goal_skills(scope), target_stack: goal.target_stack}
-
-        plan =
-          Planning.plan(
-            Learners.list_profile(scope),
-            goal,
-            Skills.graph(scope),
-            prefs,
-            Clock.today()
-          )
-
-        {:ok, plan}
+        {:ok,
+         %{
+           profile: Learners.list_profile(scope),
+           goal: %{skills: Learners.list_goal_skills(scope), target_stack: goal.target_stack},
+           graph: Skills.graph(scope),
+           prefs: %{
+             minutes_per_day: learner.minutes_per_day,
+             weekdays: learner.weekdays,
+             order_preferences: learner.order_preferences,
+             order_waivers: Enum.map(learner.order_waivers, &List.to_tuple/1),
+             home_stack: learner.home_stack
+           }
+         }}
     end
   end
 
+  defp build(inputs, logged) do
+    prefs = Map.put(inputs.prefs, :logged_minutes, logged)
+    Planning.plan(inputs.profile, inputs.goal, inputs.graph, prefs, Clock.today())
+  end
+
   @doc """
-  The current plan with its stored version and the diff to the version before it.
+  Moves a step to `position` after the rule check the coach uses.
 
-  A new version is stored (and broadcast) only when the plan content differs from the latest
-  one. The diff is against the previous version, nil on the first.
+  A free move, or a recommended-order move with `insist?`, is stored as the learner's order
+  preferences and returns the new plan. An insisted move also records a waiver for each
+  recommended edge it breaks, so the planner honours it; this is the only writer of waivers. A hard-prerequisite move is refused with its chain and
+  routes, and a recommended-order move is pushed back; neither stores anything.
   """
-  @spec current_with_version(Scope.t()) ::
-          {:ok, %{plan: Plan.t(), version: PlanVersion.t(), diff: Diff.t()}}
-          | {:error, :no_goal}
-  def current_with_version(%Scope{} = scope) do
-    with {:ok, plan} <- current(scope) do
-      {version, previous} = store_if_changed(scope, plan, "plan changed", 3)
+  @spec reorder(Scope.t(), pos_integer(), integer(), boolean()) ::
+          {:ok, Plan.t()}
+          | {:refused, [map()], [map()]}
+          | {:pushback, String.t(), map()}
+          | {:error, :no_goal | :not_in_path | :unknown_skill}
+  def reorder(%Scope{} = scope, skill_id, position, insist? \\ false) do
+    with {:ok, inputs} <- inputs(scope) do
+      plan = build(inputs, logged_minutes(scope))
 
-      {:ok,
-       %{plan: plan, version: version, diff: Diff.between(previous && previous.snapshot, plan)}}
+      case Planner.classify_move(plan.steps, skill_id, position, inputs.graph, insist: insist?) do
+        :allowed -> apply_move(scope, inputs, plan, {skill_id, position}, insist?)
+        other -> other
+      end
+    end
+  end
+
+  defp apply_move(scope, inputs, plan, {skill_id, position}, insist?) do
+    ids = plan.steps |> Planner.move(skill_id, position) |> Enum.map(& &1.skill_id)
+    existing = live_waivers(inputs, plan)
+    candidates = if insist?, do: existing ++ edges_of(skill_id, ids, inputs.graph), else: existing
+    waivers = ids |> Planner.broken_edges(inputs.graph) |> Enum.filter(&(&1 in candidates))
+
+    with {:ok, _learner} <- Learners.set_order(scope, ids, Enum.map(waivers, &Tuple.to_list/1)),
+         do: current(scope)
+  end
+
+  defp edges_of(skill_id, ids, graph),
+    do: ids |> Planner.broken_edges(graph) |> Enum.filter(&(skill_id in Tuple.to_list(&1)))
+
+  defp live_waivers(inputs, plan),
+    do:
+      Planner.live_waivers(
+        inputs.prefs.order_waivers,
+        Enum.map(plan.steps, & &1.skill_id),
+        inputs.graph
+      )
+
+  defp prune_waivers(scope, inputs, plan) do
+    live = live_waivers(inputs, plan)
+
+    if live != inputs.prefs.order_waivers do
+      Learners.set_order(
+        scope,
+        inputs.prefs.order_preferences,
+        Enum.map(live, &Tuple.to_list/1)
+      )
+    end
+  end
+
+  @doc "The plan as it would be with `attrs` (`:minutes_per_day`, `:weekdays`) in place of the saved budget."
+  @spec preview(Scope.t(), map()) :: {:ok, Plan.t()} | {:error, :no_goal}
+  def preview(%Scope{} = scope, attrs) when is_map(attrs) do
+    with {:ok, inputs} <- inputs(scope) do
+      prefs = Map.merge(inputs.prefs, Map.take(attrs, [:minutes_per_day, :weekdays]))
+      {:ok, build(%{inputs | prefs: prefs}, logged_minutes(scope))}
     end
   end
 
@@ -110,6 +188,109 @@ defmodule Switchback.Paths do
     else
       nil -> {:error, :no_step}
       {:error, _} = error -> error
+    end
+  end
+
+  @doc "Takes back the sessions logged for the current step on `day`; nothing logged is still `:ok`."
+  @spec undo_session(Scope.t(), Date.t()) :: :ok | {:error, :no_goal | :no_step}
+  def undo_session(%Scope{learner: %{id: id}} = scope, %Date{} = day) do
+    with {:ok, plan} <- current(scope),
+         %{skill_id: skill_id} <- current_step(plan) do
+      Repo.delete_all(
+        from s in SessionLog,
+          where: s.learner_id == ^id and s.skill_id == ^skill_id and s.on == ^day
+      )
+
+      :ok
+    else
+      nil -> {:error, :no_step}
+      {:error, _} = error -> error
+    end
+  end
+
+  @doc "The distinct days the learner logged a session, oldest first."
+  @spec session_days(Scope.t()) :: [Date.t()]
+  def session_days(%Scope{learner: %{id: id}}) do
+    Repo.all(
+      from s in SessionLog,
+        where: s.learner_id == ^id,
+        distinct: true,
+        order_by: s.on,
+        select: s.on
+    )
+  end
+
+  @doc """
+  What changed while the learner was away, or nil when nothing did.
+
+  The scope's `last_seen_at` is the visit before this one. `missed` is the study days after
+  the later of the last logged session and that visit; `moved` is how far the finish
+  slipped, in study days (the schedule only moves forward). `diff` is the path change
+  stored since that visit.
+  """
+  @spec since_last_visit(Scope.t(), Date.t()) :: map() | nil
+  def since_last_visit(%Scope{learner: %{id: id, last_seen_at: seen}} = scope, %Date{} = today) do
+    weekdays = Learners.get_learner(id).weekdays
+    days = session_days(scope)
+    visit = visit_date(seen, today)
+    missed = missed_days(days, visit, today, weekdays)
+    diff = path_change_since(scope, seen)
+
+    if missed == [] and is_nil(diff) do
+      nil
+    else
+      %{
+        since:
+          [visit, List.last(days)] |> Enum.reject(&is_nil/1) |> Enum.max(Date, fn -> nil end),
+        missed: missed,
+        moved: length(missed),
+        finish: finish_date(scope),
+        diff: diff
+      }
+    end
+  end
+
+  defp visit_date(nil, _today), do: nil
+
+  defp visit_date(seen, today) do
+    date = DateTime.to_date(seen)
+    if Date.compare(date, today) == :lt, do: date
+  end
+
+  defp missed_days([], _visit, _today, _weekdays), do: []
+
+  defp missed_days(days, visit, today, weekdays) do
+    first = Date.add(List.last(days), 1)
+    first = if visit, do: Enum.max([first, Date.add(visit, 1)], Date), else: first
+
+    if Date.compare(first, today) == :lt,
+      do:
+        first
+        |> Date.range(Date.add(today, -1))
+        |> Enum.filter(&(Date.day_of_week(&1) in weekdays)),
+      else: []
+  end
+
+  defp path_change_since(_scope, nil), do: nil
+
+  defp path_change_since(scope, seen) do
+    versions = versions(scope)
+    before = Enum.find(versions, &(DateTime.compare(&1.inserted_at, seen) != :gt))
+
+    with [latest | _] <- versions,
+         %{number: number} when number < latest.number <- before,
+         diff = Diff.between(before.snapshot, latest.snapshot),
+         false <- Diff.empty?(diff) do
+      diff
+    else
+      _ -> nil
+    end
+  end
+
+  defp finish_date(scope) do
+    case current(scope) do
+      {:ok, plan} -> plan.finish_date
+      {:error, _} -> nil
     end
   end
 

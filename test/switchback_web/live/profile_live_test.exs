@@ -260,9 +260,168 @@ defmodule SwitchbackWeb.ProfileLiveTest do
     assert has_element?(view, "#family-framework[hidden]")
   end
 
+  describe "arriving from Start" do
+    test "?add=1 opens the add-skill search and focuses it", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/profile?add=1")
+
+      refute has_element?(view, "#add-skill-panel[hidden]")
+      assert has_element?(view, "#add-skill-toggle[aria-expanded=true]")
+      assert has_element?(view, "#add-skill-q[autofocus]")
+    end
+  end
+
   test "the Skill profile tab is the current page", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/profile")
 
     assert has_element?(view, "#stage-profile[aria-current=page]")
+  end
+
+  describe "the book look" do
+    test "one continue field leads to Goal, carries the ribbon, and no other button is plum", %{
+      conn: conn
+    } do
+      {:ok, view, _html} = live(conn, ~p"/profile")
+
+      assert has_element?(view, "section#continue-field #to-goal", "Continue to Goal")
+      assert has_element?(view, "#continue-field [data-ribbon]")
+      assert has_element?(view, "#stages #stage-gap [data-ribbon]")
+
+      plum =
+        view
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("button.bg-primary, a.bg-primary")
+
+      assert Enum.empty?(plum)
+
+      assert view
+             |> render()
+             |> LazyHTML.from_fragment()
+             |> LazyHTML.query("#continue-field")
+             |> Enum.count() == 1
+    end
+
+    test "the running head shows with a goal and gives way to Set a goal without one", %{
+      conn: conn,
+      scope: scope
+    } do
+      {:ok, view, _html} = live(conn, ~p"/profile")
+      refute has_element?(view, "#running-head")
+      assert has_element?(view, "#no-goal #set-goal")
+
+      {:ok, _} = Learners.set_goal(scope, %{kind: :project, title: "Ship it", skills: []})
+      {:ok, view, _html} = live(conn, ~p"/profile")
+
+      assert has_element?(view, "#running-head", "Ship it")
+      assert has_element?(view, "#running-head #change-goal")
+      refute has_element?(view, "#no-goal")
+    end
+
+    test "rows are one table with a caption, and a row opens on request, one at a time", %{
+      conn: conn,
+      scope: scope,
+      elixir: elixir,
+      docker: docker
+    } do
+      record!(scope, elixir, %{source: :github, evidence: "6 repos use it"})
+      put!(scope, docker, %{})
+      {:ok, view, _html} = live(conn, ~p"/profile")
+
+      assert has_element?(view, "table#skills-table caption")
+      assert has_element?(view, "#toggle-#{elixir.id}[aria-expanded=false]")
+      assert has_element?(view, "#skill-detail-#{elixir.id}[hidden]")
+
+      view |> element("#toggle-#{elixir.id}") |> render_click()
+      assert has_element?(view, "#toggle-#{elixir.id}[aria-expanded=true]")
+      refute has_element?(view, "#skill-detail-#{elixir.id}[hidden]")
+
+      view |> element("#toggle-#{docker.id}") |> render_click()
+      refute has_element?(view, "#skill-detail-#{docker.id}[hidden]")
+      assert has_element?(view, "#toggle-#{elixir.id}[aria-expanded=false]")
+      assert has_element?(view, "#skill-detail-#{elixir.id}[hidden]")
+
+      view |> element("#toggle-#{docker.id}") |> render_click()
+      assert has_element?(view, "#skill-detail-#{docker.id}[hidden]")
+    end
+
+    test "two bad values in one row lead with a summary that links to both fields",
+         %{conn: conn, scope: scope, elixir: elixir} do
+      put!(scope, elixir, %{level: 3, years: 2.5})
+      {:ok, view, _html} = live(conn, ~p"/profile")
+
+      render_hook(view, "update_row", %{
+        "row" => %{"skill_id" => to_string(elixir.id), "level" => "9", "years" => "-3"}
+      })
+
+      assert has_element?(view, "#row-errors-#{elixir.id}[role=alert]", "2 things to fix")
+      assert has_element?(view, "#row-errors-#{elixir.id} a[href='#years-#{elixir.id}']")
+      assert has_element?(view, "#row-errors-#{elixir.id} a[href='#levels-#{elixir.id}']")
+      assert has_element?(view, "#levels-#{elixir.id}[role=radiogroup][tabindex='-1']")
+    end
+
+    test "a bad write shows its error beside the field and the row form shows the stored value",
+         %{conn: conn, scope: scope, elixir: elixir} do
+      put!(scope, elixir, %{level: 3, years: 2.5})
+      {:ok, view, _html} = live(conn, ~p"/profile")
+
+      render_hook(view, "update_row", %{
+        "row" => %{"skill_id" => to_string(elixir.id), "level" => "4", "years" => "-3"}
+      })
+
+      assert has_element?(view, "#years-#{elixir.id}-error")
+      assert has_element?(view, "#level-#{elixir.id}-3[checked]")
+      refute has_element?(view, "#level-#{elixir.id}-4[checked]")
+      assert has_element?(view, "#years-#{elixir.id}[value='2.5']")
+      refute has_element?(view, "#skill-detail-#{elixir.id}[hidden]")
+      assert [%{level: 3, years: 2.5}] = Learners.list_profile(scope)
+    end
+
+    test "focus moves to the row's button after Confirm, and onward after Remove", %{
+      conn: conn,
+      scope: scope,
+      elixir: elixir,
+      docker: docker
+    } do
+      record!(scope, elixir, %{source: :github})
+      record!(scope, docker, %{source: :cv})
+      {:ok, view, _html} = live(conn, ~p"/profile")
+
+      view |> element("#confirm-#{elixir.id}") |> render_click()
+      assert_push_event(view, "sb:focus", %{to: to})
+      assert to == "#toggle-#{elixir.id}"
+
+      view |> element("#remove-#{docker.id}") |> render_click()
+      assert_push_event(view, "sb:focus", %{to: to})
+      assert to == "#toggle-#{elixir.id}"
+
+      view |> element("#remove-#{elixir.id}") |> render_click()
+      assert_push_event(view, "sb:focus", %{to: to})
+      assert to == "#add-skill-toggle"
+    end
+
+    test "level radios have targets of at least 24 px", %{
+      conn: conn,
+      scope: scope,
+      elixir: elixir
+    } do
+      put!(scope, elixir, %{level: 3})
+      {:ok, view, _html} = live(conn, ~p"/profile")
+
+      assert has_element?(view, "#levels-#{elixir.id} label.size-6")
+    end
+
+    test "Add a skill opens on request, and is open while the profile is empty", %{
+      conn: conn,
+      scope: scope,
+      elixir: elixir
+    } do
+      {:ok, empty, _html} = live(conn, ~p"/profile")
+      refute has_element?(empty, "#add-skill-panel[hidden]")
+
+      put!(scope, elixir, %{})
+      {:ok, view, _html} = live(conn, ~p"/profile")
+      assert has_element?(view, "#add-skill-panel[hidden]")
+      assert has_element?(view, "#add-skill-toggle[aria-controls=add-skill-panel]")
+    end
   end
 end

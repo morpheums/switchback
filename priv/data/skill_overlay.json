@@ -101,6 +101,22 @@
     "Tableau": {"kind": "tool", "base_hours": 25},
     ".NET Core": {"kind": "framework", "base_hours": 50}
   },
+  "icons": {
+    "Elixir": "elixir",
+    "Phoenix": "phoenixframework",
+    "TypeScript": "typescript",
+    "JavaScript": "javascript",
+    "Node.js": "nodedotjs",
+    "Express.js": "express",
+    "React.js": "react",
+    "Jest": "jest",
+    "PostgreSQL": "postgresql",
+    "RabbitMQ": "rabbitmq",
+    "Docker": "docker",
+    "GraphQL": "graphql",
+    "GitHub Actions": "githubactions",
+    "Kubernetes": "kubernetes"
+  },
   "added": [
     {"name": "Elixir", "kind": "language", "base_hours": 60, "parent": null},
     {"name": "Rust", "kind": "language", "base_hours": 100, "parent": null},

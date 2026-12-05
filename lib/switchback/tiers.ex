@@ -64,6 +64,27 @@ defmodule Switchback.Tiers do
   def distance(_home, _target), do: :unknown
 
   @doc """
+  Distance from a home stack to a goal's target stack, which may read "Learn Elixir".
+  Nil when either side is missing or the two are the same or unknown, so nothing is measured.
+
+      iex> Switchback.Tiers.distance_to_stack("TypeScript (Node.js)", "Learn Elixir")
+      :far
+      iex> Switchback.Tiers.distance_to_stack("Elixir", "Learn Elixir")
+      nil
+      iex> Switchback.Tiers.distance_to_stack(nil, "Elixir")
+      nil
+  """
+  @spec distance_to_stack(term(), term()) :: :close | :medium | :far | nil
+  def distance_to_stack(home, target) when is_binary(home) and is_binary(target) do
+    case distance(home, String.replace_prefix(target, "Learn ", "")) do
+      d when d in [:close, :medium, :far] -> d
+      _ -> nil
+    end
+  end
+
+  def distance_to_stack(_home, _target), do: nil
+
+  @doc """
   Time multiplier for a distance. Unknown distances cost nothing extra.
 
       iex> Switchback.Tiers.factor(:far)

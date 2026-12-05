@@ -52,6 +52,20 @@ defmodule Switchback.Paths.VersionsTest do
     assert version_count(scope) == 2
   end
 
+  test "logging a session is progress, not a new version", %{scope: scope} do
+    {:ok, _} = Paths.current_with_version(scope)
+    {:ok, _} = Paths.record_session(scope, ~D[2026-12-07])
+    {:ok, _} = Paths.current_with_version(scope)
+    assert version_count(scope) == 1
+  end
+
+  test "a budget change stores a new version", %{scope: scope} do
+    {:ok, _} = Paths.current_with_version(scope)
+    {:ok, _} = Learners.set_time_budget(scope, %{minutes_per_day: 20, weekdays: [1, 2, 3]})
+    {:ok, _} = Paths.current_with_version(scope)
+    assert version_count(scope) == 2
+  end
+
   test "a subscriber receives the broadcast after a change", %{scope: scope, elixir: elixir} do
     :ok = Paths.subscribe(scope)
     {:ok, %{version: first}} = Paths.current_with_version(scope)
