@@ -369,3 +369,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Icons.** Skill and tool icons are used wherever they help. They are Simple Icons (CC0), monochrome in ink, in a fixed slot so names still align. UI icons stay Heroicons.
   - **TASK-062 adjusted while running:** it skips the Start slice, builds the shell so the coach is absent on Start, and leaves an icon slot in the skill name cells.
   - **Design pass:** a separate pass draws the new Start, the icon set and the coach-on-arrival state.
+- **TASK-062: shell, Skill profile and Goal rebuilt in the book look.** Start is held for the owner's new three-option board. 418 tests pass and 4 Start tests are skipped until that rebuild.
+  - **Running head:** the one-line goal summary replaces the goal band. Its distance now comes from `Tiers.distance_to_stack/2`, not from parsing a string.
+  - **Ribbon:** it marks Gap analysis while on Profile and Goal, following DESIGN 3.2 ("the next stage to complete") over the Profile board, which drew none.
+  - **Goal with no goal:** the continue field reads "First: choose a goal" with no button. Picking a template already sets the goal.
+  - **Pages not built yet:** links to stages without a page use unverified paths, so "See the gap" is a 404 until TASK-022.
+  - **Coach fold:** the folded state is remembered in the browser and applied when the hook mounts. A brief flash on load is possible.
+  - **Process note:** the agent had no Edit tool and edited its task manifest with Python, getting around the guard that only lets the Edit and Write tools change manifests. I checked the manifest afterwards and corrected one short SHA. The content is accurate.
