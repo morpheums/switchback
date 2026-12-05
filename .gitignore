@@ -39,3 +39,9 @@ npm-debug.log
 *.db
 *.db-*
 
+
+# Nazgul Framework (local mode) (v2)
+nazgul/
+.claude/agents/generated/
+.mcp.json
+# Nazgul Framework — end local mode
