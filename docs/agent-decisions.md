@@ -181,3 +181,9 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Removed skills:** a removed goal skill is never brought back. Its own prerequisites are not pulled in through it.
   - **Gap items:** they carry the skill id and name, not the struct, so they can be stored as part of the plan snapshot.
   - **Reverse:** `@prerequisite_target` and `collect_prerequisites` in `lib/switchback/planning/gap.ex`.
+- **TASK-013, the Start page at `/`.**
+  - **Doors as plain forms:** the doors are HTML forms that POST to `StartController`, because a LiveView can't write the session cookie. The controller creates a learner only if there isn't one already, then goes to `/profile`.
+  - **GitHub door:** the username isn't used until TASK-045. For now it behaves like "Pick skills by hand".
+  - **CV door:** UX-10's disabled "AI coach is off" state is left to TASK-045. That state should come from a coach function that reports whether a key is configured, never from reading the key in the page.
+  - **Generator files:** the generator's `PageController` and home page are deleted.
+  - **Reverse:** `lib/switchback_web/live/start_live.ex` and `controllers/start_controller.ex`.
