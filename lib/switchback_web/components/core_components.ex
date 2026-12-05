@@ -59,7 +59,7 @@ defmodule SwitchbackWeb.CoreComponents do
   @doc """
   Renders a button, or a link when `href`, `navigate` or `patch` is given.
 
-  Variants: `go` (white, inside the continue field), `primary` (plum, Start only), `default`, `small`, `quiet`, `icon`, `danger`.
+  Variants: `go` (white, inside the continue field), `solid` (plum, the three buttons on Start), `default`, `small`, `quiet`, `icon`, `danger`.
   While a `phx-click` is in flight the spinner shows and the width is kept (UX-36).
   """
   attr :rest, :global, include: ~w(href navigate patch method download name value disabled type)
@@ -67,7 +67,7 @@ defmodule SwitchbackWeb.CoreComponents do
 
   attr :variant, :string,
     default: "default",
-    values: ~w(primary go default small quiet icon danger)
+    values: ~w(solid go default small quiet icon danger)
 
   attr :busy, :boolean, default: false, doc: "marks the button as loading"
   slot :inner_block, required: true
@@ -76,7 +76,7 @@ defmodule SwitchbackWeb.CoreComponents do
     assigns =
       assign(assigns, :classes, [
         button_class(assigns.variant),
-        assigns.variant != "go" && @focus,
+        assigns.variant not in ~w(go solid) && @focus,
         assigns.class
       ])
 
@@ -102,9 +102,8 @@ defmodule SwitchbackWeb.CoreComponents do
     end
   end
 
-  defp button_class("primary") do
-    "inline-flex h-12 min-w-41 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-5 text-[15px] font-heavy text-white shadow-[0_8px_16px_-10px_oklch(0.36_0.147_340/0.8)] transition duration-150 ease-out hover:-translate-y-px hover:bg-primary-hover focus-visible:outline-offset-3 aria-busy:pointer-events-none"
-  end
+  # Sized and coloured by `.btn-go--solid` in app.css.
+  defp button_class("solid"), do: "btn-go--solid"
 
   defp button_class("go") do
     "inline-flex h-11 cursor-pointer items-center gap-2 rounded-md bg-white pr-4.5 pl-4 text-[15px] font-heavy whitespace-nowrap text-primary shadow-[0_6px_14px_-8px_oklch(0.15_0.08_340/0.7)] transition duration-150 ease-out hover:-translate-y-px hover:bg-primary-tint focus-visible:outline-white focus-visible:outline-offset-3 aria-busy:pointer-events-none"

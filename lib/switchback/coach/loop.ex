@@ -4,7 +4,8 @@ defmodule Switchback.Coach.Loop do
   `start_async`.
 
   Options: `:ref` (tags every progress message), `:caller` (pid, default self), `:now`
-  (0-arity, monotonic ms), `:max_turns`, `:deadline_ms`, plus the `Coach.Anthropic` options.
+  (0-arity, monotonic ms), `:max_turns`, `:deadline_ms`, `:source` (how profile skills are
+  labelled, default `:coach`), plus the `Coach.Anthropic` options.
   Progress goes to the caller as `{:coach_progress, ref, {:tool, name, :ok | :error}}` and
   `{:coach_progress, ref, {:retrying, error, n, delay_ms}}`.
   """
@@ -30,7 +31,7 @@ defmodule Switchback.Coach.Loop do
   Returns the history with the new messages only on `{:ok, _}`. On failure it returns the
   error and the names of the tools that already ran, and the caller keeps its old history.
   """
-  @spec run(Switchback.Learners.Scope.t(), [map()], String.t(), keyword()) :: result()
+  @spec run(Switchback.Learners.Scope.t(), [map()], String.t() | [map()], keyword()) :: result()
   def run(scope, history, message, opts \\ []) do
     now = Keyword.get(opts, :now, fn -> System.monotonic_time(:millisecond) end)
 
@@ -103,7 +104,7 @@ defmodule Switchback.Coach.Loop do
       name = to_string(call["name"])
 
       {block, tick, replies} =
-        case Tools.dispatch(state.scope, name, call["input"]) do
+        case Tools.dispatch(state.scope, name, call["input"], Keyword.take(state.opts, [:source])) do
           {:ok, result} ->
             {result_block(call, Jason.encode!(result), false), :ok,
              offered(name, result, replies)}
