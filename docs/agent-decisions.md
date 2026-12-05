@@ -134,3 +134,13 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **LIKE escaping:** a simpler function, guarded by a test. That test passes on the old code too, because the old code also escaped correctly.
   - **Other fixes:** self-link checks skip nil ids. Count asserts are exact (53 and 41).
   - **Red-run evidence:** the fix commits are recorded under TASK-002. Its red-run for the new tests needed `MIX_DEPS_PATH` to point at the main checkout's `deps`, because the pre-change tree still lists daisyUI.
+- **TASK-008, core components and layout shell.**
+  - **UX items built:** UX-1, UX-2 and UX-34 to UX-37.
+  - **Stage tab paths:** `/profile`, `/gap`, `/path` and `/progress`, as plain strings in `@stages` in `layouts.ex`. The design names no paths. Switch them to `~p` once the routes exist.
+  - **Narrow screens:** below 1180px the coach stacks under the page, with no drawer yet. The drawer belongs to the coach task.
+  - **No account button yet:** it is left to the resume-link and coach tasks.
+  - **Coach ids:** the coach LiveView id is now `coach-live`, because `#coach` is the skip-link target.
+  - **Flash:** an error notice uses `role=alert`, an info notice uses `role=status`. Neither dismisses itself; only the close button does.
+  - **Theme:** the theme toggle is removed and the look is light only. The old theme script stays and is inert.
+  - **Home page:** the generator's page is replaced by a minimal start page. TASK-013 replaces it properly.
+  - **Reverse:** `lib/switchback_web/components/layouts.ex` and `core_components.ex`, or git history.
