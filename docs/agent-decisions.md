@@ -422,6 +422,17 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **What this costs:** the "coach reading the CV" drawing on Skill profile becomes progress lines in the Start card. This was the designer's documented reversal 8. The person still lands on a filled table with an Undo toast, and then the coach interview.
   - **How to reverse:** allow one process (design change), or upload on Skill profile instead of Start.
   - **Pending:** the DESIGN.md 3.23 and 3.27 wording is written into TASK-063 for its implementer to apply. The file-scope guard keeps me out of DESIGN.md while TASK-022 is in progress.
+- **TASK-022, the Gap analysis page, merged.** 431 tests pass.
+  - **Agent's calls I accepted:**
+    - The page reads the gap from `Paths.current/1`.
+    - The board's "Needs first", "Helped by" and "Saves" columns wait for TASK-030, which replaces the table in `#route-rows-slot`.
+    - With nothing left to learn, the continue field reads "First: raise a target" with "Back to Goal".
+    - A new custom skill joins the goal at level 2.
+    - Undo after adding a custom skill keeps the skill record.
+  - **Coordinator fixes (e89f8fd):**
+    - **Re-adding a custom skill.** Search lists only kit skills, so a custom skill re-added by name after Undo hit the unique-slug error with no way out. It is now reused, matched by name without regard to case. To reverse this, add a delete to `Skills` and delete the skill on Undo.
+    - **Custom-skill glyph.** The agent had invented a different Heroicon per kind. Custom skills now always take the light-bulb glyph, as DESIGN 3.28 says.
+  - **Not done:** the page has not been checked in a browser yet. It is in owner-todo alongside the other rebuilt pages.
 
 ## TASK-038: coach panel judgment calls
 
