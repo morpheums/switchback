@@ -44,3 +44,5 @@ Where the build agent leaves things that need the owner. Newest at the bottom. R
 - **Unpinned `mix`:** red-run captures ran an unpinned `/opt/homebrew/bin/mix`, and none named a failing test case, because ExUnit's output format doesn't match what Nazgul parses.
 - **Unused dependency:** `stream_data` is unused so far. The design's property tests should use it later.
 - **Disabled Credo check:** `Readability.Specs` is off. Your call whether every public function needs a spec.
+
+- **Group 1 round-2 concerns (non-blocking):** drop the dead `validate_number(:kit_id)` in `Skill.changeset/2`; rename the one-letter `a` in the two `validate_not_self` guards; TASK-009 must drop the `learner_id` index before rebuilding `skills` for the foreign key; red-run evidence for the round-2 tests names no case and points at the base SHA; `ProfileSkill` casts `source` and `confidence`, so recheck when coach tools land.
