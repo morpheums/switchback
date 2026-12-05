@@ -32,7 +32,7 @@ defmodule Switchback.Tiers do
            {norm.(home), targets}
          end)
 
-  @factors %{same: 1.0, close: 1.1, medium: 1.25, far: 1.5, unknown: 1.0}
+  @factors %{same: 1.0, close: 1.05, medium: 1.1, far: 1.25, unknown: 1.0}
 
   @typedoc "Distance between two stacks."
   @type distance :: :same | :close | :medium | :far | :unknown
@@ -67,7 +67,7 @@ defmodule Switchback.Tiers do
   Time multiplier for a distance. Unknown distances cost nothing extra.
 
       iex> Switchback.Tiers.factor(:far)
-      1.5
+      1.25
       iex> Switchback.Tiers.factor(:unknown)
       1.0
   """
