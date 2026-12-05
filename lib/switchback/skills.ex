@@ -68,6 +68,20 @@ defmodule Switchback.Skills do
 
   def fetch_skill(%Scope{}, _id), do: {:error, :not_found}
 
+  @doc "Creates a custom skill for the scope's learner; ownership is set here, never cast."
+  def create_custom_skill(%Scope{learner: %{id: learner_id}}, attrs) when is_map(attrs) do
+    base = attrs |> Map.get(:name, "") |> to_string() |> slugify()
+    attrs = Map.put(attrs, :slug, "mine-#{learner_id}-#{base}")
+
+    %Skill{learner_id: learner_id}
+    |> Skill.changeset(attrs)
+    |> Repo.insert()
+  end
+
+  defp slugify(name) do
+    name |> String.downcase() |> String.replace(~r/[^a-z0-9]+/, "-") |> String.trim("-")
+  end
+
   defp visible_skills(%Scope{learner: %{id: learner_id}}),
     do: from(s in Skill, where: is_nil(s.learner_id) or s.learner_id == ^learner_id)
 
