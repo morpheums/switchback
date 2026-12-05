@@ -83,7 +83,7 @@ button:disabled { cursor: not-allowed; }
 a { color: inherit; }
 ::selection { background: var(--color-primary-soft); color: var(--color-ink); }
 :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; border-radius: var(--radius-xs); }
-[tabindex="-1"]:focus:not(.bar, .node, li) { outline: none; }
+[tabindex="-1"]:focus:not(.bar, li) { outline: none; }
 * { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
 textarea, input { caret-color: var(--color-primary); }
 [hidden] { display: none !important; }
@@ -221,7 +221,6 @@ h1.page-h { font-size: var(--text-page); line-height: 1.1; font-weight: 650; let
 /* secondary matter sits on the endpaper; only the hero is a white page */
 .card--plain { background: none; border-color: transparent; box-shadow: none; }
 .card--plain .card__h, .card--plain .toc, .card--plain .toc-hint { padding-left: 0; padding-right: 0; }
-.card--plain .graph-panel { background: var(--color-page); border: 1px solid var(--color-line); border-radius: var(--radius-lg); padding: 18px 20px; box-shadow: var(--shadow-card); }
 .card--plain .toc > li + li::before { border-top-color: var(--color-line-strong); left: 0; right: 0; }
 .key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--text-caption); color: var(--color-muted); }
 .key span { display: inline-flex; align-items: center; gap: 6px; }
@@ -295,12 +294,9 @@ h1.page-h { font-size: var(--text-page); line-height: 1.1; font-weight: 650; let
 .bar.is-active { box-shadow: 0 0 0 2px var(--color-page), 0 0 0 4px var(--color-primary); }
 .bar--partial.is-active { box-shadow: 0 0 0 2px var(--color-page), 0 0 0 4px var(--color-partial-edge); }
 
-/* work card: steps as a contents page, graph as a tab */
-.tabs { display: flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--color-sunken); }
-.tabs [role="tab"] { height: 30px; padding: 0 14px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-muted); font-weight: 550; font-size: var(--text-small); transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out); }
-.tabs [role="tab"]:hover { color: var(--color-ink); }
-.tabs [role="tab"][aria-selected="true"] { background: var(--color-page); color: var(--color-ink); font-weight: 600; box-shadow: var(--shadow-raised); }
-.tabs .cnt { color: var(--color-muted); font-weight: 500; margin-left: 4px; }
+/* work card: steps as a contents page */
+.work-h { font-size: var(--text-title); font-weight: 600; letter-spacing: -0.01em; }
+.cnt { color: var(--color-muted); font-weight: 500; margin-left: 6px; }
 .pinbar { display: inline-flex; align-items: center; gap: 8px; font-size: var(--text-caption); color: var(--color-muted); }
 .pinbar b { color: var(--color-ink); font-weight: 600; }
 .status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 20px 10px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--color-target-tint); font-size: var(--text-small); }
@@ -342,7 +338,6 @@ h1.page-h { font-size: var(--text-page); line-height: 1.1; font-weight: 650; let
 .chips:empty { display: none; }
 .chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 11px; font-size: var(--text-caption); font-weight: 550; white-space: nowrap; background: var(--color-page); color: var(--color-ink-2); box-shadow: inset 0 0 0 1px var(--color-line-strong); }
 .chip svg { flex: none; color: var(--color-muted); }
-.chip--pre svg { color: var(--color-ink); }
 .chip--done { background: var(--color-target-tint); color: var(--color-target-ink); box-shadow: inset 0 0 0 1px oklch(0.47 0.11 165 / 0.35); }
 .chip--done svg { color: var(--color-target); }
 .chip--src { background: var(--color-page); }
@@ -353,58 +348,27 @@ h1.page-h { font-size: var(--text-page); line-height: 1.1; font-weight: 650; let
 .toc:not(:focus-within) + .toc-hint { display: none; }
 .toc { padding-bottom: 14px; }
 
-/* connected views: anything carrying text dims to 0.8 so every label keeps 4.5:1; lines fade further */
-.linking .graphwrap .node:not(.on), .linking .graphwrap .g-chip:not(.hot) { opacity: .8; }
-.linking .graphwrap .g-edge:not(.hot), .linking .graphwrap .route-under { opacity: .35; }
+/* connected views: anything carrying text dims to 0.8 so every label keeps 4.5:1 */
 .linking .bar:not(.on) { opacity: .8; }
 .linking .toc > li:not(.on) .stepn { opacity: .8; }
 .toc > li.on { background: var(--color-sunken); }
 .toc > li.is-active { background: var(--color-primary-tint); }
-.bar, .node { transition: opacity 180ms var(--ease-out), box-shadow 180ms var(--ease-out); }
+.bar { transition: opacity 180ms var(--ease-out), box-shadow 180ms var(--ease-out); }
 
-/* graph */
-.graph-panel { display: grid; grid-template-columns: minmax(0, 680px) 260px; justify-content: center; gap: 20px 40px; padding: 4px 20px 18px; align-items: start; }
-.graphwrap svg { display: block; width: 100%; height: auto; overflow: visible; }
-.g-edge { fill: none; stroke: var(--color-line-graph); stroke-width: 1; transition: opacity 160ms var(--ease-out); }
-.g-edge--pre { stroke: var(--color-ink); stroke-width: 1.6; }
-.g-edge--xfer { stroke: var(--color-transfer); stroke-width: 1.6; stroke-dasharray: 5 4; }
-.g-chip rect { fill: var(--color-page); stroke: var(--color-transfer); }
-.g-chip text { fill: var(--color-transfer); font: 600 11px var(--font-sans); }
-.node { outline: none; }
-.node[tabindex] { cursor: pointer; }
-.node rect.body { fill: var(--color-page); stroke: var(--color-known); stroke-width: 1.2; transition: stroke-width 150ms; }
-.node text { font: 500 12px var(--font-sans); fill: var(--color-ink); }
-.node .lvl { font: 600 11px var(--font-sans); fill: var(--color-muted); }
-.node--target rect.body, .node--done rect.body { fill: var(--color-target-tint); stroke: var(--color-target); }
-.node--target .lvl, .node--done .lvl { fill: var(--color-target-ink); }
-.node--partial rect.body { fill: var(--color-partial-tint); stroke: var(--color-partial-edge); stroke-width: 1.6; }
-.node--partial .lvl { fill: var(--color-partial-ink); }
-.node--missing rect.body { fill: var(--color-primary); stroke: var(--color-primary); }
-.node--missing text { fill: var(--color-white); }
-.node--missing .lvl { fill: var(--color-on-primary-muted); }
-.node--cat rect.body { fill: var(--color-sunken); stroke: var(--color-line-graph); stroke-width: 1; }
-.node--cat text { fill: var(--color-ink-2); font-weight: 600; font-size: 11px; }
-.node .bdg { fill: var(--color-white); }
-.node .bdg-t { fill: var(--color-primary); font: 650 11px var(--font-sans); text-anchor: middle; }
-.node--partial .bdg { fill: var(--color-partial); stroke: var(--color-partial-edge); }
-.node--partial .bdg-t { fill: var(--color-ink); }
-.node .tick { fill: none; stroke: var(--color-target); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.node:hover rect.body { stroke-width: 2.2; }
-.node rect.ring, .node rect.focus { fill: none; stroke: transparent; }
-.node rect.ring { stroke-width: 1.5; }
-.node rect.focus { stroke-width: 2; }
-.node:focus-visible rect.focus { stroke: var(--color-ink); }
-.node.on rect.ring { stroke: var(--color-primary); }
-.node.is-active rect.body { stroke-width: 2.6; }
-.route-under { fill: none; stroke: var(--color-primary-soft); stroke-width: 7; stroke-linecap: round; opacity: .9; }
-.g-box { fill: none; stroke: var(--color-line-graph); stroke-width: 1; }
-.g-zone { font: 600 12px var(--font-sans); fill: var(--color-ink); }
-.g-zone--sub { fill: var(--color-muted); font-weight: 500; font-size: 11.5px; }
-.g-divider { stroke: var(--color-line-graph); stroke-width: 1; stroke-dasharray: 1 5; stroke-linecap: round; }
-.legend { display: flex; flex-direction: column; gap: 10px; font-size: var(--text-caption); color: var(--color-muted); }
-.legend span { display: inline-flex; align-items: center; gap: 8px; }
-.legend svg { flex: none; overflow: visible; }
-.legend__how { font-size: var(--text-small); color: var(--color-ink-2); margin-bottom: 4px; max-width: 34ch; }
+/* route facts inside an open step: what it needs first and what you know that shortens it */
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 6px 16px; margin: 0 0 10px; font-size: var(--text-small); color: var(--color-ink-2); }
+.facts dt { font-size: var(--text-caption); color: var(--color-muted); }
+.facts dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; min-height: 24px; }
+.stepn--sm { width: 20px; height: 20px; font-size: var(--text-tick); font-style: normal; flex: none; }
+.need { display: inline-flex; align-items: center; gap: 8px; font-weight: 550; }
+.known { display: inline-flex; align-items: baseline; gap: 5px; padding: 2px 6px; margin-left: -6px; border-radius: var(--radius-sm); font-weight: 550; color: var(--color-ink); transition: background-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out); }
+.known b { font-weight: 600; color: var(--color-muted); }
+.known.on { background: var(--color-transfer-tint); box-shadow: inset 0 0 0 1px oklch(0.50 0.15 258 / 0.45); }
+.fam { font-size: var(--text-caption); color: var(--color-muted); white-space: nowrap; }
+.xbar { display: block; width: 72px; height: 6px; border-radius: 3px; background: var(--color-page); box-shadow: inset 0 0 0 1px var(--color-line-strong); overflow: hidden; }
+.xbar i { display: block; height: 100%; border-radius: 3px; background: var(--color-transfer); }
+.pct { font-weight: 600; color: var(--color-transfer); }
+.quiet { color: var(--color-muted); }
 
 /* tip */
 .tip { position: absolute; top: 0; left: 0; z-index: var(--z-tip); width: 248px; padding: 11px 13px; border-radius: 10px; background: var(--color-ink); color: var(--color-white); font-size: 12.5px; line-height: 1.45; box-shadow: var(--shadow-pop); opacity: 0; transform: translateY(4px); visibility: hidden; transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out), visibility 0s linear 140ms; }
@@ -536,8 +500,6 @@ body[data-demo="running"] .hide-running { display: none !important; }
   .coach .rail, .coach-collapsed .coach .rail { display: none; }
   .coach__close { display: grid; }
   .coach__fold { display: none; }
-  .graph-panel { grid-template-columns: minmax(0, 1fr); }
-  .legend { flex-direction: row; flex-wrap: wrap; gap: 8px 18px; }
 }
 @media (max-width: 900px) {
   .chapter { grid-template-columns: minmax(0, 1fr); }
@@ -681,24 +643,14 @@ body[data-demo="running"] .hide-running { display: none !important; }
 
   <section class="card card--plain" aria-labelledby="work-h" id="workSec">
     <div class="card__h">
-      <h2 id="work-h" class="sr">Steps and skill graph</h2>
-      <div class="tabs" role="tablist" aria-label="Steps or skill graph">
-        <button role="tab" type="button" id="tab-steps" aria-selected="true" aria-controls="panel-steps">Steps<span class="cnt">6</span></button>
-        <button role="tab" type="button" id="tab-graph" aria-selected="false" aria-controls="panel-graph" tabindex="-1">Skill graph</button>
-      </div>
+      <h2 id="work-h" class="work-h">Steps<span class="cnt">6</span></h2>
       <span class="pinbar" id="pinbar" hidden></span>
     </div>
-    <div role="tabpanel" id="panel-steps" aria-labelledby="tab-steps">
+    <div id="panel-steps">
       <div id="stepsStatus" role="status"></div>
       <p class="sr" id="stepsHint">Up and down arrows move between steps. Enter opens a step. Alt with an arrow moves the step.</p>
       <ol class="toc" id="steps" aria-describedby="stepsHint" aria-label="Six steps, in this order"></ol>
       <p class="toc-hint" aria-hidden="true">Up and down move between steps · Enter opens one · Alt with an arrow moves it · Esc closes</p>
-    </div>
-    <div role="tabpanel" id="panel-graph" aria-labelledby="tab-graph" hidden>
-      <div class="graph-panel">
-        <div class="graphwrap"><svg id="svg" viewBox="0 0 504 392" role="group" aria-label="Skill graph: what you know on the left, the goal's six steps on the right in route order. Arrow keys move between skills."></svg></div>
-        <div class="legend" id="legend" aria-label="Legend"></div>
-      </div>
     </div>
   </section>
 </main>
@@ -777,27 +729,27 @@ body[data-demo="running"] .hide-running { display: none !important; }
   /* sample data for the made-up learner */
   var STEP = {
     elixir:  { name: "Elixir", from: 0, to: 3, h: 28, base: 35, by: "TypeScript",
-               math: [["28 h base"], ["+ 7 h for a far stack"], ["− 7 h, you know TypeScript at level 4", 1]],
+               math: [["28 h base"], ["+ 7 h for a far stack"], ["− 7 h", 1]],
                why: "First, because Phoenix and OTP both need it.",
                focus: "Pattern matching: rewrite one small TypeScript function in Elixir with case and function heads." },
     phoenix: { name: "Phoenix", from: 0, to: 3, h: 14, base: 23, by: "Express.js",
-               math: [["23 h base"], ["− 9 h, you know Express.js at level 3", 1]],
+               math: [["23 h base"], ["− 9 h", 1]],
                why: "Right after Elixir, its hard prerequisite, because it is the core of the job ad.",
                focus: "Generate a Phoenix app and add one LiveView page." },
     otp:     { name: "OTP", from: 0, to: 2, h: 6, base: 6,
-               math: [["6 h base. Nothing you know shortens it."]],
+               math: [["6 h base"]],
                why: "Needs Elixir. Comes before RabbitMQ, whose consumers run as OTP processes.",
                focus: "Start a GenServer under a supervisor and crash it on purpose." },
     rmq:     { name: "RabbitMQ", from: 0, to: 2, h: 5, base: 5,
-               math: [["5 h base. Nothing you know shortens it."]],
+               math: [["5 h base"]],
                why: "No hard prerequisite. Recommended after OTP, so its consumers can be supervised.",
                focus: "Publish and consume one message from an Elixir process." },
     docker:  { name: "Docker", from: 2, to: 3, h: 3, base: 8, partial: true, by: "your Docker level 2",
-               math: [["8 h from level 0"], ["− 5 h, you are at level 2", 1]],
+               math: [["8 h from level 0"], ["− 5 h", 1]],
                why: "One level to go and no prerequisite, so it can sit anywhere.",
                focus: "Write a multi-stage Dockerfile for a small Elixir release." },
     gql:     { name: "GraphQL", from: 0, to: 2, h: 4, base: 6, by: "REST API",
-               math: [["6 h base"], ["− 2 h, you know REST API at level 4", 1]],
+               math: [["6 h base"], ["− 2 h", 1]],
                why: "No prerequisite. The job ad lists it as a plus, so it comes last.",
                focus: "Expose one Phoenix query over GraphQL." }
   };
@@ -816,7 +768,7 @@ body[data-demo="running"] .hide-running { display: none !important; }
         note: "Docker moved to step 5, GraphQL to step 6.", effect: "Phoenix starts Fri 2 Apr instead of Mon 3 May." }
     ],
     rule: null, status: null, pinned: null, hover: null, open: {}, budgetOpen: false,
-    rov: { steps: "elixir", bars: "elixir", nodes: "ts" }
+    rov: { steps: "elixir", bars: "elixir" }
   };
   S.order = S.versions[1].order.slice();
   var cur = function () { return S.versions[S.versions.length - 1]; };
@@ -863,9 +815,9 @@ body[data-demo="running"] .hide-running { display: none !important; }
 
   /* descriptions: one source for tips and accessible names */
   var LEFT = {
-    ts: { t: "TypeScript", l: 4, k: "known" }, js: { t: "JavaScript", l: 4, k: "known" }, node: { t: "Node.js", l: 4, k: "known" },
-    express: { t: "Express.js", l: 3, k: "known" }, react: { t: "React.js", l: 3, k: "known" }, jest: { t: "Jest", l: 3, k: "known" },
-    pg: { t: "PostgreSQL", l: 3, k: "target" }, gha: { t: "GitHub Actions", l: 3, k: "target" }, rest: { t: "REST API", l: 4, k: "target" }
+    ts: { t: "TypeScript", l: 4, k: "known", f: "JavaScript" }, js: { t: "JavaScript", l: 4, k: "known", f: "JavaScript" }, node: { t: "Node.js", l: 4, k: "known", f: "JavaScript" },
+    express: { t: "Express.js", l: 3, k: "known", f: "JavaScript" }, react: { t: "React.js", l: 3, k: "known", f: "JavaScript" }, jest: { t: "Jest", l: 3, k: "known", f: "JavaScript" },
+    pg: { t: "PostgreSQL", l: 3, k: "target", f: "SQL" }, gha: { t: "GitHub Actions", l: 3, k: "target", f: "DevOps" }, rest: { t: "REST API", l: 4, k: "target", f: "API" }
   };
   function savedH(id) { return STEP[id].base - STEP[id].h; }
   function describe(id, P) {
@@ -900,13 +852,10 @@ body[data-demo="running"] .hide-running { display: none !important; }
       var k = e.getAttribute("data-skill");
       e.classList.toggle("on", !!r[k]);
       e.classList.toggle("is-active", k === id);
-      if (e.classList.contains("bar") || e.classList.contains("node")) e.setAttribute("aria-pressed", String(k === S.pinned));
+      if (e.classList.contains("bar")) e.setAttribute("aria-pressed", String(k === S.pinned));
       if (e.classList.contains("bar")) e.parentNode.classList.toggle("is-active", k === id);
     });
-    each(document.querySelectorAll("[data-a]"), function (e) {
-      var a = e.getAttribute("data-a"), b = e.getAttribute("data-b");
-      e.classList.toggle("hot", !!(id && r[a] && r[b] && (a === id || b === id)));
-    });
+    each(document.querySelectorAll("[data-known]"), function (e) { e.classList.toggle("on", !!(id && STEP[id] && r[e.getAttribute("data-known")])); });
     var pb = $("pinbar");
     if (S.pinned) {
       pb.hidden = false;
@@ -940,13 +889,13 @@ body[data-demo="running"] .hide-running { display: none !important; }
     var go = function () {
       S.hover = el.getAttribute("data-skill");
       applyLinking();
-      if (el.classList.contains("bar") || el.classList.contains("node")) showTip(el); else hideTip();
+      if (el.classList.contains("bar")) showTip(el); else hideTip();
     };
     if (viaPointer) tipTimer = setTimeout(go, 90); else go();
   }
   function leave() { S.hover = null; hideTip(); applyLinking(); }
   function leaveSoon() { clearTimeout(tipTimer); tipTimer = setTimeout(leave, 120); }
-  function linkable(t) { var e = t && t.closest ? t.closest("[data-skill]") : null; return e && (e.tagName === "LI" || e.classList.contains("bar") || e.matches("g.node[tabindex]")) ? e : null; }
+  function linkable(t) { var e = t && t.closest ? t.closest("[data-skill]") : null; return e && (e.tagName === "LI" || e.classList.contains("bar")) ? e : null; }
   document.addEventListener("pointerover", function (e) {
     var el = linkable(e.target);
     if (el && !(e.relatedTarget && el.contains(e.relatedTarget))) enter(el, true);
@@ -962,9 +911,7 @@ body[data-demo="running"] .hide-running { display: none !important; }
   });
   document.addEventListener("click", function (e) {
     var bar = e.target.closest(".bar");
-    if (bar) { pin(bar.getAttribute("data-skill")); return; }
-    var node = e.target.closest("g.node[tabindex]");
-    if (node) pin(node.getAttribute("data-skill"));
+    if (bar) pin(bar.getAttribute("data-skill"));
   });
 
   /* roving focus: one tab stop per collection */
@@ -986,11 +933,6 @@ body[data-demo="running"] .hide-running { display: none !important; }
   $("plot").addEventListener("keydown", function (e) {
     if (e.key === "Enter" || e.key === " ") return;
     rove($("plot"), ".bar", "bars", e);
-  });
-  $("svg").addEventListener("keydown", function (e) {
-    var n = e.target.closest("g.node[tabindex]");
-    if (n && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pin(n.getAttribute("data-skill")); return; }
-    rove($("svg"), "g.node[tabindex]", "nodes", e);
   });
   $("steps").addEventListener("keydown", function (e) {
     var li = e.target.closest("li");
@@ -1070,7 +1012,6 @@ body[data-demo="running"] .hide-running { display: none !important; }
     down: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2v8M2.5 6.5 6 10l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     chev: '<svg width="12" height="8" viewBox="0 0 12 8" fill="none" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     moved: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4 10V2M1.8 4.2 4 2l2.2 2.2M8 2v8M5.8 7.8 8 10l2.2-2.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    pre: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M1.5 6h8M7 3.2 9.8 6 7 8.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     coach: '<svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
     check16: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" stroke="currentColor" stroke-width="1.4"/><path d="M4.8 8.2l2.2 2.2 4.2-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   };
@@ -1087,14 +1028,21 @@ body[data-demo="running"] .hide-running { display: none !important; }
     var P = current(), html = "", now = nextId();
     S.order.forEach(function (id, i) {
       var s = STEP[id], p = P.by[id], mb = movedBy(id), open = !!S.open[id], isNow = id === now;
-      var needs = PRE.filter(function (x) { return x[1] === id; }).map(function (x) { return STEP[x[0]].name; });
+      var needs = PRE.filter(function (x) { return x[1] === id; }).map(function (x) {
+        var k = S.order.indexOf(x[0]);
+        return '<span class="need"><span class="stepn stepn--sm' + (STEP[x[0]].partial ? " stepn--partial" : "") + '" aria-hidden="true">' + (k + 1) + '</span><span><span class="sr">Step ' + (k + 1) + ', </span>' + STEP[x[0]].name + '</span></span>';
+      }).join(" ");
+      var xf = XFER.filter(function (x) { return x[1] === id; })[0];
+      var helped = xf
+        ? '<span class="known" data-known="' + xf[0] + '">' + LEFT[xf[0]].t + ' <b><span class="sr">level </span>' + LEFT[xf[0]].l + '</b></span><span class="fam">' + LEFT[xf[0]].f + ' family</span><span class="xbar" aria-hidden="true"><i style="width:' + xf[2] + '%"></i></span><span class="pct">' + xf[2] + '%<span class="sr"> of the step skipped</span></span>'
+        : s.partial ? 'You\'re at level ' + s.from + ' already' : '<span class="quiet">Nothing you know</span>';
+      var facts = '<dl class="facts"><dt>Needs first</dt><dd>' + (needs || '<span class="quiet">Nothing</span>') + '</dd><dt>Helped by</dt><dd>' + helped + '</dd></dl>';
       var badge = p.done ? '<span class="stepn stepn--done" aria-hidden="true">' + ICON.tick + '</span>' : '<span class="stepn' + (s.partial ? " stepn--partial" : "") + '" aria-hidden="true">' + (i + 1) + '</span>';
       var dates = p.done ? 'Done early' : (isNow ? '<b>Today</b> → ' + fShort(p.e - 1) : fShort(p.s0) + ' → ' + fShort(p.e - 1));
       var math = s.math.map(function (m) { return m[1] ? '<span class="save">' + m[0] + '</span>' : m[0]; }).join(" ");
       if (s.math.length > 1) math += ' = <span class="eq">' + s.h + ' h</span>';
       var chips = "";
       if (p.done) chips += '<span class="chip chip--done">' + ICON.tick + 'Done early</span>';
-      needs.forEach(function (n) { chips += '<span class="chip chip--pre">' + ICON.pre + 'Needs ' + n + ' first</span>'; });
       if (mb) chips += '<span class="chip">' + ICON.moved + 'Moved by ' + mb + '</span>';
       var rule = "";
       if (S.rule && S.rule.id === id) {
@@ -1103,7 +1051,7 @@ body[data-demo="running"] .hide-running { display: none !important; }
                        : '<div class="row-btns"><button class="btn btn--sm" type="button" data-action="force">Move anyway</button><button class="btn btn--sm btn--quiet" type="button" data-action="rule-ok">Keep the order</button></div>') + '</div>';
       }
       var detail = open ? '<div class="toc__detail" id="det-' + id + '">' +
-          '<div>' + (p.done ? '<p class="toc__math">Marked done today. Level ' + s.to + ' in your profile now.</p>' : '<p class="toc__math">' + math + '</p>') +
+          '<div>' + (p.done ? '<p class="toc__math">Marked done today. Level ' + s.to + ' in your profile now.</p>' : facts + '<p class="toc__math">' + math + '</p>') +
           '<p class="toc__why">' + s.why + '</p></div>' +
           '<div class="toc__side">' +
             '<div class="chips">' + chips + '</div>' +
@@ -1254,120 +1202,6 @@ body[data-demo="running"] .hide-running { display: none !important; }
       : 'At 40 minutes a day you would finish on <b>' + fFull(g.finish) + '</b>.';
   }
 
-  /* skill graph */
-  var NS = "http://www.w3.org/2000/svg", svg = $("svg");
-  var LPOS = { ts: [176, 44], js: [54, 112], node: [150, 112], express: [252, 112], react: [150, 150], jest: [150, 186], pg: [168, 247], gha: [150, 305], rest: [150, 363] };
-  var CATS = [["sql", "SQL", 222], ["devops", "DevOps", 280], ["api", "API", 338]];
-  var BOXES = [[2, 22, 302, 188], [2, 222, 302, 48], [2, 280, 302, 48], [2, 338, 302, 48]];
-  var SLOTS = [44, 112, 180, 247, 305, 363], RX = 418;
-  var TAX = [["js", "ts"], ["js", "node"], ["node", "express"], ["js", "react"], ["js", "jest"]];
-  function el(name, attrs, parent) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
-  function buildNode(parent, o) {
-    var cat = o.k === "cat", h = cat ? 24 : 28;
-    var g = el("g", { "class": "node node--" + o.k }, parent);
-    var bodyR = el("rect", { "class": "body", rx: cat ? 6 : 8, height: h }, g);
-    var ring = el("rect", { "class": "ring", rx: 10, x: -3, y: -3, height: h + 6 }, g);
-    var foc = el("rect", { "class": "focus", rx: 12, x: -6, y: -6, height: h + 12 }, g);
-    var badge = o.step || o.k === "target" || o.k === "done";
-    var name = el("text", { y: h / 2 + 4.2 }, g); name.textContent = o.t;
-    var lv = null;
-    if (o.l != null) { lv = el("text", { "class": "lvl", y: h / 2 + 4 }, g); lv.textContent = o.l; }
-    var nw = name.getComputedTextLength() || o.t.length * 6.6;
-    var lw = lv ? (lv.getComputedTextLength() || String(o.l).length * 6.2) : 0;
-    var w = (cat ? 18 : 16) + (badge ? 20 : 0) + nw + (lv ? 10 + lw : 0);
-    [bodyR, ring, foc].forEach(function (r, k) { r.setAttribute("width", w + [0, 6, 12][k]); });
-    var cx;
-    if (o.k === "done" || o.k === "target") { el("path", { "class": "tick", d: "M8.5 " + (h / 2 + 0.5) + "l3.2 3.2 6-6.8" }, g); cx = 28; }
-    else if (o.step) { el("circle", { "class": "bdg", cx: 15, cy: h / 2, r: 8.5 }, g); var bt = el("text", { "class": "bdg-t", x: 15, y: h / 2 + 3.8 }, g); bt.textContent = o.step; cx = 28; }
-    else cx = cat ? 9 : 10;
-    name.setAttribute("x", cx);
-    if (lv) lv.setAttribute("x", w - 8 - lw);
-    return { g: g, w: w, h: h };
-  }
-  function drawGraph() {
-    while (svg.firstChild) svg.removeChild(svg.firstChild);
-    var defs = el("defs", {}, svg);
-    [["arr", "oklch(0.21 0.02 340)"], ["arrx", "oklch(0.50 0.15 258)"]].forEach(function (m) {
-      var mk = el("marker", { id: m[0], viewBox: "0 0 8 8", refX: "7", refY: "4", markerWidth: "7", markerHeight: "7", orient: "auto" }, defs);
-      el("path", { d: "M0 0.5 8 4 0 7.5z", fill: m[1] }, mk);
-    });
-    BOXES.forEach(function (b) { el("rect", { "class": "g-box", x: b[0], y: b[1], width: b[2], height: b[3], rx: 14 }, svg); });
-    el("text", { x: 4, y: 12, "class": "g-zone" }, svg).textContent = "What you know";
-    el("text", { x: 500, y: 12, "class": "g-zone", "text-anchor": "end" }, svg).textContent = "What the goal needs";
-    el("text", { x: 16, y: 40, "class": "g-zone g-zone--sub" }, svg).textContent = "JavaScript family";
-    el("line", { "class": "g-divider", x1: 322, y1: 22, x2: 322, y2: 386 }, svg);
-    var gE = el("g", {}, svg), gN = el("g", {}, svg), N = {};
-    function place(id, o, cx, cy, left) {
-      var b = buildNode(gN, o), lx = left != null ? left : cx - b.w / 2;
-      b.g.setAttribute("transform", "translate(" + lx + "," + (cy - b.h / 2) + ")");
-      N[id] = { el: b.g, left: lx, right: lx + b.w, y: cy, h: b.h, w: b.w };
-      return b.g;
-    }
-    CATS.forEach(function (c) { place(c[0], { t: c[1], k: "cat" }, 0, c[2], 12).setAttribute("aria-hidden", "true"); });
-    Object.keys(LPOS).forEach(function (id) { var n = LEFT[id]; place(id, { t: n.t, k: n.k, l: n.l }, LPOS[id][0], LPOS[id][1]).setAttribute("data-skill", id); });
-    S.order.forEach(function (id, i) {
-      var s = STEP[id], done = S.done[id];
-      place(id, { t: s.name, k: done ? "done" : (s.partial ? "partial" : "missing"), step: done ? null : i + 1, l: done ? String(s.to) : s.from + " → " + s.to }, RX, SLOTS[i]).setAttribute("data-skill", id);
-    });
-    var P = current();
-    each(gN.querySelectorAll("g.node[data-skill]"), function (g) {
-      var id = g.getAttribute("data-skill"), d = describe(id, P);
-      g.setAttribute("tabindex", S.rov.nodes === id ? "0" : "-1");
-      g.setAttribute("role", "button");
-      g.setAttribute("aria-label", d.t + ". " + d.s + ". " + d.d);
-    });
-    function edge(a, b, cls, d, marker) { var p = el("path", { "class": "g-edge " + cls, d: d, "data-a": a, "data-b": b }, gE); if (marker) p.setAttribute("marker-end", "url(#" + marker + ")"); return p; }
-    TAX.forEach(function (e) { var a = N[e[0]], b = N[e[1]], mx = (a.right + b.left) / 2; edge(e[0], e[1], "", "M" + a.right + " " + a.y + "C" + mx + " " + a.y + " " + mx + " " + b.y + " " + b.left + " " + b.y); });
-    var first = N[S.order[0]], last = N[S.order[S.order.length - 1]];
-    el("path", { "class": "route-under", d: "M" + RX + " " + first.y + "V" + last.y }, gE);
-    var dk = N.docker;
-    edge("devops", "docker", "", "M304 305C328 305 " + (dk.left - 24) + " " + dk.y + " " + (dk.left - 2) + " " + dk.y);
-    var bracket = 0;
-    PRE.forEach(function (pr) {
-      var a = N[pr[0]], b = N[pr[1]], ia = S.order.indexOf(pr[0]), ib = S.order.indexOf(pr[1]);
-      if (ib === ia + 1) { var vx = RX - 22; edge(pr[0], pr[1], "g-edge--pre", "M" + vx + " " + (a.y + a.h / 2) + "V" + (b.y - b.h / 2 - 2), "arr"); }
-      else {
-        var lo = Math.min(ia, ib), hi = Math.max(ia, ib), mxr = 0;
-        for (var k = lo; k <= hi; k++) mxr = Math.max(mxr, N[S.order[k]].right);
-        var bx = mxr + 10 + bracket * 8; bracket++;
-        edge(pr[0], pr[1], "g-edge--pre", "M" + (a.right - 6) + " " + (a.y - 5) + "H" + (bx - 6) + "Q" + bx + " " + (a.y - 5) + " " + bx + " " + (a.y + 1) + "V" + (b.y - 6) + "Q" + bx + " " + b.y + " " + (bx - 6) + " " + b.y + "H" + (b.right + 2), "arr");
-      }
-    });
-    XFER.forEach(function (t) {
-      var a = N[t[0]], b = N[t[1]], x1 = a.right + 2, x2 = b.left - 3;
-      edge(t[0], t[1], "g-edge--xfer", "M" + x1 + " " + a.y + "L" + x2 + " " + b.y, "arrx");
-      var cx = (x1 + x2) / 2, cy = (a.y + b.y) / 2;
-      var g = el("g", { "class": "g-chip", "data-a": t[0], "data-b": t[1] }, gE);
-      el("rect", { x: cx - 17, y: cy - 9, width: 34, height: 18, rx: 9 }, g);
-      el("text", { x: cx, y: cy + 3.8, "text-anchor": "middle" }, g).textContent = t[2] + "%";
-    });
-  }
-  function drawLegend() {
-    var items = [
-      [{ t: "Skill", k: "known", l: "3" }, "Known, level 0 to 5"],
-      [{ t: "Skill", k: "target", l: "4" }, "At target, skipped"],
-      [{ t: "Skill", k: "partial", step: 5, l: "2 → 3" }, "Partial, step number"],
-      [{ t: "Skill", k: "missing", step: 1, l: "0 → 3" }, "Missing, step number"],
-      ["route", "The route, in order"], ["pre", "Hard prerequisite"], ["xfer", "Transfer: % you skip"]
-    ];
-    var box = $("legend"); box.innerHTML = '<p class="legend__how">Known skills on the left, the goal\'s steps on the right in route order. Point at a skill to see what it shortens.</p>';
-    items.forEach(function (it) {
-      var span = document.createElement("span");
-      var s = document.createElementNS(NS, "svg"); s.setAttribute("aria-hidden", "true");
-      span.appendChild(s); box.appendChild(span);
-      if (typeof it[0] === "object") {
-        var b = buildNode(s, it[0]);
-        s.setAttribute("width", Math.ceil(b.w)); s.setAttribute("height", 28); s.setAttribute("viewBox", "0 0 " + Math.ceil(b.w) + " 28");
-      } else {
-        s.setAttribute("width", 26); s.setAttribute("height", 12); s.setAttribute("viewBox", "0 0 26 12");
-        if (it[0] === "route") el("path", { "class": "route-under", d: "M4 6H22" }, s);
-        if (it[0] === "pre") el("path", { "class": "g-edge g-edge--pre", d: "M1 6H20", "marker-end": "url(#arr)" }, s);
-        if (it[0] === "xfer") el("path", { "class": "g-edge g-edge--xfer", d: "M1 6H20", "marker-end": "url(#arrx)" }, s);
-      }
-      span.appendChild(document.createTextNode(it[1]));
-    });
-  }
-
   /* budget, today, history, banner */
   function renderDays() {
     var html = "";
@@ -1459,26 +1293,7 @@ body[data-demo="running"] .hide-running { display: none !important; }
     this.setAttribute("aria-expanded", String(open)); $("bannerMoreBox").hidden = !open;
   });
 
-  function render(animate) { renderSteps(); renderSchedule(animate); if (!$("panel-graph").hidden) drawGraph(); renderToday(); renderHistory(); renderBanner(); applyLinking(); }
-
-  /* tabs */
-  var tabs = [$("tab-steps"), $("tab-graph")];
-  function selectTab(t, focus) {
-    tabs.forEach(function (x) {
-      var on = x === t;
-      x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1;
-      $(x.getAttribute("aria-controls")).hidden = !on;
-    });
-    if (t === tabs[1]) { drawGraph(); drawLegend(); applyLinking(); }
-    if (focus) t.focus();
-  }
-  tabs.forEach(function (t, i) {
-    t.addEventListener("click", function () { selectTab(t); });
-    t.addEventListener("keydown", function (e) {
-      var d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return;
-      e.preventDefault(); selectTab(tabs[(i + d + 2) % 2], true);
-    });
-  });
+  function render(animate) { renderSteps(); renderSchedule(animate); renderToday(); renderHistory(); renderBanner(); applyLinking(); }
 
   /* coach: states, fold, drawer */
   function setDemo(v) {
@@ -1557,7 +1372,7 @@ body[data-demo="running"] .hide-running { display: none !important; }
   var rt = 0;
   addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { renderSchedule(false); applyLinking(); }, 120); });
   addEventListener("hashchange", fromHash);
-  /* mock only: #step-2, #folded, #graph, #budget, #demo-off etc. can be combined with & for screenshots */
+  /* mock only: #step-2, #folded, #budget, #demo-off etc. can be combined with & for screenshots */
   function fromHash() {
     var parts = location.hash.replace(/^#/, "").split("&");
     var m = parts.map(function (p) { return /^step-([1-6])$/.exec(p); }).filter(Boolean)[0];
@@ -1569,7 +1384,6 @@ body[data-demo="running"] .hide-running { display: none !important; }
       var d = /^demo-(running|off|changed)$/.exec(p);
       if (d) { document.querySelector('#demo input[value="' + d[1] + '"]').checked = true; setDemo(d[1]); }
     });
-    if (parts.indexOf("graph") >= 0) selectTab(tabs[1]);
     if (parts.indexOf("still") >= 0) $("sched").classList.remove("intro");
     renderSteps(); renderSchedule(false); applyLinking();
   }
@@ -1579,7 +1393,7 @@ body[data-demo="running"] .hide-running { display: none !important; }
   setTimeout(function () { $("sched").classList.remove("intro"); }, 1600);
   setDemo("normal");
   fromHash();
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (!$("panel-graph").hidden) { drawGraph(); drawLegend(); } renderSchedule(false); applyLinking(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { renderSchedule(false); applyLinking(); });
 })();
 </script>
 </body>

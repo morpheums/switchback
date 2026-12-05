@@ -23,7 +23,7 @@ The owner's four complaints, and the rules that answer them:
 | Too much data | **Progressive disclosure.** Each screen shows its conclusion in one sentence (the lede) and its hero. Detail opens on request, one item at a time. The goal is one running-head line, not a band. |
 | Every section is the same colour | **Each job has its own surface**: plum-ink shell, warm ground, white cards, sunken wells, the cool coach, and one plum continue field. They read apart before any text is read. |
 | Not clear what to click next | **One continue field per screen**, top right of the chapter head, holding the one primary button. The ribbon marks the same place in the tabs and in lists. |
-| Empty area beside the text | **The width has a job.** The chapter head is two columns (lede and continue field). Cards span the work width. The graph sits with its legend at a set width. The coach is a full-height column that folds to a 52 px rail. |
+| Empty area beside the text | **The width has a job.** The chapter head is two columns (lede and continue field). Cards span the work width, and wide grids give every column a job. The coach is a full-height column that folds to a 52 px rail. |
 
 These principles settle open questions:
 
@@ -216,13 +216,13 @@ These ratios are approximate: they come from OKLCH lightness cubed, measured aga
 
 - ribbon on shell: 9.2; ribbon on primary: 6.2
 - line-graph: 3.1
+- transfer bar fill on page: 6.1 (the percentage beside it carries the value as text)
 - partial-edge: 5.0 (it carries the 3:1 for amber shapes)
 
 **Dimming:**
 
 - text-bearing items dim to 0.8;
-- lines and the route dim to 0.35;
-- the legend never dims.
+- keys and column heads never dim.
 
 Recheck the shipped pages with a real contrast tool (see owner-todo).
 
@@ -395,12 +395,11 @@ Each component lists, where they apply: markup, tokens, states, the non-colour s
   - each bar's `aria-label` is the full sentence, and `aria-pressed` reflects the pin.
 - **Fit.** Label fit is decided on the server against a 728 px reference plot width (UX-32).
 
-### 3.11 Work card: Steps and Skill graph tabs (Learning path)
+### 3.11 Work card: Steps (Learning path)
 
-- **Tabs.** A segmented tab list (`role="tablist"`, on a sunken track) with "Steps 6" and "Skill graph". The selected tab is page-filled with `shadow-raised`. Arrow keys switch tabs.
-- **Pin line.** "Pinned: Phoenix · Clear" sits beside the tabs while a step is pinned.
-- **Graph placement.** On Learning path the graph is compact and lives in this tab, on its own white page. On Gap analysis it is the hero (3.13).
-- **Surface.** The work card is plain: tabs and steps sit on the endpaper.
+- **Head.** "Steps 6" as an `h2` (16/600, the count in muted 500). There is no tab: the skill map was removed after the owner's review (D12), and its "needs first" and "helped by" facts live in each open step (3.12). The schedule stays the one hero.
+- **Pin line.** "Pinned: Phoenix · Clear" sits beside the heading while a step is pinned.
+- **Surface.** The work card is plain: the steps sit on the endpaper.
 
 ### 3.12 Step rows: a contents page
 
@@ -415,9 +414,10 @@ Each component lists, where they apply: markup, tokens, states, the non-colour s
 - **Current step.** It carries the ribbon on its left edge and "Today" in its dates. All rows start folded; the continue field already shows today's focus, so the current row never repeats it.
 - **Opening.** Opening another row closes the open one: one open at a time.
 - **Open row.** It becomes a white page (`page` fill, `shadow-card`), and its detail sits inside without a box of its own:
-  - the math ("23 h base − 9 h, you know Express.js at level 3 = 14 h");
+  - the route facts, a `<dl>` of two lines with 12 muted terms: **Needs first** (small step badges with names, or "Nothing") and **Helped by** (the known skill with its level, its family as a quiet label, a 72 px transfer bar and the percentage; "You're at level 2 already" for a partial step; or "Nothing you know");
+  - the math, now without the reason the facts already give ("23 h base − 9 h = 14 h", the saving in transfer 600);
   - the why, max 62ch;
-  - chips;
+  - chips (moved, done);
   - "Move up" and "Move down" as default buttons.
 - **Rule check after a move.** A box in the coach's colours (`coach` fill, `coach-line` border) titled "Same rule as the AI coach", giving the refusal or push-back in the coach's words. Recommended rules offer "Move anyway" and "Keep the order". Esc dismisses.
 - **States.**
@@ -430,36 +430,45 @@ Each component lists, where they apply: markup, tokens, states, the non-colour s
   - The hint line shows only while the list has focus (UX-25).
   - A status line with Undo announces each saved move.
 
-### 3.13 Graph map
+### 3.13 Route rows (hero of Gap analysis)
 
-The grammar is unchanged from the previous look:
+The skill map was replaced by route rows at the owner's request after the review of 5 Dec (D12, UX-55). The map placed things differently per family, hung labels on borders, looped arrows and drew lines nobody explained. Route rows put the same facts in one fixed grid.
 
-- the "What you know" zone on the left, with family boxes and category tabs;
-- "What the goal needs" as one route column on the right;
-- transfer edges dashed blue, with a % pill;
-- hard prerequisites in ink, with brackets;
-- the 7 px `primary-soft` route behind the stops.
+- **Element.** A real `<table>` inside a section card titled "Your route", with a visually hidden `<caption>` that names the columns and the keys. Column heads are `<th scope="col">`; each step's first cell is `<th scope="row">`.
+- **Columns** (`table-layout: fixed`, Geist with tabular figures, 13 px):
 
-Node states and their non-colour signals:
-
-| State | Fill / stroke | Non-colour signal |
+| Column | Width | Content |
 |---|---|---|
-| Known | page / known 1.2 | plain outline, level number |
-| At target | target-tint / target | tick |
-| Partial | partial-tint / partial-edge 1.6 | numbered amber badge, thicker edge |
-| Missing | primary | solid fill, numbered white badge, "0 → 3" |
-| Done | target-tint / target | tick, no number |
+| Step | 23% | The step badge, the name at 16/600 and the level change at 12 muted ("0 → 3"), inside one button (the row's handle) |
+| Needs first | 15% | A 20 px step badge and the name, at 13/550 ink-2, for each hard prerequisite. No arrows. |
+| Helped by what you know | the rest | An inner grid `236px 96px 36px`: the known skill and its level (13/550 ink, the level in muted 600), then its family as a quiet 12 muted label ("JavaScript family"), never a box; a 96 x 6 transfer bar (page fill, line-strong ring, transfer fill at the percentage); the percentage in transfer 600 |
+| Saves | 92 px, right | "−9 h" in transfer 600 |
+| Time | 76 px, right | "14 h" in ink 600 |
 
-- **Legend.** To the right of the map, in a 260 px column, with a two-line "how to read" sentence. Under 1180 it wraps below.
-- **Size.**
-  - Hero on Gap analysis: the map column is at most 640 px, centred with its legend.
-  - Compact inside the Learning path tab: at most 680 px.
-- **Keyboard.** One tab stop. Arrows move in reading order, Enter or Space pins, Esc clears. Each node is `role="button"` with a full-sentence label.
+- **Rows.** Route order. Every row is 52 px tall with a hairline under it; text never wraps (it ellipsizes), so rows never change height.
+- **States**, never by colour alone:
+  - new: plum badge with its number, level from 0, and ", new" for screen readers;
+  - part-way: amber badge with the partial-edge ring, a level from above 0, "You're at level 2 already" in place of a known skill, and ", part-way";
+  - at target: not a row. One footer line: a green badge with a tick, "Already at target, skipped: **PostgreSQL** 3 · **REST API** 4 · **GitHub Actions** 3", saving −26 h;
+  - nothing helps or nothing is needed first: an em dash, with "Nothing you know" or "Nothing" for screen readers.
+- **Footer.** The skipped line, then "In all" (600, a line-strong rule above) with the total saving and the total time. The figures must add up: on the sample, 7 + 9 + 5 + 2 + 26 = 49 h saved (the lede's figure) and 28 + 14 + 6 + 5 + 3 + 4 = 60 h (the continue field's).
+- **Known skills that help no step** are not rows. A 12 muted line under the table counts them ("4 more skills you know shorten no step.") with a quiet "Show them" (`aria-expanded`), which lists them inline.
+- **Card head.** The title, a key (a "New" badge, a "Part-way" badge, the transfer bar as "Share of the step you skip"), and, at the right, the hint "Point at or focus a step. Click to pin, Esc to clear." or the pin line "Pinned: Phoenix · Clear".
+- **Interaction.**
+  - Pointing at a row, or focusing its button, lights the step (3.14). Clicking anywhere on the row, or Enter or Space on its button, pins it; `aria-pressed` reflects the pin. Esc or Clear unpins.
+  - Hover: `sunken`. Active (pointed, focused or pinned): `primary-tint`. Prerequisite rows of the active step: `sunken`. Other rows dim to 0.8. The known skill in the active row gets a `transfer-tint` fill with a transfer ring.
+  - No free lines: nothing is drawn between cells.
+- **Keyboard.** One tab stop for the rows (roving `tabindex` on the row buttons). Up and Down move, Home and End jump. The focus ring is the standard 2 px ink outline on the row button.
+- **Narrow screens.** The table keeps a 800 px minimum and scrolls sideways inside its card (`overflow-x: auto`, a focusable `role="region"` named by the card title), so the page itself never scrolls sideways. Checked at 390 px.
+- **Empty states.**
+  - No goal: the card is replaced by "No goal yet. Set one to see what you need.", with "Set a goal" in the continue field.
+  - Nothing to learn: no rows; the footer's skipped line stays, and the card says "You already meet the goal: nothing to learn."
+  - Nothing you know helps: every "Helped by" cell is a dash, the Saves column shows dashes, and the line under the table reads "None of the skills you know shortens a step."
 
 ### 3.14 Connected views
 
-- Pointing at, focusing or pinning a step (its row, bar or node) lights all three, plus the skills that shorten it and its prerequisites.
-- Everything else dims: 0.8 for text-bearing items, 0.35 for lines.
+- Pointing at, focusing or pinning a step lights it wherever it appears: its step row, its schedule bar and its route row (on Gap analysis, also its have-against-need row). Its prerequisites light as `sunken` rows, and the known skill that shortens it gets the `transfer-tint` fill (in the route row, in the open step's facts) while the bar shows its saving label.
+- Everything else dims to 0.8, so every label keeps 4.5:1.
 - Pinning opens that step's row.
 - The pin lives in the URL (`?step=2`, UX-26).
 
@@ -476,7 +485,7 @@ Node states and their non-colour signals:
 
 ### 3.16 Skill rows (Skill profile)
 
-- **Families.** Two columns, in the map's order (UX-16). Each is headed like "JavaScript family 6", at 13/600 ink-2.
+- **Families.** Two columns, in the skill graph's family order (UX-16). Each is headed like "JavaScript family 6", at 13/600 ink-2.
 - **Row.** Grid `minmax(0,1fr) auto 30px`, min-height 52, with a hairline above:
   - the name (14/600) with its source chip (UX-31), and an "Inferred" tag with a dashed border while unconfirmed;
   - a meta line, "5 years · last used Dec 2026", in 12 muted;
@@ -503,7 +512,7 @@ Node states and their non-colour signals:
 - **Change goal.** Below, a one-line card: "**Change goal.** Pick a role or stack template, describe a project, or paste a job ad to the coach." with a "Change goal" disclosure.
 - **No goal yet.** The chooser is open as the hero, and its "Use this goal" sits in the continue field.
 
-### 3.19 Have-against-need list (Gap analysis, below the map)
+### 3.19 Have-against-need list (Gap analysis, below the route rows)
 
 - **Groups.**
   - New and Part-way are open.
@@ -514,7 +523,7 @@ Node states and their non-colour signals:
   - the reason: "−9 h, you know Express.js" in transfer 600 · "needs Elixir first";
   - hours, and remove.
 - **Add.** A search combobox follows. Its last option adds a custom skill through an inline form (UX-14).
-- **Linking.** Hover and focus light the row's node in the map (UX-13).
+- **Linking.** Pointing at a row lights its route row, and a lit route row lights this row (UX-13, as amended by UX-55).
 - **Assistive tech.** A `<table>` with a caption. Cells say "level 1 of target 3".
 
 ### 3.20 Import line
@@ -597,7 +606,7 @@ Node states and their non-colour signals:
   - History rows: "**v2 · current**" (sunken), what changed and who, and Restore on older rows. Restore saves a new version (UX-28).
 - **Chips.**
   - A 22 px pill at 12/550: ink-2 on page, an inset line-strong ring, a 12 px icon.
-  - Variants: prerequisite; moved (by you, by the AI coach); done (target-tint); added; source (GitHub, CV, Your answer, AI coach, By hand, In the graph, New custom skill).
+  - Variants: moved (by you, by the AI coach); done (target-tint); added; source (GitHub, CV, Your answer, AI coach, By hand, In the graph, New custom skill).
   - No amber or plum chips.
 - **Inputs.**
   - 36 px (the Start door is 44), radius md, line-strong border. Focus: an ink-2 border with `shadow-input-focus`.
@@ -617,8 +626,8 @@ Node states and their non-colour signals:
 | Start | "Where are you starting from?" | what Switchback does, and that the next screen fixes mistakes | "Start from your GitHub": username, "Read my GitHub", and the limits line | Flow map: the four numbered stages and the replan loop | Quiet doors beside the question: "Paste a CV to the AI coach", "Pick skills by hand" |
 | Skill profile | Skill profile | repos read, skills found, home stack, how many are inferred | "Next: set your goal", button "Continue to Goal" | Skills by family, one line each | Evidence, years and Confirm per row; the import line; the coach's interview |
 | Goal | Goal | the goal, its source, how many skills, and the distance meter | "Next: see what you can skip", button "See the gap" | Goal skills with target meters | The "Change goal" chooser (open, as the hero, when there is no goal) |
-| Gap analysis | Gap analysis | have, part-way, new, and hours saved | "Next: your learning path", button "Open Learning path" (the ribbon is on that tab) | Large graph map with its legend | Have-against-need list, with Already there folded |
-| Learning path | Learning path | steps, finish date, weeks, budget, and hours saved | "Today: Elixir, session 1 of 84", button "Done for today" | Schedule chart | Budget drawer; Steps and Skill graph tabs; one step open |
+| Gap analysis | Gap analysis | have, part-way, new, and hours saved | "Next: your learning path", button "Open Learning path" (the ribbon is on that tab) | Route rows: each step, what it needs first, what you know that shortens it, the hours saved | Have-against-need list, with Already there folded |
+| Learning path | Learning path | steps, finish date, weeks, budget, and hours saved | "Today: Elixir, session 1 of 84", button "Done for today" | Schedule chart | Budget drawer; the steps, one open, with its needs-first and helped-by facts |
 | Progress check (and coming back) | Progress check | sessions done, behind or ahead, and the finish | "Today: Elixir, session 4 of 84", button "Done for today" | Done-against-planned chart | Week strip and milestone beside the lede; the since-your-last-visit banner; the next-step line |
 | Path changed | (a state) | | unchanged | unchanged | A one-line banner. "What changed" opens the diff. Changed steps carry chips. |
 | When the AI fails | (a state) | | unchanged | unchanged | The coach shows one notice. The workspace is never disabled. |

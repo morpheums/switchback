@@ -83,7 +83,7 @@ button:disabled { cursor: not-allowed; }
 a { color: inherit; }
 ::selection { background: var(--color-primary-soft); color: var(--color-ink); }
 :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; border-radius: var(--radius-xs); }
-[tabindex="-1"]:focus:not(.bar, .node, li) { outline: none; }
+[tabindex="-1"]:focus:not(.bar, li) { outline: none; }
 * { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
 textarea, input { caret-color: var(--color-primary); }
 [hidden] { display: none !important; }
@@ -221,7 +221,6 @@ h1.page-h { font-size: var(--text-page); line-height: 1.1; font-weight: 650; let
 /* secondary matter sits on the endpaper; only the hero is a white page */
 .card--plain { background: none; border-color: transparent; box-shadow: none; }
 .card--plain .card__h, .card--plain .toc, .card--plain .toc-hint { padding-left: 0; padding-right: 0; }
-.card--plain .graph-panel { background: var(--color-page); border: 1px solid var(--color-line); border-radius: var(--radius-lg); padding: 18px 20px; box-shadow: var(--shadow-card); }
 .card--plain .toc > li + li::before { border-top-color: var(--color-line-strong); left: 0; right: 0; }
 .key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--text-caption); color: var(--color-muted); }
 .key span { display: inline-flex; align-items: center; gap: 6px; }
@@ -295,12 +294,8 @@ h1.page-h { font-size: var(--text-page); line-height: 1.1; font-weight: 650; let
 .bar.is-active { box-shadow: 0 0 0 2px var(--color-page), 0 0 0 4px var(--color-primary); }
 .bar--partial.is-active { box-shadow: 0 0 0 2px var(--color-page), 0 0 0 4px var(--color-partial-edge); }
 
-/* work card: steps as a contents page, graph as a tab */
-.tabs { display: flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--color-sunken); }
-.tabs [role="tab"] { height: 30px; padding: 0 14px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-muted); font-weight: 550; font-size: var(--text-small); transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out); }
-.tabs [role="tab"]:hover { color: var(--color-ink); }
-.tabs [role="tab"][aria-selected="true"] { background: var(--color-page); color: var(--color-ink); font-weight: 600; box-shadow: var(--shadow-raised); }
-.tabs .cnt { color: var(--color-muted); font-weight: 500; margin-left: 4px; }
+/* work card: steps as a contents page */
+.cnt { color: var(--color-muted); font-weight: 500; margin-left: 6px; }
 .pinbar { display: inline-flex; align-items: center; gap: 8px; font-size: var(--text-caption); color: var(--color-muted); }
 .pinbar b { color: var(--color-ink); font-weight: 600; }
 .status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 20px 10px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--color-target-tint); font-size: var(--text-small); }
@@ -342,7 +337,6 @@ h1.page-h { font-size: var(--text-page); line-height: 1.1; font-weight: 650; let
 .chips:empty { display: none; }
 .chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 11px; font-size: var(--text-caption); font-weight: 550; white-space: nowrap; background: var(--color-page); color: var(--color-ink-2); box-shadow: inset 0 0 0 1px var(--color-line-strong); }
 .chip svg { flex: none; color: var(--color-muted); }
-.chip--pre svg { color: var(--color-ink); }
 .chip--done { background: var(--color-target-tint); color: var(--color-target-ink); box-shadow: inset 0 0 0 1px oklch(0.47 0.11 165 / 0.35); }
 .chip--done svg { color: var(--color-target); }
 .chip--src { background: var(--color-page); }
@@ -353,58 +347,62 @@ h1.page-h { font-size: var(--text-page); line-height: 1.1; font-weight: 650; let
 .toc:not(:focus-within) + .toc-hint { display: none; }
 .toc { padding-bottom: 14px; }
 
-/* connected views: anything carrying text dims to 0.8 so every label keeps 4.5:1; lines fade further */
-.linking .graphwrap .node:not(.on), .linking .graphwrap .g-chip:not(.hot) { opacity: .8; }
-.linking .graphwrap .g-edge:not(.hot), .linking .graphwrap .route-under { opacity: .35; }
+/* connected views: anything carrying text dims to 0.8 so every label keeps 4.5:1 */
 .linking .bar:not(.on) { opacity: .8; }
 .linking .toc > li:not(.on) .stepn { opacity: .8; }
 .toc > li.on { background: var(--color-sunken); }
 .toc > li.is-active { background: var(--color-primary-tint); }
-.bar, .node { transition: opacity 180ms var(--ease-out), box-shadow 180ms var(--ease-out); }
+.bar { transition: opacity 180ms var(--ease-out), box-shadow 180ms var(--ease-out); }
 
-/* graph */
-.graph-panel { display: grid; grid-template-columns: minmax(0, 680px) 260px; justify-content: center; gap: 20px 40px; padding: 4px 20px 18px; align-items: start; }
-.graphwrap svg { display: block; width: 100%; height: auto; overflow: visible; }
-.g-edge { fill: none; stroke: var(--color-line-graph); stroke-width: 1; transition: opacity 160ms var(--ease-out); }
-.g-edge--pre { stroke: var(--color-ink); stroke-width: 1.6; }
-.g-edge--xfer { stroke: var(--color-transfer); stroke-width: 1.6; stroke-dasharray: 5 4; }
-.g-chip rect { fill: var(--color-page); stroke: var(--color-transfer); }
-.g-chip text { fill: var(--color-transfer); font: 600 11px var(--font-sans); }
-.node { outline: none; }
-.node[tabindex] { cursor: pointer; }
-.node rect.body { fill: var(--color-page); stroke: var(--color-known); stroke-width: 1.2; transition: stroke-width 150ms; }
-.node text { font: 500 12px var(--font-sans); fill: var(--color-ink); }
-.node .lvl { font: 600 11px var(--font-sans); fill: var(--color-muted); }
-.node--target rect.body, .node--done rect.body { fill: var(--color-target-tint); stroke: var(--color-target); }
-.node--target .lvl, .node--done .lvl { fill: var(--color-target-ink); }
-.node--partial rect.body { fill: var(--color-partial-tint); stroke: var(--color-partial-edge); stroke-width: 1.6; }
-.node--partial .lvl { fill: var(--color-partial-ink); }
-.node--missing rect.body { fill: var(--color-primary); stroke: var(--color-primary); }
-.node--missing text { fill: var(--color-white); }
-.node--missing .lvl { fill: var(--color-on-primary-muted); }
-.node--cat rect.body { fill: var(--color-sunken); stroke: var(--color-line-graph); stroke-width: 1; }
-.node--cat text { fill: var(--color-ink-2); font-weight: 600; font-size: 11px; }
-.node .bdg { fill: var(--color-white); }
-.node .bdg-t { fill: var(--color-primary); font: 650 11px var(--font-sans); text-anchor: middle; }
-.node--partial .bdg { fill: var(--color-partial); stroke: var(--color-partial-edge); }
-.node--partial .bdg-t { fill: var(--color-ink); }
-.node .tick { fill: none; stroke: var(--color-target); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.node:hover rect.body { stroke-width: 2.2; }
-.node rect.ring, .node rect.focus { fill: none; stroke: transparent; }
-.node rect.ring { stroke-width: 1.5; }
-.node rect.focus { stroke-width: 2; }
-.node:focus-visible rect.focus { stroke: var(--color-ink); }
-.node.on rect.ring { stroke: var(--color-primary); }
-.node.is-active rect.body { stroke-width: 2.6; }
-.route-under { fill: none; stroke: var(--color-primary-soft); stroke-width: 7; stroke-linecap: round; opacity: .9; }
-.g-box { fill: none; stroke: var(--color-line-graph); stroke-width: 1; }
-.g-zone { font: 600 12px var(--font-sans); fill: var(--color-ink); }
-.g-zone--sub { fill: var(--color-muted); font-weight: 500; font-size: 11.5px; }
-.g-divider { stroke: var(--color-line-graph); stroke-width: 1; stroke-dasharray: 1 5; stroke-linecap: round; }
-.legend { display: flex; flex-direction: column; gap: 10px; font-size: var(--text-caption); color: var(--color-muted); }
-.legend span { display: inline-flex; align-items: center; gap: 8px; }
-.legend svg { flex: none; overflow: visible; }
-.legend__how { font-size: var(--text-small); color: var(--color-ink-2); margin-bottom: 4px; max-width: 34ch; }
+/* transfer: the known skill that shortens a step, and the share of the step it skips */
+.stepn--sm { width: 20px; height: 20px; font-size: var(--text-tick); font-style: normal; flex: none; }
+.known { display: inline-flex; align-items: baseline; gap: 5px; padding: 2px 6px; margin-left: -6px; border-radius: var(--radius-sm); font-weight: 550; color: var(--color-ink); transition: background-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out); }
+.known b { font-weight: 600; color: var(--color-muted); }
+.known.on { background: var(--color-transfer-tint); box-shadow: inset 0 0 0 1px oklch(0.50 0.15 258 / 0.45); }
+.fam { font-size: var(--text-caption); color: var(--color-muted); white-space: nowrap; }
+.xbar { display: block; width: 96px; height: 6px; border-radius: 3px; background: var(--color-page); box-shadow: inset 0 0 0 1px var(--color-line-strong); overflow: hidden; }
+.xbar i { display: block; height: 100%; border-radius: 3px; background: var(--color-transfer); }
+.pct { font-weight: 600; color: var(--color-transfer); text-align: right; }
+.quiet { color: var(--color-muted); }
+
+/* route rows: the gap hero, one fixed grid with one row per step in route order */
+.rr-wrap { padding: 0 20px; overflow-x: auto; overscroll-behavior-x: contain; }
+.rr-wrap:focus-visible { outline-offset: -2px; border-radius: var(--radius-md); }
+.rr { width: 100%; min-width: 800px; border-collapse: collapse; table-layout: fixed; font-size: var(--text-small); }
+.rr .c-step { width: 23%; }
+.rr .c-needs { width: 15%; }
+.rr .c-save { width: 92px; }
+.rr .c-time { width: 76px; }
+.rr th, .rr td { padding: 0 12px; text-align: left; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.rr thead th { height: 34px; font-size: var(--text-caption); font-weight: 550; color: var(--color-muted); border-bottom: 1px solid var(--color-line-strong); }
+.rr .num { text-align: right; }
+.rr tbody tr { height: 52px; cursor: pointer; transition: background-color 160ms var(--ease-out), opacity 160ms var(--ease-out); }
+.rr tbody tr > * { border-bottom: 1px solid var(--color-line); }
+.rr tbody tr:hover, .rr tbody tr.on { background: var(--color-sunken); }
+.rr tbody tr.is-active { background: var(--color-primary-tint); }
+.linking .rr tbody tr:not(.on) { opacity: .8; }
+.rr-pin { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; height: 36px; margin-left: -6px; padding: 0 8px 0 6px; border: 0; border-radius: var(--radius-md); background: none; text-align: left; }
+.rr-pin:focus-visible { outline-offset: 0; border-radius: var(--radius-md); }
+.rr-pin .nm { font-size: var(--text-title); font-weight: 600; letter-spacing: -0.012em; color: var(--color-ink); }
+.rr-pin .lv { font-size: var(--text-caption); color: var(--color-muted); }
+.rr-need { display: inline-flex; align-items: center; gap: 8px; color: var(--color-ink-2); font-weight: 550; }
+.rr-help { display: grid; grid-template-columns: 236px 96px 36px; align-items: center; gap: 12px; }
+.rr-help > :first-child { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.rr-help > .quiet { grid-column: 1 / -1; }
+.rr .sv { color: var(--color-transfer); font-weight: 600; }
+.rr .hrs { color: var(--color-ink); font-weight: 600; }
+.rr tfoot th, .rr tfoot td { height: 44px; color: var(--color-ink-2); }
+.rr tfoot tr + tr > * { border-top: 1px solid var(--color-line-strong); font-weight: 600; color: var(--color-ink); }
+.rr-skip { display: inline-flex; align-items: center; gap: 10px; }
+.rr-skip > span:not(.stepn) { font-weight: 600; color: var(--color-ink); }
+.rr-skip b { font-weight: 600; color: var(--color-muted); }
+.rr-more { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 20px 16px; font-size: var(--text-caption); color: var(--color-muted); }
+#rrAlso > span { color: var(--color-ink-2); font-weight: 550; }
+#rrAlso b { color: var(--color-muted); font-weight: 600; }
+.linking .hnrow:not(.on) { opacity: .8; }
+.hnrow { transition: background-color 160ms var(--ease-out), opacity 160ms var(--ease-out); border-radius: var(--radius-sm); }
+.hnrow.on { background: var(--color-sunken); }
+.hnrow.is-active { background: var(--color-primary-tint); }
 
 /* tip */
 .tip { position: absolute; top: 0; left: 0; z-index: var(--z-tip); width: 248px; padding: 11px 13px; border-radius: 10px; background: var(--color-ink); color: var(--color-white); font-size: 12.5px; line-height: 1.45; box-shadow: var(--shadow-pop); opacity: 0; transform: translateY(4px); visibility: hidden; transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out), visibility 0s linear 140ms; }
@@ -536,8 +534,6 @@ body[data-demo="running"] .hide-running { display: none !important; }
   .coach .rail, .coach-collapsed .coach .rail { display: none; }
   .coach__close { display: grid; }
   .coach__fold { display: none; }
-  .graph-panel { grid-template-columns: minmax(0, 1fr); }
-  .legend { flex-direction: row; flex-wrap: wrap; gap: 8px 18px; }
 }
 @media (max-width: 900px) {
   .chapter { grid-template-columns: minmax(0, 1fr); }
@@ -632,7 +628,6 @@ body[data-demo="running"] .hide-running { display: none !important; }
 .collapsed-bar .btn { margin-left: auto; }
 
 /* gap */
-.hero-graph { display: grid; grid-template-columns: minmax(0, 640px) 260px; justify-content: center; gap: 20px 40px; padding: 4px 20px 20px; }
 .hn h3 { display: flex; align-items: center; gap: 10px; font-size: var(--text-small); font-weight: 600; padding: 12px 8px 6px; color: var(--color-ink-2); }
 .hn h3 span { font-weight: 400; color: var(--color-muted); }
 .hnrow { display: grid; grid-template-columns: 26px 150px auto minmax(0, 1fr) 54px 30px; align-items: center; gap: 12px; min-height: 44px; padding: 4px 8px; border-top: 1px solid var(--color-line); }
@@ -829,7 +824,7 @@ body[data-demo="running"] .hide-running { display: none !important; }
 <div class="coach__head"><h2><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>AI coach</h2><span class="ai-status">AI on</span><button class="icon-btn coach__fold" type="button" aria-label="Fold the AI coach to the side"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M10 3v10M5.5 6.2 7.3 8l-1.8 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
 <div class="coach__log" role="log"><div class="msg msg--you"><span class="msg__who">Ana</span><span style="color:var(--color-muted)">Pasted job ad, 1,840 characters</span><br>Senior Backend Engineer (Elixir). We run Phoenix and OTP services that consume RabbitMQ, ship in Docker…</div><div class="msg msg--coach"><span class="msg__who">AI coach</span><p>This ad asks for 9 skills, all in the graph. GraphQL is listed as a plus, so I set its target to 2.</p></div><ul class="did" aria-label="What the AI coach did"><li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" stroke="currentColor" stroke-width="1.4"/><path d="M4.8 8.2l2.2 2.2 4.2-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Set the goal: Backend developer, Elixir</li><li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" stroke="currentColor" stroke-width="1.4"/><path d="M4.8 8.2l2.2 2.2 4.2-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Added 9 goal skills</li><li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" stroke="currentColor" stroke-width="1.4"/><path d="M4.8 8.2l2.2 2.2 4.2-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Saved the goal<button class="btn btn--quiet" type="button">Undo</button></li></ul><div class="msg msg--coach"><span class="msg__who">AI coach</span><p>Check the targets on the left. Then Gap analysis shows what you can skip.</p></div></div>
 <form class="compose"><div class="compose__box"><textarea rows="2" placeholder="Ask for a change, paste a job ad, or argue with the order" aria-label="Message the AI coach"></textarea><button class="send" type="button" aria-label="Send"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></form>
-</div></aside></div><div class="fold" aria-hidden="true"><span>First viewport at 1440 × 900</span></div></div></section><section class="board" id="gap" aria-labelledby="gap-h"><div class="board__h"><h2 id="gap-h">Gap analysis</h2><p>Artboard 4. The big skill graph is the hero; the have-against-need list sits below it, never beside. New and Part-way are open, Already there folds to one line. Before a path exists the continue field leads to Learning path and the ribbon sits on that tab. The search's last option adds a custom skill through an inline form. The coach is folded to the rail.</p></div><div class="app coach-collapsed"><header class="shell"><a class="brand" href="#" aria-label="Switchback, home"><svg width="24" height="24" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M3 21h14a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.5 1.8 23.2 5l-3.7 3.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Switchback</a>
+</div></aside></div><div class="fold" aria-hidden="true"><span>First viewport at 1440 × 900</span></div></div></section><section class="board" id="gap" aria-labelledby="gap-h"><div class="board__h"><h2 id="gap-h">Gap analysis</h2><p>Artboard 4. The route rows are the hero: one row per step in route order, with what it needs first, what you know that shortens it, and the hours that saves. Point at, focus or click a row to light that step here and in the list below. The have-against-need list sits below, never beside. New and Part-way are open, Already there folds to one line. Before a path exists the continue field leads to Learning path and the ribbon sits on that tab. The search's last option adds a custom skill through an inline form. The coach is folded to the rail.</p></div><div class="app coach-collapsed"><header class="shell"><a class="brand" href="#" aria-label="Switchback, home"><svg width="24" height="24" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M3 21h14a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.5 1.8 23.2 5l-3.7 3.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Switchback</a>
 <nav class="stages" aria-label="Stages"><a href="#"><span class="n n--done" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M1.8 5.2l2 2 4.4-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Skill profile<span class="sr">, done</span></a><a href="#" aria-current="page"><span class="n" aria-hidden="true">2</span>Gap analysis</a><a href="#"><span class="n" aria-hidden="true">3</span>Learning path<span class="sr">, continue here</span><span class="rb" aria-hidden="true"></span></a><a href="#"><span class="n" aria-hidden="true">4</span>Progress check</a></nav><div class="shell__right"><button class="who" type="button"><span class="avatar" aria-hidden="true">A</span><span>Ana</span></button></div></header><div class="frame"><main class="main"><p class="runhead"><span><strong>Ana</strong>, from <strong>TypeScript (Node.js)</strong> to <strong>Backend developer, Elixir</strong></span><span class="dist"><span class="dist__bar" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span><b>Far</b><span>· the language step takes 25% longer</span></span><a class="link" href="#">Change goal</a></p>
 <div class="chapter">
   <div><h1 class="page-h">Gap analysis</h1>
@@ -839,16 +834,20 @@ body[data-demo="running"] .hide-running { display: none !important; }
     <div class="continue__act"><a class="btn-go" href="#">Open Learning path <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2.5 7h9M8 3.5 11.5 7 8 10.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
   </section>
 </div>
-<section class="card" aria-labelledby="map-h"><div class="card__h"><h2 id="map-h">Skill graph</h2><span class="key">Point at or focus a skill. Click to pin, Esc to clear.</span></div>
-<div class="hero-graph"><div class="graphwrap"><svg id="gapsvg" viewBox="0 0 504 392" role="group" aria-label="Skill graph: what you know on the left, the goal's six steps on the right in route order."></svg></div><div class="legend" id="gaplegend"></div></div></section>
+<section class="card" aria-labelledby="route-h"><div class="card__h"><h2 id="route-h">Your route</h2><span class="key" aria-hidden="true"><span><i class="stepn stepn--sm">1</i>New</span><span><i class="stepn stepn--sm stepn--partial">5</i>Part-way</span><span><i class="xbar" style="width:32px"><i style="width:40%"></i></i>Share of the step you skip</span></span><div class="card__tools"><span class="pinbar" id="rrPin" aria-live="polite"></span></div></div>
+<div class="rr-wrap" role="region" aria-labelledby="route-h" tabindex="0"><table class="rr" id="route"><caption class="sr">Each step in route order: what it needs first, what you already know that shortens it, the hours that saves, and the time left. Arrow keys move between steps; Enter pins one.</caption>
+<colgroup><col class="c-step"><col class="c-needs"><col class="c-help"><col class="c-save"><col class="c-time"></colgroup>
+<thead><tr><th scope="col">Step</th><th scope="col">Needs first</th><th scope="col">Helped by what you know</th><th scope="col" class="num">Saves</th><th scope="col" class="num">Time</th></tr></thead>
+<tbody></tbody><tfoot></tfoot></table></div>
+<div class="rr-more" id="rrMore"></div></section>
 <section class="card card--plain" aria-labelledby="hn-h"><div class="card__h"><h2 id="hn-h">Have against need</h2><span class="key"><span><i class="sw-fill" style="background:var(--color-ink-2)"></i>You have</span><span><i class="sw-saved" style="border:1.5px solid var(--color-primary);background:none"></i>Still to learn</span><span><i style="width:2px;height:12px;background:var(--color-ink);display:inline-block"></i>Target</span></span></div>
 <div class="gl hn"><h3>New <span>5 · 57 h</span></h3><ul>
-<li class="hnrow"><span class="stepn" aria-hidden="true">1</span><b>Elixir</b><span class="track" aria-hidden="true"><i class="need"></i><i class="need"></i><i class="need tgt"></i><i class=""></i><i class=""></i></span><span class="reason">Far stack +7 h · <span class="save">−7 h, you know TypeScript</span></span><span class="hours">28 h</span><button class="icon-btn" type="button" aria-label="Remove Elixir"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li>
-<li class="hnrow"><span class="stepn" aria-hidden="true">2</span><b>Phoenix</b><span class="track" aria-hidden="true"><i class="need"></i><i class="need"></i><i class="need tgt"></i><i class=""></i><i class=""></i></span><span class="reason"><span class="save">−9 h, you know Express.js</span> · needs Elixir first</span><span class="hours">14 h</span><button class="icon-btn" type="button" aria-label="Remove Phoenix"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li>
-<li class="hnrow"><span class="stepn" aria-hidden="true">3</span><b>OTP</b><span class="track" aria-hidden="true"><i class="need"></i><i class="need tgt"></i><i class=""></i><i class=""></i><i class=""></i></span><span class="reason">Nothing you know shortens it</span><span class="hours">6 h</span><button class="icon-btn" type="button" aria-label="Remove OTP"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li>
-<li class="hnrow"><span class="stepn" aria-hidden="true">4</span><b>RabbitMQ</b><span class="track" aria-hidden="true"><i class="need"></i><i class="need tgt"></i><i class=""></i><i class=""></i><i class=""></i></span><span class="reason">Nothing you know shortens it</span><span class="hours">5 h</span><button class="icon-btn" type="button" aria-label="Remove RabbitMQ"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li>
-<li class="hnrow"><span class="stepn" aria-hidden="true">6</span><b>GraphQL</b><span class="track" aria-hidden="true"><i class="need"></i><i class="need tgt"></i><i class=""></i><i class=""></i><i class=""></i></span><span class="reason"><span class="save">−2 h, you know REST API</span></span><span class="hours">4 h</span><button class="icon-btn" type="button" aria-label="Remove GraphQL"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li>
-</ul><h3>Part-way <span>1 · 3 h</span></h3><ul><li class="hnrow"><span class="stepn stepn--partial" aria-hidden="true">5</span><b>Docker</b><span class="track" aria-hidden="true"><i class="held"></i><i class="held"></i><i class="need-p tgt"></i><i class=""></i><i class=""></i></span><span class="reason"><span class="save">−5 h, you are at level 2</span></span><span class="hours">3 h</span><button class="icon-btn" type="button" aria-label="Remove Docker"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li></ul>
+<li class="hnrow" data-step="elixir"><span class="stepn" aria-hidden="true">1</span><b>Elixir</b><span class="track" aria-hidden="true"><i class="need"></i><i class="need"></i><i class="need tgt"></i><i class=""></i><i class=""></i></span><span class="reason">Far stack +7 h · <span class="save">−7 h, you know TypeScript</span></span><span class="hours">28 h</span><button class="icon-btn" type="button" aria-label="Remove Elixir"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li>
+<li class="hnrow" data-step="phoenix"><span class="stepn" aria-hidden="true">2</span><b>Phoenix</b><span class="track" aria-hidden="true"><i class="need"></i><i class="need"></i><i class="need tgt"></i><i class=""></i><i class=""></i></span><span class="reason"><span class="save">−9 h, you know Express.js</span> · needs Elixir first</span><span class="hours">14 h</span><button class="icon-btn" type="button" aria-label="Remove Phoenix"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li>
+<li class="hnrow" data-step="otp"><span class="stepn" aria-hidden="true">3</span><b>OTP</b><span class="track" aria-hidden="true"><i class="need"></i><i class="need tgt"></i><i class=""></i><i class=""></i><i class=""></i></span><span class="reason">Nothing you know shortens it</span><span class="hours">6 h</span><button class="icon-btn" type="button" aria-label="Remove OTP"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li>
+<li class="hnrow" data-step="rmq"><span class="stepn" aria-hidden="true">4</span><b>RabbitMQ</b><span class="track" aria-hidden="true"><i class="need"></i><i class="need tgt"></i><i class=""></i><i class=""></i><i class=""></i></span><span class="reason">Nothing you know shortens it</span><span class="hours">5 h</span><button class="icon-btn" type="button" aria-label="Remove RabbitMQ"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li>
+<li class="hnrow" data-step="gql"><span class="stepn" aria-hidden="true">6</span><b>GraphQL</b><span class="track" aria-hidden="true"><i class="need"></i><i class="need tgt"></i><i class=""></i><i class=""></i><i class=""></i></span><span class="reason"><span class="save">−2 h, you know REST API</span></span><span class="hours">4 h</span><button class="icon-btn" type="button" aria-label="Remove GraphQL"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li>
+</ul><h3>Part-way <span>1 · 3 h</span></h3><ul><li class="hnrow" data-step="docker"><span class="stepn stepn--partial" aria-hidden="true">5</span><b>Docker</b><span class="track" aria-hidden="true"><i class="held"></i><i class="held"></i><i class="need-p tgt"></i><i class=""></i><i class=""></i></span><span class="reason"><span class="save">−5 h, you are at level 2</span></span><span class="hours">3 h</span><button class="icon-btn" type="button" aria-label="Remove Docker"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li></ul>
 <h3>Already there <span>3 · skipped</span></h3><div class="collapsed-bar" style="padding:8px 8px;border-top:1px solid var(--color-line)"><span><b>PostgreSQL, REST API, GitHub Actions.</b> 26 h you don't spend.</span><button class="btn btn--sm" type="button" aria-expanded="false">Show<svg class="chev" width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true"><path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5"/></svg></button></div>
 <div class="combo" role="combobox" aria-expanded="false"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="6" cy="6" r="4.25" stroke="currentColor" stroke-width="1.4"/><path d="M9.2 9.2 12.5 12.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>Add a skill, or a custom one the graph doesn't have</div></div></section></main><aside class="coach" aria-label="AI coach"><div class="coach__in">
 <div class="rail"><button class="rail__open" type="button" aria-label="Open the AI coach. AI on."><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="dot" aria-hidden="true"></span></button><span class="ai-status" aria-hidden="true"></span><span class="rail__label" aria-hidden="true">AI coach</span></div>
@@ -1009,146 +1008,117 @@ body[data-demo="running"] .hide-running { display: none !important; }
     return on.map(function (i) { return WDS[i]; }).join(", ");
   }
 
-  /* descriptions: one source for tips and accessible names */
+  /* what the learner knows, and each skill's family */
   var LEFT = {
-    ts: { t: "TypeScript", l: 4, k: "known" }, js: { t: "JavaScript", l: 4, k: "known" }, node: { t: "Node.js", l: 4, k: "known" },
-    express: { t: "Express.js", l: 3, k: "known" }, react: { t: "React.js", l: 3, k: "known" }, jest: { t: "Jest", l: 3, k: "known" },
-    pg: { t: "PostgreSQL", l: 3, k: "target" }, gha: { t: "GitHub Actions", l: 3, k: "target" }, rest: { t: "REST API", l: 4, k: "target" }
+    ts: { t: "TypeScript", l: 4, f: "JavaScript" }, js: { t: "JavaScript", l: 4, f: "JavaScript" }, node: { t: "Node.js", l: 4, f: "JavaScript" },
+    express: { t: "Express.js", l: 3, f: "JavaScript" }, react: { t: "React.js", l: 3, f: "JavaScript" }, jest: { t: "Jest", l: 3, f: "JavaScript" },
+    pg: { t: "PostgreSQL", l: 3, f: "SQL" }, gha: { t: "GitHub Actions", l: 3, f: "DevOps" }, rest: { t: "REST API", l: 4, f: "API" }
   };
   function savedH(id) { return STEP[id].base - STEP[id].h; }
-  function describe(id, P) {
-    P = P || current();
-    var s = STEP[id];
-    if (s) {
-      var p = P.by[id], k = S.order.indexOf(id) + 1;
-      if (p.done) return { t: s.name, s: "Done early · step " + k + " of 6", d: "Marked done today. Level " + s.to + " in your profile now." };
-      var d = "Level " + s.from + " to " + s.to + ". " + s.h + " h, " + p.n + " sessions, " + fDay(p.s0) + " to " + fFull(p.e - 1) + ".";
-      var x = savedH(id) ? savedH(id) + " h saved by " + s.by + "." : "Nothing you know shortens it.";
-      return { t: s.name, s: (s.partial ? "Partial" : "Missing") + " · step " + k + " of 6", d: d + " " + x };
-    }
-    var n = LEFT[id];
-    var tr = XFER.filter(function (x) { return x[0] === id; })[0];
-    if (n.k === "target") return { t: n.t, s: "Already at target", d: "Level " + n.l + " of 5. Skipped: you know it, so " + SKIPPED[id] + " h you don't spend." + (tr ? " Also trims " + savedH(tr[1]) + " h from " + STEP[tr[1]].name + "." : "") };
-    return { t: n.t, s: "Known", d: "Level " + n.l + " of 5." + (tr ? " Trims " + savedH(tr[1]) + " h from " + STEP[tr[1]].name + "." : " Already yours, not a step.") };
+  var TICK = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M1.8 5.2l2 2 4.4-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function none(word) { return '<span class="quiet" aria-hidden="true">—</span><span class="sr">' + word + '</span>'; }
+  function badge(id, sm) {
+    return '<span class="stepn' + (STEP[id].partial ? " stepn--partial" : "") + (sm ? " stepn--sm" : "") + '" aria-hidden="true">' + (S.order.indexOf(id) + 1) + '</span>';
   }
+  function known(k, cls) { return '<span class="' + cls + '"' + (cls === "known" ? ' data-known="' + k + '"' : "") + '>' + LEFT[k].t + ' <b><span class="sr">level </span>' + LEFT[k].l + '</b></span>'; }
 
-  /* skill graph */
-  var NS = "http://www.w3.org/2000/svg", svg = $("gapsvg");
-  var LPOS = { ts: [176, 44], js: [54, 112], node: [150, 112], express: [252, 112], react: [150, 150], jest: [150, 186], pg: [168, 247], gha: [150, 305], rest: [150, 363] };
-  var CATS = [["sql", "SQL", 222], ["devops", "DevOps", 280], ["api", "API", 338]];
-  var BOXES = [[2, 22, 302, 188], [2, 222, 302, 48], [2, 280, 302, 48], [2, 338, 302, 48]];
-  var SLOTS = [44, 112, 180, 247, 305, 363], RX = 418;
-  var TAX = [["js", "ts"], ["js", "node"], ["node", "express"], ["js", "react"], ["js", "jest"]];
-  function el(name, attrs, parent) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
-  function buildNode(parent, o) {
-    var cat = o.k === "cat", h = cat ? 24 : 28;
-    var g = el("g", { "class": "node node--" + o.k }, parent);
-    var bodyR = el("rect", { "class": "body", rx: cat ? 6 : 8, height: h }, g);
-    var ring = el("rect", { "class": "ring", rx: 10, x: -3, y: -3, height: h + 6 }, g);
-    var foc = el("rect", { "class": "focus", rx: 12, x: -6, y: -6, height: h + 12 }, g);
-    var badge = o.step || o.k === "target" || o.k === "done";
-    var name = el("text", { y: h / 2 + 4.2 }, g); name.textContent = o.t;
-    var lv = null;
-    if (o.l != null) { lv = el("text", { "class": "lvl", y: h / 2 + 4 }, g); lv.textContent = o.l; }
-    var nw = name.getComputedTextLength() || o.t.length * 6.6;
-    var lw = lv ? (lv.getComputedTextLength() || String(o.l).length * 6.2) : 0;
-    var w = (cat ? 18 : 16) + (badge ? 20 : 0) + nw + (lv ? 10 + lw : 0);
-    [bodyR, ring, foc].forEach(function (r, k) { r.setAttribute("width", w + [0, 6, 12][k]); });
-    var cx;
-    if (o.k === "done" || o.k === "target") { el("path", { "class": "tick", d: "M8.5 " + (h / 2 + 0.5) + "l3.2 3.2 6-6.8" }, g); cx = 28; }
-    else if (o.step) { el("circle", { "class": "bdg", cx: 15, cy: h / 2, r: 8.5 }, g); var bt = el("text", { "class": "bdg-t", x: 15, y: h / 2 + 3.8 }, g); bt.textContent = o.step; cx = 28; }
-    else cx = cat ? 9 : 10;
-    name.setAttribute("x", cx);
-    if (lv) lv.setAttribute("x", w - 8 - lw);
-    return { g: g, w: w, h: h };
-  }
-  function drawGraph() {
-    while (svg.firstChild) svg.removeChild(svg.firstChild);
-    var defs = el("defs", {}, svg);
-    [["arr", "oklch(0.21 0.02 340)"], ["arrx", "oklch(0.50 0.15 258)"]].forEach(function (m) {
-      var mk = el("marker", { id: m[0], viewBox: "0 0 8 8", refX: "7", refY: "4", markerWidth: "7", markerHeight: "7", orient: "auto" }, defs);
-      el("path", { d: "M0 0.5 8 4 0 7.5z", fill: m[1] }, mk);
-    });
-    BOXES.forEach(function (b) { el("rect", { "class": "g-box", x: b[0], y: b[1], width: b[2], height: b[3], rx: 14 }, svg); });
-    el("text", { x: 4, y: 12, "class": "g-zone" }, svg).textContent = "What you know";
-    el("text", { x: 500, y: 12, "class": "g-zone", "text-anchor": "end" }, svg).textContent = "What the goal needs";
-    el("text", { x: 16, y: 40, "class": "g-zone g-zone--sub" }, svg).textContent = "JavaScript family";
-    el("line", { "class": "g-divider", x1: 322, y1: 22, x2: 322, y2: 386 }, svg);
-    var gE = el("g", {}, svg), gN = el("g", {}, svg), N = {};
-    function place(id, o, cx, cy, left) {
-      var b = buildNode(gN, o), lx = left != null ? left : cx - b.w / 2;
-      b.g.setAttribute("transform", "translate(" + lx + "," + (cy - b.h / 2) + ")");
-      N[id] = { el: b.g, left: lx, right: lx + b.w, y: cy, h: b.h, w: b.w };
-      return b.g;
-    }
-    CATS.forEach(function (c) { place(c[0], { t: c[1], k: "cat" }, 0, c[2], 12).setAttribute("aria-hidden", "true"); });
-    Object.keys(LPOS).forEach(function (id) { var n = LEFT[id]; place(id, { t: n.t, k: n.k, l: n.l }, LPOS[id][0], LPOS[id][1]).setAttribute("data-skill", id); });
+  /* route rows: every figure comes from the same data as the schedule and the step math */
+  var board = $("gap"), route = $("route");
+  function renderRoute() {
+    var rows = "", saved = 0, hours = 0;
     S.order.forEach(function (id, i) {
-      var s = STEP[id], done = S.done[id];
-      place(id, { t: s.name, k: done ? "done" : (s.partial ? "partial" : "missing"), step: done ? null : i + 1, l: done ? String(s.to) : s.from + " → " + s.to }, RX, SLOTS[i]).setAttribute("data-skill", id);
+      var s = STEP[id], x = XFER.filter(function (t) { return t[1] === id; })[0], sv = savedH(id);
+      saved += sv; hours += s.h;
+      var needs = PRE.filter(function (p) { return p[1] === id; }).map(function (p) {
+        return '<span class="rr-need">' + badge(p[0], true) + '<span><span class="sr">Step ' + (S.order.indexOf(p[0]) + 1) + ', </span>' + STEP[p[0]].name + '</span></span>';
+      }).join(" ");
+      var help = x
+        ? '<span class="rr-help"><span>' + known(x[0], "known") + '<span class="fam">' + LEFT[x[0]].f + ' family</span></span><span class="xbar" aria-hidden="true"><i style="width:' + x[2] + '%"></i></span><span class="pct">' + x[2] + '%<span class="sr"> of the step skipped</span></span></span>'
+        : s.partial ? '<span class="rr-help"><span class="quiet">You\'re at level ' + s.from + ' already</span></span>' : none("Nothing you know");
+      rows += '<tr data-step="' + id + '"><th scope="row"><button type="button" class="rr-pin" aria-pressed="false" tabindex="' + (i ? -1 : 0) + '">' + badge(id) +
+        '<span class="nm"><span class="sr">Step ' + (i + 1) + ': </span>' + s.name + '</span><span class="lv"><span aria-hidden="true">' + s.from + ' → ' + s.to + '</span><span class="sr">, ' + (s.partial ? "part-way" : "new") + ', level ' + s.from + ' to ' + s.to + '</span></span></button></th>' +
+        '<td>' + (needs || none("Nothing")) + '</td><td>' + help + '</td>' +
+        '<td class="num sv">' + (sv ? "−" + sv + " h" : none("None")) + '</td><td class="num hrs">' + s.h + ' h</td></tr>';
     });
-    var P = current();
-    each(gN.querySelectorAll("g.node[data-skill]"), function (g) {
-      var id = g.getAttribute("data-skill"), d = describe(id, P);
-      g.setAttribute("tabindex", S.rov.nodes === id ? "0" : "-1");
-      g.setAttribute("role", "button");
-      g.setAttribute("aria-label", d.t + ". " + d.s + ". " + d.d);
-    });
-    function edge(a, b, cls, d, marker) { var p = el("path", { "class": "g-edge " + cls, d: d, "data-a": a, "data-b": b }, gE); if (marker) p.setAttribute("marker-end", "url(#" + marker + ")"); return p; }
-    TAX.forEach(function (e) { var a = N[e[0]], b = N[e[1]], mx = (a.right + b.left) / 2; edge(e[0], e[1], "", "M" + a.right + " " + a.y + "C" + mx + " " + a.y + " " + mx + " " + b.y + " " + b.left + " " + b.y); });
-    var first = N[S.order[0]], last = N[S.order[S.order.length - 1]];
-    el("path", { "class": "route-under", d: "M" + RX + " " + first.y + "V" + last.y }, gE);
-    var dk = N.docker;
-    edge("devops", "docker", "", "M304 305C328 305 " + (dk.left - 24) + " " + dk.y + " " + (dk.left - 2) + " " + dk.y);
-    var bracket = 0;
-    PRE.forEach(function (pr) {
-      var a = N[pr[0]], b = N[pr[1]], ia = S.order.indexOf(pr[0]), ib = S.order.indexOf(pr[1]);
-      if (ib === ia + 1) { var vx = RX - 22; edge(pr[0], pr[1], "g-edge--pre", "M" + vx + " " + (a.y + a.h / 2) + "V" + (b.y - b.h / 2 - 2), "arr"); }
-      else {
-        var lo = Math.min(ia, ib), hi = Math.max(ia, ib), mxr = 0;
-        for (var k = lo; k <= hi; k++) mxr = Math.max(mxr, N[S.order[k]].right);
-        var bx = mxr + 10 + bracket * 8; bracket++;
-        edge(pr[0], pr[1], "g-edge--pre", "M" + (a.right - 6) + " " + (a.y - 5) + "H" + (bx - 6) + "Q" + bx + " " + (a.y - 5) + " " + bx + " " + (a.y + 1) + "V" + (b.y - 6) + "Q" + bx + " " + b.y + " " + (bx - 6) + " " + b.y + "H" + (b.right + 2), "arr");
-      }
-    });
-    XFER.forEach(function (t) {
-      var a = N[t[0]], b = N[t[1]], x1 = a.right + 2, x2 = b.left - 3;
-      edge(t[0], t[1], "g-edge--xfer", "M" + x1 + " " + a.y + "L" + x2 + " " + b.y, "arrx");
-      var cx = (x1 + x2) / 2, cy = (a.y + b.y) / 2;
-      var g = el("g", { "class": "g-chip", "data-a": t[0], "data-b": t[1] }, gE);
-      el("rect", { x: cx - 17, y: cy - 9, width: 34, height: 18, rx: 9 }, g);
-      el("text", { x: cx, y: cy + 3.8, "text-anchor": "middle" }, g).textContent = t[2] + "%";
-    });
-  }
-  function drawLegend() {
-    var items = [
-      [{ t: "Skill", k: "known", l: "3" }, "Known, level 0 to 5"],
-      [{ t: "Skill", k: "target", l: "4" }, "At target, skipped"],
-      [{ t: "Skill", k: "partial", step: 5, l: "2 → 3" }, "Partial, step number"],
-      [{ t: "Skill", k: "missing", step: 1, l: "0 → 3" }, "Missing, step number"],
-      ["route", "The route, in order"], ["pre", "Hard prerequisite"], ["xfer", "Transfer: % you skip"]
-    ];
-    var box = $("gaplegend"); box.innerHTML = '<p class="legend__how">Known skills on the left, the goal\'s steps on the right in route order. Point at a skill to see what it shortens.</p>';
-    items.forEach(function (it) {
-      var span = document.createElement("span");
-      var s = document.createElementNS(NS, "svg"); s.setAttribute("aria-hidden", "true");
-      span.appendChild(s); box.appendChild(span);
-      if (typeof it[0] === "object") {
-        var b = buildNode(s, it[0]);
-        s.setAttribute("width", Math.ceil(b.w)); s.setAttribute("height", 28); s.setAttribute("viewBox", "0 0 " + Math.ceil(b.w) + " 28");
-      } else {
-        s.setAttribute("width", 26); s.setAttribute("height", 12); s.setAttribute("viewBox", "0 0 26 12");
-        if (it[0] === "route") el("path", { "class": "route-under", d: "M4 6H22" }, s);
-        if (it[0] === "pre") el("path", { "class": "g-edge g-edge--pre", d: "M1 6H20", "marker-end": "url(#arr)" }, s);
-        if (it[0] === "xfer") el("path", { "class": "g-edge g-edge--xfer", d: "M1 6H20", "marker-end": "url(#arrx)" }, s);
-      }
-      span.appendChild(document.createTextNode(it[1]));
-    });
+    var skip = Object.keys(SKIPPED), skipH = 0;
+    skip.forEach(function (k) { skipH += SKIPPED[k]; });
+    route.tBodies[0].innerHTML = rows;
+    route.tFoot.innerHTML =
+      '<tr><th scope="row" colspan="3"><span class="rr-skip"><span class="stepn stepn--done stepn--sm" aria-hidden="true">' + TICK + '</span>Already at target, skipped: ' +
+        skip.map(function (k) { return known(k, ""); }).join('<span aria-hidden="true"> · </span><span class="sr">, </span>') + '</span></th>' +
+        '<td class="num sv">−' + skipH + ' h</td><td class="num">' + none("No time") + '</td></tr>' +
+      '<tr><th scope="row" colspan="3">In all</th><td class="num sv">−' + (saved + skipH) + ' h</td><td class="num">' + hours + ' h</td></tr>';
+    var idle = Object.keys(LEFT).filter(function (k) { return !SKIPPED[k] && !XFER.some(function (t) { return t[0] === k; }); });
+    $("rrMore").innerHTML = '<span>' + idle.length + ' more skills you know shorten no step<span id="rrAlso" hidden>: ' +
+      idle.map(function (k) { return known(k, ""); }).join(" · ") + '</span>.</span>' +
+      '<button class="btn btn--quiet btn--sm" type="button" id="rrAlsoBtn" aria-expanded="false" aria-controls="rrAlso">Show them</button>';
   }
 
-  
-  drawGraph(); drawLegend();
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { drawGraph(); drawLegend(); });
+  /* pointing, focusing or pinning a step lights it in the route and in the list below, with what it needs and the skill that shortens it */
+  var hover = null, pinned = null;
+  function light() {
+    var id = hover || pinned, r = {};
+    if (id) {
+      r[id] = 1;
+      PRE.forEach(function (p) { if (p[1] === id) r[p[0]] = 1; });
+      XFER.forEach(function (t) { if (t[1] === id) r[t[0]] = 1; });
+    }
+    board.classList.toggle("linking", !!id);
+    each(board.querySelectorAll("[data-step]"), function (e) {
+      var k = e.getAttribute("data-step");
+      e.classList.toggle("on", !!r[k]);
+      e.classList.toggle("is-active", k === id);
+    });
+    each(board.querySelectorAll("[data-known]"), function (e) { e.classList.toggle("on", !!r[e.getAttribute("data-known")]); });
+    each(route.querySelectorAll(".rr-pin"), function (b) { b.setAttribute("aria-pressed", String(b.closest("tr").getAttribute("data-step") === pinned)); });
+    $("rrPin").innerHTML = pinned
+      ? 'Pinned: <b>' + STEP[pinned].name + '</b> <button class="btn btn--quiet btn--sm" type="button" id="rrClear">Clear</button>'
+      : 'Point at or focus a step. Click to pin, Esc to clear.';
+  }
+  function pin(id) { pinned = pinned === id ? null : id; light(); }
+  board.addEventListener("pointerover", function (e) {
+    var el = e.target.closest("[data-step]"), id = el ? el.getAttribute("data-step") : null;
+    if (id !== hover) { hover = id; light(); }
+  });
+  board.addEventListener("pointerleave", function () { hover = null; light(); });
+  route.addEventListener("focusin", function (e) {
+    var tr = e.target.closest("tbody tr"); hover = tr ? tr.getAttribute("data-step") : null; light();
+  });
+  route.addEventListener("focusout", function (e) {
+    if (!(e.relatedTarget && route.contains(e.relatedTarget))) { hover = null; light(); }
+  });
+  route.addEventListener("click", function (e) {
+    var tr = e.target.closest("tbody tr"); if (tr) pin(tr.getAttribute("data-step"));
+  });
+  route.addEventListener("keydown", function (e) {
+    var b = e.target.closest(".rr-pin"); if (!b) return;
+    var btns = Array.prototype.slice.call(route.querySelectorAll(".rr-pin")), i = btns.indexOf(b);
+    var j = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: btns.length - 1 }[e.key];
+    if (j == null) return;
+    e.preventDefault();
+    j = Math.max(0, Math.min(btns.length - 1, j));
+    btns.forEach(function (x, k) { x.tabIndex = k === j ? 0 : -1; });
+    btns[j].focus();
+  });
+  board.addEventListener("click", function (e) {
+    if (e.target.closest("#rrClear")) {
+      var id = pinned; pin(pinned);
+      route.querySelector('tr[data-step="' + id + '"] .rr-pin').focus();
+    }
+    var more = e.target.closest("#rrAlsoBtn");
+    if (more) {
+      var open = more.getAttribute("aria-expanded") !== "true";
+      more.setAttribute("aria-expanded", String(open)); more.textContent = open ? "Hide them" : "Show them";
+      $("rrAlso").hidden = !open;
+    }
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && pinned) pin(pinned); });
+
+  renderRoute();
+  /* mock only: #pin-2 pins step 2 for screenshots */
+  var pm = /pin-([1-6])/.exec(location.hash);
+  if (pm) pinned = S.order[+pm[1] - 1];
+  light();
 })();
 </script>
 </body>
