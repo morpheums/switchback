@@ -434,7 +434,7 @@ defmodule SwitchbackWeb.StartLive do
                 <ul
                   id="start-cv-progress"
                   role="status"
-                  class={["way__progress basis-full", !@read && "hidden"]}
+                  class={["way__progress basis-full", !@read && "sr-only"]}
                 >
                   <li :for={{text, done?} <- if(@read, do: progress_lines(@read), else: [])}>
                     <.icon
