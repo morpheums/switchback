@@ -146,6 +146,118 @@ defmodule SwitchbackWeb.CoreComponents do
     """
   end
 
+  @doc "Moves focus to the element a server event names, for example after a row is removed (`sb:focus`)."
+  def focus_listener(assigns) do
+    ~H"""
+    <span id="focus-listener" hidden phx-hook=".FocusListener"></span>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".FocusListener">
+      export default {
+        mounted() {
+          this.handleEvent("sb:focus", ({to}) => document.querySelector(to)?.focus())
+        }
+      }
+    </script>
+    """
+  end
+
+  @doc "The continue field: the only saturated region and the only home of the plum primary (UX-39)."
+  attr :id, :string, default: "continue-field"
+  attr :title, :string, required: true
+  attr :meta, :string, default: nil
+  slot :inner_block
+
+  def continue_field(assigns) do
+    ~H"""
+    <section
+      id={@id}
+      aria-labelledby={"#{@id}-title"}
+      class="relative rounded-lg bg-primary px-5 py-4.5 text-white shadow-continue"
+    >
+      <.ribbon class="absolute top-0 right-5.5" />
+      <h2 id={"#{@id}-title"} class="pr-7 text-lead leading-snug font-semibold tracking-lead">
+        {@title}
+      </h2>
+      <p :if={@meta} class="mt-0.5 text-small text-on-primary-muted">{@meta}</p>
+      <div class="mt-3.5 flex min-h-11 flex-wrap items-center gap-x-3.5 gap-y-2">
+        {render_slot(@inner_block)}
+      </div>
+    </section>
+    """
+  end
+
+  @doc "The chapter head: the heading and lede on the left, the continue field on the right (DESIGN 2)."
+  slot :inner_block, required: true, doc: "heading, lede and small context"
+  slot :field, required: true, doc: "the continue field"
+
+  def chapter(assigns) do
+    ~H"""
+    <div class="grid grid-cols-[minmax(0,1fr)_minmax(340px,440px)] items-start gap-x-10 gap-y-5 max-[900px]:grid-cols-1 min-[1281px]:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]">
+      <div class="pt-1.5">{render_slot(@inner_block)}</div>
+      {render_slot(@field)}
+    </div>
+    """
+  end
+
+  @doc "A page-coloured card on the endpaper; the one hero of a screen."
+  attr :rest, :global
+  slot :inner_block, required: true
+
+  def card(assigns) do
+    ~H"""
+    <section class="rounded-lg border border-line bg-page shadow-card" {@rest}>
+      {render_slot(@inner_block)}
+    </section>
+    """
+  end
+
+  @doc "The head row of a card: heading, then tools pushed right."
+  attr :id, :string, required: true
+  attr :title, :string, required: true
+  attr :count, :integer, default: nil
+  slot :inner_block
+  slot :tools
+
+  def card_head(assigns) do
+    ~H"""
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pt-3.5 pb-3">
+      <h2 id={@id} class="text-title font-semibold tracking-title">
+        {@title}<span :if={@count} class="ml-1.5 font-normal text-muted">{@count}</span>
+      </h2>
+      {render_slot(@inner_block)}
+      <div class="ml-auto flex flex-wrap items-center gap-2">{render_slot(@tools)}</div>
+    </div>
+    """
+  end
+
+  @doc "A level meter of five cells; `inferred` hatches the held cells (DESIGN 3.17)."
+  attr :level, :integer, required: true
+  attr :inferred, :boolean, default: false
+
+  def level_meter(assigns) do
+    ~H"""
+    <span aria-hidden="true" class="inline-flex items-center gap-0.5">
+      <span :for={n <- 1..5} class={meter_cell(n <= @level, @inferred)} />
+    </span>
+    """
+  end
+
+  @doc false
+  def meter_cell(on?, inferred?) do
+    [
+      "block h-2 w-3.5 rounded-[2px] transition-colors duration-150",
+      cond do
+        on? and inferred? ->
+          "bg-page shadow-[inset_0_0_0_1.5px_var(--color-ink-2)] bg-[repeating-linear-gradient(90deg,var(--color-ink-2)_0_2px,transparent_2px_4px)]"
+
+        on? ->
+          "bg-ink-2"
+
+        true ->
+          "bg-line"
+      end
+    ]
+  end
+
   @words %{close: "Close", medium: "Medium", far: "Far"}
   @segments %{close: 1, medium: 2, far: 3}
 
@@ -216,6 +328,10 @@ defmodule SwitchbackWeb.CoreComponents do
   attr :error_class, :any, default: nil, doc: "the input error class to use over defaults"
   attr :wrapper_class, :any, default: "mb-2", doc: "classes of the element around label and input"
 
+  attr :label_class, :any,
+    default: "mb-1 block text-caption text-muted",
+    doc: "classes of the label text"
+
   attr :rest, :global,
     include: ~w(accept autocomplete capture cols disabled form list max maxlength min minlength
                 multiple pattern placeholder readonly required rows size step)
@@ -275,7 +391,7 @@ defmodule SwitchbackWeb.CoreComponents do
     ~H"""
     <div class={@wrapper_class}>
       <label for={@id}>
-        <span :if={@label} class="mb-1 block text-caption text-muted">{@label}</span>
+        <span :if={@label} class={@label_class}>{@label}</span>
         <select
           id={@id}
           name={@name}
@@ -298,7 +414,7 @@ defmodule SwitchbackWeb.CoreComponents do
     ~H"""
     <div class={@wrapper_class}>
       <label for={@id}>
-        <span :if={@label} class="mb-1 block text-caption text-muted">{@label}</span>
+        <span :if={@label} class={@label_class}>{@label}</span>
         <textarea
           id={@id}
           name={@name}
@@ -320,7 +436,7 @@ defmodule SwitchbackWeb.CoreComponents do
     ~H"""
     <div class={@wrapper_class}>
       <label for={@id}>
-        <span :if={@label} class="mb-1 block text-caption text-muted">{@label}</span>
+        <span :if={@label} class={@label_class}>{@label}</span>
         <input
           type={@type}
           name={@name}
