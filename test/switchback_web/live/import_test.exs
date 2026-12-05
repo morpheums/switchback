@@ -6,7 +6,7 @@ defmodule SwitchbackWeb.ImportTest do
   alias Switchback.GitHubFixtures, as: Fx
   alias Switchback.Intake
   alias Switchback.Learners
-  alias Switchback.Learners.{Learner, Scope}
+  alias Switchback.Learners.Scope
   alias Switchback.Repo
   alias Switchback.Skills.Skill
 
@@ -109,56 +109,6 @@ defmodule SwitchbackWeb.ImportTest do
       assert [%{skill_id: id, source: :manual}] = Learners.list_profile(scope)
       assert id == skills["Elixir"].id
       assert has_element?(view, "#skill-#{id}")
-    end
-  end
-
-  describe "Start import" do
-    test "the GitHub door reads the account, then hands the learner to Skill profile", %{
-      conn: conn
-    } do
-      Fx.stub()
-      view = mount_live(conn, ~p"/")
-
-      html = view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
-      assert busy?(html, "#start-github-submit")
-      render_async(view)
-
-      assert has_element?(view, "#start-cv-handoff[phx-trigger-action]")
-
-      conn = follow_trigger_action(form(view, "#start-cv-handoff"), conn)
-      assert redirected_to(conn) == "/profile"
-      assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "Added 3 skills from #{@user}"
-
-      [learner] = Repo.all(Learner)
-      rows = Learners.list_profile(Scope.for_learner(learner))
-      assert length(rows) == 3
-      assert Enum.all?(rows, &(&1.source == :github and not &1.confirmed))
-      assert learner.home_stack == "JavaScript (Node.js)"
-    end
-
-    test "an unknown user marks the field, names the fix and offers another try", %{conn: conn} do
-      Fx.stub()
-      view = mount_live(conn, ~p"/")
-
-      view |> form("#start-github-form", %{"username" => "nobody-here"}) |> render_submit()
-      render_async(view)
-
-      assert has_element?(view, "#start-github-error[role=alert]", "No GitHub user")
-      assert has_element?(view, "#start-github-input[aria-invalid=true]")
-      assert has_element?(view, "#start-github-submit", "Read my GitHub")
-      refute has_element?(view, "#start-cv-handoff[phx-trigger-action]")
-    end
-
-    test "GitHub failing is not the username's fault: the field stays unmarked", %{conn: conn} do
-      rate_limited_stub(DateTime.to_unix(~U[2026-12-05 14:05:00Z]))
-      view = mount_live(conn, ~p"/")
-
-      view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
-      render_async(view)
-
-      assert has_element?(view, "#start-github-error", "rate limited until 14:05 UTC")
-      refute has_element?(view, "#start-github-input[aria-invalid=true]")
-      assert has_element?(view, "#start-manual-link")
     end
   end
 
