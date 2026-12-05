@@ -433,3 +433,12 @@ Format: date, the call, why, and how to reverse it if you disagree.
     - **Re-adding a custom skill.** Search lists only kit skills, so a custom skill re-added by name after Undo hit the unique-slug error with no way out. It is now reused, matched by name without regard to case. To reverse this, add a delete to `Skills` and delete the skill on Undo.
     - **Custom-skill glyph.** The agent had invented a different Heroicon per kind. Custom skills now always take the light-bulb glyph, as DESIGN 3.28 says.
   - **Not done:** the page has not been checked in a browser yet. It is in owner-todo alongside the other rebuilt pages.
+
+## TASK-038: coach panel judgment calls
+
+- **Retry label:** rate limit shows "Retrying (n of 3)"; server and transient errors show tries ("n+1 of 3" or "of 2"). Reverse: change `retry_label/2` in `coach_live.ex`.
+- **Second sentences:** the design's example sentences name saved changes the loop cannot know, so a failure after tool lines says "What was done before it is listed above." plus a "Not done: the rest of your request" line, else "Nothing was changed." Reverse: edit `unchanged/1` and `did_list/1` in `coach_components.ex`.
+- **Final rate-limit and connection failures** draw the "did not answer after N tries" row. Reverse: `row_for/1`.
+- **Session:** `Layouts.app` passes the learner id to the sticky coach as session data; the child reads it with `LearnerAuth.on_mount/4`. Reverse: pass no session and mount the scope another way.
+- **Test hook:** `:coach_run_opts` app env (a no-op `sleep` in tests) is passed to each run. Reverse: drop it and stub the sleep elsewhere.
+- **Not built:** the plum "something new" dot on the rail (fold state is client-side only).

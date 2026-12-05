@@ -190,7 +190,12 @@ defmodule SwitchbackWeb.Layouts do
         tabindex="-1"
         class="border-l border-coach-line bg-coach focus:outline-none min-[1180px]:self-stretch max-[1179px]:invisible max-[1179px]:fixed max-[1179px]:inset-y-0 max-[1179px]:right-0 max-[1179px]:z-(--z-drawer) max-[1179px]:w-[min(380px,100vw)] max-[1179px]:translate-x-full max-[1179px]:shadow-pop max-[1179px]:transition-transform max-[1179px]:duration-240 max-[1179px]:ease-out in-data-[drawer=open]:max-[1179px]:visible in-data-[drawer=open]:max-[1179px]:translate-x-0"
       >
-        {@socket && live_render(@socket, SwitchbackWeb.CoachLive, id: "coach-live", sticky: true)}
+        {@socket &&
+          live_render(@socket, SwitchbackWeb.CoachLive,
+            id: "coach-live",
+            sticky: true,
+            session: coach_session(@current_scope)
+          )}
       </div>
     </div>
 
@@ -360,4 +365,7 @@ defmodule SwitchbackWeb.Layouts do
     </div>
     """
   end
+
+  defp coach_session(%{learner: %{id: id}}), do: %{"learner_id" => id}
+  defp coach_session(_none), do: %{}
 end
