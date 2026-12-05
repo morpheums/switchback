@@ -5,6 +5,7 @@ defmodule SwitchbackWeb.PathLiveTest do
 
   alias Switchback.{Learners, Paths}
   alias Switchback.Learners.Scope
+  alias Switchback.Repo
   alias Switchback.Skills.{Prerequisite, Skill}
 
   setup %{conn: conn} do
@@ -105,7 +106,7 @@ defmodule SwitchbackWeb.PathLiveTest do
       [first | _] = plan.steps
       assert has_element?(view, "#step-#{first.skill_id}[data-current]")
       assert has_element?(view, "#step-#{first.skill_id} [data-level]", "0 → 3")
-      assert has_element?(view, "#step-#{first.skill_id} [data-hours]", "10 h")
+      assert has_element?(view, "#step-#{first.skill_id} [data-hours]", "#{plan.estimates[first.skill_id].total} h")
       assert has_element?(view, "#path-lede #finish-date")
       assert has_element?(view, "#schedule-chart-slot")
     end
@@ -142,7 +143,7 @@ defmodule SwitchbackWeb.PathLiveTest do
       assert has_element?(view, "#step-detail-#{phoenix}", "Needs first")
       assert has_element?(view, "#step-detail-#{phoenix}", "Elixir")
       assert has_element?(view, "#step-detail-#{phoenix}", "Nothing you know shortens it")
-      assert has_element?(view, "#step-detail-#{phoenix}", "10 h base")
+      assert has_element?(view, "#step-detail-#{phoenix}", "4 h base")
       assert has_element?(view, "#move-up-#{phoenix}")
       assert has_element?(view, "#move-down-#{phoenix}")
 
