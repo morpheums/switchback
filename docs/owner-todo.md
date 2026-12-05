@@ -95,3 +95,4 @@ TASK-063's paused first attempt committed `test/switchback/intake/handoff_test.e
 1. Another one-time override, like TASK-062's.
 2. Leave it. I build the other tasks first; icons and app-wide states wait.
 I am doing option 2 until you say otherwise.
+- **Also blocked by TASK-063's state:** the file-scope guard applies the lowest-numbered IN_PROGRESS task's scope. While TASK-063 stays IN_PROGRESS, no task numbered above it can write files: TASK-064 (icons), TASK-065 (app-wide states) and TASK-066 ("Move anyway" fix). Tasks numbered below 063 keep going.
