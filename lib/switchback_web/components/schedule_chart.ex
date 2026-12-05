@@ -8,6 +8,8 @@ defmodule SwitchbackWeb.ScheduleChart do
 
   import SwitchbackWeb.PlanComponents, only: [date: 1]
 
+  alias Switchback.Planning.ScheduleView
+
   @plot_px 728
   @char_px 6.4
 
@@ -245,97 +247,30 @@ defmodule SwitchbackWeb.ScheduleChart do
     """
   end
 
-  defp layout(%{rows: rows, today: today, finish: finish, ghost: ghost} = a) do
-    bars = Enum.map(rows, &bar(&1, a))
-    finish_end = finish && off(finish, today) + 1
-    ghost_end = ghost && off(ghost.finish, today) + 1
-    max_end = last_day([finish_end, ghost_end | Enum.map(bars, &(&1.span && &1.span.right))])
-    weeks = max(ceil(max_end / 7), 1)
-    total = weeks * 7
+  defp layout(%{ghost: ghost} = a) do
+    v =
+      ScheduleView.build(
+        a.rows,
+        Map.take(a, [:today, :finish, :minutes, :weekdays, :ghost, :pinned])
+      )
+
+    total = v.total
     day_px = @plot_px / total
-    bars = Enum.map(bars, &place(&1, total, day_px, finish_end))
-
-    Map.merge(
-      %{
-        bars: bars,
-        weeks: weeks,
-        bottom: if(ghost_end, do: 34, else: 10),
-        months: months(today, total, day_px),
-        finish_left: finish_end && pct(finish_end, total),
-        tab_stop: tab_stop(bars, a.pinned),
-        any_saved?: Enum.any?(bars, & &1.saved),
-        any_partial?: Enum.any?(bars, & &1.partial?),
-        summary: summary(a, weeks)
-      },
-      ghost_parts(ghost, finish_end, ghost_end, total, day_px)
-    )
-  end
-
-  defp ghost_parts(nil, _finish_end, _ghost_end, _total, _day_px), do: %{ghost: nil, freed: false}
-
-  defp ghost_parts(ghost, finish_end, ghost_end, total, day_px) do
-    freed? = finish_end != nil and ghost_end > finish_end
+    bars = Enum.map(v.bars, &place(&1, total, day_px, v.finish_end))
 
     %{
-      ghost: ghost_marker(ghost, ghost_end, total, day_px),
-      freed: freed? && freed(ghost, finish_end, ghost_end, total, day_px)
+      bars: bars,
+      weeks: v.weeks,
+      bottom: if(v.ghost_end, do: 34, else: 10),
+      months: Enum.map(v.months, &month(&1, total, day_px)),
+      finish_left: v.finish_end && pct(v.finish_end, total),
+      tab_stop: v.tab_stop,
+      any_saved?: Enum.any?(bars, & &1.saved),
+      any_partial?: Enum.any?(bars, & &1.partial?),
+      summary: v.summary,
+      ghost: ghost && ghost_marker(ghost, v.ghost_end, total, day_px),
+      freed: v.freed && freed(v.freed, v.finish_end, v.ghost_end, total, day_px)
     }
-  end
-
-  defp tab_stop(bars, pinned) do
-    drawn = Enum.filter(bars, & &1.span)
-    (Enum.find(drawn, &(&1.id == pinned)) || List.first(drawn) || %{id: nil}).id
-  end
-
-  defp last_day(ends), do: ends |> Enum.reject(&is_nil/1) |> Enum.max(fn -> 7 end)
-
-  defp bar(row, %{today: today, minutes: minutes, weekdays: weekdays}) do
-    slot = row.slot
-    base = %{id: row.id, number: row.number, skill: row.skill, partial?: row.status == :partial}
-
-    if slot.start_date do
-      stop = off(slot.end_date, today) + 1
-      saved = saved(slot, row.estimate, minutes, weekdays, today)
-      today? = slot.start_date == today
-      label = "#{short(slot.start_date)} → #{short(slot.end_date)}"
-
-      Map.merge(base, %{
-        sessions: slot.sessions,
-        span: %{
-          left: off(slot.start_date, today),
-          stop: stop,
-          right: (saved && saved.right) || stop
-        },
-        saved: saved,
-        today?: today?,
-        label: label,
-        sentence: sentence(row, label, saved, today?)
-      })
-    else
-      Map.merge(base, %{span: nil, saved: nil, today?: false, sessions: 0})
-    end
-  end
-
-  defp saved(_slot, %{credit: nil}, _minutes, _weekdays, _today), do: nil
-
-  defp saved(slot, %{total: total, credit: credit}, minutes, weekdays, today) do
-    extra = ceil((total + credit.hours) * 60 / minutes) - slot.sessions
-
-    if extra > 0 do
-      last =
-        slot.end_date
-        |> Date.add(1)
-        |> Stream.iterate(&Date.add(&1, 1))
-        |> Stream.filter(&(Date.day_of_week(&1) in weekdays))
-        |> Enum.at(extra - 1)
-
-      %{
-        right: off(last, today) + 1,
-        hours: credit.hours,
-        source: credit.skill_name,
-        text: "−#{credit.hours} h · #{credit.skill_name}"
-      }
-    end
   end
 
   defp place(%{span: nil} = bar, _total, _day_px, _finish_end),
@@ -380,70 +315,39 @@ defmodule SwitchbackWeb.ScheduleChart do
     %{saved | text: text}
   end
 
-  defp sentence(row, label, saved, today?) do
-    hours = row.estimate.total
-
-    [
-      "#{row.skill.name}, step #{row.number}.",
-      "#{label}, #{hours} #{if hours == 1, do: "hour", else: "hours"}.",
-      saved && "Saves #{saved.hours} hours from #{saved.source}.",
-      today? && "Today's session is session 1."
-    ]
-    |> Enum.filter(& &1)
-    |> Enum.join(" ")
-  end
-
-  defp months(today, total, day_px) do
-    starts = for o <- 0..(total - 1), d = Date.add(today, o), o == 0 or d.day == 1, do: {o, d}
-    ends = Enum.map(tl(starts), &elem(&1, 0)) ++ [total]
-
-    for {{o, d}, stop} <- Enum.zip(starts, ends) do
-      width_px = (stop - o) * day_px
-
-      %{
-        left: pct(o, total),
-        width: pct(stop - o, total),
-        label: if(width_px >= 30, do: Calendar.strftime(d, "%b"), else: ""),
-        year: if(width_px >= 64 and (o == 0 or d.month == 1), do: d.year)
-      }
-    end
-  end
-
   defp ghost_marker(ghost, end_off, total, day_px) do
     text = "At #{ghost.minutes} min a day: #{date(ghost.finish)}"
     flag_px = String.length(text) * @char_px + 20
     %{left: pct(end_off, total), text: text, flip?: end_off * day_px + flag_px > @plot_px}
   end
 
-  defp freed(ghost, finish_end, ghost_end, total, day_px) do
-    days = ghost_end - finish_end
-    weeks = max(round(days / 7), 1)
-    count = "#{weeks} #{if weeks == 1, do: "week", else: "weeks"}"
+  defp freed(freed, finish_end, ghost_end, total, day_px) do
+    count = "#{freed.weeks} #{if freed.weeks == 1, do: "week", else: "weeks"}"
 
     caption =
-      Enum.find(["sooner than #{ghost.minutes} min a day", "sooner"], fn tail ->
-        (String.length(count) + String.length(tail) + 1) * @char_px + 8 <= days * day_px
+      Enum.find(["sooner than #{freed.minutes} min a day", "sooner"], fn tail ->
+        (String.length(count) + String.length(tail) + 1) * @char_px + 8 <= freed.days * day_px
       end)
 
     %{
       left: pct(finish_end, total),
-      width: pct(days, total),
+      width: pct(freed.days, total),
       right: "#{Float.round(100 - ghost_end / total * 100, 3)}%",
       weeks: count,
       caption: caption
     }
   end
 
-  defp summary(%{finish: nil}, weeks), do: "Schedule: #{weeks} weeks, one bar per step."
+  defp month(m, total, day_px) do
+    width_px = m.days * day_px
 
-  defp summary(%{finish: finish, today: today}, weeks) do
-    from = Calendar.strftime(today, "%a %-d %b %Y")
-    to = Calendar.strftime(finish, "%a %-d %b %Y")
-
-    "Schedule: #{weeks} #{if weeks == 1, do: "week", else: "weeks"} from #{from}, finish #{to}, one bar per step."
+    %{
+      left: pct(m.offset, total),
+      width: pct(m.days, total),
+      label: if(width_px >= 30, do: Calendar.strftime(m.date, "%b"), else: ""),
+      year: if(width_px >= 64 and m.year_start?, do: m.date.year)
+    }
   end
 
-  defp off(date, today), do: Date.diff(date, today)
   defp pct(n, total), do: "#{Float.round(n / total * 100, 3)}%"
-  defp short(date), do: Calendar.strftime(date, "%-d %b")
 end
