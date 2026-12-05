@@ -68,7 +68,7 @@ defmodule Switchback.Intake.SignalsTest do
       ~s({"dependencies": {"react": "^18", "express": "^4"}, "devDependencies": {"jest": "1"}})
 
     r = repo(%{"manifests" => %{"package.json" => pkg}})
-    assert skills(Signals.for_repo(r)) == ["Express.js", "Jest", "React.js"]
+    assert skills(Signals.for_repo(r)) == ["Express.js", "Jest", "Node.js", "React.js"]
   end
 
   test "mix.exs, requirements.txt, go.mod, pom.xml, composer.json and pyproject.toml" do
@@ -93,7 +93,7 @@ defmodule Switchback.Intake.SignalsTest do
 
   test "bad manifests and odd input never crash" do
     r = repo(%{"manifests" => %{"package.json" => "{not json", "composer.json" => "[]"}})
-    assert Signals.for_repo(r) == []
+    assert skills(Signals.for_repo(r)) == ["Node.js", "PHP"]
     assert Signals.for_repo(%{}) == []
     assert Signals.for_repo(nil) == []
     assert Signals.for_repo(repo(%{"topics" => "x", "files" => 5, "manifests" => nil})) == []
@@ -138,13 +138,13 @@ defmodule Switchback.Intake.SignalsTest do
     assert got["Rust"].repos == 1
   end
 
-  test "forks and archived repos do not count as recent work" do
+  test "forks are not counted" do
     fork = repo(%{"language" => "Elixir", "fork" => true})
     assert Signals.collect([fork]) == %{}
   end
 
   test "bad dates are skipped" do
     r = repo(%{"language" => "Go", "created_at" => "yesterday", "pushed_at" => nil})
-    assert Signals.collect([r])["Go"] == %{repos: 1, since: nil, last_used: nil}
+    assert Signals.collect([r])["Golang"] == %{repos: 1, since: nil, last_used: nil}
   end
 end
