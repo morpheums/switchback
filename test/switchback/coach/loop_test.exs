@@ -74,7 +74,8 @@ defmodule Switchback.Coach.LoopTest do
 
     assert {:ok, %{history: history, text: "Done."}} = run(scope, ref)
 
-    assert_received {:request, _}
+    assert_received {:request, first_request}
+    assert first_request["output_config"] == %{"effort" => "low"}
     assert_received {:request, second}
     assert [user, assistant, results] = second["messages"]
     assert user == %{"role" => "user", "content" => "Hello"}

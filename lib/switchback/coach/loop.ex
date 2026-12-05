@@ -17,6 +17,7 @@ defmodule Switchback.Coach.Loop do
   @max_turns 8
   @deadline_ms 120_000
   @max_tokens 16_000
+  @effort "low"
   @min_timeout 1_000
 
   @type result ::
@@ -56,7 +57,7 @@ defmodule Switchback.Coach.Loop do
   end
 
   defp request(state, history, new, n, done, replies) do
-    case Anthropic.messages(body(history ++ new), api_opts(state)) do
+    case Anthropic.messages(body(history ++ new, state.opts), api_opts(state)) do
       {:ok, response} -> handle(response, state, history, new, n, done, replies)
       {:error, error} -> {:error, error, Enum.reverse(done)}
     end
@@ -128,9 +129,10 @@ defmodule Switchback.Coach.Loop do
     for %{"type" => "text", "text" => text} <- content, into: "", do: text
   end
 
-  defp body(messages) do
+  defp body(messages, opts) do
     %{
       "max_tokens" => @max_tokens,
+      "output_config" => %{"effort" => Keyword.get(opts, :effort, @effort)},
       "system" => Prompt.system(),
       "tools" => Tools.specs(),
       "tool_choice" => %{"type" => "auto"},
