@@ -13,12 +13,12 @@ The owner, on the route rows (3.13): "This design is the way, love it, this is w
 1. **Fixed grids.** Lists are tables or one shared grid: equal row heights, columns aligned. Test: a ruler down any column edge touches the same edge in every row.
 2. **Figures right-aligned,** Geist tabular numbers, with the unit in the cell or the column head, written the same way everywhere ("14 h", "0 → 3"). Test: the ones digits line up.
 3. **No drawn lines between items.** Relationships are inline badges, chips or small bars inside a row. Charts keep their axes and gridlines. Test: no line or arrow starts on one item and ends on another.
-4. **One primary action:** the plum continue field. Start has nothing to continue yet, so its one primary is the inline GitHub form's plum button (3.27). Test: one plum button on the screen.
+4. **One primary action:** the plum continue field. Start has nothing to continue yet and offers a choice of three equal ways in, so it has no single primary: each option card holds one button, all three in the same plum style (3.27). Test: one plum button on a stage screen; on Start, three identical buttons, one per card.
 5. **Detail on request:** folded rows, counts with "Show them", hover, focus or pin. Test: no row is taller than its neighbours until someone asks.
 6. **Legends inline above** what they explain, never floating beside it. Test: the key sits in the card head, or in the column head.
 7. **States by shape and fill as well as colour.** Test: in greyscale, every state still reads.
 8. **Every number agrees** with the others on the screen, and totals add up. Test: sum the column and compare it with the lede.
-9. **No boxes around secondary matter.** It sits on the endpaper; only the hero is a white page. Test: one card per screen, plus popovers and state notices.
+9. **No boxes around secondary matter.** It sits on the endpaper; only the hero is a white page. Test: one card per screen (on Start, the three option cards, which together are its hero), plus popovers and state notices.
 10. **Text left-aligned and short;** one line where one line will do. Test: no data cell wraps at 1440 px.
 
 ## 0. Direction: a technical book
@@ -27,8 +27,8 @@ Each stage is a chapter of one book about the learner:
 
 - The shell is the cover band.
 - The hero sits on a white page, laid on a warm grey endpaper; secondary matter sits on the endpaper itself.
-- The AI coach has its own cool room beside them.
-- One saturated plum field per stage page holds the only primary action. Start, with nothing to continue yet, puts its one plum button inline in the reading column instead.
+- The AI coach has its own cool room beside them, from Skill profile on. Start has no coach.
+- One saturated plum field per stage page holds the only primary action. Start, with nothing to continue yet, offers three equal ways in instead, each a white card with the same plum button.
 - A bookmark ribbon marks where to continue. Start has none.
 
 The owner's four complaints, and the rules that answer them:
@@ -37,8 +37,8 @@ The owner's four complaints, and the rules that answer them:
 |---|---|
 | Too much data | **Progressive disclosure.** Each screen shows its conclusion in one sentence (the lede) and its hero. Detail opens on request, one item at a time. The goal is one running-head line, not a band. |
 | Every section is the same colour | **Each job has its own surface**: plum-ink shell, warm ground, white cards, sunken wells, the cool coach, and one plum continue field. They read apart before any text is read. |
-| Not clear what to click next | **One continue field per stage page**, top right of the chapter head, holding the one primary button. The ribbon marks the same place in the tabs and in lists. Start has no continue field and no ribbon: its primary is the GitHub form, inline under the question like a search box (UX-57). |
-| Empty area beside the text | **The width has a job.** The chapter head is two columns (lede and continue field); Start's is one reading column, with the "How it goes" card using the width under it. Cards span the work width, and wide grids give every column a job. The coach is a full-height column that folds to a 52 px rail. |
+| Not clear what to click next | **One continue field per stage page**, top right of the chapter head, holding the one primary button. The ribbon marks the same place in the tabs and in lists. Start has no continue field and no ribbon: it offers three equal ways in, side by side, each with its own button in one shared style (UX-58). |
+| Empty area beside the text | **The width has a job.** The chapter head is two columns (lede and continue field); Start's is one reading column, with the three option cards and "How it goes" using the full width under it: Start has no coach. Cards span the work width, and wide grids give every column a job. From Skill profile on, the coach is a full-height column that folds to a 52 px rail. |
 
 These principles settle open questions:
 
@@ -200,8 +200,8 @@ No eyebrow or kicker text above headings.
 |---|---|---|
 | shell | the cover band (brand, stage tabs, account) | anything inside the work area |
 | ribbon | "continue here": the bookmark on a tab, on the continue field and on the current step | decoration, counts |
-| primary (plum) | the continue field, Start's "Read my GitHub" button, missing skills, step badges, the route | navigation, chips, borders, links |
-| coach | the AI coach's room, and the rule-check box that speaks in its words | page content |
+| primary (plum) | the continue field, Start's three option buttons, missing skills, step badges, the route | navigation, chips, borders, links |
+| coach | the AI coach's room (from Skill profile on), and the rule-check box that speaks in its words | page content |
 | known (graphite) | a skill you have | |
 | target (green) | at target, done, AI on | decoration, success toasts |
 | partial (amber) | a part-way skill. Amber never carries text itself. | warnings |
@@ -252,7 +252,7 @@ Recheck the shipped pages with a real contrast tool (see owner-todo).
 ## 2. Layout
 
 - **Body.** On `ground`. The shell is sticky at the top.
-- **Frame.** Grid `minmax(0,1fr) var(--coach-w)`; folded, `minmax(0,1fr) var(--rail-w)`. The coach column stretches the full page height in `coach`. Its inner box is sticky under the shell, at viewport height.
+- **Frame.** Grid `minmax(0,1fr) var(--coach-w)`; folded, `minmax(0,1fr) var(--rail-w)`. The coach column stretches the full page height in `coach`. Its inner box is sticky under the shell, at viewport height. On Start the frame is one column: no coach, no rail, no drawer toggle.
 - **Main.**
   - Padding `18px var(--pad) 56px`; a flex column with a 20 px gap.
   - Order: running head, optional banner, chapter head, hero card, secondary cards.
@@ -261,8 +261,8 @@ Recheck the shipped pages with a real contrast tool (see owner-todo).
   - At 1280 the right column narrows to 340 to 400. Under 900 it is one column.
   - Left: the `h1` and the lede, plus any small context the stage has, such as the week strip.
   - Right: the continue field.
-- **Start.** No running head and no continue field. Top-aligned: the main area's top padding is 64 px, so the `h1` sits where it sits on the stage pages (18 px padding, the running head and the 20 px gap). One reading column, at most 640 px: the `h1`, the lede, the GitHub form (3.27) and the quiet line of other doors. "How it goes" follows 40 px below, across the work width, then the footnote. Nothing is centred vertically. Under 760 px the top padding is 28 px.
-- **Under 1180 px.** The coach becomes a right drawer (`min(380px,100vw)`, `--z-drawer`, `shadow-pop`), opened by "AI coach" in the shell.
+- **Start.** No running head, no continue field and no coach: the work area takes the full width under the shell. Top-aligned: the main area's top padding is 64 px, so the `h1` sits where it sits on the stage pages (18 px padding, the running head and the 20 px gap). The `h1` and the lede keep a reading column of at most 640 px. The three option cards (3.27) follow 28 px below the lede, on a three-column grid across the work width with a 20 px gap. "How it goes" follows 20 px below on the endpaper, then the footnote. Nothing is centred vertically. Under 960 px the cards stack in one column at most 640 wide, 16 px apart. Under 760 px the top padding is 28 px and the card buttons go full width.
+- **Under 1180 px.** On every page but Start, the coach becomes a right drawer (`min(380px,100vw)`, `--z-drawer`, `shadow-pop`), opened by "AI coach" in the shell.
 - **Under 760 px.** Things stack. The shell wraps its tabs to a second row. The schedule scrolls inside its card.
 
 ## 3. Components
@@ -274,7 +274,7 @@ Each component lists, where they apply: markup, tokens, states, the non-colour s
 - **Bar.** A 56 px `<header>` with `shell` fill, gap 28, padding `0 var(--pad)`.
 - **Brand link.** The switchback mark in `ribbon`, then "Switchback" at 16/650 in on-shell.
 - **Stages.** `<nav aria-label="Stages">` of four `<.link navigate>`: Skill profile, Gap analysis, Learning path, Progress check.
-- **Right side.** The drawer toggle (under 1180) and the account button (a 28 px avatar on a 14% on-shell disc).
+- **Right side.** The drawer toggle (under 1180, and never on Start) and the account button (a 28 px avatar on a 14% on-shell disc).
 - **Tab.** A 20 px index circle and a label; padding `0 14px`, full height.
   - Done: a tick on a 14% on-shell disc, with sr ", done".
   - Current: an on-shell filled circle with a shell-coloured number, the label at 600 in on-shell, a 3 px on-shell underline, and `aria-current="page"`.
@@ -326,7 +326,7 @@ Each component lists, where they apply: markup, tokens, states, the non-colour s
   - hover: `primary-tint` fill and a 1 px lift;
   - focus: a 2 px white ring, offset 3.
 - **Secondary action.** A white underlined link, or `.btn-ghost` (36 px, with a 45% white border).
-- **One per stage page.** Section 4 gives each screen's content. Start has none: its primary action is the inline GitHub form (3.27).
+- **One per stage page.** Section 4 gives each screen's content. Start has none: it offers three equal ways in (3.27).
 - **States of today's session** (Learning path and Progress check):
   - default: "Done for today" and "Done early with Elixir";
   - logged: a tick, "Logged: Elixir, session 1 of 84", "Next session Tue 8 Dec." and Undo;
@@ -342,7 +342,7 @@ Each component lists, where they apply: markup, tokens, states, the non-colour s
 - A white page on the ground: `page` fill, a 1 px `line` border, radius lg, `shadow-card`.
 - **Head row.** Padding `14px 20px 12px`. It holds the `h2` (16/600), a key or a status, and tools pushed right (`margin-left: auto`).
 - **Body.** Padding `0 20px 18px`.
-- **One white page per screen.** The hero is the card. Secondary matter (the steps list, have against need, the next-step line, the "Change goal" strip) sits on the endpaper with no card chrome (`.card--plain`), separated by line-strong hairlines.
+- **One white page per screen.** The hero is the card. On Start the hero is the three option cards (3.27), which work as one set. Secondary matter (the steps list, have against need, the next-step line, the "Change goal" strip) sits on the endpaper with no card chrome (`.card--plain`), separated by line-strong hairlines.
 - **No nesting.** Cards never nest. Inside a card, grouping uses a `sunken` well (the budget drawer) or rows with hairlines. Popovers float above and are not cards.
 
 ### 3.7 Buttons on page surfaces
@@ -356,7 +356,7 @@ Each component lists, where they apply: markup, tokens, states, the non-colour s
 | Icon | 32 x 32, radius sm, transparent; hover 6% ink |
 | Send | 34 x 34, radius md, ink fill, a white arrow; disabled line-strong |
 
-- No plum button exists outside the continue field, except Start's "Read my GitHub" (3.27), which is the only one on that screen.
+- No plum button exists outside the continue field, except the three option buttons on Start (3.27), which share one style.
 - Disabled controls use `disabled` and show `not-allowed`. Their reason is always nearby.
 - Focus: a 2 px ink ring, offset 2.
 - Every target is at least 24 x 24.
@@ -395,7 +395,7 @@ Each component lists, where they apply: markup, tokens, states, the non-colour s
     - primary with a white number;
     - partial: amber with an ink number and a partial-edge ring;
     - done: target with a tick;
-  - name at 13/550.
+  - the skill icon (16 px, 3.28), then the name at 13/550. Under 760 px the label column drops the icon so the names stay whole.
 - **Bar.** A button: top 8, height 24, radius 5.
   - The fill is the real length: primary with `shadow-bar`. The date label ("7 Dec → 1 Apr", 12/550) sits inside when it fits.
   - When knowledge saves time, a dashed `transfer` segment continues the bar to its no-credit length. Its label ("−9 h · Express.js", falling back to "−9 h", UX-6) shows on hover, focus and pin.
@@ -425,7 +425,7 @@ Each component lists, where they apply: markup, tokens, states, the non-colour s
 - **List.** `<ol class="toc">` with one tab stop. Rows are separated by hairlines inset 8 px.
 - **Row.** One grid for the head, every row and the total: `26px minmax(0,1fr) 64px 112px 52px 32px`, min-height 48:
   - the badge;
-  - the `h3` name, then the "Moved by the AI coach" chip when the current version moved it (icon only under 760 px, its words kept for screen readers);
+  - the skill icon (18 px, 3.28) and the `h3` name, then the "Moved by the AI coach" chip when the current version moved it (icon only under 760 px, its words kept for screen readers);
   - the level change at 13 ink-2 ("0 → 3");
   - dates on a `44px 20px 46px` sub-grid, start right-aligned, the arrow centred, end left-aligned: "**Today** → 1 Apr", with Today in primary 650, or "2 Apr → 31 May";
   - hours at 13/600, right-aligned;
@@ -434,7 +434,7 @@ Each component lists, where they apply: markup, tokens, states, the non-colour s
 - **Current step.** It carries the ribbon on its left edge and "Today" in its dates. All rows start folded; the continue field already shows today's focus, so the current row never repeats it.
 - **Opening.** Opening another row closes the open one: one open at a time.
 - **Open row.** It becomes a white page (`page` fill, `shadow-card`), and its detail sits inside without a box of its own:
-  - the route facts, a `<dl>` of two lines with 12 muted terms: **Needs first** (small step badges with names, or "Nothing") and **Helped by** (the known skill with its level, its family as a quiet label, a 72 px transfer bar and the percentage; "You're at level 2 already" for a partial step; or "Nothing you know");
+  - the route facts, a `<dl>` of two lines with 12 muted terms: **Needs first** (small step badges with icons and names, or "Nothing") and **Helped by** (the known skill's icon, name and level, its family as a quiet label, a 72 px transfer bar and the percentage; "You're at level 2 already" for a partial step; or "Nothing you know");
   - the math, now without the reason the facts already give ("23 h base − 9 h = 14 h", the saving in transfer 600);
   - the why, max 62ch;
   - "Move up" and "Move down" as default buttons. The moved chip lives in the row, not here, and a done step says so in its badge and dates.
@@ -459,10 +459,10 @@ The skill map was replaced by route rows at the owner's request after the review
 
 | Column | Width | Content |
 |---|---|---|
-| Step | 19% | The step badge and the name at 16/600, inside one button (the row's handle) |
+| Step | 19% | The step badge, the skill icon (18 px, 3.28) and the name at 16/600, inside one button (the row's handle) |
 | Have → need | 132 px | The 0 to 5 level meter (3.17): held cells filled ink-2, cells still to learn outlined 1.5 px in primary (partial-edge for a part-way step), the rest empty with a line-strong ring; then "0 → 3" at 13 ink-2. Screen readers hear "level 0 of target 3". |
-| Needs first | 13% | A 20 px step badge and the name, at 13/550 ink-2, for each hard prerequisite. No arrows. |
-| Helped by what you know | the rest | An inner grid `minmax(0,236px) 96px 40px`: the known skill and its level (13/550 ink, the level in muted 600), then its family as a quiet 12 muted label ("JavaScript family"), never a box; a 96 x 6 transfer bar (page fill, line-strong ring, transfer fill at the percentage); the percentage in transfer 600 |
+| Needs first | 13% | A 20 px step badge, the icon and the name, at 13/550 ink-2, for each hard prerequisite. No arrows. |
+| Helped by what you know | the rest | An inner grid `minmax(0,236px) 96px 40px`: the known skill's icon, name and level (13/550 ink, the level in muted 600), then its family as a quiet 12 muted label ("JavaScript family"), never a box; a 96 x 6 transfer bar (page fill, line-strong ring, transfer fill at the percentage); the percentage in transfer 600 |
 | Saves | 84 px, right | "−9 h" in transfer 600 |
 | Time | 72 px, right | "14 h" in ink 600 |
 | (Remove) | 48 px | A 32 px icon button, "Remove Phoenix from the goal". It is outside the row's pin handle; clicking it never pins. |
@@ -471,7 +471,7 @@ The skill map was replaced by route rows at the owner's request after the review
 - **States**, never by colour alone:
   - new: plum badge with its number, level from 0, and ", new" for screen readers;
   - part-way: amber badge with the partial-edge ring, a level from above 0, "You're at level 2 already" in place of a known skill, and ", part-way";
-  - at target: not a row. One footer line: a green badge with a tick, "Already at target, skipped: **PostgreSQL** 3 · **REST API** 4 · **GitHub Actions** 3", saving −26 h;
+  - at target: not a row. One footer line: a green badge with a tick, "Already at target, skipped: **PostgreSQL** 3 · **REST API** 4 · **GitHub Actions** 3", each with its icon, saving −26 h;
   - nothing helps or nothing is needed first: an em dash, with "Nothing you know" or "Nothing" for screen readers.
 - **Footer.** The skipped line, then "In all" (600, a line-strong rule above) with the total saving and the total time. The figures must add up: on the sample, 7 + 9 + 5 + 2 + 26 = 49 h saved (the lede's figure) and 28 + 14 + 6 + 5 + 3 + 4 = 60 h (the continue field's).
 - **Known skills that help no step** are not rows. A 12 muted line under the table counts them ("4 more skills you know shorten no step.") with a quiet "Show them" (`aria-expanded`), which lists them inline.
@@ -513,7 +513,7 @@ The skill map was replaced by route rows at the owner's request after the review
 
 | Column | Width | Content |
 |---|---|---|
-| Skill | 24% | The name at 14/600, as `<th scope="row">` |
+| Skill | 24% | The skill icon (16 px, 3.28) and the name at 14/600, as `<th scope="row">` |
 | Source | 18% | The source chip (UX-31) |
 | Level | the rest | The level meter (3.17), its word ("4 · Strong") at 13 ink-2, and an "Inferred" tag with a dashed border while unconfirmed |
 | Years | 72 px, right | "5" at 600; the unit is in the head |
@@ -533,7 +533,7 @@ The skill map was replaced by route rows at the owner's request after the review
 ### 3.18 Goal skill table
 
 - **Element.** One `<table>` with a hidden caption; columns Skill (30%), You have (22%), Target (the rest) and a 48 px remove column. Rows are 48 px.
-  - Skill: the name at 14/600. Only a custom skill carries a chip, "New custom skill". The lede says the rest are in the graph, so a chip that would say "In the graph" on every row is not drawn.
+  - Skill: the skill icon (16 px, 3.28) and the name at 14/600. Only a custom skill carries a chip, "New custom skill". The lede says the rest are in the graph, so a chip that would say "In the graph" on every row is not drawn.
   - You have: "2 · Beginner", or an em dash with "New to you" for screen readers.
   - Target: the meter as a radiogroup (3.17) and its word, "3 · Working".
   - Remove: a 32 px icon button.
@@ -547,7 +547,7 @@ Merged into the route rows (3.13) by the principles pass (UX-56). Each step's ro
 
 ### 3.20 Import line
 
-- "Read 9 of 10 repos · 1 skipped: timed out", with a 120 x 4 px track (line, with an ink-2 fill to 90%). The import reads the 10 newest public repos; the lede ("Read from 9 public repos") and the coach use the same 9.
+- The GitHub mark (16 px), then "Read 9 of 10 repos · 1 skipped: timed out", with a 120 x 4 px track (line, with an ink-2 fill to 90%). The import reads the 10 newest public repos; the lede ("Read from 9 public repos") and the coach use the same 9.
 - While the import runs, the repo list fills in under it.
 - The live region announces only the summary (UX-15).
 
@@ -569,7 +569,7 @@ Merged into the route rows (3.13) by the principles pass (UX-56). Each step's ro
 
 | Column | Width | Content |
 |---|---|---|
-| Step | 170 px | The 20 px step badge and the name at 13/550 |
+| Step | 170 px | The 20 px step badge, the skill icon (16 px) and the name at 13/550 |
 | Sessions, on one scale | the rest | The bar, 14 px high: planned as a line-strong outline (radius 5), done as a primary fill, missed since "planned by today" as a plum hatch, and the planned-by-today tick as a 2 px ink line |
 | Done | 84 px, right | "3" at 600 |
 | Planned | 84 px, right | "84" |
@@ -580,6 +580,10 @@ Merged into the route rows (3.13) by the principles pass (UX-56). Each step's ro
 
 ### 3.23 Coach panel
 
+- **Not on Start (UX-59).** Start has no coach column, no rail and no drawer toggle. The coach first appears on Skill profile, after the person has given their info:
+  - from the CV card it arrives open, whatever the remembered fold state, says Working, and writes one progress line per stage of the read: "Read ana-cv-2026.pdf: 2 pages", "Found 12 skills", then a running line, "Checking them against the skill graph…". The skill table fills in as skills are saved, each with the CV source chip. When the run ends, the list adds "Added 11 to your profile" with Undo, and a not-done line for any skill outside the graph; then the interview follows, as after GitHub. The live region announces only the summary;
+  - from the GitHub card it arrives open with the interview once the import line finishes (a run the person started);
+  - from "Choose skills" it keeps the remembered fold state and shows its empty-state message.
 - **Its own room.**
   - `coach` fill and a `coach-line` left border, at full page height. The inner box is sticky under the shell, at viewport height.
   - Head: the 24 px plum mark, "AI coach" at 15/600, the status, and the fold button (a panel-with-arrow icon labelled "Fold the AI coach to the side").
@@ -631,40 +635,78 @@ Merged into the route rows (3.13) by the principles pass (UX-56). Each step's ro
   - History rows: "**v2 · current**" (sunken), what changed and who, and Restore on older rows. Restore saves a new version (UX-28).
 - **Chips.**
   - A 22 px pill at 12/550: ink-2 on page, an inset line-strong ring, a 12 px icon.
-  - Variants: moved (by you, by the AI coach), shown in the step row; done (target-tint); added; source (GitHub, CV, Your answer, AI coach, By hand, New custom skill).
+  - Variants: moved (by you, by the AI coach), shown in the step row; done (target-tint); added; source (GitHub with the GitHub mark, CV with the `document-text` glyph, Your answer, AI coach, By hand, New custom skill).
   - A chip is drawn only where it tells rows apart. A chip that would say the same thing on every row is left out, and the fact goes in the lede.
   - No amber or plum chips.
 - **Inputs.**
-  - 36 px (the Start field is 48, 3.27), radius md, line-strong border. Focus: an ink-2 border with `shadow-input-focus`.
+  - 36 px (the Start field is 44, 3.27), radius md, line-strong border. Focus: an ink-2 border with `shadow-input-focus`.
   - Label above and help below, both 12 muted.
   - Error (UX-34): an icon and danger text under the field, with `aria-invalid` and `aria-describedby`. The border thickens to 1.5 px.
   - Inside the continue field the input is white, with a white focus ring.
 
 ### 3.26 Skip links
 
-- "Skip to [hero]" and "Skip to AI coach".
+- "Skip to [hero]" and "Skip to AI coach". Start has no coach, so it has only the first, "Skip to the ways in".
 - Hidden until focused; ink fill, white 600 text (UX-37).
 
-### 3.27 Start form (UX-57)
+### 3.27 Start options (UX-58)
 
-The default path, inline in the reading column directly under the lede, the way a search page leads with its search box. No card, no plum field, no ribbon.
+Start offers three equal ways in, in one format, side by side under the lede. They are equally valid, so none is the primary: the three buttons share one style. Start has no continue field, no ribbon and no coach.
 
-- **Markup.** `<form>` with an accessible name ("Start from your GitHub"); a visible `<label>` "GitHub username" (13/550, ink-2); then one row holding the field and the button; then one help line.
-- **Field.** 48 px, page fill, line-strong border, radius md, `shadow-card`, 16 px text, padding 0 14, `autocomplete="username"`, `spellcheck="false"`. Hover: a muted border. Focus: an ink-2 border with `shadow-input-focus`.
-- **Button `.btn-go--solid`.** "Read my GitHub": 48 px, at least 164 wide, padding 0 20, radius md, `primary` fill, white 15/650, a small plum shadow (`0 8px 16px -10px` primary at 80%). Hover: `primary-hover` fill and a 1 px lift. Focus: a 2 px ink ring, offset 3. It is the screen's only plum button.
-- **Row.** A grid `minmax(0,1fr) auto`, gap `8px 10px`, the form at most 640 wide. 28 px above the label.
-- **Help line.** One line at 13 muted, tied to the field with `aria-describedby`: "Public repos only, no token: about 12 of GitHub's 60 requests an hour. Nothing is kept but the skills."
-- **Other doors.** 18 px below, one line at 13 muted: "Or: paste a CV to the AI coach · pick skills by hand", both quiet link buttons (3.7). With the AI off the CV door stays, disabled, with "(needs the AI coach, which is off)" beside it as its `aria-describedby` (UX-10).
-- **Error (UX-34).** In the row's second track, directly under the field: an icon and danger text naming the problem and the recovery, such as: No GitHub user "ana-sampel". Check the spelling and try again. The field gets `aria-invalid` and a 1.5 px danger border, and `aria-describedby` lists the error, then the help.
-- **Reading.** The button keeps its width and shows a spinner with "Reading…" and `aria-busy`; the field is read-only meanwhile. The repo list fills in on Skill profile (3.20).
-- **Focus order.** Field, button, then the two other doors.
-- **Under 760 px.** One column: field, then the error when there is one, then the button at full width. Nothing scrolls sideways.
+- **Grid.** Three columns, `repeat(3, minmax(0,1fr))`, gap 20, across the work width. Each card is a subgrid over five shared rows (head, line, body, action, help), so the titles, the lines, the buttons and the help lines line up across the three whatever each body holds. Under 960 px the cards stack, at most 640 wide, 16 px apart; at 390 px each takes the full width.
+- **Card.** A `<section aria-labelledby>`: page fill, 1 px line border, radius lg, `shadow-card`, padding `18px 20px`. In order:
+  - head: a 36 px `sunken` tile (radius md) holding the 20 px icon in ink, `aria-hidden`, then the `h2` title at 16/600;
+  - line: one line of what it does, 13 ink-2, 8 px below;
+  - body: the card's input, 16 px below, stretched to the row's height (70 px at least);
+  - action: the button, 14 px below;
+  - help: one line on limits or privacy, 13 muted, 10 px below, tied to the control with `aria-describedby`.
+- **One button style in all three, `.btn-go--solid`.** 44 px, at least 172 wide, padding 0 20, radius md, `primary` fill, white 15/650, a small plum shadow (`0 8px 16px -10px`, primary at 80%). Hover: `primary-hover` and a 1 px lift. Focus: a 2 px ink ring, offset 3. Disabled: `sunken` fill, muted text, a line-strong ring, no lift. Under 760 px it takes the card's width.
+- **Why the same solid plum button, not an outlined one.** The owner said the CV and by-hand doors read "like simple links or informational instead of real options", and that the three "are equally valid". Outlined buttons in all three would leave Start with no filled action, which is how the quiet doors failed; mixed weights would rank the doors again. Plum marks the action that moves you forward, and each of the three does. Start has no continue field, so three plum buttons cannot be mistaken for "continue here". Rule 4 reads: one primary per stage screen; on Start, one button per card, all alike.
+- **Start from your GitHub.** The GitHub mark.
+  - Line: "Reads your public repos for languages, frameworks and tools."
+  - Body: a `<form>` named by the title; the visible `<label>` "GitHub username" (13/550, ink-2); a 44 px field (page fill, line-strong border, radius md, 16 px text, padding 0 14, `autocomplete="username"`, `spellcheck="false"`). Hover: a muted border. Focus: an ink-2 border with `shadow-input-focus`.
+  - Button: "Read my GitHub", the form's submit.
+  - Help: "Public repos only, no token: about 12 of GitHub's 60 requests an hour. Only the skills are kept."
+  - Error (UX-34): under the field, inside the body: an icon and danger text naming the problem and the recovery, such as: No GitHub user "ana-sampel". Check the spelling and try again. The field gets `aria-invalid` and a 1.5 px danger border, and `aria-describedby` lists the error, then the help.
+  - Reading: the button keeps its width and shows a spinner with "Reading…" and `aria-busy`; the field is read-only on a ground fill. The repo list fills in on Skill profile (3.20).
+- **Upload your CV.** Heroicons `document-arrow-up`.
+  - Line: "Lists the skills, levels and years your CV shows."
+  - Body: the drop zone. The whole zone is the `<label>` of the visually hidden file input and the drop target: a `ground` well, a 1.5 px dashed line-strong edge, radius md, padding `12px 14px`, the `arrow-up-tray` glyph in muted, "Drop your CV here" at 13/550 ink and "PDF, DOCX or TXT, up to 5 MB" at 12 muted. Hover: a muted edge. A file dragged over it: `primary-tint` fill and a primary edge. The input accepts `.pdf`, `.docx` and `.txt` and their MIME types.
+  - Button: "Choose a file" opens the file picker. It points at the types line and the help.
+  - Help: "Read by the AI coach; only the skills are kept."
+  - File chosen: a file row takes the zone's place at the same height: the `document-text` glyph, the file name (13/600, ellipsized), "PDF · 212 KB" (12 muted), and a quiet "Remove" with an × whose label names the file. "Read my CV" takes the place of "Choose a file". Dropping another file replaces the chosen one.
+  - Reading: the button keeps its width and shows a spinner with "Reading…" and `aria-busy`; Remove is disabled. Once the file is in, Skill profile opens with the coach open and reading it (3.23).
+  - Error: type and size are checked in the browser and again on the server, before anything is read. Under the zone, which takes a 1.5 px danger edge: an icon and danger text naming the file, the problem and the recovery: "ana-cv-scan.pdf is 7.4 MB. Choose a file up to 5 MB." or "ana-cv.pages is not a PDF, DOCX or TXT file. Export it as PDF and choose it again." The button stays "Choose a file" and points at the error.
+  - AI coach off (UX-10): the card stays, so the three keep their places. The zone goes flat (`sunken`, a solid line-strong edge, muted text, `aria-disabled`), the input and "Choose a file" are disabled, and the help line becomes the reason, in ink-2: "Needs the AI coach, which is off. Start from GitHub or pick skills by hand." The button points at it.
+  - What the coach is sent: a PDF goes to the Claude API as a `document` block (base64 source, `application/pdf`); a TXT file as a plain-text `document` block. The API takes no DOCX, so a DOCX file becomes plain text on the server first. The file is not stored: only the skills it yields are.
+- **Pick skills by hand.** Heroicons `list-bullet`.
+  - Line: "Search the skill graph and set a level for each skill."
+  - Body: a `ground` well (radius md) naming what the graph holds, two by two, each with its category glyph (3.28): Languages, Frameworks, Tools, Concepts. A plain list, not controls.
+  - Button: "Choose skills", a link to Skill profile with the add-skill search open and focused.
+  - Help: "Works without GitHub or the AI coach."
+- **Focus order.** Card by card, left to right: the GitHub field and "Read my GitHub"; "Choose a file" (or Remove and "Read my CV" once a file is chosen); "Choose skills".
+- **Below.** "How it goes" 20 px under the cards, on the endpaper with no card chrome, then the footnote.
+
+### 3.28 Icons (UX-60)
+
+- **Two sets.**
+  - Skill and brand icons: Simple Icons (simpleicons.org), monochrome filled marks on a 24 px grid.
+  - UI icons: Heroicons, through `<.icon>`. Beside skill icons, and for the category glyphs, use the 20 px solid ("mini") style, so the weights match the filled marks.
+- **Colour.** `currentColor`: ink, or the colour of the name beside it (ink-2 in a dimmed row, muted in a chip). Never brand colours: one palette.
+- **Sizes.** 16 px before 13 and 14 px names; 18 px before the 16 px names of route rows and step rows; 20 px in the Start card tiles; 12 px in chips.
+- **Slot.** The icon sits in a fixed slot before the name, gap 8, in every row, so the names still start on one edge (rule 1). No row leaves the slot empty: a skill with no Simple Icon takes its category glyph.
+- **Fallback: category glyphs** (Heroicons mini, in muted so a generic glyph never passes for a brand): language `code-bracket`, framework `cube`, tool `wrench-screwdriver`, concept `light-bulb`. Every skill in the graph has a category. A custom skill takes the concept glyph.
+- **Accessibility.** Every icon is `aria-hidden`: the name is always there as text. No icon is the only label of a control.
+- **Where.** Before every skill or tool name in a row or a label: the route rows (step, needs first, helped by, the skipped line, "Show them"); the skill table on Profile; the goal table; the steps and the schedule labels on Learning path, and the open step's facts; done against planned; the path-changed rows. Brand marks: the GitHub card, the import line and the GitHub source chip. Prose keeps words only: the lede, the running head, the continue field and the coach's messages. Under 760 px the schedule labels drop their icons so the names stay whole.
+- **Slug map** (skill: Simple Icons slug). Elixir `elixir`, Phoenix `phoenixframework`, TypeScript `typescript`, JavaScript `javascript`, Node.js `nodedotjs`, Express.js `express`, React.js `react`, Jest `jest`, PostgreSQL `postgresql`, RabbitMQ `rabbitmq`, Docker `docker`, GraphQL `graphql`, GitHub Actions `githubactions`, GitHub `github`, Kubernetes `kubernetes`. No Simple Icon: OTP (framework glyph), REST API (concept glyph).
+- **Licence.** Simple Icons is CC0 1.0. The brand marks are trademarks of their owners, used only to name the technology; no endorsement is implied. Heroicons is MIT.
+- **In the mocks and the app.** The mocks define each path once, in a `<symbol>` sprite, and draw it with `<use>`. The app does the same: each skill in the graph carries an `icon` slug (or none) and a `category`; a `skill_icon` component draws `<svg aria-hidden="true"><use href="#si-…"/></svg>` against one sprite of the vendored Simple Icons paths, rendered once in the layout.
 
 ## 4. Screens: one hero, one continue action
 
 | Screen | `h1` | The lede states | Continue field (the one primary) | Hero | Below, on request |
 |---|---|---|---|---|---|
-| Start | "Where are you starting from?" | what Switchback does, and that the next screen fixes mistakes | None, and no ribbon: nothing to continue yet. The one primary is the inline GitHub form under the lede (3.27): "GitHub username", the field, "Read my GitHub" in plum, and one help line | "How it goes": the four stages on a four-column grid, each with its badge, name and one line; the replan loop is a chip in Learning path ("Replans after a change or a missed day"). No connecting line. | One quiet line under the form: "Or: paste a CV to the AI coach · pick skills by hand" |
+| Start | "Where are you starting from?" | what Switchback does, and that the next screen fixes mistakes | None, and no ribbon: nothing to continue yet. No single primary either: each of the three option cards has the same plum button, "Read my GitHub", "Choose a file" and "Choose skills" (3.27) | The three option cards, side by side: Start from your GitHub, Upload your CV, Pick skills by hand | "How it goes" on the endpaper: the four stages on a four-column grid, each with its badge, name and one line; the replan loop is a chip in Learning path. No connecting line. No AI coach on Start. |
 | Skill profile | Skill profile | repos read, skills found, home stack, how many are inferred | "Next: set your goal", button "Continue to Goal" | The skill table, families as row groups (3.16) | Evidence, years and Confirm per row; the import line; the coach's interview |
 | Goal | Goal | the goal, its source, how many skills, and the distance meter | "Next: see what you can skip", button "See the gap" | The goal skill table, with target meters (3.18) | The "Change goal" chooser (open, as the hero, when there is no goal) |
 | Gap analysis | Gap analysis | have, part-way, new, and hours saved | "Next: your learning path", button "Open Learning path" (the ribbon is on that tab) | Route rows, which are also the have-against-need chart: each step, its level against the need, what it needs first, what you know that shortens it, the hours saved | The known skills that shorten nothing, behind "Show them"; the add search, behind "Add a skill" |
@@ -696,6 +738,7 @@ The default path, inline in the reading column directly under the lede, the way 
 | Crash | "Coach stopped unexpectedly. Your data is safe." | Try again | AI on |
 | Stop pressed | "Stopped." / "Nothing was changed: still 20 minutes a day." | none | AI on / enabled, focus to the textarea |
 | GitHub unreachable or limited | "GitHub did not answer (rate limited until 14:05)." / "You can add skills by hand." | Try again | unchanged |
+| CV yields nothing (no text, locked, or no skills) | "Could not read skills from ana-cv-2026.pdf." / "Nothing was added. Try another file, or add skills by hand." | none | AI on |
 
 Icons:
 
@@ -715,4 +758,4 @@ Icons:
 
 - No page spinners or skeletons.
 - A pressed button keeps its width and shows a spinner, with `aria-busy` (UX-36).
-- The GitHub import is the only progressive load (3.20).
+- The GitHub import (3.20) and the CV read (its progress lines in the coach, 3.23) are the only progressive loads.
