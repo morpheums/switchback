@@ -1,0 +1,99 @@
+defmodule Switchback.Paths.VersionsTest do
+  use Switchback.DataCase, async: false
+
+  alias Switchback.{Learners, Paths}
+  alias Switchback.Learners.Scope
+  alias Switchback.Paths.PlanVersion
+  alias Switchback.Planning.Diff
+  alias Switchback.Skills.Skill
+
+  setup do
+    {:ok, learner} = Learners.create_learner()
+    scope = Scope.for_learner(learner)
+
+    elixir =
+      Repo.insert!(%Skill{name: "Elixir", slug: "elixir", kind: :language, base_hours: 30.0})
+
+    {:ok, _} = set_goal(scope, elixir, 3)
+    {:ok, _} = Learners.set_time_budget(scope, %{minutes_per_day: 60, weekdays: [1, 2, 3]})
+    %{scope: scope, elixir: elixir}
+  end
+
+  defp set_goal(scope, skill, level) do
+    Learners.set_goal(scope, %{
+      kind: :project,
+      title: "Ship",
+      skills: [%{skill_id: skill.id, target_level: level}]
+    })
+  end
+
+  defp version_count(scope), do: length(Paths.versions(scope))
+
+  test "no goal gives {:error, :no_goal}" do
+    {:ok, learner} = Learners.create_learner()
+    assert {:error, :no_goal} = Paths.current_with_version(Scope.for_learner(learner))
+  end
+
+  test "calling it twice with no change stores one version", %{scope: scope} do
+    assert {:ok, %{version: first}} = Paths.current_with_version(scope)
+    assert {:ok, %{version: second}} = Paths.current_with_version(scope)
+    assert first.number == 1
+    assert second.id == first.id
+    assert version_count(scope) == 1
+  end
+
+  test "a change stores a second version with a non-empty diff", %{scope: scope, elixir: elixir} do
+    {:ok, %{version: first}} = Paths.current_with_version(scope)
+    {:ok, _} = set_goal(scope, elixir, 5)
+
+    assert {:ok, %{version: second, diff: diff}} = Paths.current_with_version(scope)
+    assert second.number == first.number + 1
+    refute Diff.empty?(diff)
+    assert version_count(scope) == 2
+  end
+
+  test "a subscriber receives the broadcast after a change", %{scope: scope, elixir: elixir} do
+    :ok = Paths.subscribe(scope)
+    {:ok, %{version: first}} = Paths.current_with_version(scope)
+    assert_receive {:plan_changed, %PlanVersion{number: 1}}
+
+    {:ok, _} = Paths.current_with_version(scope)
+    refute_receive {:plan_changed, _}
+
+    {:ok, _} = set_goal(scope, elixir, 5)
+    {:ok, %{version: second}} = Paths.current_with_version(scope)
+    assert_receive {:plan_changed, %PlanVersion{id: id}}
+    assert id == second.id
+    assert second.id != first.id
+  end
+
+  test "a snapshot round-trips through the database unchanged", %{scope: scope} do
+    {:ok, %{plan: plan, version: version}} = Paths.current_with_version(scope)
+    [stored] = Paths.versions(scope)
+    assert stored.id == version.id
+    assert stored.snapshot == PlanVersion.content(plan)
+  end
+
+  test "a snapshot with a skip credit keeps its atom keys", %{scope: scope, elixir: elixir} do
+    gap = %Switchback.Planning.GapItem{
+      skill_id: elixir.id,
+      skill_name: "Elixir",
+      held_level: 0,
+      target_level: 3,
+      status: :missing,
+      skip_credit: %{skill_name: "Ruby", level: 2, percent: 30}
+    }
+
+    plan = %Switchback.Planning.Plan{gap_items: [gap], finish_date: ~D[2027-01-10]}
+    {:ok, version} = Paths.store_version(scope, plan, "test")
+    [stored] = Paths.versions(scope)
+    assert stored.id == version.id
+    assert stored.snapshot == plan
+  end
+
+  test "another learner's versions are never visible", %{scope: scope} do
+    {:ok, _} = Paths.current_with_version(scope)
+    {:ok, other} = Learners.create_learner()
+    assert Paths.versions(Scope.for_learner(other)) == []
+  end
+end
