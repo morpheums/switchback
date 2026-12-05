@@ -132,3 +132,5 @@ The done-against-planned chart on Progress check now shows a skill icon before e
 
 ## Look at the skipped line on Gap analysis (TASK-047)
 The route rows' skipped line now reads "Skipped, you know it:", and the "Helped by" column can now name a parent, child, sibling or nearby-language skill, not only an authored transfer. Tested, not seen. Please check it at 1440 and 390 px.
+## Look at the connected views on Learning path and Gap analysis (TASK-033)
+Learning path now lights one step everywhere, tested by attribute and not seen. Please check at 1440 and 390 px, against `docs/design/learning-path.html`: point at a schedule bar, a step row and a Gap row (the bar, label and row light, the rest drops to soft tints with a grey ring, the known skill's saving label shows); click a bar to pin (the step opens, "Pinned: ... Clear" shows, the URL reads `?step=`); Esc clears. Tab into the schedule: one stop, then arrows, Home and End move between bars. Reload the page and watch the bars draw in (620 ms, 110 ms stagger); with reduced motion on they should simply appear. Pointing at a Gap row without a pin dims the others by CSS alone, so check that too.
