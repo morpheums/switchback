@@ -31,4 +31,15 @@ defmodule Switchback.Learners.Learner do
     |> validate_number(:minutes_per_day, greater_than: 0, less_than_or_equal_to: 480)
     |> validate_subset(:weekdays, Enum.to_list(1..7))
   end
+
+  @doc "Time budget: 10 to 240 minutes a day on at least one weekday (1 is Monday)."
+  def budget_changeset(learner, attrs) do
+    learner
+    |> cast(attrs, [:minutes_per_day, :weekdays])
+    |> validate_required([:minutes_per_day, :weekdays])
+    |> validate_number(:minutes_per_day, greater_than_or_equal_to: 10, less_than_or_equal_to: 240)
+    |> validate_length(:weekdays, min: 1)
+    |> validate_subset(:weekdays, Enum.to_list(1..7))
+    |> update_change(:weekdays, &(&1 |> Enum.uniq() |> Enum.sort()))
+  end
 end
