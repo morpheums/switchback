@@ -344,3 +344,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Comparison:** the version check ignores the finish date, which moves with today.
   - **Fix I made after merge:** the agent compared plans that included logged minutes, so every study day would have saved a new version and raised a "path changed" banner. Versions now snapshot the plan without progress. Profile, goal, order and budget changes still make a version; logging a session doesn't. Both cases have tests (de6a170).
   - **Reverse:** `lib/switchback/paths.ex` and `lib/switchback/paths/plan_version.ex`.
+- **Owner approved the route rows (2026-12-05).** Their words: "This design is the way… this is what I meant when I said clean and readable." Then: "Make sure everything applies these principles."
+  - **Merged:** the redesign (TASK-061).
+  - **Graph tasks rewritten:** TASK-030 builds route rows and `Planning.Layout` returns rows. TASK-033 links each step's list item, its schedule bar and its route row.
+  - **Principles for every screen:** a design pass writes the route rows' qualities into DESIGN.md as rules for every screen (fixed grid, aligned figures, no drawn lines, detail on request). It applies them to every board, and every UI task and the frontend review check against them.
