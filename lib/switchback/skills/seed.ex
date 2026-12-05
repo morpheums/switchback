@@ -1,0 +1,111 @@
+defmodule Switchback.Skills.Seed do
+  @moduledoc "Loads the kit's `skills.json` and the authored overlay into the skill graph, idempotently."
+
+  alias Switchback.Repo
+  alias Switchback.Skills.{Prerequisite, Skill, Transfer}
+
+  @kit_path Path.expand("../../../skills.json", __DIR__)
+  @external_resource @kit_path
+
+  @doc "Reads the kit's skills from `skills.json`."
+  def kit_skills!, do: @kit_path |> File.read!() |> Jason.decode!()
+
+  @doc "Reads the authored overlay from `priv/data/skill_overlay.json`."
+  def overlay!,
+    do:
+      :switchback
+      |> :code.priv_dir()
+      |> Path.join("data/skill_overlay.json")
+      |> File.read!()
+      |> Jason.decode!()
+
+  @doc "Upserts every skill, prerequisite and transfer. Running it again changes nothing."
+  def run!(kit \\ kit_skills!(), overlay \\ overlay!()) do
+    Repo.transaction(fn ->
+      by_name = upsert_skills(kit, overlay)
+      link_parents(kit, overlay, by_name)
+      Enum.each(overlay["prerequisites"], &upsert_prerequisite(&1, by_name))
+      Enum.each(overlay["transfers"], &upsert_transfer(&1, by_name))
+    end)
+
+    :ok
+  end
+
+  defp upsert_skills(kit, overlay) do
+    kit_rows =
+      Enum.map(kit, fn %{"id" => id, "name" => name} ->
+        %{"kind" => kind, "base_hours" => hours} = Map.fetch!(overlay["skills"], name)
+
+        upsert(Repo.get_by(Skill, kit_id: id), %{
+          name: name,
+          kit_id: id,
+          kind: kind,
+          base_hours: hours
+        })
+      end)
+
+    added_rows =
+      Enum.map(overlay["added"], fn %{"name" => name, "kind" => kind, "base_hours" => hours} ->
+        attrs = %{name: name, kind: kind, base_hours: hours, added_by_us: true}
+        upsert(Repo.get_by(Skill, slug: slug(name)), attrs)
+      end)
+
+    Map.new(kit_rows ++ added_rows, &{&1.name, &1})
+  end
+
+  defp upsert(existing, attrs) do
+    attrs = Map.put(attrs, :slug, slug(attrs.name))
+
+    (existing || %Skill{})
+    |> Skill.changeset(attrs)
+    |> Repo.insert_or_update!()
+  end
+
+  defp link_parents(kit, overlay, by_name) do
+    by_kit_id = for {_, %Skill{kit_id: id} = s} <- by_name, id, into: %{}, do: {id, s}
+
+    kit_links =
+      for %{"id" => id, "parent_id" => parent_id} <- kit,
+          parent_id,
+          do: {by_kit_id[id], by_kit_id[parent_id]}
+
+    added_links =
+      for %{"name" => name, "parent" => parent} <- overlay["added"],
+          parent,
+          do: {by_name[name], by_name[parent]}
+
+    Enum.each(kit_links ++ added_links, fn {skill, parent} ->
+      skill |> Skill.changeset(%{parent_id: parent.id}) |> Repo.update!()
+    end)
+  end
+
+  defp upsert_prerequisite(
+         %{"skill" => skill, "requires" => requires, "strength" => strength},
+         by_name
+       ) do
+    keys = [skill_id: by_name[skill].id, requires_id: by_name[requires].id]
+    attrs = Map.new(keys) |> Map.put(:strength, strength)
+
+    (Repo.get_by(Prerequisite, keys) || %Prerequisite{})
+    |> Prerequisite.changeset(attrs)
+    |> Repo.insert_or_update!()
+  end
+
+  defp upsert_transfer(%{"from" => from, "to" => to, "percent" => percent} = row, by_name) do
+    keys = [from_id: by_name[from].id, to_id: by_name[to].id]
+    attrs = keys |> Map.new() |> Map.merge(%{percent: percent, note: row["note"]})
+
+    (Repo.get_by(Transfer, keys) || %Transfer{})
+    |> Transfer.changeset(attrs)
+    |> Repo.insert_or_update!()
+  end
+
+  defp slug(name) do
+    name
+    |> String.downcase()
+    |> String.replace("+", "-plus")
+    |> String.replace("#", "-sharp")
+    |> String.replace(~r/[^a-z0-9]+/, "-")
+    |> String.trim("-")
+  end
+end

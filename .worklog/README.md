@@ -91,6 +91,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:**
 - **Looking back:**
 
+### D5. Authored prerequisite and transfer overlay, added stacks marked as ours
+
+- **When:** day 1
+- **Area:** data
+- **Context:** `skills.json` has names and parents only. The gap analysis needs a kind and base hours per skill, which skills must come first, and how much knowing one skill saves on another. The kit's tier table also lists stacks the file lacks.
+- **Options considered:** derive the edges from the parent tree; ask the LLM for them at run time; author them as data, reviewed by hand.
+- **Choice:** one JSON overlay in `priv/data` with kind and hours for all 100 kit skills, ten added skills flagged `added_by_us` (Elixir, Rust, Ruby, Swift, Scala, Clojure, Phoenix, OTP, LiveView, Ecto), 53 prerequisite pairs marked hard or recommended, and 41 transfer pairs with a percent from 1 to 90. A seed loader upserts it by kit id or slug, so running it twice changes nothing.
+- **Why:** the numbers drive every estimate, so they must be fixed, readable and testable, not drawn fresh from a model. Tests check that every name resolves and that the hard prerequisites have no cycle. Trade-off: the figures are judgment, not measurement, and the 90 percent cap says so.
+- **Agent's role:** the agent authored the sample figures from general knowledge of the stacks. I review them before submission.
+- **Commits:**
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
