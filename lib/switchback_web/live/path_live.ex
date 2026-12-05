@@ -134,20 +134,21 @@ defmodule SwitchbackWeb.PathLive do
   def handle_event("toggle_day", %{"day" => day}, socket) do
     days = socket.assigns.current_scope.learner.weekdays
 
-    with {:ok, day} when day in 1..7 <- Params.parse_id(day) do
-      cond do
-        day in days and length(days) == 1 ->
-          {:noreply, assign(socket, days_message: @last_day_message)}
+    case Params.parse_id(day) do
+      {:ok, day} when day in 1..7 ->
+        toggle_day(socket, day, days)
 
-        day in days ->
-          save_budget(socket, %{weekdays: List.delete(days, day)}, nil)
-
-        true ->
-          save_budget(socket, %{weekdays: [day | days]}, nil)
-      end
-    else
-      _ -> {:noreply, socket}
+      _ ->
+        {:noreply, socket}
     end
+  end
+
+  defp toggle_day(socket, day, [day]),
+    do: {:noreply, assign(socket, days_message: @last_day_message)}
+
+  defp toggle_day(socket, day, days) do
+    weekdays = if day in days, do: List.delete(days, day), else: [day | days]
+    save_budget(socket, %{weekdays: weekdays}, nil)
   end
 
   # A row's neighbour decides the path position, because held steps without hours are not listed.

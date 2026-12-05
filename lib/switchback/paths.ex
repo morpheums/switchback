@@ -86,15 +86,16 @@ defmodule Switchback.Paths do
       plan = build(inputs, logged_minutes(scope))
 
       case Planner.classify_move(plan.steps, skill_id, position, inputs.graph, insist: insist?) do
-        :allowed ->
-          ids = plan.steps |> Planner.move(skill_id, position) |> Enum.map(& &1.skill_id)
-
-          with {:ok, _learner} <- Learners.set_order_preferences(scope, ids), do: current(scope)
-
-        other ->
-          other
+        :allowed -> apply_move(scope, plan, skill_id, position)
+        other -> other
       end
     end
+  end
+
+  defp apply_move(scope, plan, skill_id, position) do
+    ids = plan.steps |> Planner.move(skill_id, position) |> Enum.map(& &1.skill_id)
+
+    with {:ok, _learner} <- Learners.set_order_preferences(scope, ids), do: current(scope)
   end
 
   @doc "The plan as it would be with `attrs` (`:minutes_per_day`, `:weekdays`) in place of the saved budget."
