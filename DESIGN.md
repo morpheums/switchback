@@ -13,7 +13,7 @@ The owner, on the route rows (3.13): "This design is the way, love it, this is w
 1. **Fixed grids.** Lists are tables or one shared grid: equal row heights, columns aligned. Test: a ruler down any column edge touches the same edge in every row.
 2. **Figures right-aligned,** Geist tabular numbers, with the unit in the cell or the column head, written the same way everywhere ("14 h", "0 → 3"). Test: the ones digits line up.
 3. **No drawn lines between items.** Relationships are inline badges, chips or small bars inside a row. Charts keep their axes and gridlines. Test: no line or arrow starts on one item and ends on another.
-4. **One primary action:** the plum continue field. Test: one plum button on the screen.
+4. **One primary action:** the plum continue field. Start has nothing to continue yet, so its one primary is the inline GitHub form's plum button (3.27). Test: one plum button on the screen.
 5. **Detail on request:** folded rows, counts with "Show them", hover, focus or pin. Test: no row is taller than its neighbours until someone asks.
 6. **Legends inline above** what they explain, never floating beside it. Test: the key sits in the card head, or in the column head.
 7. **States by shape and fill as well as colour.** Test: in greyscale, every state still reads.
@@ -28,8 +28,8 @@ Each stage is a chapter of one book about the learner:
 - The shell is the cover band.
 - The hero sits on a white page, laid on a warm grey endpaper; secondary matter sits on the endpaper itself.
 - The AI coach has its own cool room beside them.
-- One saturated plum field per screen holds the only primary action.
-- A bookmark ribbon marks where to continue.
+- One saturated plum field per stage page holds the only primary action. Start, with nothing to continue yet, puts its one plum button inline in the reading column instead.
+- A bookmark ribbon marks where to continue. Start has none.
 
 The owner's four complaints, and the rules that answer them:
 
@@ -37,8 +37,8 @@ The owner's four complaints, and the rules that answer them:
 |---|---|
 | Too much data | **Progressive disclosure.** Each screen shows its conclusion in one sentence (the lede) and its hero. Detail opens on request, one item at a time. The goal is one running-head line, not a band. |
 | Every section is the same colour | **Each job has its own surface**: plum-ink shell, warm ground, white cards, sunken wells, the cool coach, and one plum continue field. They read apart before any text is read. |
-| Not clear what to click next | **One continue field per screen**, top right of the chapter head, holding the one primary button. The ribbon marks the same place in the tabs and in lists. |
-| Empty area beside the text | **The width has a job.** The chapter head is two columns (lede and continue field). Cards span the work width, and wide grids give every column a job. The coach is a full-height column that folds to a 52 px rail. |
+| Not clear what to click next | **One continue field per stage page**, top right of the chapter head, holding the one primary button. The ribbon marks the same place in the tabs and in lists. Start has no continue field and no ribbon: its primary is the GitHub form, inline under the question like a search box (UX-57). |
+| Empty area beside the text | **The width has a job.** The chapter head is two columns (lede and continue field); Start's is one reading column, with the "How it goes" card using the width under it. Cards span the work width, and wide grids give every column a job. The coach is a full-height column that folds to a 52 px rail. |
 
 These principles settle open questions:
 
@@ -200,7 +200,7 @@ No eyebrow or kicker text above headings.
 |---|---|---|
 | shell | the cover band (brand, stage tabs, account) | anything inside the work area |
 | ribbon | "continue here": the bookmark on a tab, on the continue field and on the current step | decoration, counts |
-| primary (plum) | the continue field, missing skills, step badges, the route | navigation, chips, borders, links |
+| primary (plum) | the continue field, Start's "Read my GitHub" button, missing skills, step badges, the route | navigation, chips, borders, links |
 | coach | the AI coach's room, and the rule-check box that speaks in its words | page content |
 | known (graphite) | a skill you have | |
 | target (green) | at target, done, AI on | decoration, success toasts |
@@ -261,7 +261,7 @@ Recheck the shipped pages with a real contrast tool (see owner-todo).
   - At 1280 the right column narrows to 340 to 400. Under 900 it is one column.
   - Left: the `h1` and the lede, plus any small context the stage has, such as the week strip.
   - Right: the continue field.
-- **Start.** No running head. The chapter head and the four stages are centred vertically in the first viewport.
+- **Start.** No running head and no continue field. Top-aligned: the main area's top padding is 64 px, so the `h1` sits where it sits on the stage pages (18 px padding, the running head and the 20 px gap). One reading column, at most 640 px: the `h1`, the lede, the GitHub form (3.27) and the quiet line of other doors. "How it goes" follows 40 px below, across the work width, then the footnote. Nothing is centred vertically. Under 760 px the top padding is 28 px.
 - **Under 1180 px.** The coach becomes a right drawer (`min(380px,100vw)`, `--z-drawer`, `shadow-pop`), opened by "AI coach" in the shell.
 - **Under 760 px.** Things stack. The shell wraps its tabs to a second row. The schedule scrolls inside its card.
 
@@ -293,6 +293,7 @@ Each component lists, where they apply: markup, tokens, states, the non-colour s
   - on a page whose continue field holds today's session (Learning path, Progress check), the current tab;
   - on any other page once a path exists, Progress check;
   - before a path exists, the next stage to complete.
+- **Not on Start.** Nothing exists to continue there, so no tab and no field carries it.
 - **Never the only signal.** The tab says ", continue here" to screen readers, and the field and the step say "Today".
 
 ### 3.3 Running head
@@ -325,7 +326,7 @@ Each component lists, where they apply: markup, tokens, states, the non-colour s
   - hover: `primary-tint` fill and a 1 px lift;
   - focus: a 2 px white ring, offset 3.
 - **Secondary action.** A white underlined link, or `.btn-ghost` (36 px, with a 45% white border).
-- **One per screen.** Section 4 gives each screen's content.
+- **One per stage page.** Section 4 gives each screen's content. Start has none: its primary action is the inline GitHub form (3.27).
 - **States of today's session** (Learning path and Progress check):
   - default: "Done for today" and "Done early with Elixir";
   - logged: a tick, "Logged: Elixir, session 1 of 84", "Next session Tue 8 Dec." and Undo;
@@ -355,7 +356,7 @@ Each component lists, where they apply: markup, tokens, states, the non-colour s
 | Icon | 32 x 32, radius sm, transparent; hover 6% ink |
 | Send | 34 x 34, radius md, ink fill, a white arrow; disabled line-strong |
 
-- No plum button exists outside the continue field.
+- No plum button exists outside the continue field, except Start's "Read my GitHub" (3.27), which is the only one on that screen.
 - Disabled controls use `disabled` and show `not-allowed`. Their reason is always nearby.
 - Focus: a 2 px ink ring, offset 2.
 - Every target is at least 24 x 24.
@@ -634,7 +635,7 @@ Merged into the route rows (3.13) by the principles pass (UX-56). Each step's ro
   - A chip is drawn only where it tells rows apart. A chip that would say the same thing on every row is left out, and the fact goes in the lede.
   - No amber or plum chips.
 - **Inputs.**
-  - 36 px (the Start door is 44), radius md, line-strong border. Focus: an ink-2 border with `shadow-input-focus`.
+  - 36 px (the Start field is 48, 3.27), radius md, line-strong border. Focus: an ink-2 border with `shadow-input-focus`.
   - Label above and help below, both 12 muted.
   - Error (UX-34): an icon and danger text under the field, with `aria-invalid` and `aria-describedby`. The border thickens to 1.5 px.
   - Inside the continue field the input is white, with a white focus ring.
@@ -644,11 +645,26 @@ Merged into the route rows (3.13) by the principles pass (UX-56). Each step's ro
 - "Skip to [hero]" and "Skip to AI coach".
 - Hidden until focused; ink fill, white 600 text (UX-37).
 
+### 3.27 Start form (UX-57)
+
+The default path, inline in the reading column directly under the lede, the way a search page leads with its search box. No card, no plum field, no ribbon.
+
+- **Markup.** `<form>` with an accessible name ("Start from your GitHub"); a visible `<label>` "GitHub username" (13/550, ink-2); then one row holding the field and the button; then one help line.
+- **Field.** 48 px, page fill, line-strong border, radius md, `shadow-card`, 16 px text, padding 0 14, `autocomplete="username"`, `spellcheck="false"`. Hover: a muted border. Focus: an ink-2 border with `shadow-input-focus`.
+- **Button `.btn-go--solid`.** "Read my GitHub": 48 px, at least 164 wide, padding 0 20, radius md, `primary` fill, white 15/650, a small plum shadow (`0 8px 16px -10px` primary at 80%). Hover: `primary-hover` fill and a 1 px lift. Focus: a 2 px ink ring, offset 3. It is the screen's only plum button.
+- **Row.** A grid `minmax(0,1fr) auto`, gap `8px 10px`, the form at most 640 wide. 28 px above the label.
+- **Help line.** One line at 13 muted, tied to the field with `aria-describedby`: "Public repos only, no token: about 12 of GitHub's 60 requests an hour. Nothing is kept but the skills."
+- **Other doors.** 18 px below, one line at 13 muted: "Or: paste a CV to the AI coach · pick skills by hand", both quiet link buttons (3.7). With the AI off the CV door stays, disabled, with "(needs the AI coach, which is off)" beside it as its `aria-describedby` (UX-10).
+- **Error (UX-34).** In the row's second track, directly under the field: an icon and danger text naming the problem and the recovery, such as: No GitHub user "ana-sampel". Check the spelling and try again. The field gets `aria-invalid` and a 1.5 px danger border, and `aria-describedby` lists the error, then the help.
+- **Reading.** The button keeps its width and shows a spinner with "Reading…" and `aria-busy`; the field is read-only meanwhile. The repo list fills in on Skill profile (3.20).
+- **Focus order.** Field, button, then the two other doors.
+- **Under 760 px.** One column: field, then the error when there is one, then the button at full width. Nothing scrolls sideways.
+
 ## 4. Screens: one hero, one continue action
 
 | Screen | `h1` | The lede states | Continue field (the one primary) | Hero | Below, on request |
 |---|---|---|---|---|---|
-| Start | "Where are you starting from?" | what Switchback does, and that the next screen fixes mistakes | "Start from your GitHub": username, "Read my GitHub", and the limits line | "How it goes": the four stages on a four-column grid, each with its badge, name and one line; the replan loop is a chip in Learning path ("Replans after a change or a missed day"). No connecting line. | Quiet doors beside the question: "Paste a CV to the AI coach", "Pick skills by hand" |
+| Start | "Where are you starting from?" | what Switchback does, and that the next screen fixes mistakes | None, and no ribbon: nothing to continue yet. The one primary is the inline GitHub form under the lede (3.27): "GitHub username", the field, "Read my GitHub" in plum, and one help line | "How it goes": the four stages on a four-column grid, each with its badge, name and one line; the replan loop is a chip in Learning path ("Replans after a change or a missed day"). No connecting line. | One quiet line under the form: "Or: paste a CV to the AI coach · pick skills by hand" |
 | Skill profile | Skill profile | repos read, skills found, home stack, how many are inferred | "Next: set your goal", button "Continue to Goal" | The skill table, families as row groups (3.16) | Evidence, years and Confirm per row; the import line; the coach's interview |
 | Goal | Goal | the goal, its source, how many skills, and the distance meter | "Next: see what you can skip", button "See the gap" | The goal skill table, with target meters (3.18) | The "Change goal" chooser (open, as the hero, when there is no goal) |
 | Gap analysis | Gap analysis | have, part-way, new, and hours saved | "Next: your learning path", button "Open Learning path" (the ribbon is on that tab) | Route rows, which are also the have-against-need chart: each step, its level against the need, what it needs first, what you know that shortens it, the hours saved | The known skills that shorten nothing, behind "Show them"; the add search, behind "Add a skill" |
