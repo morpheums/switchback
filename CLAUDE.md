@@ -32,6 +32,7 @@ The build runs under Nazgul, the owner's public autonomous-loop plugin.
 
 - Decide from the design. Where it is silent, choose the simpler option, and record a decision in the work log if it matters.
 - If something needs the owner (the live API check, a look at a screen, a rule question), add it to `docs/owner-todo.md` and move to the next task. Never stop to wait.
+- Log every judgment call you make without asking in `docs/agent-decisions.md`: the call, why, and how to reverse it. Choose the better option, not the easier one.
 - If a task fails twice, write what you tried in `docs/owner-todo.md`, skip it and continue.
 - Commit after every task and push to `origin` often.
 
