@@ -8,6 +8,7 @@ defmodule SwitchbackWeb.PathLive do
   alias SwitchbackWeb.Params
 
   import SwitchbackWeb.PlanComponents
+  import SwitchbackWeb.ScheduleChart
 
   @weekday_names ~w(Mon Tue Wed Thu Fri Sat Sun)
   @weekday_full ~w(Monday Tuesday Wednesday Thursday Friday Saturday Sunday)
@@ -318,6 +319,8 @@ defmodule SwitchbackWeb.PathLive do
         id: step.skill_id,
         number: number,
         step: step,
+        skill: routed.skill,
+        status: routed.status,
         slot: slot,
         estimate: plan.estimates[step.skill_id],
         current?: number == 1,
@@ -479,7 +482,16 @@ defmodule SwitchbackWeb.PathLive do
           message={@days_message}
           alternative={@alternative}
         />
-        <div id="schedule-chart-slot" class="px-5 pb-4.5"></div>
+        <div id="schedule-chart-slot" class="px-5 pb-4.5">
+          <.schedule_chart
+            rows={@rows}
+            today={Clock.today()}
+            finish={@plan.finish_date}
+            minutes={@current_scope.learner.minutes_per_day}
+            weekdays={@current_scope.learner.weekdays}
+            ghost={if(@budget_open?, do: @alternative)}
+          />
+        </div>
       </.card>
 
       <section :if={@plan && !@nothing?} id="steps-section" aria-labelledby="steps-heading">
