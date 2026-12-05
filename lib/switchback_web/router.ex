@@ -27,6 +27,7 @@ defmodule SwitchbackWeb.Router do
     # Every page joins this one live_session so the sticky coach survives navigation.
     live_session :learner, on_mount: [{SwitchbackWeb.LearnerAuth, :mount_scope}] do
       live "/", StartLive
+      live "/profile", ProfileLive
     end
   end
 
