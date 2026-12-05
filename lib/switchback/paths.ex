@@ -90,8 +90,10 @@ defmodule Switchback.Paths do
           {:ok, struct()} | {:error, :no_goal | :not_a_step | term()}
   def complete_step(%Scope{} = scope, skill_id) do
     with {:ok, plan} <- current(scope),
-         %{target_level: target} <- Enum.find(plan.steps, &(&1.skill_id == skill_id)) do
-      Learners.put_profile_skill(scope, %{skill_id: skill_id, level: target}, confirm: true)
+         %{target_level: target, held_level: held} <-
+           Enum.find(plan.steps, &(&1.skill_id == skill_id)) do
+      level = max(target, held)
+      Learners.put_profile_skill(scope, %{skill_id: skill_id, level: level}, confirm: true)
     else
       nil -> {:error, :not_a_step}
       {:error, _} = error -> error

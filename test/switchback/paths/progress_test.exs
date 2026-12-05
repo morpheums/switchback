@@ -73,6 +73,17 @@ defmodule Switchback.Paths.ProgressTest do
     assert [%{status: :held}] = plan.gap_items
   end
 
+  test "completing a step never lowers a level held above its target", %{
+    scope: scope,
+    small: small
+  } do
+    {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: small.id, level: 4}, confirm: true)
+    set_goal(scope, [small])
+
+    assert {:ok, _} = Paths.complete_step(scope, small.id)
+    assert [%{level: 4}] = Learners.list_profile(scope)
+  end
+
   test "complete_step refuses a skill that is not a step", %{scope: scope, big: big} do
     assert {:error, :no_goal} = Paths.complete_step(scope, big.id)
     set_goal(scope, [big])
