@@ -542,3 +542,5 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **The owner's standing permission for net-zero test files** (plan.md rule 14). It was used for TASK-028's `layouts_test.exs`: its tests were added and then trimmed under rule 13, so it is identical to base a6c2196 (checked with `git diff`). The check was switched off for one transition and straight back on.
 - **The YOLO confirmation prompt in `/nazgul:start --yolo` was skipped on resume (2026-12-05).** CLAUDE.md tells the agent to start the loop with `--yolo` and never to stop and wait for the owner, who is away. I took that as standing consent. A prompt that nobody answers would only stall the loop.
   - **How to reverse:** run `/nazgul:start --hitl`, or set `default_mode` to `"hitl"` in `nazgul/config.json`.
+- **TASK-064 and TASK-066 run in parallel, in separate worktrees (2026-12-05).** Their file lists don't overlap, and running them together gets Groups 3 and 4 to review sooner. `execution.parallel` stays false, so the coordinator dispatched both by hand and still merges them one at a time with plain merge commits.
+  - **How to reverse:** dispatch one task at a time.
