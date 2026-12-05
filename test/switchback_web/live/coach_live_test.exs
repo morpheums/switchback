@@ -31,7 +31,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
   defp mount_coach(conn) do
     {:ok, view, _html} = live(conn, ~p"/profile")
     coach = find_live_child(view, "coach-live")
-    Req.Test.allow(Fixture.Stub, self(), coach.pid)
+    Req.Test.allow(Switchback.Coach.Anthropic, self(), coach.pid)
     coach
   end
 
@@ -88,13 +88,21 @@ defmodule SwitchbackWeb.CoachLiveTest do
       send_message(coach, "Show me where I am")
       render_async(coach)
 
-      assert has_element?(coach, "#coach-log ul[aria-label] li[data-line=done]", "Read your profile")
+      assert has_element?(
+               coach,
+               "#coach-log ul[aria-label] li[data-line=done]",
+               "Read your profile"
+             )
+
       assert has_element?(coach, "#coach-log", "All read.")
     end
 
     test "a question shows its replies, and a click sends that answer", %{conn: conn} do
       Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
-        Req.Test.json(conn, Fixture.tool_use([{"offer_replies", %{"replies" => ["A little", "No"]}}]))
+        Req.Test.json(
+          conn,
+          Fixture.tool_use([{"offer_replies", %{"replies" => ["A little", "No"]}}])
+        )
       end)
 
       Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
@@ -194,7 +202,9 @@ defmodule SwitchbackWeb.CoachLiveTest do
       test = self()
 
       Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
-        conn |> Plug.Conn.put_status(429) |> Req.Test.json(Fixture.error("rate_limit_error", "busy"))
+        conn
+        |> Plug.Conn.put_status(429)
+        |> Req.Test.json(Fixture.error("rate_limit_error", "busy"))
       end)
 
       Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
@@ -222,7 +232,13 @@ defmodule SwitchbackWeb.CoachLiveTest do
       coach = mount_coach(conn)
 
       assert has_element?(coach, "#coach-status", "AI off")
-      assert has_element?(coach, "#coach-off", "ANTHROPIC_API_KEY is not set. Everything else works.")
+
+      assert has_element?(
+               coach,
+               "#coach-off",
+               "ANTHROPIC_API_KEY is not set. Everything else works."
+             )
+
       assert has_element?(coach, "#coach-input[disabled][aria-describedby=coach-off]")
       refute has_element?(coach, "#coach-notice-action")
     end
@@ -255,13 +271,20 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert has_element?(coach, "#coach-log [data-role=you]", "Make it 30 minutes a day.")
     end
 
-    test "failure row 3: a refused request names the problem and keeps the box open", %{conn: conn} do
+    test "failure row 3: a refused request names the problem and keeps the box open", %{
+      conn: conn
+    } do
       stub_json(Fixture.error("not_found_error", "model: nope"), 404)
       coach = mount_coach(conn)
       send_message(coach, "Hi")
       render_async(coach)
 
-      assert has_element?(coach, "#coach-notice", "The request was refused: unknown model in COACH_MODEL.")
+      assert has_element?(
+               coach,
+               "#coach-notice",
+               "The request was refused: unknown model in COACH_MODEL."
+             )
+
       assert has_element?(coach, "#coach-input:not([disabled])")
       assert has_element?(coach, "#coach-status", "AI on")
       assert has_element?(coach, "#coach-rail-label", "AI coach · Did not finish")
@@ -325,7 +348,12 @@ defmodule SwitchbackWeb.CoachLiveTest do
       send_message(coach, "Hi")
       render_async(coach)
 
-      assert has_element?(coach, "#coach-notice", "Coach stopped unexpectedly. Your data is safe.")
+      assert has_element?(
+               coach,
+               "#coach-notice",
+               "Coach stopped unexpectedly. Your data is safe."
+             )
+
       assert has_element?(coach, "#coach-notice-action", "Try again")
       assert has_element?(coach, "#coach-status", "AI on")
       assert has_element?(coach, "#coach-rail-label", "AI coach · Did not finish")
@@ -336,18 +364,21 @@ defmodule SwitchbackWeb.CoachLiveTest do
   describe "notice rows drawn alone" do
     test "every row has its words, icon and action" do
       rows = [
-        {:no_key, "AI coach is off: ANTHROPIC_API_KEY is not set.", nil, "hero-information-circle"},
+        {:no_key, "AI coach is off: ANTHROPIC_API_KEY is not set.", nil,
+         "hero-information-circle"},
         {:auth, "The API key was rejected.", "Try again", "hero-exclamation-circle"},
         {:refused, "The request was refused:", nil, "hero-information-circle"},
         {:retrying, "Retrying", "Stop", "hero-arrow-path"},
         {:unreachable, "The API did not answer", "Try again", "hero-arrow-path"},
         {:timeout, "Timed out after one retry.", "Try again", "hero-arrow-path"},
-        {:malformed, "The coach's reply could not be read", "Try again", "hero-information-circle"},
+        {:malformed, "The coach's reply could not be read", "Try again",
+         "hero-information-circle"},
         {:unfinished, "The coach could not finish that request.", nil, "hero-information-circle"},
         {:too_long, "Stopped: this took too long.", nil, "hero-information-circle"},
         {:crashed, "Coach stopped unexpectedly.", "Try again", "hero-exclamation-circle"},
         {:stopped, "Stopped.", nil, "hero-information-circle"},
-        {:github, "GitHub did not answer (rate limited until 14:05).", "Try again", "hero-arrow-path"},
+        {:github, "GitHub did not answer (rate limited until 14:05).", "Try again",
+         "hero-arrow-path"},
         {:cv, "Could not read skills from ana-cv-2026.pdf.", nil, "hero-information-circle"}
       ]
 
@@ -376,7 +407,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       for row <- CoachComponents.rows() do
         html = render_component(&CoachComponents.notice/1, id: "n", row: row, detail: detail(row))
         danger? = html =~ "text-danger"
-        assert danger? == (row in [:auth, :crashed]), "row #{row}"
+        assert danger? == row in [:auth, :crashed], "row #{row}"
       end
     end
   end
