@@ -89,3 +89,9 @@ The group 3 review asked for a test proving that a failed `set_goal` leaves the 
 
 ## Look at the rebuilt pages in a browser (2026-12-05)
 These pages pass their tests but have not been seen in a browser: Start (three cards, CV upload, drag-over, the reading progress lines), Skill profile, Goal, Gap analysis, and the coach panel. I will take screenshots at 1440 and 390 px; your eye on them is still worth a minute.
+
+## Rule question: a test file added and deleted within one task (TASK-063)
+TASK-063's paused first attempt committed `test/switchback/intake/handoff_test.exs` for a Handoff GenServer the design forbids. The task then deleted that file. Nazgul counts it as a changed test file with no red run. A deleted file cannot be run, and no exemption fits: `revert` is task-wide only and would cover all six real test files. TASK-063 is merged and green, with 486 tests passing, but stays IN_PROGRESS. That holds back TASK-064 (icons) and TASK-065 (app-wide states). Your options:
+1. Another one-time override, like TASK-062's.
+2. Leave it. I build the other tasks first; icons and app-wide states wait.
+I am doing option 2 until you say otherwise.
