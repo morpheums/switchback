@@ -224,7 +224,12 @@ defmodule SwitchbackWeb.GoalLive do
       hero="your goal"
     >
       <.chapter>
-        <h1 id="goal-heading" class="scroll-mt-20 text-page font-heavy tracking-page">Goal</h1>
+        <h1
+          id="goal-heading"
+          class="scroll-mt-20 text-(length:--text-page) leading-[1.1] font-heavy tracking-page"
+        >
+          Goal
+        </h1>
         <p :if={@goal} id="goal-title" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
           <b class="font-semibold text-ink">{@goal.title}</b>, {if @goal.template_key,
             do: "from a template",

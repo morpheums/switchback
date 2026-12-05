@@ -178,7 +178,7 @@ defmodule SwitchbackWeb.Layouts do
       <main
         id="main"
         tabindex="-1"
-        class="flex min-w-0 flex-col gap-5 px-(--pad) pt-4.5 pb-14 focus:outline-none"
+        class="flex min-w-0 flex-col gap-5 px-(--pad) pt-4.5 pb-14 focus:outline-none [&>*]:min-w-0"
       >
         <.running_head :if={@current_scope} scope={@current_scope} goal={@goal} on_goal={@on_goal} />
         {render_slot(@inner_block)}

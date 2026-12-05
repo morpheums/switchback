@@ -14,7 +14,7 @@ defmodule SwitchbackWeb.StartLive do
       <div class="mx-auto max-w-[620px] pt-6">
         <h1
           id="start-heading"
-          class="scroll-mt-20 text-page font-heavy tracking-page text-ink"
+          class="scroll-mt-20 text-(length:--text-page) leading-[1.1] font-heavy tracking-page text-ink"
         >
           Where are you starting from?
         </h1>

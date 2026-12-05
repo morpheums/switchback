@@ -301,7 +301,10 @@ defmodule SwitchbackWeb.ProfileLive do
       hero="your skills"
     >
       <.chapter>
-        <h1 id="profile-heading" class="scroll-mt-20 text-page font-heavy tracking-page">
+        <h1
+          id="profile-heading"
+          class="scroll-mt-20 text-(length:--text-page) leading-[1.1] font-heavy tracking-page"
+        >
           Skill profile
         </h1>
         <p :if={@total > 0} class="mt-2.5 max-w-[54ch] text-lead text-ink-2">

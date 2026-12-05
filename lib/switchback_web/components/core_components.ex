@@ -482,7 +482,7 @@ defmodule SwitchbackWeb.CoreComponents do
     ~H"""
     <header class={[@actions != [] && "flex items-center justify-between gap-6", "pb-4"]}>
       <div>
-        <h1 class="text-page font-heavy tracking-page">
+        <h1 class="text-(length:--text-page) leading-[1.1] font-heavy tracking-page">
           {render_slot(@inner_block)}
         </h1>
         <p :if={@subtitle != []} class="text-small text-muted">
