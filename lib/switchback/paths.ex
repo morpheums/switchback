@@ -6,7 +6,7 @@ defmodule Switchback.Paths do
   alias Switchback.{Clock, Learners, Planning, Repo, Skills}
   alias Switchback.Learners.Scope
   alias Switchback.Paths.{PlanVersion, SessionLog}
-  alias Switchback.Planning.{Diff, Plan}
+  alias Switchback.Planning.{Diff, Plan, Planner}
 
   @doc "The learner's current plan, or `{:error, :no_goal}` when they have no goal. Stores nothing."
   @spec current(Scope.t()) :: {:ok, Planning.Plan.t()} | {:error, :no_goal}
@@ -67,6 +67,44 @@ defmodule Switchback.Paths do
   defp build(inputs, logged) do
     prefs = Map.put(inputs.prefs, :logged_minutes, logged)
     Planning.plan(inputs.profile, inputs.goal, inputs.graph, prefs, Clock.today())
+  end
+
+  @doc """
+  Moves a step to `position` after the rule check the coach uses.
+
+  A free move, or a recommended-order move with `insist?`, is stored as the learner's order
+  preferences and returns the new plan. A hard-prerequisite move is refused with its chain and
+  routes, and a recommended-order move is pushed back; neither stores anything.
+  """
+  @spec reorder(Scope.t(), pos_integer(), integer(), boolean()) ::
+          {:ok, Plan.t()}
+          | {:refused, [map()], [map()]}
+          | {:pushback, String.t(), map()}
+          | {:error, :no_goal | :not_in_path | :unknown_skill}
+  def reorder(%Scope{} = scope, skill_id, position, insist? \\ false) do
+    with {:ok, inputs} <- inputs(scope) do
+      plan = build(inputs, logged_minutes(scope))
+
+      case Planner.classify_move(plan.steps, skill_id, position, inputs.graph, insist: insist?) do
+        :allowed -> apply_move(scope, plan, skill_id, position)
+        other -> other
+      end
+    end
+  end
+
+  defp apply_move(scope, plan, skill_id, position) do
+    ids = plan.steps |> Planner.move(skill_id, position) |> Enum.map(& &1.skill_id)
+
+    with {:ok, _learner} <- Learners.set_order_preferences(scope, ids), do: current(scope)
+  end
+
+  @doc "The plan as it would be with `attrs` (`:minutes_per_day`, `:weekdays`) in place of the saved budget."
+  @spec preview(Scope.t(), map()) :: {:ok, Plan.t()} | {:error, :no_goal}
+  def preview(%Scope{} = scope, attrs) when is_map(attrs) do
+    with {:ok, inputs} <- inputs(scope) do
+      prefs = Map.merge(inputs.prefs, Map.take(attrs, [:minutes_per_day, :weekdays]))
+      {:ok, build(%{inputs | prefs: prefs}, logged_minutes(scope))}
+    end
   end
 
   @doc "Stores `plan` as the learner's next version and broadcasts it."

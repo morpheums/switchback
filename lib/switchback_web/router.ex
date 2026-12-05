@@ -30,6 +30,7 @@ defmodule SwitchbackWeb.Router do
       live "/profile", ProfileLive
       live "/goal", GoalLive
       live "/gap", GapLive
+      live "/path", PathLive
     end
   end
 

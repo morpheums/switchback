@@ -1,0 +1,1001 @@
+defmodule SwitchbackWeb.PathLive do
+  @moduledoc "Learning path: the steps in order with hours, sessions and dates, the finish date and the time budget."
+  use SwitchbackWeb, :live_view
+
+  alias Switchback.{Clock, Learners, Paths, Skills}
+  alias Switchback.Learners.Scope
+  alias Switchback.Planning.Diff
+  alias SwitchbackWeb.Params
+
+  @weekday_names ~w(Mon Tue Wed Thu Fri Sat Sun)
+  @weekday_full ~w(Monday Tuesday Wednesday Thursday Friday Saturday Sunday)
+  @presets [20, 30, 40]
+  @minutes_error "Enter 10 to 240 minutes."
+  @last_day_message "Keep at least one study day."
+
+  on_mount {SwitchbackWeb.LearnerAuth, :require_scope}
+
+  @impl true
+  def mount(_params, _session, socket) do
+    if connected?(socket), do: Paths.subscribe(socket.assigns.current_scope)
+
+    socket =
+      socket
+      |> assign(
+        page_title: "Learning path",
+        goal: Learners.get_goal(socket.assigns.current_scope),
+        open_id: nil,
+        rule: nil,
+        status: nil,
+        dismissed: nil,
+        banner_open?: false,
+        history_open?: false,
+        budget_open?: false,
+        minutes_error: nil,
+        days_message: nil
+      )
+      |> assign_budget_form(%{})
+      |> load()
+
+    {:ok, socket, layout: false}
+  end
+
+  @impl true
+  def handle_event("toggle", %{"id" => id}, socket) do
+    case Params.parse_id(id) do
+      {:ok, id} when id == socket.assigns.open_id ->
+        {:noreply, assign(socket, open_id: nil, rule: nil)}
+
+      {:ok, id} ->
+        {:noreply, assign(socket, open_id: id, rule: nil)}
+
+      :error ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event("move", %{"id" => id, "dir" => dir}, socket) when dir in ~w(up down) do
+    with {:ok, id} <- Params.parse_id(id),
+         {:ok, position} <- target_position(socket.assigns.rows, id, dir) do
+      {:noreply, request_move(socket, id, position, dir, false)}
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
+  def handle_event(
+        "move_anyway",
+        _params,
+        %{assigns: %{rule: %{kind: :pushback} = rule}} = socket
+      ) do
+    {:noreply, request_move(socket, rule.id, rule.position, rule.dir, true)}
+  end
+
+  def handle_event("move_anyway", _params, socket), do: {:noreply, socket}
+
+  def handle_event("dismiss_rule", _params, %{assigns: %{rule: %{id: id, dir: dir}}} = socket) do
+    {:noreply, socket |> assign(rule: nil) |> push_event("sb:focus", %{to: "#move-#{dir}-#{id}"})}
+  end
+
+  def handle_event("dismiss_rule", _params, socket), do: {:noreply, socket}
+
+  def handle_event("undo_move", _params, %{assigns: %{status: %{undo: previous}}} = socket) do
+    case Learners.set_order_preferences(socket.assigns.current_scope, previous) do
+      {:ok, _learner} ->
+        {:noreply, socket |> assign(status: nil) |> load()}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Could not undo that move. Nothing changed.")}
+    end
+  end
+
+  def handle_event("undo_move", _params, socket), do: {:noreply, socket}
+
+  def handle_event("toggle_banner", _params, socket) do
+    {:noreply, assign(socket, banner_open?: !socket.assigns.banner_open?)}
+  end
+
+  def handle_event("dismiss_banner", _params, %{assigns: %{banner: %{number: number}}} = socket) do
+    {:noreply, assign(socket, dismissed: number, banner_open?: false)}
+  end
+
+  def handle_event("dismiss_banner", _params, socket), do: {:noreply, socket}
+
+  def handle_event("toggle_history", _params, socket) do
+    {:noreply, assign(socket, history_open?: !socket.assigns.history_open?)}
+  end
+
+  def handle_event("toggle_budget", _params, socket) do
+    {:noreply, assign(socket, budget_open?: !socket.assigns.budget_open?)}
+  end
+
+  def handle_event("budget_change", %{"budget" => params}, socket) do
+    other = params |> Map.get("other", "") |> String.trim()
+
+    case {Map.get(params, "minutes"), parse_minutes(other)} do
+      {"other", _} when other == "" ->
+        {:noreply, assign(socket, budget_form: budget_form(params), minutes_error: nil)}
+
+      {"other", {:ok, minutes}} ->
+        save_budget(socket, %{minutes_per_day: minutes}, params)
+
+      {"other", :error} ->
+        {:noreply,
+         assign(socket, budget_form: budget_form(params), minutes_error: @minutes_error)}
+
+      {preset, _} ->
+        case parse_minutes(preset) do
+          {:ok, minutes} -> save_budget(socket, %{minutes_per_day: minutes}, params)
+          :error -> {:noreply, socket}
+        end
+    end
+  end
+
+  def handle_event("toggle_day", %{"day" => day}, socket) do
+    days = socket.assigns.current_scope.learner.weekdays
+
+    case Params.parse_id(day) do
+      {:ok, day} when day in 1..7 ->
+        toggle_day(socket, day, days)
+
+      _ ->
+        {:noreply, socket}
+    end
+  end
+
+  defp toggle_day(socket, day, [day]),
+    do: {:noreply, assign(socket, days_message: @last_day_message)}
+
+  defp toggle_day(socket, day, days) do
+    weekdays = if day in days, do: List.delete(days, day), else: [day | days]
+    save_budget(socket, %{weekdays: weekdays}, nil)
+  end
+
+  # A row's neighbour decides the path position, because held steps without hours are not listed.
+  defp target_position(rows, id, dir) do
+    index = Enum.find_index(rows, &(&1.id == id))
+    neighbour = index && Enum.at(rows, if(dir == "up", do: index - 1, else: index + 1))
+
+    if neighbour && (dir == "down" or index > 0),
+      do: {:ok, neighbour.step.position},
+      else: :error
+  end
+
+  defp request_move(socket, id, position, dir, insist?) do
+    scope = socket.assigns.current_scope
+    previous = Learners.get_learner(scope.learner.id).order_preferences
+
+    case Paths.reorder(scope, id, position, insist?) do
+      {:ok, _plan} ->
+        wanted =
+          Enum.find_value(socket.assigns.rows, &(&1.step.position == position && &1.number))
+
+        socket = socket |> assign(rule: nil) |> load()
+        name = Enum.find_value(socket.assigns.rows, &(&1.id == id && &1.step.skill_name))
+        number = Enum.find_value(socket.assigns.rows, &(&1.id == id && &1.number))
+
+        socket
+        |> assign(status: %{text: moved_text(name, number, wanted), undo: previous})
+        |> push_event("sb:focus", %{to: "#open-#{id}"})
+
+      {:refused, chain, _routes} ->
+        rule = %{kind: :refused, id: id, dir: dir, chain: chain}
+        socket |> assign(rule: rule, status: nil) |> push_event("sb:focus", %{to: "#rule-ok"})
+
+      {:pushback, reason, _alternative} ->
+        rule = %{kind: :pushback, id: id, dir: dir, position: position, reason: reason}
+        socket |> assign(rule: rule, status: nil) |> push_event("sb:focus", %{to: "#move-anyway"})
+
+      {:error, _} ->
+        put_flash(socket, :error, "That step is not in your path.")
+    end
+  end
+
+  # The planner puts a step after its recommended prerequisite whatever the stored order says.
+  defp moved_text(name, number, number), do: "Moved #{name} to step #{number}."
+
+  defp moved_text(name, number, _wanted),
+    do: "Saved your order, but the recommended order keeps #{name} at step #{number}."
+
+  defp parse_minutes(text) do
+    case Integer.parse(text) do
+      {minutes, ""} when minutes in 10..240 -> {:ok, minutes}
+      _ -> :error
+    end
+  end
+
+  defp save_budget(socket, attrs, params) do
+    scope = socket.assigns.current_scope
+
+    case Learners.set_time_budget(scope, attrs) do
+      {:ok, learner} ->
+        {:noreply,
+         socket
+         |> assign(
+           current_scope: Scope.for_learner(learner),
+           minutes_error: nil,
+           days_message: nil
+         )
+         |> assign_budget_form(params || %{})
+         |> load()}
+
+      {:error, _changeset} ->
+        {:noreply, assign(socket, minutes_error: @minutes_error)}
+    end
+  end
+
+  defp assign_budget_form(socket, params) do
+    learner = socket.assigns.current_scope.learner
+    minutes = learner.minutes_per_day
+
+    params =
+      cond do
+        params["minutes"] == "other" -> params
+        minutes in @presets -> %{"minutes" => to_string(minutes), "other" => ""}
+        true -> %{"minutes" => "other", "other" => to_string(minutes)}
+      end
+
+    assign(socket, budget_form: budget_form(params))
+  end
+
+  defp budget_form(params), do: to_form(params, as: :budget)
+
+  @impl true
+  def handle_info({:plan_changed, _version}, socket), do: {:noreply, load(socket)}
+
+  defp load(socket) do
+    scope = socket.assigns.current_scope
+
+    case socket.assigns.goal && Paths.current_with_version(scope) do
+      {:ok, %{plan: plan, version: version, diff: diff}} ->
+        graph = Skills.graph(scope)
+        rows = rows(plan, graph)
+
+        assign(socket,
+          plan: plan,
+          rows: rows,
+          numbers: Map.new(rows, &{&1.id, &1.number}),
+          saved_hours: saved_hours(rows),
+          nothing?: rows == [],
+          alternative: alternative(scope),
+          version: version,
+          banner: banner(version, diff, rows, plan),
+          history: history(scope)
+        )
+
+      _ ->
+        assign(socket,
+          plan: nil,
+          rows: [],
+          numbers: %{},
+          saved_hours: 0,
+          nothing?: false,
+          alternative: nil,
+          version: nil,
+          banner: nil,
+          history: []
+        )
+    end
+  end
+
+  defp banner(%{number: number} = version, diff, rows, plan) when number > 1 do
+    if Diff.empty?(diff) do
+      nil
+    else
+      numbers = Map.new(rows, &{&1.id, &1.number})
+
+      %{
+        number: version.number,
+        line: "Version #{number}: #{change_text(diff, numbers)} #{finish_text(diff, plan)}",
+        kept: length(diff.kept),
+        moved: names(diff.moved),
+        added: names(diff.added),
+        removed: names(diff.removed)
+      }
+    end
+  end
+
+  defp banner(_version, _diff, _rows, _plan), do: nil
+
+  defp names([]), do: "none"
+  defp names(entries), do: Enum.map_join(entries, ", ", & &1.skill_name)
+
+  defp change_text(diff, numbers) do
+    parts =
+      Enum.map(diff.moved, &"#{&1.skill_name} moved to step #{numbers[&1.skill_id] || &1.to}") ++
+        Enum.map(diff.added, &"#{&1.skill_name} added") ++
+        Enum.map(diff.removed, &"#{&1.skill_name} removed")
+
+    case parts do
+      [] -> "the hours changed."
+      parts -> Enum.join(parts, ", ") <> "."
+    end
+  end
+
+  defp finish_text(%{finish_shift_days: shift}, plan) when shift in [nil, 0],
+    do: "The finish stays #{date(plan.finish_date)}."
+
+  defp finish_text(%{finish_shift_days: shift}, plan) do
+    days = abs(shift)
+    way = if shift > 0, do: "later", else: "sooner"
+    "The finish moves #{count(days, "day")} #{way}, to #{date(plan.finish_date)}."
+  end
+
+  # Each stored version with what it changed from the one before.
+  defp history(scope) do
+    versions = Paths.versions(scope)
+
+    versions
+    |> Enum.with_index()
+    |> Enum.map(fn {version, index} ->
+      previous = Enum.at(versions, index + 1)
+
+      note =
+        if previous,
+          do: change_text(Diff.between(previous.snapshot, version.snapshot), %{}),
+          else: "First path from the gap analysis."
+
+      %{number: version.number, note: note, current?: index == 0}
+    end)
+  end
+
+  # The finish date at another daily budget, for the note in the drawer.
+  defp alternative(scope) do
+    minutes = if scope.learner.minutes_per_day == 40, do: 20, else: 40
+
+    case Paths.preview(scope, %{minutes_per_day: minutes}) do
+      {:ok, plan} -> %{minutes: minutes, finish: plan.finish_date}
+      _ -> nil
+    end
+  end
+
+  # Steps already at target stay in the plan with no hours; the table lists only what is left to learn.
+  defp rows(plan, graph) do
+    slots = Enum.filter(plan.schedule.steps, &(&1.step.held_level < &1.step.target_level))
+    numbered = slots |> Enum.with_index(1) |> Map.new(fn {s, n} -> {s.step.skill_id, n} end)
+    items = Map.new(plan.gap_items, &{&1.skill_id, &1})
+
+    for {slot, number} <- Enum.with_index(slots, 1) do
+      step = slot.step
+      needs = Map.get(graph.hard, step.skill_id, [])
+
+      %{
+        id: step.skill_id,
+        number: number,
+        step: step,
+        slot: slot,
+        estimate: plan.estimates[step.skill_id],
+        current?: number == 1,
+        last?: number == length(slots),
+        needs: for(id <- needs, n = numbered[id], do: %{number: n, name: name_of(slots, id)}),
+        credit: items[step.skill_id] && items[step.skill_id].skip_credit
+      }
+    end
+  end
+
+  defp name_of(slots, id),
+    do: Enum.find_value(slots, &(&1.step.skill_id == id && &1.step.skill_name))
+
+  defp saved_hours(rows) do
+    rows |> Enum.flat_map(&List.wrap(&1.credit)) |> Enum.sum_by(& &1.hours)
+  end
+
+  defp path_to(path),
+    do: Phoenix.VerifiedRoutes.unverified_path(SwitchbackWeb.Endpoint, SwitchbackWeb.Router, path)
+
+  defp date(nil), do: nil
+  defp date(date), do: Calendar.strftime(date, "%a %-d %b %Y")
+
+  defp short(date), do: Calendar.strftime(date, "%-d %b")
+
+  defp days_label(days) do
+    names = Enum.map(days, &Enum.at(@weekday_names, &1 - 1))
+    run? = days |> Enum.chunk_every(2, 1, :discard) |> Enum.all?(fn [a, b] -> b == a + 1 end)
+
+    cond do
+      length(days) == 7 -> "every day"
+      run? and length(days) > 2 -> "#{hd(names)} to #{List.last(names)}"
+      true -> Enum.join(names, ", ")
+    end
+  end
+
+  defp count(n, word), do: "#{n} #{word}#{if n == 1, do: "", else: "s"}"
+
+  defp finish_line(plan, rows, learner) do
+    [
+      "#{count(length(rows), "step")}, #{plan.total_hours} h.",
+      plan.finish_date &&
+        "Finish #{date(plan.finish_date)} at #{learner.minutes_per_day} minutes a day."
+    ]
+    |> Enum.filter(& &1)
+    |> Enum.join(" ")
+  end
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <Layouts.app
+      flash={@flash}
+      current_scope={@current_scope}
+      socket={@socket}
+      active={:path}
+      done={[:profile, :gap]}
+      ribbon={:progress}
+      goal={@goal}
+      hero="your steps"
+    >
+      <.focus_listener />
+      <.chapter>
+        <h1
+          id="path-heading"
+          class="scroll-mt-20 text-(length:--text-page) leading-[1.1] font-heavy tracking-page"
+        >
+          Learning path
+        </h1>
+        <p :if={!@goal} id="path-no-goal" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
+          No goal yet. Set one to see what you need.
+        </p>
+        <p :if={@nothing?} id="path-nothing" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
+          Nothing to learn yet: you already meet the goal.
+        </p>
+        <p :if={@plan && !@nothing?} id="path-lede" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
+          {count(length(@rows), "step")} to the goal. You finish on <b
+            id="finish-date"
+            class="font-semibold text-ink"
+          >{date(@plan.finish_date)}</b>: {count(@plan.weeks, "week")} at {@current_scope.learner.minutes_per_day} minutes a day, {days_label(
+            @current_scope.learner.weekdays
+          )}.
+          <span :if={@saved_hours > 0}>
+            What you already know saves <b class="font-semibold text-target-ink">{@saved_hours} h</b>.
+          </span>
+        </p>
+        <:field>
+          <.continue_field
+            :if={!@goal}
+            title="Next: choose a goal"
+            meta="A learning path starts from a goal."
+          >
+            <.button id="to-goal" navigate={~p"/goal"} variant="go">
+              Set a goal <.icon name="hero-arrow-right" class="size-3.5" />
+            </.button>
+          </.continue_field>
+          <.continue_field
+            :if={@nothing?}
+            title="First: raise a target"
+            meta="Raise a target or add a skill on Goal to get a path."
+          >
+            <.button id="to-goal" navigate={~p"/goal"} variant="go">
+              Back to Goal <.icon name="hero-arrow-right" class="size-3.5" />
+            </.button>
+          </.continue_field>
+          <.continue_field
+            :if={@plan && !@nothing?}
+            title="Next: your progress check"
+            meta={finish_line(@plan, @rows, @current_scope.learner)}
+          >
+            <.button id="to-progress" navigate={path_to("/progress")} variant="go">
+              Open Progress check <.icon name="hero-arrow-right" class="size-3.5" />
+            </.button>
+          </.continue_field>
+        </:field>
+      </.chapter>
+
+      <section
+        :if={@banner && @banner.number != @dismissed}
+        id="path-banner"
+        role="status"
+        aria-labelledby="banner-title"
+        class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-lg border border-line-strong bg-page py-2.5 pr-3 pl-3.5 text-small"
+      >
+        <.icon name="hero-arrow-path-rounded-square" class="size-4.5 text-ink-2" />
+        <div>
+          <h2 id="banner-title" class="mr-1.5 inline text-base font-semibold">Your path changed.</h2>
+          <span id="banner-line" class="text-ink-2">{@banner.line}</span>
+        </div>
+        <div class="flex gap-1.5">
+          <.button
+            id="banner-toggle"
+            type="button"
+            variant="small"
+            phx-click="toggle_banner"
+            aria-expanded={to_string(@banner_open?)}
+            aria-controls="banner-more"
+          >
+            What changed
+            <.icon
+              name="hero-chevron-down-micro"
+              class={["size-3 transition-transform duration-200", @banner_open? && "rotate-180"]}
+            />
+          </.button>
+          <.button id="banner-dismiss" type="button" variant="quiet" phx-click="dismiss_banner">
+            Dismiss
+          </.button>
+        </div>
+        <p
+          :if={@banner_open?}
+          id="banner-more"
+          class="col-start-2 col-end-4 mt-1 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-2 text-muted"
+        >
+          <span>Kept <b class="font-semibold text-ink">{@banner.kept}</b></span>
+          <span>Moved <b class="font-semibold text-ink">{@banner.moved}</b></span>
+          <span>Added <b class="font-semibold text-ink">{@banner.added}</b></span>
+          <span>Removed <b class="font-semibold text-ink">{@banner.removed}</b></span>
+        </p>
+      </section>
+
+      <.card :if={@plan && !@nothing?} id="schedule-card" aria-labelledby="schedule-title">
+        <.card_head id="schedule-title" title="Schedule">
+          <:tools>
+            <.button
+              id="budget-toggle"
+              type="button"
+              phx-click="toggle_budget"
+              aria-expanded={to_string(@budget_open?)}
+              aria-controls="budget-drawer"
+            >
+              {@current_scope.learner.minutes_per_day} min a day · {days_label(
+                @current_scope.learner.weekdays
+              )}
+              <.icon
+                name="hero-chevron-down-micro"
+                class={["size-3 transition-transform duration-200", @budget_open? && "rotate-180"]}
+              />
+            </.button>
+            <.button
+              id="history-toggle"
+              type="button"
+              phx-click="toggle_history"
+              aria-expanded={to_string(@history_open?)}
+              aria-controls="history-list"
+              aria-label={"Path version #{@version.number}. #{if @history_open?, do: "Close", else: "Open"} history"}
+            >
+              <b class="font-semibold">v{@version.number}</b> History
+            </.button>
+          </:tools>
+        </.card_head>
+        <ol
+          :if={@history_open?}
+          id="history-list"
+          aria-label="Path history"
+          class="mx-5 mb-4 rounded-md bg-sunken px-4 py-1.5 text-small"
+        >
+          <li
+            :for={entry <- @history}
+            id={"version-#{entry.number}"}
+            class="flex flex-wrap items-baseline gap-x-3 py-2"
+          >
+            <b class="font-semibold">v{entry.number}<span :if={entry.current?}> · current</span></b>
+            <span class="text-ink-2">{entry.note}</span>
+          </li>
+        </ol>
+        <.budget_drawer
+          :if={@budget_open?}
+          form={@budget_form}
+          learner={@current_scope.learner}
+          error={@minutes_error}
+          message={@days_message}
+          alternative={@alternative}
+        />
+        <div id="schedule-chart-slot" class="px-5 pb-4.5"></div>
+      </.card>
+
+      <section :if={@plan && !@nothing?} id="steps-section" aria-labelledby="steps-heading">
+        <h2 id="steps-heading" class="px-1 pb-3 text-title font-semibold tracking-title">
+          Steps<span class="ml-1.5 font-normal text-muted">{length(@rows)}</span>
+        </h2>
+        <div
+          id="steps-status"
+          role="status"
+          class="mb-2 flex min-h-0 flex-wrap items-center gap-x-3 text-small text-ink-2 empty:hidden"
+        >
+          <%= if @status do %>
+            <span>{@status.text}</span>
+            <.button id="undo-move" type="button" variant="small" phx-click="undo_move">Undo</.button>
+          <% end %>
+        </div>
+        <div class="overflow-x-auto">
+          <table id="steps-table" class="w-full min-w-170 table-fixed border-collapse text-small">
+            <caption class="sr-only">
+              The steps in the order you learn them: level, dates and hours. Open a step for what it needs first, the math and the why.
+            </caption>
+            <colgroup>
+              <col />
+              <col style="width: 88px" />
+              <col style="width: 176px" />
+              <col style="width: 72px" />
+              <col style="width: 48px" />
+            </colgroup>
+            <thead>
+              <tr class="text-caption font-label text-muted">
+                <th scope="col" class={[th(), "text-left"]}>Step</th>
+                <th scope="col" class={[th(), "text-left"]}>Level</th>
+                <th scope="col" class={[th(), "text-left"]}>Dates</th>
+                <th scope="col" class={[th(), "text-right"]}>Time</th>
+                <th scope="col" class={th()}><span class="sr-only">Details</span></th>
+              </tr>
+            </thead>
+            <.step_group
+              :for={row <- @rows}
+              row={row}
+              open?={row.id == @open_id}
+              rule={@rule}
+              numbers={@numbers}
+            />
+            <tfoot>
+              <tr>
+                <th scope="row" colspan="3" class="px-3 pt-3 text-left font-semibold">In all</th>
+                <td id="steps-total" class="px-3 pt-3 text-right font-semibold tabular-nums">
+                  <span class="sr-only">In all </span>{@plan.total_hours} h
+                </td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+    </Layouts.app>
+    """
+  end
+
+  defp th, do: "h-8.5 truncate border-b border-line-strong px-3"
+  defp td, do: "h-12 border-b border-line px-3 align-middle whitespace-nowrap"
+
+  attr :form, :any, required: true
+  attr :learner, :map, required: true
+  attr :error, :string, default: nil
+  attr :message, :string, default: nil
+  attr :alternative, :map, default: nil
+
+  defp budget_drawer(assigns) do
+    assigns =
+      assign(assigns,
+        presets: @presets,
+        other?: assigns.form[:minutes].value == "other",
+        days: Enum.zip([1..7, @weekday_names, @weekday_full])
+      )
+
+    ~H"""
+    <div
+      id="budget-drawer"
+      class="mx-5 mb-4 grid gap-x-8 gap-y-3 rounded-md bg-sunken px-4 py-3.5 min-[900px]:grid-cols-[auto_auto_minmax(0,1fr)] min-[900px]:items-end"
+    >
+      <.form id="budget-form" for={@form} phx-change="budget_change" phx-submit="budget_change">
+        <fieldset class="m-0 min-w-0 border-0 p-0">
+          <legend class="mb-1.5 text-caption font-label text-muted">Minutes a day</legend>
+          <div class="flex flex-wrap items-end gap-3">
+            <div class="inline-flex gap-0.5 rounded-lg border border-line bg-page p-0.75">
+              <label :for={minutes <- @presets} class="relative">
+                <input
+                  type="radio"
+                  id={"minutes-#{minutes}"}
+                  name={@form[:minutes].name}
+                  value={minutes}
+                  checked={@form[:minutes].value == to_string(minutes)}
+                  class="peer absolute inset-0 m-0 cursor-pointer opacity-0"
+                />
+                <span class={segment()}>{minutes}<span class="sr-only"> minutes</span></span>
+              </label>
+              <label class="relative">
+                <input
+                  type="radio"
+                  id="minutes-other"
+                  name={@form[:minutes].name}
+                  value="other"
+                  checked={@other?}
+                  class="peer absolute inset-0 m-0 cursor-pointer opacity-0"
+                />
+                <span class={segment()}>Other</span>
+              </label>
+            </div>
+            <div :if={@other?} class="flex flex-col gap-1">
+              <label for="budget-other" class="text-caption font-label text-muted">Minutes</label>
+              <input
+                id="budget-other"
+                type="text"
+                inputmode="numeric"
+                name={@form[:other].name}
+                value={@form[:other].value}
+                phx-debounce="400"
+                aria-invalid={@error && "true"}
+                aria-describedby={@error && "budget-minutes-error"}
+                class="block h-9 w-24 rounded-md border border-line-strong bg-page px-3 text-right text-ink tabular-nums hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-2 aria-[invalid=true]:border-danger"
+              />
+            </div>
+          </div>
+          <p
+            :if={@error}
+            id="budget-minutes-error"
+            role="alert"
+            class="mt-1.5 flex items-start gap-1.5 text-base font-medium text-danger"
+          >
+            <.icon name="hero-exclamation-circle" class="mt-0.5 size-4 shrink-0" />
+            <span>{@error}</span>
+          </p>
+        </fieldset>
+      </.form>
+      <div>
+        <span id="days-label" class="mb-1.5 block text-caption font-label text-muted">
+          Study days
+        </span>
+        <div
+          id="days-toolbar"
+          role="toolbar"
+          aria-labelledby="days-label"
+          phx-hook=".DaysToolbar"
+          class="inline-flex gap-0.75 rounded-lg border border-line bg-page p-0.75"
+        >
+          <script :type={Phoenix.LiveView.ColocatedHook} name=".DaysToolbar">
+            export default {
+              mounted() {
+                this.el.addEventListener("keydown", (event) => {
+                  const step = {ArrowRight: 1, ArrowLeft: -1}[event.key]
+                  if (!step) return
+                  const days = [...this.el.querySelectorAll("button")]
+                  const next = days[(days.indexOf(document.activeElement) + step + days.length) % days.length]
+                  event.preventDefault()
+                  days.forEach((day) => day.tabIndex = day === next ? 0 : -1)
+                  next.focus()
+                })
+              }
+            }
+          </script>
+          <button
+            :for={{day, letter, name} <- @days}
+            id={"day-#{day}"}
+            type="button"
+            phx-click="toggle_day"
+            phx-value-day={day}
+            aria-pressed={to_string(day in @learner.weekdays)}
+            aria-label={name}
+            tabindex={if(day == hd(@learner.weekdays), do: "0", else: "-1")}
+            class={[
+              "h-7 w-8 cursor-pointer rounded-sm text-caption transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+              if(day in @learner.weekdays,
+                do: "bg-ink font-semibold text-white",
+                else: "font-medium text-muted line-through decoration-line-graph hover:text-ink"
+              )
+            ]}
+          >
+            {String.first(letter)}
+          </button>
+        </div>
+      </div>
+      <p :if={@alternative} id="budget-note" class="self-center text-small text-ink-2">
+        At {@alternative.minutes} minutes a day you would finish on <b class="font-semibold text-ink">{date(@alternative.finish)}</b>.
+      </p>
+      <p
+        id="days-message"
+        role="status"
+        class="col-span-full flex items-center gap-1.5 text-caption text-ink-2 empty:hidden"
+      >
+        <.icon :if={@message} name="hero-information-circle-micro" class="size-4 shrink-0" />{@message}
+      </p>
+    </div>
+    """
+  end
+
+  defp segment do
+    "block min-w-13.5 cursor-pointer rounded-sm px-3 py-1 text-center font-medium text-muted transition-colors duration-150 hover:text-ink peer-checked:bg-ink peer-checked:font-semibold peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink"
+  end
+
+  attr :row, :map, required: true
+  attr :open?, :boolean, required: true
+  attr :rule, :map, default: nil
+  attr :numbers, :map, required: true
+
+  defp step_group(assigns) do
+    ~H"""
+    <tbody id={"step-#{@row.id}"} data-current={@row.current?}>
+      <tr class={[@open? && "bg-page shadow-card"]}>
+        <th scope="row" class={[td(), "relative text-left font-normal"]}>
+          <.ribbon :if={@row.current?} class="absolute top-0 -left-0.5" />
+          <span class="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              class="grid size-5.5 shrink-0 place-items-center rounded-full bg-primary-soft text-tick font-heavy text-ink-2"
+            >
+              {@row.number}
+            </span>
+            <span class="truncate text-title font-semibold tracking-title text-ink">
+              <span class="sr-only">Step {@row.number}: </span>{@row.step.skill_name}<span
+                :if={@row.current?}
+                class="sr-only"
+              >, continue here</span>
+            </span>
+          </span>
+        </th>
+        <td data-level class={[td(), "text-ink-2 tabular-nums"]}>
+          {@row.step.held_level} → {@row.step.target_level}
+        </td>
+        <td data-dates class={[td(), "text-ink-2"]}>
+          <.dates slot={@row.slot} />
+        </td>
+        <td data-hours class={[td(), "text-right font-semibold tabular-nums"]}>
+          {@row.estimate.total} h
+        </td>
+        <td class={[td(), "pr-1 pl-2 text-right"]}>
+          <.button
+            id={"open-#{@row.id}"}
+            type="button"
+            variant="icon"
+            phx-click="toggle"
+            phx-value-id={@row.id}
+            aria-expanded={to_string(@open?)}
+            aria-controls={"step-detail-#{@row.id}"}
+            aria-label={"#{if @open?, do: "Close", else: "Open"} #{@row.step.skill_name}"}
+          >
+            <.icon
+              name="hero-chevron-down-micro"
+              class={["size-4 transition-transform duration-200", @open? && "rotate-180"]}
+            />
+          </.button>
+        </td>
+      </tr>
+      <tr :if={@open?} id={"step-detail-#{@row.id}"} class="bg-page shadow-card">
+        <td colspan="5" class="px-3 pt-1 pb-4 pl-11">
+          <.detail row={@row} rule={@rule} numbers={@numbers} />
+        </td>
+      </tr>
+    </tbody>
+    """
+  end
+
+  attr :slot, :any, required: true
+
+  defp dates(%{slot: %{start_date: nil}} = assigns) do
+    ~H|<span aria-hidden="true" class="text-muted">—</span><span class="sr-only">No time</span>|
+  end
+
+  defp dates(assigns) do
+    assigns = assign(assigns, today?: assigns.slot.start_date == Clock.today())
+
+    ~H"""
+    <span class="tabular-nums">
+      <b :if={@today?} class="font-semibold text-primary">Today</b>
+      <span :if={!@today?}>{short(@slot.start_date)}</span>
+      <span aria-hidden="true" class="px-1 text-muted">→</span><span class="sr-only"> to </span>
+      {short(@slot.end_date)}
+    </span>
+    """
+  end
+
+  attr :row, :map, required: true
+  attr :rule, :map, default: nil
+  attr :numbers, :map, required: true
+
+  defp detail(assigns) do
+    ~H"""
+    <div class="grid gap-3">
+      <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-small">
+        <dt class="text-caption font-label text-muted">Needs first</dt>
+        <dd class="flex flex-wrap gap-x-4 text-ink-2">
+          <span :if={@row.needs == []}>Nothing</span>
+          <span :for={dep <- @row.needs} class="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              class="grid size-4.5 place-items-center rounded-full bg-primary-soft text-tick font-heavy"
+            >
+              {dep.number}
+            </span>
+            <span class="sr-only">Step {dep.number}, </span>{dep.name}
+          </span>
+        </dd>
+        <dt class="text-caption font-label text-muted">Helped by</dt>
+        <dd class="text-ink-2">
+          <%= if @row.credit do %>
+            {@row.credit.skill_name}
+            <b class="font-semibold text-ink"><span class="sr-only">level </span>{@row.credit.level}</b>
+            · {@row.credit.percent}% of the step skipped
+          <% else %>
+            Nothing you know
+          <% end %>
+        </dd>
+      </dl>
+      <p class="text-small text-muted">{@row.estimate.reason}</p>
+      <p class="max-w-[62ch] text-small leading-relaxed text-ink-2">{@row.step.reason}</p>
+      <div class="flex flex-wrap gap-2">
+        <.button
+          id={"move-up-#{@row.id}"}
+          type="button"
+          phx-click="move"
+          phx-value-id={@row.id}
+          phx-value-dir="up"
+          disabled={@row.number == 1}
+        >
+          <.icon name="hero-arrow-up-micro" class="size-3.5" /> Move up
+        </.button>
+        <.button
+          id={"move-down-#{@row.id}"}
+          type="button"
+          phx-click="move"
+          phx-value-id={@row.id}
+          phx-value-dir="down"
+          disabled={@row.last?}
+        >
+          <.icon name="hero-arrow-down-micro" class="size-3.5" /> Move down
+        </.button>
+      </div>
+      <.rule_check :if={@rule && @rule.id == @row.id} rule={@rule} row={@row} numbers={@numbers} />
+    </div>
+    """
+  end
+
+  attr :rule, :map, required: true
+  attr :row, :map, required: true
+  attr :numbers, :map, required: true
+
+  defp rule_check(assigns) do
+    ~H"""
+    <div
+      id="rule-check"
+      phx-window-keydown="dismiss_rule"
+      phx-key="Escape"
+      class="max-w-[62ch] rounded-md border border-coach-line bg-coach px-3.5 py-3 text-small"
+    >
+      <h4 class="text-caption font-label text-muted">Same rule as the AI coach</h4>
+      <p class="mt-1 text-ink">{rule_text(@rule, @row)}</p>
+      <p :if={@rule.kind == :refused} id="rule-chain" class="mt-2 flex flex-wrap items-center gap-2">
+        <span class="text-caption font-label text-muted">Chain</span>
+        <span
+          :for={{link, index} <- Enum.with_index(@rule.chain)}
+          class="inline-flex items-center gap-2"
+        >
+          <span :if={index > 0} class="text-muted">needs</span>
+          <span class="inline-flex items-center gap-1.5 font-semibold text-ink">
+            <span
+              :if={@numbers[link.skill_id]}
+              aria-hidden="true"
+              class="grid size-4.5 place-items-center rounded-full bg-page text-tick font-heavy"
+            >
+              {@numbers[link.skill_id]}
+            </span>
+            {link.name}
+          </span>
+        </span>
+      </p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <.button
+          :if={@rule.kind == :refused}
+          id="rule-ok"
+          type="button"
+          variant="small"
+          phx-click="dismiss_rule"
+        >
+          OK
+        </.button>
+        <.button
+          :if={@rule.kind == :pushback}
+          id="move-anyway"
+          type="button"
+          variant="small"
+          phx-click="move_anyway"
+        >
+          Move anyway
+        </.button>
+        <.button
+          :if={@rule.kind == :pushback}
+          id="keep-order"
+          type="button"
+          variant="quiet"
+          phx-click="dismiss_rule"
+        >
+          Keep the order
+        </.button>
+      </div>
+    </div>
+    """
+  end
+
+  defp rule_text(%{kind: :pushback, reason: reason}, _row), do: "#{reason}. Move it anyway?"
+
+  defp rule_text(%{kind: :refused, chain: chain}, row) do
+    dependent = hd(chain).name
+    prerequisite = List.last(chain).name
+
+    if row.step.skill_name == dependent do
+      "#{dependent} needs #{prerequisite} first. That is a hard prerequisite, so #{dependent} can't move ahead of #{prerequisite}. To start #{dependent} sooner, move other steps after it."
+    else
+      "#{prerequisite} has to come before #{dependent}. That is a hard prerequisite, so #{prerequisite} can't move behind #{dependent}. To move #{prerequisite} later, move #{dependent} after it first."
+    end
+  end
+end
