@@ -1,0 +1,61 @@
+defmodule Switchback.SkillsTest do
+  use Switchback.DataCase, async: false
+
+  alias Switchback.Skills
+  alias Switchback.Skills.{Graph, Seed}
+
+  setup do
+    Seed.run!()
+  end
+
+  test "get_skill!/1 and get_by_name/1 find a seeded skill" do
+    skill = Skills.get_by_name("Elixir")
+    assert skill.added_by_us
+    assert Skills.get_skill!(skill.id).name == "Elixir"
+    assert Skills.get_by_name("No Such Skill") == nil
+    assert_raise Ecto.NoResultsError, fn -> Skills.get_skill!(0) end
+  end
+
+  test "search/2 ignores case and limits results" do
+    assert Enum.any?(Skills.search("postgre"), &(&1.name == "PostgreSQL"))
+    assert Enum.any?(Skills.search("POSTGRE"), &(&1.name == "PostgreSQL"))
+    assert length(Skills.search("a", 3)) == 3
+    assert Skills.search("") == []
+    assert Skills.search("100%_") == []
+  end
+
+  test "graph/1 carries prerequisites and transfers from the seed" do
+    %Graph{} = graph = Skills.graph(nil)
+    phoenix = Skills.get_by_name("Phoenix")
+    elixir = Skills.get_by_name("Elixir")
+
+    assert map_size(graph.skills) == 110
+    assert elixir.id in Map.fetch!(graph.hard, phoenix.id)
+    assert graph.transfers != []
+    assert Enum.all?(graph.recommended, fn {_id, ids} -> is_list(ids) end)
+    assert is_map(graph.parents)
+  end
+
+  test "every template skill name resolves and each tier-table stack has a template" do
+    templates = Skills.list_templates()
+    assert length(Enum.filter(templates, &(&1.kind == :role))) >= 8
+
+    for t <- templates, s <- t.skills do
+      assert Skills.get_by_name(s.skill), "#{t.slug}: #{s.skill}"
+      assert s.level in 1..5
+    end
+
+    assert Seed.unresolved_template_skills() == []
+
+    tier_stacks =
+      ~w(TypeScript JavaScript Python PHP Ruby Java C# Kotlin Scala Swift Dart Golang Rust C++ Elixir Clojure)
+
+    stack_skills = for %{kind: :stack} = t <- templates, do: hd(t.skills).skill
+    assert Enum.sort(stack_skills) == Enum.sort(tier_stacks)
+  end
+
+  test "get_template/1 finds by slug" do
+    assert %{slug: "stack-elixir", kind: :stack} = Skills.get_template("stack-elixir")
+    assert Skills.get_template("nope") == nil
+  end
+end
