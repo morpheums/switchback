@@ -52,3 +52,7 @@ Where the build agent leaves things that need the owner. Newest at the bottom. R
 - `docs/design/learning-path.html` keeps inline JavaScript as a design reference. I treat it as a design artifact, not product code. Say so if you read the Elixir-only rule differently.
 - DESIGN.md contrast figures were spot-checked, not computed exactly. A real audit of the shipped pages is still worth doing.
 - Before the UI tasks build them: UX-21 (dismissal stored in cookie or session only) and UX-28 (Restore stays optional).
+
+## Outside this folder (not touched by the build)
+
+- Two empty folders sit next to the project: `~/Documents/Software` (dated March 2026) and `~/Documents/Software%20Development` (dated 14 November). Both are older than this build. They look like the result of a path with a space that wasn't quoted. Delete them if they are yours to delete. The build may not write outside this folder, so it left them.
