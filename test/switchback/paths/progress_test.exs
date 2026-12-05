@@ -70,7 +70,7 @@ defmodule Switchback.Paths.ProgressTest do
     {:ok, plan} = Paths.current(scope)
     assert [%{skill_id: ^small_id}] = plan.steps
     assert {:error, :no_step} = Paths.session_state(scope, @today)
-    assert [%{status: :done}] = plan.gap_items
+    assert [%{status: :held}] = plan.gap_items
   end
 
   test "complete_step refuses a skill that is not a step", %{scope: scope, big: big} do
