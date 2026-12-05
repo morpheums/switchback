@@ -1,0 +1,94 @@
+defmodule Switchback.Learners.ProfileSkillsTest do
+  use Switchback.DataCase, async: false
+
+  alias Switchback.Learners
+  alias Switchback.Learners.{ProfileSkill, Scope}
+  alias Switchback.Repo
+  alias Switchback.Skills.Skill
+
+  setup do
+    {:ok, a} = Learners.create_learner()
+    {:ok, b} = Learners.create_learner()
+
+    graph =
+      Repo.insert!(%Skill{name: "Elixir", slug: "elixir", kind: :language, base_hours: 10.0})
+
+    custom =
+      Repo.insert!(%Skill{
+        name: "Mine",
+        slug: "mine",
+        kind: :tool,
+        base_hours: 2.0,
+        learner_id: b.id
+      })
+
+    %{a: Scope.for_learner(a), b: Scope.for_learner(b), skill: graph, custom: custom}
+  end
+
+  test "changesets validate level, years, confidence and source" do
+    base = %{skill_id: 1, level: 3}
+    assert ProfileSkill.changeset(%ProfileSkill{}, base).valid?
+    refute ProfileSkill.changeset(%ProfileSkill{}, %{base | level: 0}).valid?
+    refute ProfileSkill.changeset(%ProfileSkill{}, %{base | level: 6}).valid?
+    refute ProfileSkill.changeset(%ProfileSkill{}, Map.put(base, :years, -1)).valid?
+    refute ProfileSkill.changeset(%ProfileSkill{}, Map.put(base, :confidence, 101)).valid?
+    refute ProfileSkill.changeset(%ProfileSkill{}, Map.put(base, :source, :nope)).valid?
+  end
+
+  test "learner_id is never cast" do
+    changeset = ProfileSkill.changeset(%ProfileSkill{}, %{skill_id: 1, level: 3, learner_id: 99})
+    assert Ecto.Changeset.get_field(changeset, :learner_id) == nil
+  end
+
+  test "put inserts then updates one row per skill", %{a: a, skill: skill} do
+    assert {:ok, %ProfileSkill{level: 2, confirmed: false}} =
+             Learners.put_profile_skill(a, %{skill_id: skill.id, level: 2, source: :github})
+
+    assert {:ok, %ProfileSkill{level: 4}} =
+             Learners.put_profile_skill(a, %{skill_id: skill.id, level: 4})
+
+    assert [%ProfileSkill{level: 4}] = Learners.list_profile(a)
+  end
+
+  test "put rejects invalid input and unknown skills", %{a: a, skill: skill} do
+    assert {:error, %Ecto.Changeset{}} =
+             Learners.put_profile_skill(a, %{skill_id: skill.id, level: 9})
+
+    assert {:error, :unknown_skill} = Learners.put_profile_skill(a, %{skill_id: 0, level: 2})
+    assert {:error, :unknown_skill} = Learners.put_profile_skill(a, %{level: 2})
+  end
+
+  test "another learner's custom skill is not accepted", %{a: a, b: b, custom: custom} do
+    assert {:error, :unknown_skill} =
+             Learners.put_profile_skill(a, %{skill_id: custom.id, level: 2})
+
+    assert {:ok, _} = Learners.put_profile_skill(b, %{skill_id: custom.id, level: 2})
+  end
+
+  test "scope isolation: A cannot read or change B's rows", %{a: a, b: b, skill: skill} do
+    {:ok, row} = Learners.put_profile_skill(b, %{skill_id: skill.id, level: 3})
+
+    assert Learners.list_profile(a) == []
+    assert {:error, :not_found} = Learners.remove_profile_skill(a, skill.id)
+    assert {:error, :not_found} = Learners.confirm_profile_skill(a, skill.id)
+    assert Learners.confirm_all(a) == 0
+    assert [%ProfileSkill{confirmed: false}] = Learners.list_profile(b)
+    assert Repo.get!(ProfileSkill, row.id).level == 3
+  end
+
+  test "confirm one and confirm all clear the inferred mark", %{a: a, skill: skill} do
+    other = Repo.insert!(%Skill{name: "Rust", slug: "rust", kind: :language, base_hours: 10.0})
+    {:ok, _} = Learners.put_profile_skill(a, %{skill_id: skill.id, level: 2})
+    {:ok, _} = Learners.put_profile_skill(a, %{skill_id: other.id, level: 2})
+
+    assert {:ok, %ProfileSkill{confirmed: true}} = Learners.confirm_profile_skill(a, skill.id)
+    assert Learners.confirm_all(a) == 1
+    assert Enum.all?(Learners.list_profile(a), & &1.confirmed)
+  end
+
+  test "remove deletes the row", %{a: a, skill: skill} do
+    {:ok, _} = Learners.put_profile_skill(a, %{skill_id: skill.id, level: 2})
+    assert {:ok, %ProfileSkill{}} = Learners.remove_profile_skill(a, skill.id)
+    assert Learners.list_profile(a) == []
+  end
+end

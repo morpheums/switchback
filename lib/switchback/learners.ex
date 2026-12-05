@@ -1,8 +1,11 @@
 defmodule Switchback.Learners do
   @moduledoc "Public API for learners and their resume token."
 
-  alias Switchback.Learners.{Learner, Scope}
+  import Ecto.Query, only: [from: 2]
+
+  alias Switchback.Learners.{Learner, ProfileSkill, Scope}
   alias Switchback.Repo
+  alias Switchback.Skills.Skill
 
   @salt "switchback resume token"
   @max_age 180 * 24 * 60 * 60
@@ -37,4 +40,67 @@ defmodule Switchback.Learners do
   end
 
   def verify_resume_token(_secret, _token), do: {:error, :missing}
+
+  @doc "The scope's profile rows, in skill order."
+  def list_profile(%Scope{learner: %Learner{id: id}}) do
+    Repo.all(from p in ProfileSkill, where: p.learner_id == ^id, order_by: p.skill_id)
+  end
+
+  @doc """
+  Inserts or updates the learner's row for `attrs.skill_id`.
+
+  The skill must be in the graph or be this learner's own custom skill.
+  """
+  def put_profile_skill(%Scope{learner: %Learner{id: id}}, attrs) when is_map(attrs) do
+    skill_id = attrs[:skill_id] || attrs["skill_id"]
+
+    if skill_visible?(id, skill_id) do
+      row =
+        Repo.get_by(ProfileSkill, learner_id: id, skill_id: skill_id) ||
+          %ProfileSkill{learner_id: id}
+
+      row
+      |> ProfileSkill.changeset(attrs)
+      |> Repo.insert_or_update()
+    else
+      {:error, :unknown_skill}
+    end
+  end
+
+  @doc "Deletes the learner's row for `skill_id`."
+  def remove_profile_skill(%Scope{} = scope, skill_id) do
+    with {:ok, row} <- fetch_profile_skill(scope, skill_id), do: Repo.delete(row)
+  end
+
+  @doc "Marks one row as confirmed by the learner."
+  def confirm_profile_skill(%Scope{} = scope, skill_id) do
+    with {:ok, row} <- fetch_profile_skill(scope, skill_id) do
+      row |> Ecto.Changeset.change(confirmed: true) |> Repo.update()
+    end
+  end
+
+  @doc "Confirms every unconfirmed row and returns how many changed."
+  def confirm_all(%Scope{learner: %Learner{id: id}}) do
+    now = DateTime.utc_now() |> DateTime.truncate(:second)
+    query = from p in ProfileSkill, where: p.learner_id == ^id and not p.confirmed
+
+    {count, _} = Repo.update_all(query, set: [confirmed: true, updated_at: now])
+    count
+  end
+
+  defp fetch_profile_skill(%Scope{learner: %Learner{id: id}}, skill_id) do
+    case Repo.get_by(ProfileSkill, learner_id: id, skill_id: skill_id) do
+      nil -> {:error, :not_found}
+      row -> {:ok, row}
+    end
+  end
+
+  defp skill_visible?(learner_id, skill_id) when is_integer(skill_id) do
+    Repo.exists?(
+      from s in Skill,
+        where: s.id == ^skill_id and (is_nil(s.learner_id) or s.learner_id == ^learner_id)
+    )
+  end
+
+  defp skill_visible?(_learner_id, _skill_id), do: false
 end
