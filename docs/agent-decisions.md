@@ -551,6 +551,17 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - The slug lives in the overlay's new `icons` map (skill name to Simple Icons slug) and only `seed_changeset` casts it, so user params cannot set it. GitHub has no skill, so its mark is used by name from the component.
   - The sprite is read at compile time and inlined once by the root layout, as 3.28 describes; Simple Icons v16.39.0, CC0.
   - **How to reverse:** drop the `icon` column (the migration rolls back), delete the overlay `icons` map and call `<.skill_icon>` with no icon to get glyphs only.
+- **TASK-066: insisted moves are stored as waivers on the learner (D8 stays a pure function).**
+  - **The call:** `learners.order_waivers` holds `[dependent, prerequisite]` pairs, one per recommended edge an insisted move broke. `Planner.plan/4` drops exactly those edges. Hard prerequisites are never waived. `Paths.reorder` keeps a waiver only while the new order still breaks its edge, and `current_with_version` prunes waivers whose skill or edge left the path.
+  - **Why:** "Move anyway" saved the order but the planner put the step back after its recommended prerequisite, so nothing changed. A waiver per edge changes only what the learner insisted on.
+  - **Also:** the coach `reorder` tool now calls `Paths.reorder` (it had a second write path that would have skipped waivers), and PathLive's Undo restores order and waivers together. The "Saved your order, but the recommended order keeps X" message was removed.
+  - **How to reverse:** roll back the migration and drop the waivers argument from `Planner.plan`.
+- **TASK-030: what "Saves" counts on the route rows and the lede.**
+  - **The call:** one figure, `Layout.saves`, used by the route rows' "In all" line, Gap's lede and Learning path's lede. It adds three things: transfer credit on a step, the level already held on a part-way step (hours from level 0 minus hours from the held level), and the whole cost of each skipped skill (0 to its target). Time is the plan's `total_hours`.
+  - **Why:** the benchmark (`docs/design/gap-route-rows.png`) shows a saving on part-way steps and on the skipped line, and its "In all" is their sum, so the lede has to say the same number (rule 8). The old lede counted transfer credit only and would have disagreed with the table.
+  - **Also:** the helper skill is picked again in `Planning.Layout` with the planner's rule (percent times level capped at 3, lowest id), because the stored credit has no source id and `Planning` is out of this task's scope. The gap list's "Why it is here" column and status column are gone (needs first and the badge replace them); Gap's `?step=` pin is validated against the rows.
+  - **Left out for now:** dimming the other rows when one is pinned (DESIGN 3.13/1.6) and lighting the schedule bar, because Gap has no schedule bar and the dimming needs CSS in `app.css`, which another task owns.
+  - **How to reverse:** return `saves` to the sum of `estimate.credit.hours` and delete the two extra terms in `Layout`.
 
 - **TASK-065 (app-wide states) built the shared parts and touched two files outside its list.**
   - **The call:** `field_error`, `error_summary`, `app_bar` and `toast` are public components in `core_components.ex`. The summary shows only for two or more problems, and focus goes to the single bad field or to the summary. The Gap analysis custom-skill form (`gap_live.ex`) and the open Profile row (`profile_live.ex`) use them, so those two files changed although the manifest lists neither. TASK-066 does not touch them.
@@ -559,3 +570,9 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Error pages:** `ErrorHTML` renders the root layout around a shell band with only the brand, because `render_errors` has `layout: false`. "Reload the page" is a link with an empty `href`, so it needs no script on a page that may have none.
   - **Left alone:** the account popover's copy-link toast keeps its own timer in the `.Account` hook, because the copy happens on the client with no server round trip.
   - **How to reverse:** the components are additive; point Gap and Profile back at their local markup, and restore the two flashes in `flash_group`.
+
+- **TASK-039 (demo controls) injects faults with a Req plugin and keeps the scripted stand-in key-gated.**
+  - **The call:** `Coach.Demo` is a Req plugin (`attach/1`) that short-circuits the request with a built response or `TransportError`, so `Coach.Anthropic` runs its real error handling. Only `config/dev.exs` adds it to `req_options`; the module and the `/dev/demo` page compile only in dev (the module also in test, for its tests). State is `:persistent_term`. A fault wins over the scripted reply.
+  - **Why:** a plugin needs no change to `anthropic.ex`. Compiling the page only in dev keeps it out of prod builds.
+  - **Limit:** `Anthropic.messages` and `Coach.status/0` refuse without a key before any request is built, so the scripted reply fills the coach panel only once a key exists. The demo page's "Send a test message" passes an obviously fake key in scripted mode to show the labelled reply. Making the panel itself accept the stand-in needs a change in `coach.ex` and `anthropic.ex`, outside this task; it is in `docs/owner-todo.md`.
+  - **How to reverse:** delete `demo.ex`, `demo_live.ex`, the router line and the dev `req_options`.
