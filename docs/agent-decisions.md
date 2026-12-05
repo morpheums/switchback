@@ -576,3 +576,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Why:** a plugin needs no change to `anthropic.ex`. Compiling the page only in dev keeps it out of prod builds.
   - **Limit:** `Anthropic.messages` and `Coach.status/0` refuse without a key before any request is built, so the scripted reply fills the coach panel only once a key exists. The demo page's "Send a test message" passes an obviously fake key in scripted mode to show the labelled reply. Making the panel itself accept the stand-in needs a change in `coach.ex` and `anthropic.ex`, outside this task; it is in `docs/owner-todo.md`.
   - **How to reverse:** delete `demo.ex`, `demo_live.ex`, the router line and the dev `req_options`.
+- **The Group 4 review runs while Group 3 is in rework (2026-12-05).** The plan reviews groups in order. Group 3's round-3 blockers are four small fixes in TASK-062 and TASK-065 that touch no Group 4 file, and every Group 4 task has been IMPLEMENTED for a while. Waiting would leave the reviewers idle and hold back Groups 5 to 8.
+  - **How to reverse:** hold a group's review until every earlier group is DONE.
+- **Non-blocking review findings are filed on later tasks, not left in review files.** The Group 3 round-3 code and security items (the CV token, CV read failures, DOCX size, the dead `run/3` branch, duplicates) are on TASK-059. The test clean-up items and the flaky coach "failure row 9" are on TASK-067. Each manifest says where its items came from.
+  - **How to reverse:** move them to a new task with `/nazgul:task add`.
