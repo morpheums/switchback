@@ -58,3 +58,20 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Learner link:** `learner_id` has no foreign key yet. The learners table arrives in TASK-009, which should add it.
   - **SQLite finding:** `foreign_key_constraint/3` never turns into a changeset error on SQLite. The database error carries no constraint name, so a missing reference raises `Ecto.ConstraintError` instead, and a test pins that behaviour. **The Skills context must check that referenced rows exist before inserting.**
   - **Reverse:** each of these is one line in `lib/switchback/skills/*.ex` or the migration.
+- **TASK-003: skill overlay and seed (D5).** Every number in it is authored judgment, not measurement. Please review it before submission.
+  - **Added skills (10):** Elixir, Rust, Ruby, Swift, Scala, Clojure, Phoenix, OTP, LiveView and Ecto. The design names the first six plus Phoenix and OTP; LiveView and Ecto were added so the demo persona has the whole Phoenix stack.
+  - **Base hours:**
+    - All 100 kit skills have hours, from 5 (JSON) to 120 (C++).
+    - Added skills: Elixir 60, Rust 100, Phoenix 40, OTP 45.
+  - **Pairs:**
+    - 53 prerequisite pairs, hard and recommended mixed. A test checks that the hard prerequisites contain no cycle.
+    - 41 directional transfer pairs, 15 to 80%, for example JavaScript to TypeScript 70, Express.js to Phoenix 40, Ruby to Elixir 30.
+  - **Seed behaviour:** the seed never deletes, and the overlay file wins on every run. A learner's own skills are never touched. An unknown name raises an error rather than being skipped.
+  - **Slugs:** `C#` becomes `c-sharp` and `C++` becomes `c-plus-plus`, so C and C++ don't collide.
+  - **Reverse:** edit `priv/data/skill_overlay.json`.
+- **TASK-034: coach retry numbers.** The design fixes the retry counts but not the delays.
+  - **Backoff:** a base of 1 s, doubling each time. Server errors get 2 retries. Timeouts and connection errors get 1.
+  - **Rate limits:** a 429 gets 3 retries, matching the design's "Retrying (2 of 3)". `retry-after` is honoured up to a 30 s cap.
+  - **Spend limit:** it is its own error kind and is never retried. The Claude client (TASK-035) must classify it from the API's structured error type, never from message text.
+  - **Reverse:** the constants at the top of `lib/switchback/coach/retry.ex`.
+- **ExUnit exits 1 on a failing run, not 2 (`test/test_helper.exs`).** Nazgul's red-run script reads exit 2 as "nothing ran", so no Elixir task could record evidence that its new tests failed first. Changing the option was simpler than wrapping `mix test`: the script splits the command on spaces without a shell, and the project path contains a space. Reverse: remove `exit_status: 1`.

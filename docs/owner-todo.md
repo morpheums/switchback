@@ -21,3 +21,15 @@ Where the build agent leaves things that need the owner. Newest at the bottom. R
   - the 25% hatch for "weeks you get back" is loud at 40 minutes;
   - there is empty space beside the goal title next to the taller Today panel;
   - the RabbitMQ date label grazes the finish line.
+
+## Nazgul (your plugin) issues found during the build
+
+- `scripts/red-run.sh` reads exit 2 as "nothing checked", but `mix test` exits 2 when tests fail. The build works around it with `ExUnit.start(exit_status: 1)`. A runner-aware exit map in the plugin would fix it properly.
+- The red-run's pre-change worktree has no `deps/`, so Elixir captures need `MIX_DEPS_PATH` and `MIX_BUILD_PATH` set by hand.
+- The IMPLEMENTED transition checks test files in the main checkout, not the task worktree, so every worktree task needs a coordinator merge before it can be marked IMPLEMENTED.
+- In the main session, the file-scope guard binds every edit to the first IN_PROGRESS task, even edits inside another task's worktree.
+- `create_feature_branch` puts the worktree folder next to the project, outside it. That conflicts with "never write outside this folder".
+
+## Code notes for later review
+
+- `lib/switchback/skills/seed.ex` reads `skills.json` from the repo root, at a path fixed when the module compiles. That works in dev and test but not in a release. Deployment is a non-goal, but moving the file to `priv/data` is cheap. Flagged for the design section 7 review.
