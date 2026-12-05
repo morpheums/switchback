@@ -60,7 +60,9 @@ defmodule Switchback.Skills.SchemasTest do
       attrs = Map.merge(@skill, %{learner_id: 5, kit_id: 9, added_by_us: true, parent_id: 3})
       cs = Skill.changeset(%Skill{}, attrs)
       assert cs.valid?
-      for f <- [:learner_id, :kit_id, :added_by_us, :parent_id], do: refute(Map.has_key?(cs.changes, f))
+
+      for f <- [:learner_id, :kit_id, :added_by_us, :parent_id],
+          do: refute(Map.has_key?(cs.changes, f))
     end
 
     test "seed_changeset/2 sets kit_id, added_by_us and parent_id" do
@@ -145,7 +147,9 @@ defmodule Switchback.Skills.SchemasTest do
     end
 
     test "a nil pair adds no self-reference error, only the required ones" do
-      assert errors_on(Transfer.changeset(%Transfer{}, %{percent: 50})).to_id == ["can't be blank"]
+      assert errors_on(Transfer.changeset(%Transfer{}, %{percent: 50})).to_id == [
+               "can't be blank"
+             ]
 
       assert errors_on(Prerequisite.changeset(%Prerequisite{}, %{strength: :hard})).requires_id ==
                ["can't be blank"]
