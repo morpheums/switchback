@@ -3,9 +3,14 @@ defmodule SwitchbackWeb.PathLive do
   use SwitchbackWeb, :live_view
 
   alias Switchback.{Clock, Learners, Paths, Skills}
+  alias Switchback.Learners.Scope
   alias SwitchbackWeb.Params
 
   @weekday_names ~w(Mon Tue Wed Thu Fri Sat Sun)
+  @weekday_full ~w(Monday Tuesday Wednesday Thursday Friday Saturday Sunday)
+  @presets [20, 30, 40]
+  @minutes_error "Enter 10 to 240 minutes."
+  @last_day_message "Keep at least one study day."
 
   on_mount {SwitchbackWeb.LearnerAuth, :require_scope}
 
@@ -18,8 +23,12 @@ defmodule SwitchbackWeb.PathLive do
       |> assign(
         page_title: "Learning path",
         goal: Learners.get_goal(socket.assigns.current_scope),
-        open_id: nil
+        open_id: nil,
+        budget_open?: false,
+        minutes_error: nil,
+        days_message: nil
       )
+      |> assign_budget_form(%{})
       |> load()
 
     {:ok, socket, layout: false}
@@ -34,6 +43,93 @@ defmodule SwitchbackWeb.PathLive do
     end
   end
 
+  def handle_event("toggle_budget", _params, socket) do
+    {:noreply, assign(socket, budget_open?: !socket.assigns.budget_open?)}
+  end
+
+  def handle_event("budget_change", %{"budget" => params}, socket) do
+    other = params |> Map.get("other", "") |> String.trim()
+
+    case {Map.get(params, "minutes"), parse_minutes(other)} do
+      {"other", _} when other == "" ->
+        {:noreply, assign(socket, budget_form: budget_form(params), minutes_error: nil)}
+
+      {"other", {:ok, minutes}} ->
+        save_budget(socket, %{minutes_per_day: minutes}, params)
+
+      {"other", :error} ->
+        {:noreply, assign(socket, budget_form: budget_form(params), minutes_error: @minutes_error)}
+
+      {preset, _} ->
+        case parse_minutes(preset) do
+          {:ok, minutes} -> save_budget(socket, %{minutes_per_day: minutes}, params)
+          :error -> {:noreply, socket}
+        end
+    end
+  end
+
+  def handle_event("toggle_day", %{"day" => day}, socket) do
+    days = socket.assigns.current_scope.learner.weekdays
+
+    with {:ok, day} when day in 1..7 <- Params.parse_id(day) do
+      cond do
+        day in days and length(days) == 1 ->
+          {:noreply, assign(socket, days_message: @last_day_message)}
+
+        day in days ->
+          save_budget(socket, %{weekdays: List.delete(days, day)}, nil)
+
+        true ->
+          save_budget(socket, %{weekdays: [day | days]}, nil)
+      end
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
+  defp parse_minutes(text) do
+    case Integer.parse(text) do
+      {minutes, ""} when minutes in 10..240 -> {:ok, minutes}
+      _ -> :error
+    end
+  end
+
+  defp save_budget(socket, attrs, params) do
+    scope = socket.assigns.current_scope
+
+    case Learners.set_time_budget(scope, attrs) do
+      {:ok, learner} ->
+        {:noreply,
+         socket
+         |> assign(
+           current_scope: Scope.for_learner(learner),
+           minutes_error: nil,
+           days_message: nil
+         )
+         |> assign_budget_form(params || %{})
+         |> load()}
+
+      {:error, _changeset} ->
+        {:noreply, assign(socket, minutes_error: @minutes_error)}
+    end
+  end
+
+  defp assign_budget_form(socket, params) do
+    learner = socket.assigns.current_scope.learner
+    minutes = learner.minutes_per_day
+
+    params =
+      cond do
+        params["minutes"] == "other" -> params
+        minutes in @presets -> %{"minutes" => to_string(minutes), "other" => ""}
+        true -> %{"minutes" => "other", "other" => to_string(minutes)}
+      end
+
+    assign(socket, budget_form: budget_form(params))
+  end
+
+  defp budget_form(params), do: to_form(params, as: :budget)
+
   defp load(socket) do
     scope = socket.assigns.current_scope
 
@@ -46,11 +142,22 @@ defmodule SwitchbackWeb.PathLive do
           plan: plan,
           rows: rows,
           saved_hours: saved_hours(rows),
-          nothing?: rows == []
+          nothing?: rows == [],
+          alternative: alternative(scope)
         )
 
       _ ->
-        assign(socket, plan: nil, rows: [], saved_hours: 0, nothing?: false)
+        assign(socket, plan: nil, rows: [], saved_hours: 0, nothing?: false, alternative: nil)
+    end
+  end
+
+  # The finish date at another daily budget, for the note in the drawer.
+  defp alternative(scope) do
+    minutes = if scope.learner.minutes_per_day == 40, do: 20, else: 40
+
+    case Paths.preview(scope, %{minutes_per_day: minutes}) do
+      {:ok, plan} -> %{minutes: minutes, finish: plan.finish_date}
+      _ -> nil
     end
   end
 
@@ -183,7 +290,33 @@ defmodule SwitchbackWeb.PathLive do
       </.chapter>
 
       <.card :if={@plan && !@nothing?} id="schedule-card" aria-labelledby="schedule-title">
-        <.card_head id="schedule-title" title="Schedule" />
+        <.card_head id="schedule-title" title="Schedule">
+          <:tools>
+            <.button
+              id="budget-toggle"
+              type="button"
+              phx-click="toggle_budget"
+              aria-expanded={to_string(@budget_open?)}
+              aria-controls="budget-drawer"
+            >
+              {@current_scope.learner.minutes_per_day} min a day · {days_label(
+                @current_scope.learner.weekdays
+              )}
+              <.icon
+                name="hero-chevron-down-micro"
+                class={["size-3 transition-transform duration-200", @budget_open? && "rotate-180"]}
+              />
+            </.button>
+          </:tools>
+        </.card_head>
+        <.budget_drawer
+          :if={@budget_open?}
+          form={@budget_form}
+          learner={@current_scope.learner}
+          error={@minutes_error}
+          message={@days_message}
+          alternative={@alternative}
+        />
         <div id="schedule-chart-slot" class="px-5 pb-4.5"></div>
       </.card>
 
@@ -231,6 +364,143 @@ defmodule SwitchbackWeb.PathLive do
 
   defp th, do: "h-8.5 truncate border-b border-line-strong px-3"
   defp td, do: "h-12 border-b border-line px-3 align-middle whitespace-nowrap"
+
+  attr :form, :any, required: true
+  attr :learner, :map, required: true
+  attr :error, :string, default: nil
+  attr :message, :string, default: nil
+  attr :alternative, :map, default: nil
+
+  defp budget_drawer(assigns) do
+    assigns =
+      assign(assigns,
+        presets: @presets,
+        other?: assigns.form[:minutes].value == "other",
+        days: Enum.zip([1..7, @weekday_names, @weekday_full])
+      )
+
+    ~H"""
+    <div
+      id="budget-drawer"
+      class="mx-5 mb-4 grid gap-x-8 gap-y-3 rounded-md bg-sunken px-4 py-3.5 min-[900px]:grid-cols-[auto_auto_minmax(0,1fr)] min-[900px]:items-end"
+    >
+      <.form id="budget-form" for={@form} phx-change="budget_change" phx-submit="budget_change">
+        <fieldset class="m-0 min-w-0 border-0 p-0">
+          <legend class="mb-1.5 text-caption font-label text-muted">Minutes a day</legend>
+          <div class="flex flex-wrap items-end gap-3">
+            <div class="inline-flex gap-0.5 rounded-lg border border-line bg-page p-0.75">
+              <label :for={minutes <- @presets} class="relative">
+                <input
+                  type="radio"
+                  id={"minutes-#{minutes}"}
+                  name={@form[:minutes].name}
+                  value={minutes}
+                  checked={@form[:minutes].value == to_string(minutes)}
+                  class="peer absolute inset-0 m-0 cursor-pointer opacity-0"
+                />
+                <span class={segment()}>{minutes}<span class="sr-only"> minutes</span></span>
+              </label>
+              <label class="relative">
+                <input
+                  type="radio"
+                  id="minutes-other"
+                  name={@form[:minutes].name}
+                  value="other"
+                  checked={@other?}
+                  class="peer absolute inset-0 m-0 cursor-pointer opacity-0"
+                />
+                <span class={segment()}>Other</span>
+              </label>
+            </div>
+            <div :if={@other?} class="flex flex-col gap-1">
+              <label for="budget-other" class="text-caption font-label text-muted">Minutes</label>
+              <input
+                id="budget-other"
+                type="text"
+                inputmode="numeric"
+                name={@form[:other].name}
+                value={@form[:other].value}
+                phx-debounce="400"
+                aria-invalid={@error && "true"}
+                aria-describedby={@error && "budget-minutes-error"}
+                class="block h-9 w-24 rounded-md border border-line-strong bg-page px-3 text-right text-ink tabular-nums hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-2 aria-[invalid=true]:border-danger"
+              />
+            </div>
+          </div>
+          <p
+            :if={@error}
+            id="budget-minutes-error"
+            role="alert"
+            class="mt-1.5 flex items-start gap-1.5 text-base font-medium text-danger"
+          >
+            <.icon name="hero-exclamation-circle" class="mt-0.5 size-4 shrink-0" />
+            <span>{@error}</span>
+          </p>
+        </fieldset>
+      </.form>
+      <div>
+        <span id="days-label" class="mb-1.5 block text-caption font-label text-muted">
+          Study days
+        </span>
+        <div
+          id="days-toolbar"
+          role="toolbar"
+          aria-labelledby="days-label"
+          phx-hook=".DaysToolbar"
+          class="inline-flex gap-0.75 rounded-lg border border-line bg-page p-0.75"
+        >
+          <script :type={Phoenix.LiveView.ColocatedHook} name=".DaysToolbar">
+            export default {
+              mounted() {
+                this.el.addEventListener("keydown", (event) => {
+                  const step = {ArrowRight: 1, ArrowLeft: -1}[event.key]
+                  if (!step) return
+                  const days = [...this.el.querySelectorAll("button")]
+                  const next = days[(days.indexOf(document.activeElement) + step + days.length) % days.length]
+                  event.preventDefault()
+                  days.forEach((day) => day.tabIndex = day === next ? 0 : -1)
+                  next.focus()
+                })
+              }
+            }
+          </script>
+          <button
+            :for={{day, letter, name} <- @days}
+            id={"day-#{day}"}
+            type="button"
+            phx-click="toggle_day"
+            phx-value-day={day}
+            aria-pressed={to_string(day in @learner.weekdays)}
+            aria-label={name}
+            tabindex={if(day == hd(@learner.weekdays), do: "0", else: "-1")}
+            class={[
+              "h-7 w-8 cursor-pointer rounded-sm text-caption transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+              if(day in @learner.weekdays,
+                do: "bg-ink font-semibold text-white",
+                else: "font-medium text-muted line-through decoration-line-graph hover:text-ink"
+              )
+            ]}
+          >
+            {String.first(letter)}
+          </button>
+        </div>
+      </div>
+      <p :if={@alternative} id="budget-note" class="self-center text-small text-ink-2">
+        At {@alternative.minutes} minutes a day you would finish on
+        <b class="font-semibold text-ink">{date(@alternative.finish)}</b>.
+      </p>
+      <p
+        id="days-message"
+        role="status"
+        class="col-span-full flex items-center gap-1.5 text-caption text-ink-2 empty:hidden"
+      ><.icon :if={@message} name="hero-information-circle-micro" class="size-4 shrink-0" />{@message}</p>
+    </div>
+    """
+  end
+
+  defp segment do
+    "block min-w-13.5 cursor-pointer rounded-sm px-3 py-1 text-center font-medium text-muted transition-colors duration-150 hover:text-ink peer-checked:bg-ink peer-checked:font-semibold peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink"
+  end
 
   attr :row, :map, required: true
   attr :open?, :boolean, required: true
