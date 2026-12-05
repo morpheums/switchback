@@ -1,6 +1,8 @@
 defmodule Switchback.Coach.LoopTest do
   use Switchback.DataCase, async: false
 
+  @key "test-key-not-real"
+
   @moduletag :capture_log
 
   alias Switchback.Coach
@@ -44,7 +46,7 @@ defmodule Switchback.Coach.LoopTest do
     opts =
       Keyword.merge(
         [
-          api_key: "test-key-not-real",
+          api_key: @key,
           ref: ref,
           sleep: fn _ -> :ok end,
           now: fn -> 0 end

@@ -1,6 +1,8 @@
 defmodule Switchback.Coach.InterviewTest do
   use Switchback.DataCase, async: false
 
+  @key "test-key-not-real"
+
   @moduletag :capture_log
 
   alias Switchback.Coach.{Anthropic, Loop}
@@ -26,7 +28,7 @@ defmodule Switchback.Coach.InterviewTest do
 
   defp run(scope, history, message) do
     Loop.run(scope, history, message,
-      api_key: "test-key-not-real",
+      api_key: @key,
       ref: make_ref(),
       sleep: fn _ -> :ok end
     )
