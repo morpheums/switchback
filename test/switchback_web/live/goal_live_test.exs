@@ -147,14 +147,80 @@ defmodule SwitchbackWeb.GoalLiveTest do
     assert has_element?(view, "#source-#{custom.id}", "New custom skill")
   end
 
-  test "the sticky coach stays mounted from Profile to Goal", %{conn: conn} do
+  test "the sticky coach is the same process from Profile to Goal", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/profile")
-    assert find_live_child(view, "coach-live")
+    coach = find_live_child(view, "coach-live")
+    assert coach
 
     {:ok, goal_view, _html} =
       view |> element("#to-goal") |> render_click() |> follow_redirect(conn, ~p"/goal")
 
-    assert find_live_child(goal_view, "coach-live")
+    assert find_live_child(goal_view, "coach-live").pid == coach.pid
+  end
+
+  test "a search with no matches shows the empty state", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/goal")
+    view |> element("#manual-goal-form") |> render_submit(%{"manual" => %{"title" => "X"}})
+
+    view |> form("#add-goal-skill-form", %{"add" => %{"q" => "zzzz"}}) |> render_change()
+    assert has_element?(view, "#search-empty")
+
+    view |> form("#add-goal-skill-form", %{"add" => %{"q" => "Doc"}}) |> render_change()
+    refute has_element?(view, "#search-empty")
+
+    view |> form("#add-goal-skill-form", %{"add" => %{"q" => ""}}) |> render_change()
+    refute has_element?(view, "#search-empty")
+  end
+
+  describe "bad client input" do
+    setup %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+      view |> element("#template-backend-engineer") |> render_click()
+      %{view: view}
+    end
+
+    test "non-numeric ids neither crash nor change anything", %{view: view, scope: scope} do
+      before = Learners.list_goal_skills(scope)
+
+      for {event, payload} <- [
+            {"add_result", %{"id" => "abc"}},
+            {"remove", %{"id" => "abc"}},
+            {"set_level", %{"row" => %{"skill_id" => "abc", "level" => "3"}}},
+            {"set_level", %{"row" => %{"level" => "3"}}}
+          ] do
+        assert render_hook(view, event, payload) =~ "goal-heading"
+      end
+
+      assert has_element?(view, "#flash-error")
+      assert Learners.list_goal_skills(scope) == before
+    end
+
+    test "another learner's custom skill is refused calmly", %{view: view, scope: scope} do
+      {:ok, other} = Learners.create_learner()
+
+      foreign =
+        Repo.insert!(%Skill{
+          name: "Theirs",
+          slug: "theirs",
+          kind: :tool,
+          base_hours: 1.0,
+          learner_id: other.id
+        })
+
+      before = length(Learners.list_goal_skills(scope))
+      render_hook(view, "add_result", %{"id" => to_string(foreign.id)})
+
+      assert has_element?(view, "#flash-error")
+      assert length(Learners.list_goal_skills(scope)) == before
+    end
+
+    test "removing a skill that is not in the goal flashes an error", %{
+      view: view,
+      skills: skills
+    } do
+      render_hook(view, "remove", %{"id" => to_string(skills["Elixir"].id)})
+      assert has_element?(view, "#flash-error")
+    end
   end
 
   test "the goal band offers Change goal, or Set a goal before one exists", %{scope: scope} do
