@@ -67,5 +67,5 @@ defmodule Switchback.Skills do
     end
   end
 
-  defp escape_like(text), do: String.replace(text, ~r/[\\%_]/, "\\\\\\0")
+  defp escape_like(text), do: String.replace(text, ["\\", "%", "_"], &("\\" <> &1))
 end
