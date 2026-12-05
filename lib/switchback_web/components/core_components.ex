@@ -1,50 +1,12 @@
 defmodule SwitchbackWeb.CoreComponents do
-  @moduledoc """
-  Provides core UI components.
-
-  At first glance, this module may seem daunting, but its goal is to provide
-  core building blocks for your application, such as tables, forms, and
-  inputs. The components consist mostly of markup and are well-documented
-  with doc strings and declarative assigns. You may customize and style
-  them in any way you want, based on your application growth and needs.
-
-  The foundation for styling is Tailwind CSS, a utility-first CSS framework,
-  augmented with daisyUI, a Tailwind CSS plugin that provides UI components
-  and themes. Here are useful references:
-
-    * [daisyUI](https://daisyui.com/docs/intro/) - a good place to get
-      started and see the available components.
-
-    * [Tailwind CSS](https://tailwindcss.com) - the foundational framework
-      we build on. You will use it for layout, sizing, flexbox, grid, and
-      spacing.
-
-    * [Heroicons](https://heroicons.com) - see `icon/1` for usage.
-
-    * [Phoenix.Component](https://phoenix-live-view.hexdocs.pm/Phoenix.Component.html) -
-      the component system used by Phoenix. Some components, such as `<.link>`
-      and `<.form>`, are defined there.
-
-  """
+  @moduledoc "Core UI components in the Switchback look (DESIGN.md section 3)."
   use Phoenix.Component
 
   alias Phoenix.LiveView.JS
 
-  @doc """
-  Renders flash notices.
+  @focus "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
 
-  ## Examples
-
-      <.flash kind={:info} flash={@flash} />
-      <.flash
-        id="welcome-back"
-        kind={:info}
-        phx-mounted={show("#welcome-back") |> JS.remove_attribute("hidden")}
-        hidden
-      >
-        Welcome Back!
-      </.flash>
-  """
+  @doc "Renders a flash notice. Never auto-dismisses (UX-35)."
   attr :id, :string, doc: "the optional id of flash container"
   attr :flash, :map, default: %{}, doc: "the map of flash messages to display"
   attr :title, :string, default: nil
@@ -60,88 +22,105 @@ defmodule SwitchbackWeb.CoreComponents do
     <div
       :if={msg = render_slot(@inner_block) || Phoenix.Flash.get(@flash, @kind)}
       id={@id}
-      phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
-      role="alert"
-      class="toast toast-top toast-end z-50"
+      role={if @kind == :error, do: "alert", else: "status"}
+      class="flex w-80 max-w-[calc(100vw-2rem)] items-start gap-3 rounded-panel border border-line-strong bg-white p-3 text-small shadow-pop sm:w-96"
       {@rest}
     >
-      <div class={[
-        "alert w-80 sm:w-96 max-w-80 sm:max-w-96 text-wrap",
-        @kind == :info && "alert-info",
-        @kind == :error && "alert-error"
-      ]}>
-        <.icon :if={@kind == :info} name="hero-information-circle" class="size-5 shrink-0" />
-        <.icon :if={@kind == :error} name="hero-exclamation-circle" class="size-5 shrink-0" />
-        <div>
-          <p :if={@title} class="font-semibold">{@title}</p>
-          <p>{msg}</p>
-        </div>
-        <div class="flex-1" />
-        <button type="button" class="group self-start cursor-pointer" aria-label="close">
-          <.icon name="hero-x-mark" class="size-5 opacity-40 group-hover:opacity-70" />
-        </button>
+      <.icon
+        :if={@kind == :info}
+        name="hero-information-circle"
+        class="mt-px size-5 shrink-0 text-ink-2"
+      />
+      <.icon
+        :if={@kind == :error}
+        name="hero-exclamation-circle"
+        class="mt-px size-5 shrink-0 text-danger"
+      />
+      <div class="min-w-0 flex-1">
+        <p :if={@title} class={["font-semibold", @kind == :error && "text-danger"]}>{@title}</p>
+        <p class="text-ink-2">{msg}</p>
       </div>
+      <button
+        type="button"
+        id={"#{@id}-close"}
+        aria-label="Close"
+        phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
+        class={[
+          "-m-1 grid size-7 shrink-0 cursor-pointer place-items-center rounded-inner text-muted transition-colors duration-(--dur-fast) hover:bg-surface hover:text-ink",
+          focus_ring()
+        ]}
+      >
+        <.icon name="hero-x-mark" class="size-4" />
+      </button>
     </div>
     """
   end
 
   @doc """
-  Renders a button with navigation support.
+  Renders a button, or a link when `href`, `navigate` or `patch` is given.
 
-  ## Examples
-
-      <.button>Send!</.button>
-      <.button phx-click="go" variant="primary">Send!</.button>
-      <.button navigate={~p"/"}>Home</.button>
+  Variants: `primary` (one per view), `default`, `small`, `quiet`, `danger`.
+  While a `phx-click` is in flight the spinner shows and the width is kept (UX-36).
   """
-  attr :rest, :global, include: ~w(href navigate patch method download name value disabled)
-  attr :class, :any
-  attr :variant, :string, values: ~w(primary)
+  attr :rest, :global, include: ~w(href navigate patch method download name value disabled type)
+  attr :class, :any, default: nil
+  attr :variant, :string, default: "default", values: ~w(primary default small quiet danger)
+  attr :busy, :boolean, default: false, doc: "marks the button as loading"
   slot :inner_block, required: true
 
   def button(%{rest: rest} = assigns) do
-    variants = %{"primary" => "btn-primary", nil => "btn-primary btn-soft"}
-
-    assigns =
-      assign_new(assigns, :class, fn ->
-        ["btn", Map.fetch!(variants, assigns[:variant])]
-      end)
+    assigns = assign(assigns, :classes, [button_class(assigns.variant), @focus, assigns.class])
 
     if rest[:href] || rest[:navigate] || rest[:patch] do
       ~H"""
-      <.link class={@class} {@rest}>
+      <.link class={@classes} {@rest}>
         {render_slot(@inner_block)}
       </.link>
       """
     else
       ~H"""
-      <button class={@class} {@rest}>
+      <button class={@classes} aria-busy={@busy && "true"} {@rest}>
+        <.icon
+          name="hero-arrow-path"
+          class={[
+            "size-3.5 motion-safe:animate-spin",
+            if(@busy, do: "inline-block", else: "hidden phx-click-loading:inline-block")
+          ]}
+        />
         {render_slot(@inner_block)}
       </button>
       """
     end
   end
 
+  defp button_class("primary") do
+    "inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-btn-lg bg-primary px-5 text-button-lg font-semibold text-white shadow-primary transition duration-(--dur-fast) ease-out hover:-translate-y-px hover:bg-primary-hover hover:shadow-primary-hover active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none focus-visible:outline-offset-3"
+  end
+
+  defp button_class("small") do
+    "#{button_class("default")} !h-[26px] !px-[9px] !text-caption"
+  end
+
+  defp button_class("quiet") do
+    "inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-btn px-2 text-small font-label text-ink-2 underline decoration-line-strong underline-offset-3 transition-colors duration-(--dur-fast) hover:bg-surface hover:decoration-muted disabled:cursor-not-allowed disabled:opacity-50"
+  end
+
+  defp button_class("danger") do
+    "#{button_class("default")} !text-danger"
+  end
+
+  defp button_class(_default) do
+    "inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-btn border border-line-strong bg-white px-3 text-small font-label text-ink transition-colors duration-(--dur-fast) hover:border-muted hover:bg-surface disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted"
+  end
+
   @doc """
   Renders an input with label and error messages.
 
-  A `Phoenix.HTML.FormField` may be passed as argument,
-  which is used to retrieve the input name, id, and values.
-  Otherwise all attributes may be passed explicitly.
-
-  ## Types
-
-  This function accepts all HTML input types, considering that:
-
-    * You may also set `type="select"` to render a `<select>` tag
-
-    * `type="checkbox"` is used exclusively to render boolean values
-
-    * For live file uploads, see `Phoenix.Component.live_file_input/1`
-
-  See https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input
-  for more information. Unsupported types, such as radio, are best
-  written directly in your templates.
+  A `Phoenix.HTML.FormField` may be passed as argument, which is used to
+  retrieve the input name, id, and values. Supports every HTML input type,
+  `type="select"` (with `options`) and `type="textarea"`. An error shows under
+  the field with an icon, links through `aria-describedby`, and thickens the
+  border (UX-34).
 
   ## Examples
 
@@ -149,18 +128,6 @@ defmodule SwitchbackWeb.CoreComponents do
   <.input field={@form[:email]} type="email" />
   <.input name="my-input" errors={["oh no!"]} />
   ```
-
-  ## Select type
-
-  When using `type="select"`, you must pass the `options` and optionally
-  a `value` to mark which option should be preselected.
-
-  ```heex
-  <.input field={@form[:user_type]} type="select" options={["Admin": "admin", "User": "user"]} />
-  ```
-
-  For more information on what kind of data can be passed to `options` see
-  [`options_for_select`](https://phoenix-html.hexdocs.pm/Phoenix.HTML.Form.html#options_for_select/2).
   """
   attr :id, :any, default: nil
   attr :name, :any
@@ -211,8 +178,8 @@ defmodule SwitchbackWeb.CoreComponents do
       end)
 
     ~H"""
-    <div class="fieldset mb-2">
-      <label for={@id}>
+    <div class="mb-2">
+      <label for={@id} class="inline-flex items-center gap-2 text-small text-ink">
         <input
           type="hidden"
           name={@name}
@@ -220,100 +187,111 @@ defmodule SwitchbackWeb.CoreComponents do
           disabled={@rest[:disabled]}
           form={@rest[:form]}
         />
-        <span class="label">
-          <input
-            type="checkbox"
-            id={@id}
-            name={@name}
-            value="true"
-            checked={@checked}
-            class={@class || "checkbox checkbox-sm"}
-            {@rest}
-          />{@label}
-        </span>
+        <input
+          type="checkbox"
+          id={@id}
+          name={@name}
+          value="true"
+          checked={@checked}
+          aria-invalid={@errors != [] && "true"}
+          aria-describedby={@errors != [] && "#{@id}-error"}
+          class={[@class || "size-4 cursor-pointer accent-primary", focus_ring()]}
+          {@rest}
+        />
+        {@label}
       </label>
-      <.error :for={msg <- @errors}>{msg}</.error>
+      <.error id={"#{@id}-error"} errors={@errors} />
     </div>
     """
   end
 
   def input(%{type: "select"} = assigns) do
     ~H"""
-    <div class="fieldset mb-2">
+    <div class="mb-2">
       <label for={@id}>
-        <span :if={@label} class="label mb-1">{@label}</span>
+        <span :if={@label} class="mb-1 block text-caption text-muted">{@label}</span>
         <select
           id={@id}
           name={@name}
-          class={[@class || "w-full select", @errors != [] && (@error_class || "select-error")]}
+          class={[@class || field_class(), @errors != [] && (@error_class || error_border())]}
           multiple={@multiple}
+          aria-invalid={@errors != [] && "true"}
+          aria-describedby={@errors != [] && "#{@id}-error"}
           {@rest}
         >
           <option :if={@prompt} value="">{@prompt}</option>
           {Phoenix.HTML.Form.options_for_select(@options, @value)}
         </select>
       </label>
-      <.error :for={msg <- @errors}>{msg}</.error>
+      <.error id={"#{@id}-error"} errors={@errors} />
     </div>
     """
   end
 
   def input(%{type: "textarea"} = assigns) do
     ~H"""
-    <div class="fieldset mb-2">
+    <div class="mb-2">
       <label for={@id}>
-        <span :if={@label} class="label mb-1">{@label}</span>
+        <span :if={@label} class="mb-1 block text-caption text-muted">{@label}</span>
         <textarea
           id={@id}
           name={@name}
           class={[
-            @class || "w-full textarea",
-            @errors != [] && (@error_class || "textarea-error")
+            @class || [field_class(), "min-h-20 py-2 [field-sizing:content]"],
+            @errors != [] && (@error_class || error_border())
           ]}
+          aria-invalid={@errors != [] && "true"}
+          aria-describedby={@errors != [] && "#{@id}-error"}
           {@rest}
         >{Phoenix.HTML.Form.normalize_value("textarea", @value)}</textarea>
       </label>
-      <.error :for={msg <- @errors}>{msg}</.error>
+      <.error id={"#{@id}-error"} errors={@errors} />
     </div>
     """
   end
 
-  # All other inputs text, datetime-local, url, password, etc. are handled here...
   def input(assigns) do
     ~H"""
-    <div class="fieldset mb-2">
+    <div class="mb-2">
       <label for={@id}>
-        <span :if={@label} class="label mb-1">{@label}</span>
+        <span :if={@label} class="mb-1 block text-caption text-muted">{@label}</span>
         <input
           type={@type}
           name={@name}
           id={@id}
           value={Phoenix.HTML.Form.normalize_value(@type, @value)}
-          class={[
-            @class || "w-full input",
-            @errors != [] && (@error_class || "input-error")
-          ]}
+          class={[@class || field_class(), @errors != [] && (@error_class || error_border())]}
+          aria-invalid={@errors != [] && "true"}
+          aria-describedby={@errors != [] && "#{@id}-error"}
           {@rest}
         />
       </label>
-      <.error :for={msg <- @errors}>{msg}</.error>
+      <.error id={"#{@id}-error"} errors={@errors} />
     </div>
     """
   end
 
-  # Helper used by inputs to generate form errors
+  defp field_class do
+    "block h-9 w-full rounded-btn border border-line-strong bg-white px-3 text-ink placeholder:text-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none disabled:border-line disabled:bg-surface"
+  end
+
+  defp error_border, do: "!border-[1.5px] !border-ink-2"
+
+  defp focus_ring, do: @focus
+
+  attr :id, :string, required: true
+  attr :errors, :list, required: true
+
   defp error(assigns) do
     ~H"""
-    <p class="mt-1.5 flex gap-2 items-center text-sm text-error">
-      <.icon name="hero-exclamation-circle" class="size-5" />
-      {render_slot(@inner_block)}
+    <p :if={@errors != []} id={@id} class="mt-1.5 flex items-center gap-2 text-small text-danger">
+      <.icon name="hero-exclamation-circle" class="size-4 shrink-0" />
+      <span>{Enum.join(@errors, ", ")}</span>
     </p>
     """
   end
 
-  @doc """
-  Renders a header with title.
-  """
+  @doc "Renders a page heading: the rubric name is the `h1` (UX-1)."
   slot :inner_block, required: true
   slot :subtitle
   slot :actions
@@ -322,10 +300,10 @@ defmodule SwitchbackWeb.CoreComponents do
     ~H"""
     <header class={[@actions != [] && "flex items-center justify-between gap-6", "pb-4"]}>
       <div>
-        <h1 class="text-lg font-semibold leading-8">
+        <h1 class="text-page font-semibold tracking-section">
           {render_slot(@inner_block)}
         </h1>
-        <p :if={@subtitle != []} class="text-sm text-base-content/70">
+        <p :if={@subtitle != []} class="text-small text-muted">
           {render_slot(@subtitle)}
         </p>
       </div>
@@ -335,7 +313,7 @@ defmodule SwitchbackWeb.CoreComponents do
   end
 
   @doc """
-  Renders a table with generic styling.
+  Renders a table.
 
   ## Examples
 
@@ -366,25 +344,27 @@ defmodule SwitchbackWeb.CoreComponents do
       end
 
     ~H"""
-    <table class="table table-zebra">
+    <table class="w-full border-collapse text-left text-small">
       <thead>
-        <tr>
-          <th :for={col <- @col}>{col[:label]}</th>
-          <th :if={@action != []}>
+        <tr class="border-b border-line-strong">
+          <th :for={col <- @col} scope="col" class="px-3 py-2 text-caption font-semibold text-muted">
+            {col[:label]}
+          </th>
+          <th :if={@action != []} scope="col" class="px-3 py-2">
             <span class="sr-only">Actions</span>
           </th>
         </tr>
       </thead>
       <tbody id={@id} phx-update={is_struct(@rows, Phoenix.LiveView.LiveStream) && "stream"}>
-        <tr :for={row <- @rows} id={@row_id && @row_id.(row)}>
+        <tr :for={row <- @rows} id={@row_id && @row_id.(row)} class="border-b border-line">
           <td
             :for={col <- @col}
             phx-click={@row_click && @row_click.(row)}
-            class={@row_click && "hover:cursor-pointer"}
+            class={["px-3 py-2.5", @row_click && "cursor-pointer hover:bg-surface"]}
           >
             {render_slot(col, @row_item.(row))}
           </td>
-          <td :if={@action != []} class="w-0 font-semibold">
+          <td :if={@action != []} class="w-0 px-3 py-2.5 font-semibold">
             <div class="flex gap-4">
               <%= for action <- @action do %>
                 {render_slot(action, @row_item.(row))}
@@ -413,34 +393,19 @@ defmodule SwitchbackWeb.CoreComponents do
 
   def list(assigns) do
     ~H"""
-    <ul class="list">
-      <li :for={item <- @item} class="list-row">
-        <div class="list-col-grow">
-          <div class="font-bold">{item.title}</div>
-          <div>{render_slot(item)}</div>
-        </div>
+    <ul class="divide-y divide-line">
+      <li :for={item <- @item} class="py-2.5">
+        <div class="font-semibold">{item.title}</div>
+        <div class="text-ink-2">{render_slot(item)}</div>
       </li>
     </ul>
     """
   end
 
   @doc """
-  Renders a [Heroicon](https://heroicons.com).
-
-  Heroicons come in three styles – outline, solid, and mini.
-  By default, the outline style is used, but solid and mini may
-  be applied by using the `-solid` and `-mini` suffix.
-
-  You can customize the size and colors of the icons by setting
-  width, height, and background color classes.
-
-  Icons are extracted from the `deps/heroicons` directory and bundled within
-  your compiled app.css by the plugin in `assets/vendor/heroicons.js`.
-
-  ## Examples
+  Renders a [Heroicon](https://heroicons.com) from the bundled plugin.
 
       <.icon name="hero-x-mark" />
-      <.icon name="hero-arrow-path" class="ml-1 size-3 motion-safe:animate-spin" />
   """
   attr :name, :string, required: true
   attr :class, :any, default: "size-4"
@@ -451,8 +416,7 @@ defmodule SwitchbackWeb.CoreComponents do
     """
   end
 
-  ## JS Commands
-
+  @doc false
   def show(js \\ %JS{}, selector) do
     JS.show(js,
       to: selector,
@@ -464,6 +428,7 @@ defmodule SwitchbackWeb.CoreComponents do
     )
   end
 
+  @doc false
   def hide(js \\ %JS{}, selector) do
     JS.hide(js,
       to: selector,
@@ -474,27 +439,14 @@ defmodule SwitchbackWeb.CoreComponents do
     )
   end
 
-  @doc """
-  Translates an error message using gettext.
-  """
+  @doc "Interpolates the `%{key}` placeholders of a changeset error message."
   def translate_error({msg, opts}) do
-    # You can make use of gettext to translate error messages by
-    # uncommenting and adjusting the following code:
-
-    # if count = opts[:count] do
-    #   Gettext.dngettext(SwitchbackWeb.Gettext, "errors", msg, msg, count, opts)
-    # else
-    #   Gettext.dgettext(SwitchbackWeb.Gettext, "errors", msg, opts)
-    # end
-
     Enum.reduce(opts, msg, fn {key, value}, acc ->
       String.replace(acc, "%{#{key}}", fn _ -> to_string(value) end)
     end)
   end
 
-  @doc """
-  Translates the errors for a field from a keyword list of errors.
-  """
+  @doc "The translated messages for one field of a keyword list of errors."
   def translate_errors(errors, field) when is_list(errors) do
     for {^field, {msg, opts}} <- errors, do: translate_error({msg, opts})
   end
