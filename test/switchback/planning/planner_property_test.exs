@@ -30,11 +30,10 @@ defmodule Switchback.Planning.PlannerPropertyTest do
     end
   end
 
-  defp shuffle_of(ids),
-    do: map(constant(ids), &Enum.shuffle/1) |> then(&bind(integer(), fn s -> seeded(&1, s) end))
-
-  defp seeded(gen, seed) do
-    map(gen, fn list -> Enum.sort_by(list, &:erlang.phash2({&1, seed})) end)
+  defp shuffle_of(ids) do
+    map(list_of(integer(), length: length(ids)), fn keys ->
+      ids |> Enum.zip(keys) |> Enum.sort_by(&elem(&1, 1)) |> Enum.map(&elem(&1, 0))
+    end)
   end
 
   defp build_graph(ids, hard, recommended) do

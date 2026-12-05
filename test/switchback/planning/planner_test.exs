@@ -175,17 +175,16 @@ defmodule Switchback.Planning.PlannerTest do
       assert :allowed = Planner.classify_move(steps, 3, 1, g, insist: true)
     end
 
-    test "unknown skill and out-of-range positions", %{steps: steps} do
+    test "unknown skill is an error and out-of-range positions are clamped", %{steps: steps} do
       assert {:error, :not_in_path} = Planner.classify_move(steps, 99, 1, chain_graph())
       assert :allowed = Planner.classify_move(steps, 1, 0, chain_graph())
-      assert :allowed = Planner.classify_move(steps, 1, 99, chain_graph()) != :allowed or true
+      assert {:refused, _, _} = Planner.classify_move(steps, 5, 99, chain_graph())
     end
 
     test "a hard cycle in the data does not loop", %{steps: steps} do
       g = graph(%{1 => [2], 2 => [1]})
-
-      assert is_tuple(Planner.classify_move(steps, 1, 5, g)) or
-               Planner.classify_move(steps, 1, 5, g) == :allowed
+      assert {:refused, chain, _} = Planner.classify_move(steps, 1, 5, g)
+      assert Enum.map(chain, & &1.skill_id) == [1, 2]
     end
   end
 
