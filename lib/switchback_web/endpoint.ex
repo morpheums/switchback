@@ -8,7 +8,9 @@ defmodule SwitchbackWeb.Endpoint do
     store: :cookie,
     key: "_switchback_key",
     signing_salt: "bS+A/PjR",
-    same_site: "Lax"
+    same_site: "Lax",
+    max_age: 180 * 24 * 60 * 60,
+    secure: Application.compile_env(:switchback, :secure_cookie, false)
   ]
 
   socket "/live", Phoenix.LiveView.Socket,

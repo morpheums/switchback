@@ -43,7 +43,6 @@ defmodule SwitchbackWeb.ResumeControllerTest do
   end
 
   test "the resume token is filtered from logged parameters" do
-    assert "token" in Application.fetch_env!(:phoenix, :filter_parameters)
     assert Phoenix.Logger.filter_values(%{"token" => "secret"}) == %{"token" => "[FILTERED]"}
   end
 

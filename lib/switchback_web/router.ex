@@ -21,7 +21,7 @@ defmodule SwitchbackWeb.Router do
     pipe_through :browser
 
     post "/start", StartController, :create
-    get "/resume/:token", ResumeController, :show
+    get "/resume", ResumeController, :show
     delete "/start-over", ResumeController, :start_over
 
     # Every page joins this one live_session so the sticky coach survives navigation.
