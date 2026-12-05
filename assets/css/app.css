@@ -150,3 +150,81 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
 }
+
+/* Start: three equal ways in. Each card is a subgrid over the shared head, line, body, action and help rows. */
+@layer components {
+  .ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(5, auto); gap: 0 20px; margin-top: 28px; }
+  .way { grid-row: span 5; display: grid; grid-template-rows: subgrid; align-content: start; min-width: 0; padding: 18px 20px; background: var(--color-page); border: 1px solid var(--color-line); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
+  .way__head { display: flex; align-items: center; gap: 12px; }
+  .way__head h2 { font-size: var(--text-title); font-weight: var(--font-weight-semibold); letter-spacing: var(--tracking-title); }
+  .way__icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-md); background: var(--color-sunken); color: var(--color-ink); }
+  .way__line { margin-top: 8px; font-size: var(--text-small); color: var(--color-ink-2); }
+  .way__do { grid-row: 3 / span 3; display: grid; grid-template-rows: subgrid; min-width: 0; }
+  .way__body { margin-top: 16px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+  .way__body--fill { align-content: stretch; }
+  .way__act { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  .way__help { margin-top: 10px; font-size: var(--text-small); color: var(--color-muted); }
+  .way__help--off { color: var(--color-ink-2); }
+  .way .lbl { font-size: var(--text-small); font-weight: var(--font-weight-label); color: var(--color-ink-2); }
+  .way .in { width: 100%; min-width: 0; height: 44px; padding: 0 14px; border-radius: var(--radius-md); border: 1px solid var(--color-line-strong); background: var(--color-page); color: var(--color-ink); font-size: var(--text-title); transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out); }
+  .way .in:hover { border-color: var(--color-muted); }
+  .way .in:focus { outline: none; border-color: var(--color-ink-2); box-shadow: var(--shadow-input-focus); }
+  .way .in[aria-invalid="true"] { border: 2px solid var(--color-danger); padding-inline: 13px; }
+  .way .in:read-only { background: var(--color-ground); }
+  .way__err { display: flex; align-items: flex-start; gap: 6px; font-size: var(--text-base); font-weight: var(--font-weight-medium); color: var(--color-danger); animation: way-in 150ms var(--ease-out); }
+  .way__err > :first-child { margin-top: 2px; flex: none; }
+  .way__progress { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--text-small); color: var(--color-ink-2); }
+  .way__progress li { display: flex; align-items: center; gap: 8px; }
+
+  /* The drop zone is the label of the hidden file input and takes a dropped file. */
+  .drop { display: flex; align-items: center; gap: 12px; min-height: 70px; padding: 12px 14px; border: 1.5px dashed var(--color-line-strong); border-radius: var(--radius-md); background: var(--color-ground); color: var(--color-muted); cursor: pointer; transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out); }
+  .drop:hover { border-color: var(--color-muted); }
+  .drop.phx-drop-target-active { border-color: var(--color-primary); background: var(--color-primary-tint); }
+  .drop b { display: block; font-size: var(--text-small); font-weight: var(--font-weight-label); color: var(--color-ink); }
+  .drop small { display: block; font-size: var(--text-caption); color: var(--color-muted); }
+  .drop--err { border: 2px solid var(--color-danger); }
+  .drop--off { cursor: not-allowed; border-style: solid; border-color: var(--color-line-strong); background: var(--color-sunken); }
+  .drop--off b { color: var(--color-muted); }
+  .file { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; min-height: 70px; padding: 10px 8px 10px 14px; border: 1px solid var(--color-line-strong); border-radius: var(--radius-md); background: var(--color-page); color: var(--color-ink-2); }
+  .file b { display: block; font-size: var(--text-small); font-weight: var(--font-weight-semibold); color: var(--color-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file small { display: block; font-size: var(--text-caption); color: var(--color-muted); }
+  .file button:disabled { color: var(--color-muted); text-decoration-color: transparent; background: none; }
+
+  /* The by-hand card's well names what the graph holds. */
+  .kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: center; gap: 6px 12px; min-height: 70px; padding: 12px 14px; margin: 0; list-style: none; border-radius: var(--radius-md); background: var(--color-ground); font-size: var(--text-small); color: var(--color-ink-2); }
+  .kinds li { display: flex; align-items: center; gap: 8px; }
+
+  /* One button style for all three cards: Start has no continue field, so none of the ways in outranks another. */
+  .btn-go--solid { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; min-width: 172px; padding: 0 20px; border-radius: var(--radius-md); background: var(--color-primary); color: var(--color-white); font-size: 15px; font-weight: var(--font-weight-heavy); white-space: nowrap; box-shadow: 0 8px 16px -10px oklch(0.36 0.147 340 / 0.8); transition: background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out), translate 150ms var(--ease-out); }
+  .btn-go--solid:hover { background: var(--color-primary-hover); box-shadow: 0 10px 18px -10px oklch(0.36 0.147 340 / 0.85); translate: 0 -1px; }
+  .btn-go--solid:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
+  .btn-go--solid[aria-busy="true"] { pointer-events: none; }
+  .btn-go--solid:disabled, .btn-go--solid:disabled:hover { background: var(--color-sunken); color: var(--color-muted); box-shadow: inset 0 0 0 1px var(--color-line-strong); translate: none; }
+
+  .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 24px; padding: 4px 0 0; margin: 0; list-style: none; }
+  .flow li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 2px 12px; align-content: start; padding-top: 12px; border-top: 1px solid var(--color-line-strong); }
+  .flow h3 { font-size: var(--text-title); font-weight: var(--font-weight-semibold); letter-spacing: -0.012em; line-height: 24px; }
+  .flow p { grid-column: 2; font-size: var(--text-small); color: var(--color-muted); }
+  .flow .chip { grid-column: 2; justify-self: start; margin-top: 8px; }
+
+  @media (max-width: 960px) {
+    .ways { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; max-width: 640px; }
+    .way { grid-row: auto; grid-template-rows: none; }
+    .way__do { grid-row: auto; grid-template-rows: none; }
+    .way + .way { margin-top: 16px; }
+  }
+  @media (max-width: 900px) { .flow { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; } }
+  @media (max-width: 760px) {
+    .way .btn-go--solid { flex: 1; }
+    .flow { grid-template-columns: minmax(0, 1fr); }
+  }
+}
+
+@keyframes way-in { from { opacity: 0; translate: 0 3px; } }
+
+.conn-wait, .conn-fail { display: none; }
+.phx-client-error .conn-wait { display: block; }
+.phx-server-error .conn-wait { display: none; }
+.phx-server-error .conn-fail { display: block; }
+
+@keyframes toast-in { from { opacity: 0; translate: 0 3px; } }

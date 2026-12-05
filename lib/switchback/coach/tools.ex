@@ -4,12 +4,11 @@ defmodule Switchback.Coach.Tools do
   as the buttons. The learner always comes from the scope, never from the model's input.
   """
 
-  alias Switchback.{Learners, Paths, Repo, Skills}
+  alias Switchback.{Intake, Learners, Paths, Repo, Skills}
   alias Switchback.Learners.{Learner, Scope}
-  alias Switchback.Planning.Planner
 
   @names ~w(read_overview search_skills update_profile set_goal adjust_goal add_custom_skill
-            reorder set_time_budget record_progress offer_replies)
+            reorder set_time_budget record_progress offer_replies import_from_github)
 
   @max_query 80
   @max_title 160
@@ -18,6 +17,9 @@ defmodule Switchback.Coach.Tools do
   @max_replies 4
   @max_reply 60
   @coach_confidence 80
+  @max_evidence 300
+  @max_username 39
+  @sources [:coach, :cv, :answer]
 
   @doc "Tool names the coach may call."
   def names, do: @names
@@ -42,7 +44,9 @@ defmodule Switchback.Coach.Tools do
           skill_id: nullable("integer", "Skill id from search_skills."),
           level: nullable("integer", "Level 1 to 5."),
           years: nullable("number", "Years of experience."),
-          evidence: nullable("string", "Why this level, in a short sentence.")
+          evidence: nullable("string", "Why this level, in a short sentence."),
+          basis:
+            nullable("string", "answer if the learner told you this, coach if you inferred it.")
         }
       ),
       spec(
@@ -90,7 +94,12 @@ defmodule Switchback.Coach.Tools do
       }),
       spec("offer_replies", "Show reply buttons under a question you just asked.", %{
         replies: %{type: "array", items: %{type: "string"}}
-      })
+      }),
+      spec(
+        "import_from_github",
+        "Read a public GitHub account into the learner's profile as unconfirmed skills.",
+        %{username: string("GitHub username, without the at sign.", @max_username)}
+      )
     ]
   end
 
@@ -99,21 +108,25 @@ defmodule Switchback.Coach.Tools do
 
   Returns `{:ok, result}` with a small JSON-friendly map, or `{:error, message}` for the model.
   """
-  @spec dispatch(Scope.t(), String.t(), term()) :: {:ok, map()} | {:error, String.t()}
-  def dispatch(%Scope{learner: %Learner{}} = scope, name, input) when is_binary(name) do
+  @spec dispatch(Scope.t(), String.t(), term(), keyword()) ::
+          {:ok, map()} | {:error, String.t()}
+  def dispatch(scope, name, input, opts \\ [])
+
+  def dispatch(%Scope{learner: %Learner{}} = scope, name, input, opts) when is_binary(name) do
     cond do
       name not in @names -> {:error, "unknown tool: #{String.slice(name, 0, 40)}"}
       not is_map(input) -> {:error, "input must be an object"}
-      true -> transact(scope, name, input)
+      name == "import_from_github" -> import_github(scope, input)
+      true -> transact(scope, name, input, opts)
     end
   end
 
-  def dispatch(_scope, _name, _input), do: {:error, "no learner in this session"}
+  def dispatch(_scope, _name, _input, _opts), do: {:error, "no learner in this session"}
 
-  defp transact(scope, name, input) do
+  defp transact(scope, name, input, opts) do
     result =
       Repo.transaction(fn ->
-        case run(name, scope, input) do
+        case run(name, scope, input, opts) do
           {:ok, value} -> value
           {:error, reason} -> Repo.rollback(reason)
         end
@@ -124,6 +137,12 @@ defmodule Switchback.Coach.Tools do
       {:error, reason} -> {:error, message(reason)}
     end
   end
+
+  # `:source` labels the skills update_profile saves; a CV read passes :cv and wins over the model.
+  defp run("update_profile", scope, %{"action" => "set"} = input, opts),
+    do: set_profile(scope, input, source(Keyword.get(opts, :source), input["basis"]))
+
+  defp run(name, scope, input, _opts), do: run(name, scope, input)
 
   defp run("read_overview", scope, _input) do
     learner = Learners.get_learner(scope.learner.id)
@@ -149,7 +168,7 @@ defmodule Switchback.Coach.Tools do
 
   defp run("update_profile", scope, input) do
     case input["action"] do
-      "set" -> set_profile(scope, input)
+      "set" -> set_profile(scope, input, source(nil, input["basis"]))
       "remove" -> with_skill(scope, input, &remove_profile(scope, &1))
       "confirm" -> with_skill(scope, input, &confirm_profile(scope, &1))
       "confirm_all" -> {:ok, %{status: "confirmed", confirmed: Learners.confirm_all(scope)}}
@@ -189,12 +208,10 @@ defmodule Switchback.Coach.Tools do
   defp run("reorder", scope, input) do
     with {:ok, id} <- parse_id(input["skill_id"]),
          {:ok, skill} <- Skills.fetch_skill(scope, id),
-         {:ok, position} <- position(input["position"]),
-         {:ok, plan} <- Paths.current(scope) do
-      graph = Skills.graph(scope)
-      insist = input["insist"] == true
-      classify = Planner.classify_move(plan.steps, skill.id, position, graph, insist: insist)
-      reorder_result(scope, plan.steps, skill, position, classify)
+         {:ok, position} <- position(input["position"]) do
+      scope
+      |> Paths.reorder(skill.id, position, input["insist"] == true)
+      |> reorder_result(skill, position)
     end
   end
 
@@ -227,22 +244,59 @@ defmodule Switchback.Coach.Tools do
 
   defp reply?(_reply), do: false
 
-  defp set_profile(scope, input) do
+  defp set_profile(scope, input, source) do
     with_skill(scope, input, fn skill ->
-      attrs = %{
-        skill_id: skill.id,
-        level: input["level"],
-        years: input["years"],
-        source: :coach,
-        confidence: @coach_confidence,
-        evidence: input["evidence"] || "Told to the coach"
-      }
-
-      with {:ok, row} <- Learners.record_profile_skill(scope, attrs) do
+      with {:ok, level} <- level(input["level"]),
+           {:ok, years} <- years(input["years"]),
+           {:ok, evidence} <- optional_text(input, "evidence", @max_evidence),
+           attrs = %{
+             skill_id: skill.id,
+             level: level,
+             years: years,
+             source: source,
+             confidence: @coach_confidence,
+             evidence: evidence || "Told to the coach"
+           },
+           {:ok, row} <- Learners.record_profile_skill(scope, attrs) do
         {:ok, %{status: "saved", skill: skill.name, level: row.level}}
       end
     end)
   end
+
+  defp source(forced, _basis) when forced in @sources, do: forced
+  defp source(_forced, "answer"), do: :answer
+  defp source(_forced, _basis), do: :coach
+
+  defp level(n) when is_integer(n) and n in 1..5, do: {:ok, n}
+  defp level(_n), do: {:error, "level must be an integer from 1 to 5"}
+
+  defp years(nil), do: {:ok, nil}
+  defp years(n) when is_number(n) and n >= 0 and n <= 80, do: {:ok, n / 1}
+  defp years(_n), do: {:error, "years must be a number from 0 to 80"}
+
+  # Runs outside the transaction: the HTTP reads must not hold the database write lock.
+  defp import_github(scope, input) do
+    with {:ok, username} <- text(input, "username", @max_username) do
+      scope
+      |> Intake.import(username, fn _event -> :ok end)
+      |> import_result(username)
+    end
+  end
+
+  defp import_result({:ok, summary}, _username) do
+    {:ok,
+     %{
+       status: "imported",
+       account: summary.account,
+       added: summary.added,
+       kept: summary.kept,
+       outside_graph: summary.outside,
+       home_stack: summary.home_stack
+     }}
+  end
+
+  defp import_result({:error, reason}, username),
+    do: {:error, Intake.failure_message(reason, username)}
 
   defp remove_profile(scope, skill) do
     with {:ok, _} <- Learners.remove_profile_skill(scope, skill.id),
@@ -310,15 +364,10 @@ defmodule Switchback.Coach.Tools do
 
   defp goal_row(_row), do: {:error, "each goal skill needs skill_id and target_level"}
 
-  defp reorder_result(scope, steps, skill, position, :allowed) do
-    order = steps |> Planner.move(skill.id, position) |> Enum.map(& &1.skill_id)
+  defp reorder_result({:ok, plan}, skill, position),
+    do: {:ok, %{status: "moved", skill: skill.name, position: min(position, length(plan.steps))}}
 
-    with {:ok, _} <- Learners.set_order_preferences(scope, order) do
-      {:ok, %{status: "moved", skill: skill.name, position: min(position, length(steps))}}
-    end
-  end
-
-  defp reorder_result(_scope, _steps, skill, _position, {:refused, chain, routes}) do
+  defp reorder_result({:refused, chain, routes}, skill, _position) do
     {:ok,
      %{
        status: "refused",
@@ -328,11 +377,17 @@ defmodule Switchback.Coach.Tools do
      }}
   end
 
-  defp reorder_result(_scope, _steps, skill, _position, {:pushback, reason, alternative}),
+  defp reorder_result({:pushback, reason, alternative}, skill, _position),
     do: {:ok, %{status: "pushback", skill: skill.name, reason: reason, alternative: alternative}}
 
-  defp reorder_result(_scope, _steps, _skill, _position, {:error, :not_in_path}),
+  defp reorder_result({:error, :not_in_path}, _skill, _position),
     do: {:error, "that skill is not in the learning path"}
+
+  defp reorder_result({:error, :no_goal}, _skill, _position),
+    do: {:error, "the learner has no goal yet"}
+
+  defp reorder_result({:error, _}, _skill, _position),
+    do: {:error, "could not save that order"}
 
   defp profile_row(row) do
     %{

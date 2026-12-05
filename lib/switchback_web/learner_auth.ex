@@ -8,17 +8,21 @@ defmodule SwitchbackWeb.LearnerAuth do
   alias Switchback.Learners.Scope
 
   @session_key "learner_id"
+  @visit_key "previous_visit"
 
   @doc "Plug: assigns `current_scope` from the session, or nil. Stores a visit at most once a day."
   def fetch_current_scope(conn, _opts) do
     scope = scope_from(get_session(conn, @session_key))
-    touch_once_a_day(scope)
-    assign(conn, :current_scope, scope)
+
+    conn
+    |> remember_previous_visit(scope)
+    |> assign(:current_scope, scope)
   end
 
   @doc "on_mount hooks: `:mount_scope` assigns `current_scope` (or nil); `:require_scope` sends a visitor with no learner to `/`."
   def on_mount(:mount_scope, _params, session, socket) do
-    {:cont, Phoenix.Component.assign(socket, :current_scope, scope_from(session[@session_key]))}
+    scope = session[@session_key] |> scope_from() |> with_previous_visit(session[@visit_key])
+    {:cont, Phoenix.Component.assign(socket, :current_scope, scope)}
   end
 
   def on_mount(:require_scope, _params, _session, socket) do
@@ -38,16 +42,38 @@ defmodule SwitchbackWeb.LearnerAuth do
   @doc "Drops the whole session, which removes the browser's tie to the learner."
   def log_out(conn), do: configure_session(conn, drop: true)
 
-  defp touch_once_a_day(%Scope{learner: learner} = scope) do
-    today = Clock.today()
+  # The visit before today rides in the session because the LiveView loads the learner after this write.
+  defp remember_previous_visit(conn, %Scope{learner: learner} = scope) do
+    seen = learner.last_seen_at
 
-    if is_nil(learner.last_seen_at) or
-         Date.compare(DateTime.to_date(learner.last_seen_at), today) == :lt do
-      Learners.touch_last_seen(scope)
+    cond do
+      is_nil(seen) ->
+        Learners.touch_last_seen(scope)
+        conn
+
+      Date.compare(DateTime.to_date(seen), Clock.today()) == :lt ->
+        Learners.touch_last_seen(scope)
+        put_session(conn, @visit_key, seen |> DateTime.to_date() |> Date.to_iso8601())
+
+      true ->
+        conn
     end
   end
 
-  defp touch_once_a_day(nil), do: :ok
+  defp remember_previous_visit(conn, nil), do: conn
+
+  defp with_previous_visit(%Scope{} = scope, iso) when is_binary(iso) do
+    case Date.from_iso8601(iso) do
+      {:ok, date} ->
+        seen = DateTime.new!(date, ~T[00:00:00], "Etc/UTC")
+        %{scope | learner: %{scope.learner | last_seen_at: seen}}
+
+      {:error, _} ->
+        scope
+    end
+  end
+
+  defp with_previous_visit(scope, _iso), do: scope
 
   defp scope_from(id) when is_integer(id), do: id |> Learners.get_learner() |> Scope.for_learner()
   defp scope_from(_), do: nil

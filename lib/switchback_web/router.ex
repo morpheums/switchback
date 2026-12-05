@@ -30,6 +30,8 @@ defmodule SwitchbackWeb.Router do
       live "/profile", ProfileLive
       live "/goal", GoalLive
       live "/gap", GapLive
+      live "/path", PathLive
+      live "/progress", ProgressLive
     end
   end
 
@@ -40,6 +42,7 @@ defmodule SwitchbackWeb.Router do
       pipe_through :browser
 
       live_dashboard "/dashboard", metrics: SwitchbackWeb.Telemetry
+      live "/demo", SwitchbackWeb.DemoLive
     end
   end
 end

@@ -4,8 +4,11 @@ defmodule SwitchbackWeb.GapLive do
 
   alias Switchback.Learners
   alias Switchback.Paths
+  alias Switchback.Planning.Layout
   alias Switchback.Skills
   alias SwitchbackWeb.Params
+
+  import SwitchbackWeb.RouteRows
 
   @level_names ~w(Novice Beginner Working Strong Expert)
   @default_level 3
@@ -29,9 +32,10 @@ defmodule SwitchbackWeb.GapLive do
 
   @impl true
   def mount(_params, _session, socket) do
+    if connected?(socket), do: Paths.subscribe(socket.assigns.current_scope)
+
     socket =
       socket
-      |> stream_configure(:rows, dom_id: &"gap-row-#{&1.skill_id}")
       |> stream_configure(:results, dom_id: &"search-result-#{&1.id}")
       |> stream(:results, [])
       |> assign(
@@ -44,11 +48,29 @@ defmodule SwitchbackWeb.GapLive do
         custom_form: custom_form(%{}),
         custom_errors: [],
         toast: nil,
-        order: []
+        order: [],
+        pinned: nil,
+        show_unused?: false
       )
       |> load()
 
     {:ok, socket, layout: false}
+  end
+
+  @impl true
+  def handle_params(params, _uri, socket) do
+    ids = Enum.map(socket.assigns.route.rows, & &1.skill.skill_id)
+
+    pinned =
+      with step when is_binary(step) <- params["step"],
+           {:ok, id} <- Params.parse_id(step),
+           true <- id in ids do
+        id
+      else
+        _ -> nil
+      end
+
+    {:noreply, assign(socket, pinned: pinned)}
   end
 
   @impl true
@@ -81,6 +103,21 @@ defmodule SwitchbackWeb.GapLive do
       _ -> {:noreply, put_flash(socket, :error, @unavailable)}
     end
   end
+
+  def handle_event("pin", %{"id" => id}, socket) do
+    pinned = socket.assigns.pinned
+
+    case Params.parse_id(id) do
+      {:ok, ^pinned} -> {:noreply, push_patch(socket, to: ~p"/gap")}
+      {:ok, id} -> {:noreply, push_patch(socket, to: ~p"/gap?step=#{id}")}
+      :error -> {:noreply, socket}
+    end
+  end
+
+  def handle_event("clear_pin", _params, socket), do: {:noreply, push_patch(socket, to: ~p"/gap")}
+
+  def handle_event("toggle_unused", _params, socket),
+    do: {:noreply, update(socket, :show_unused?, &(!&1))}
 
   def handle_event("open_custom", _params, socket) do
     form = custom_form(%{"name" => socket.assigns.query, "kind" => "", "base_hours" => ""})
@@ -116,7 +153,7 @@ defmodule SwitchbackWeb.GapLive do
         {:noreply,
          socket
          |> assign(custom_form: custom_form(params), custom_errors: custom_errors(changeset))
-         |> push_event("sb:focus", %{to: "#custom-errors"})}
+         |> push_event("sb:focus", %{to: first_invalid(custom_errors(changeset))})}
 
       {:error, _} ->
         {:noreply, put_flash(socket, :error, "That skill could not be saved.")}
@@ -146,15 +183,22 @@ defmodule SwitchbackWeb.GapLive do
   def handle_event("undo", _params, %{assigns: %{toast: %{undo: undo}}} = socket) do
     scope = socket.assigns.current_scope
 
-    case undo do
-      {:restore, skill_id, level} ->
-        Learners.add_goal_skill(scope, %{skill_id: skill_id, target_level: level})
+    result =
+      case undo do
+        {:restore, skill_id, level} ->
+          Learners.add_goal_skill(scope, %{skill_id: skill_id, target_level: level})
 
-      {:drop, skill_id} ->
-        Learners.remove_goal_skill(scope, skill_id)
+        {:drop, skill_id} ->
+          Learners.remove_goal_skill(scope, skill_id)
+      end
+
+    case result do
+      {:ok, _} ->
+        {:noreply, socket |> assign(toast: nil) |> load()}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Could not undo that. Nothing changed.")}
     end
-
-    {:noreply, socket |> assign(toast: nil) |> load()}
   end
 
   def handle_event("undo", _params, socket), do: {:noreply, socket}
@@ -225,12 +269,14 @@ defmodule SwitchbackWeb.GapLive do
 
   defp slug_message(_changeset, _field), do: nil
 
+  @impl true
+  def handle_info({:plan_changed, _version}, socket), do: {:noreply, load(socket)}
+
   defp load(socket) do
     scope = socket.assigns.current_scope
     goal = Learners.get_goal(scope)
-    custom = scope |> Skills.list_custom_skills() |> Map.new(&{&1.id, &1})
     order = scope |> Learners.list_goal_skills() |> Enum.map(& &1.skill_id)
-    profile_total = scope |> Learners.list_profile() |> length()
+    profile = Learners.list_profile(scope)
 
     {plan, items} =
       case goal && Paths.current(scope) do
@@ -238,36 +284,22 @@ defmodule SwitchbackWeb.GapLive do
         _ -> {nil, []}
       end
 
-    {held, learn} = Enum.split_with(items, &(&1.status == :held))
-    rows = Enum.map(learn, &build_row(&1, plan, custom))
+    layout =
+      if plan,
+        do: Layout.build(plan, Skills.graph(scope), profile),
+        else: %Layout{rows: [], skipped: [], unused: [], saves: 0, hours: 0}
 
-    socket
-    |> assign(
+    assign(socket,
       goal: goal,
       plan: plan,
+      route: layout,
       order: order,
-      profile_total: profile_total,
+      profile_total: length(profile),
       counts: counts(items),
-      saved_hours: saved_hours(plan, learn),
+      saved_hours: layout.saves,
       total_hours: plan && plan.total_hours,
-      held: Enum.map(held, &%{skill_id: &1.skill_id, name: &1.skill_name, level: &1.held_level}),
-      nothing?: goal != nil and learn == []
+      nothing?: goal != nil and layout.rows == []
     )
-    |> stream(:rows, rows, reset: true)
-  end
-
-  defp build_row(item, plan, custom) do
-    %{
-      skill_id: item.skill_id,
-      name: item.skill_name,
-      status: item.status,
-      auto?: item.auto_added,
-      reason: item.reason,
-      have: item.held_level,
-      need: item.target_level,
-      hours: plan.estimates[item.skill_id] && plan.estimates[item.skill_id].total,
-      custom: custom[item.skill_id]
-    }
   end
 
   defp counts(items) do
@@ -280,17 +312,6 @@ defmodule SwitchbackWeb.GapLive do
       new: by[:missing] || 0
     }
   end
-
-  defp saved_hours(nil, _learn), do: 0
-
-  defp saved_hours(plan, learn) do
-    for item <- learn, credit = plan.estimates[item.skill_id].credit, reduce: 0 do
-      acc -> acc + credit.hours
-    end
-  end
-
-  defp gap_path(path),
-    do: Phoenix.VerifiedRoutes.unverified_path(SwitchbackWeb.Endpoint, SwitchbackWeb.Router, path)
 
   defp finish_line(plan, scope) do
     finish = plan.finish_date && Calendar.strftime(plan.finish_date, "%a %-d %b %Y")
@@ -354,7 +375,7 @@ defmodule SwitchbackWeb.GapLive do
             title="Next: your learning path"
             meta={finish_line(@plan, @current_scope)}
           >
-            <.button id="to-path" navigate={gap_path("/path")} variant="go">
+            <.button id="to-path" navigate={~p"/path"} variant="go">
               Open Learning path <.icon name="hero-arrow-right" class="size-3.5" />
             </.button>
           </.continue_field>
@@ -370,9 +391,9 @@ defmodule SwitchbackWeb.GapLive do
         </:field>
       </.chapter>
 
-      <div id="toast-host" role="status" class="min-h-0">
-        <.toast :if={@toast} text={@toast.text} />
-      </div>
+      <.toast :if={@toast} id="gap-toast" on_undo="undo" on_close="close_toast">
+        {@toast.text}
+      </.toast>
 
       <div :if={@goal} id="route-rows-slot">
         <.card aria-labelledby="route-title">
@@ -410,58 +431,12 @@ defmodule SwitchbackWeb.GapLive do
             You already meet the goal: nothing to learn.
           </p>
 
-          <div class="overflow-x-auto px-5 pb-4.5">
-            <table
-              id="gap-table"
-              hidden={@nothing?}
-              class="w-full min-w-190 table-fixed border-collapse text-small"
-            >
-              <caption class="sr-only">
-                Each skill still to learn: the level you have against the level you need, why it is here, and the hours.
-              </caption>
-              <colgroup>
-                <col style="width: 28%" />
-                <col style="width: 112px" />
-                <col style="width: 168px" />
-                <col />
-                <col style="width: 72px" />
-                <col style="width: 48px" />
-              </colgroup>
-              <thead>
-                <tr class="text-caption font-label text-muted">
-                  <th scope="col" class={[th(), "text-left"]}>Skill</th>
-                  <th scope="col" class={[th(), "text-left"]}>Status</th>
-                  <th scope="col" class={[th(), "text-left"]}>Have → need</th>
-                  <th scope="col" class={[th(), "text-left"]}>Why it is here</th>
-                  <th scope="col" class={[th(), "text-right"]}>Time</th>
-                  <th scope="col" class={th()}><span class="sr-only">Remove</span></th>
-                </tr>
-              </thead>
-              <tbody id="gap-rows" phx-update="stream">
-                <.gap_row :for={{dom_id, row} <- @streams.rows} id={dom_id} row={row} />
-              </tbody>
-            </table>
-            <p
-              :if={@held != []}
-              id="held-skills"
-              class="flex flex-wrap items-center gap-x-2 gap-y-1 pt-3 text-small text-muted"
-            >
-              <.icon name="hero-check-circle-micro" class="size-4 text-target-ink" />
-              Already at target, skipped:
-              <span :for={skill <- @held} id={"held-#{skill.skill_id}"} class="text-ink-2">
-                {skill.name}
-                <b class="font-semibold text-ink"><span class="sr-only">level </span>{skill.level}</b>
-              </span>
-            </p>
-          </div>
+          <.route_rows layout={@route} pinned={@pinned} show_unused?={@show_unused?} />
         </.card>
       </div>
     </Layouts.app>
     """
   end
-
-  defp th, do: "h-8.5 truncate border-b border-line-strong px-3"
-  defp td, do: "h-12 truncate border-b border-line px-3 align-middle whitespace-nowrap"
 
   attr :goal_noun, :string, required: true
   attr :counts, :map, required: true
@@ -489,30 +464,6 @@ defmodule SwitchbackWeb.GapLive do
 
   defp skills(1), do: "skill"
   defp skills(_), do: "skills"
-
-  attr :text, :string, required: true
-
-  defp toast(assigns) do
-    ~H"""
-    <div
-      id="gap-toast"
-      class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line-strong bg-page px-4 py-2.5 text-small shadow-pop"
-    >
-      <.icon name="hero-check-circle" class="size-5 shrink-0 text-target-ink" />
-      <p class="min-w-0 flex-1">{@text}</p>
-      <.button id="undo-toast" type="button" variant="small" phx-click="undo">Undo</.button>
-      <.button
-        id="close-toast"
-        type="button"
-        variant="icon"
-        phx-click="close_toast"
-        aria-label="Close"
-      >
-        <.icon name="hero-x-mark-micro" class="size-4" />
-      </.button>
-    </div>
-    """
-  end
 
   attr :add_form, :any, required: true
   attr :query, :string, required: true
@@ -602,28 +553,7 @@ defmodule SwitchbackWeb.GapLive do
       phx-submit="add_custom"
       class="mt-3 grid gap-3"
     >
-      <div
-        :if={@errors != []}
-        id="custom-errors"
-        role="alert"
-        tabindex="-1"
-        aria-labelledby="custom-errors-title"
-        class="flex gap-2.5 rounded-md border-[1.5px] border-danger bg-page px-3.5 py-3 text-small"
-      >
-        <.icon name="hero-exclamation-circle" class="mt-0.5 size-4 shrink-0 text-danger" />
-        <div>
-          <h3 id="custom-errors-title" class="font-semibold text-danger">
-            {length(@errors)} {if length(@errors) == 1, do: "thing", else: "things"} to fix
-          </h3>
-          <ul class="mt-1 list-none">
-            <li :for={{field, message} <- @errors}>
-              <a href={"##{field_id(field)}"} class="text-ink underline underline-offset-3">
-                {message}
-              </a>
-            </li>
-          </ul>
-        </div>
-      </div>
+      <.error_summary id="custom-errors" problems={problems(@errors)} />
 
       <h3 class="text-base font-semibold">New custom skill</h3>
       <div class="grid grid-cols-3 gap-3 max-[760px]:grid-cols-1">
@@ -707,10 +637,7 @@ defmodule SwitchbackWeb.GapLive do
     <div class="flex flex-col gap-1">
       <label for={@id} class="text-caption font-label text-muted">{@label}</label>
       {render_slot(@inner_block)}
-      <p :if={@message} id={"#{@id}-error"} class="flex items-start gap-1.5 text-small text-danger">
-        <.icon name="hero-exclamation-circle" class="mt-0.5 size-4 shrink-0" />
-        <span>{@message}.</span>
-      </p>
+      <.field_error id={"#{@id}-error"} message={@message && @message <> "."} />
       <p :if={@help} id={"#{@id}-help"} class="text-caption text-muted">{@help}</p>
     </div>
     """
@@ -719,98 +646,15 @@ defmodule SwitchbackWeb.GapLive do
   defp field_id(:base_hours), do: "custom-base-hours"
   defp field_id(field), do: "custom-#{field}"
 
+  defp problems(errors), do: for({field, message} <- errors, do: {field_id(field), message})
+
+  defp first_invalid([{field, _message}]), do: "#" <> field_id(field)
+  defp first_invalid(_several), do: "#custom-errors"
+
   defp name_or("", fallback), do: fallback
   defp name_or(name, _fallback), do: name
 
   defp input_class do
-    "block h-9 w-full rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-[1.5px] aria-[invalid=true]:border-danger"
-  end
-
-  attr :id, :string, required: true
-  attr :row, :map, required: true
-
-  defp gap_row(assigns) do
-    ~H"""
-    <tr id={@id} data-status={@row.status} data-auto={to_string(@row.auto?)}>
-      <th scope="row" class={[td(), "text-left font-normal"]}>
-        <span class="flex items-center gap-2">
-          <.glyph skill_id={@row.skill_id} custom={@row.custom} />
-          <span class="truncate text-base font-semibold text-ink" title={@row.name}>{@row.name}</span>
-          <span
-            :if={@row.custom}
-            id={"custom-chip-#{@row.skill_id}"}
-            class="inline-flex h-5.5 shrink-0 items-center rounded-full bg-page px-2 text-caption font-label text-ink-2 shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
-          >
-            Custom<span class="sr-only"> skill</span>
-          </span>
-        </span>
-      </th>
-      <td class={[td(), "text-ink-2"]}>
-        {if @row.status == :partial, do: "Part-way", else: "New"}
-      </td>
-      <td class={td()}>
-        <span class="inline-flex items-center gap-2.5">
-          <span aria-hidden="true" class="inline-flex gap-0.5">
-            <span :for={n <- 1..5} class={[cell_base(), cell_tone(n, @row.have, @row.need)]} />
-          </span>
-          <span aria-hidden="true" class="text-ink-2 tabular-nums">{@row.have} → {@row.need}</span>
-          <span class="sr-only">level {@row.have} of target {@row.need}</span>
-        </span>
-      </td>
-      <td id={"reason-#{@row.skill_id}"} class={[td(), "text-ink-2"]}>
-        <%= if @row.reason do %>
-          {@row.reason}
-        <% else %>
-          <span aria-hidden="true" class="text-muted">—</span><span class="sr-only">In your goal</span>
-        <% end %>
-      </td>
-      <td class={[td(), "text-right tabular-nums"]}>
-        <%= if @row.hours do %>
-          {@row.hours} h
-        <% else %>
-          <span aria-hidden="true" class="text-muted">—</span><span class="sr-only">No time</span>
-        <% end %>
-      </td>
-      <td class={[td(), "pr-1 pl-2 text-right"]}>
-        <.button
-          :if={!@row.auto?}
-          id={"remove-#{@row.skill_id}"}
-          type="button"
-          variant="icon"
-          phx-click="remove"
-          phx-value-id={@row.skill_id}
-          aria-label={"Remove #{@row.name} from the goal"}
-        >
-          <.icon name="hero-x-mark-micro" class="size-4" />
-        </.button>
-      </td>
-    </tr>
-    """
-  end
-
-  defp cell_base, do: "block h-2 w-3.5 rounded-[2px]"
-
-  defp cell_tone(n, have, _need) when n <= have, do: "bg-ink-2"
-  defp cell_tone(n, _have, need) when n <= need, do: "bg-primary-soft"
-  defp cell_tone(_n, _have, _need), do: "bg-line"
-
-  attr :skill_id, :integer, required: true
-  attr :custom, :any, required: true
-
-  # A custom skill has no brand mark, so it always takes the concept glyph.
-  defp glyph(%{custom: nil} = assigns),
-    do: ~H|<span aria-hidden="true" class="size-4 shrink-0" />|
-
-  defp glyph(assigns) do
-    ~H"""
-    <span
-      id={"glyph-#{@skill_id}"}
-      data-kind={@custom.kind}
-      aria-hidden="true"
-      class="grid size-4 shrink-0 place-items-center text-muted"
-    >
-      <.icon name="hero-light-bulb" class="size-4" />
-    </span>
-    """
+    "block h-9 w-full rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-2 aria-[invalid=true]:border-danger"
   end
 end

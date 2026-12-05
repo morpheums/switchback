@@ -59,7 +59,7 @@ defmodule SwitchbackWeb.CoreComponents do
   @doc """
   Renders a button, or a link when `href`, `navigate` or `patch` is given.
 
-  Variants: `go` (white, inside the continue field), `primary` (plum, Start only), `default`, `small`, `quiet`, `icon`, `danger`.
+  Variants: `go` (white, inside the continue field), `solid` (plum, the three buttons on Start), `default`, `small`, `quiet`, `icon`, `danger`.
   While a `phx-click` is in flight the spinner shows and the width is kept (UX-36).
   """
   attr :rest, :global, include: ~w(href navigate patch method download name value disabled type)
@@ -67,7 +67,7 @@ defmodule SwitchbackWeb.CoreComponents do
 
   attr :variant, :string,
     default: "default",
-    values: ~w(primary go default small quiet icon danger)
+    values: ~w(solid go default small quiet icon danger)
 
   attr :busy, :boolean, default: false, doc: "marks the button as loading"
   slot :inner_block, required: true
@@ -76,7 +76,7 @@ defmodule SwitchbackWeb.CoreComponents do
     assigns =
       assign(assigns, :classes, [
         button_class(assigns.variant),
-        assigns.variant != "go" && @focus,
+        assigns.variant not in ~w(go solid) && @focus,
         assigns.class
       ])
 
@@ -102,9 +102,8 @@ defmodule SwitchbackWeb.CoreComponents do
     end
   end
 
-  defp button_class("primary") do
-    "inline-flex h-12 min-w-41 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-5 text-[15px] font-heavy text-white shadow-[0_8px_16px_-10px_oklch(0.36_0.147_340/0.8)] transition duration-150 ease-out hover:-translate-y-px hover:bg-primary-hover focus-visible:outline-offset-3 aria-busy:pointer-events-none"
-  end
+  # Sized and coloured by `.btn-go--solid` in app.css.
+  defp button_class("solid"), do: "btn-go--solid"
 
   defp button_class("go") do
     "inline-flex h-11 cursor-pointer items-center gap-2 rounded-md bg-white pr-4.5 pl-4 text-[15px] font-heavy whitespace-nowrap text-primary shadow-[0_6px_14px_-8px_oklch(0.15_0.08_340/0.7)] transition duration-150 ease-out hover:-translate-y-px hover:bg-primary-tint focus-visible:outline-white focus-visible:outline-offset-3 aria-busy:pointer-events-none"
@@ -457,7 +456,7 @@ defmodule SwitchbackWeb.CoreComponents do
     "block h-9 w-full rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none disabled:border-line disabled:bg-sunken"
   end
 
-  defp error_border, do: "!border-[1.5px] !border-danger"
+  defp error_border, do: "!border-2 !border-danger"
 
   defp focus_ring, do: @focus
 
@@ -466,10 +465,171 @@ defmodule SwitchbackWeb.CoreComponents do
 
   defp error(assigns) do
     ~H"""
-    <p :if={@errors != []} id={@id} class="mt-1.5 flex items-center gap-2 text-small text-danger">
-      <.icon name="hero-exclamation-circle" class="size-4 shrink-0" />
-      <span>{Enum.join(@errors, ", ")}</span>
+    <.field_error id={@id} message={if @errors != [], do: Enum.join(@errors, ", ")} />
+    """
+  end
+
+  @doc "The message under a field (UX-61): a 16 px exclamation and danger text. Renders nothing without a message."
+  attr :id, :string, required: true
+  attr :message, :string, default: nil
+
+  def field_error(assigns) do
+    ~H"""
+    <p :if={@message} id={@id} class="mt-1.5 flex items-start gap-2 text-base font-medium text-danger">
+      <.icon name="hero-exclamation-circle" class="mt-0.5 size-4 shrink-0" />
+      <span>{@message}</span>
     </p>
+    """
+  end
+
+  @doc """
+  The "N things to fix" box that leads a form when one submit finds two or more problems (UX-61).
+  Each problem is `{field_dom_id, message}`; it renders nothing for fewer than two.
+  """
+  attr :id, :string, required: true
+  attr :problems, :list, required: true
+
+  def error_summary(assigns) do
+    ~H"""
+    <div
+      :if={length(@problems) >= 2}
+      id={@id}
+      role="alert"
+      tabindex="-1"
+      aria-labelledby={"#{@id}-title"}
+      class="flex gap-2.5 rounded-md border-2 border-danger bg-page px-3.5 py-3 focus:outline-none"
+    >
+      <.icon name="hero-exclamation-circle" class="mt-0.5 size-4 shrink-0 text-danger" />
+      <div>
+        <h3 id={"#{@id}-title"} class="text-base font-semibold text-danger">
+          {length(@problems)} things to fix
+        </h3>
+        <ul class="mt-1 list-none">
+          <li :for={{field, message} <- @problems}>
+            <a
+              href={"##{field}"}
+              class="text-small font-medium text-danger underline underline-offset-3 hover:text-ink"
+            >
+              {message}
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+    """
+  end
+
+  @doc """
+  A full-width bar under the shell (UX-35): a bold first sentence, a plain second one, and an optional close.
+  Stays until the problem is gone. `:status` is a wait, `:error` a failure.
+  """
+  attr :id, :string, required: true
+  attr :kind, :atom, values: [:status, :error], default: :error
+  attr :on_close, :any, default: nil, doc: "a `JS` command or event name for the close button"
+  attr :rest, :global
+  slot :title, required: true
+  slot :inner_block
+
+  def app_bar(assigns) do
+    ~H"""
+    <div
+      id={@id}
+      role={if @kind == :error, do: "alert", else: "status"}
+      class="flex items-center gap-3 border-b border-line-strong bg-page px-(--pad) py-2.75 text-base text-ink-2"
+      {@rest}
+    >
+      <.icon
+        name={if @kind == :error, do: "hero-exclamation-circle", else: "hero-arrow-path"}
+        class={["size-4 shrink-0", @kind == :error && "text-danger"]}
+      />
+      <p class="min-w-0 flex-1">
+        <b class="font-semibold text-ink">{render_slot(@title)}</b> {render_slot(@inner_block)}
+      </p>
+      <button
+        :if={@on_close}
+        id={"#{@id}-close"}
+        type="button"
+        aria-label="Close"
+        phx-click={@on_close}
+        class={[
+          "grid size-7 shrink-0 cursor-pointer place-items-center rounded-sm text-muted hover:bg-sunken hover:text-ink",
+          focus_ring()
+        ]}
+      >
+        <.icon name="hero-x-mark" class="size-4" />
+      </button>
+    </div>
+    """
+  end
+
+  @doc """
+  A success toast with an optional Undo (UX-61). Never for an error.
+  The `.Toast` hook sends `on_close` after 8 s, holds the clock while the toast is hovered or focused,
+  and restarts it when a newer toast replaces this one (WCAG 2.2.1).
+  """
+  attr :id, :string, required: true
+  attr :on_close, :string, required: true
+  attr :on_undo, :string, default: nil
+  slot :inner_block, required: true
+
+  def toast(assigns) do
+    ~H"""
+    <div
+      id={@id}
+      role="status"
+      phx-hook=".Toast"
+      data-close={@on_close}
+      class="fixed bottom-4 left-4 z-(--z-pop) flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-[10px] border border-line-strong bg-page py-2 pr-2 pl-3 text-small shadow-pop motion-safe:animate-[toast-in_150ms_ease-out]"
+    >
+      <.icon name="hero-check-circle" class="size-4 shrink-0 text-target" />
+      <p class="min-w-0 flex-1">{render_slot(@inner_block)}</p>
+      <.button :if={@on_undo} id={"#{@id}-undo"} type="button" variant="small" phx-click={@on_undo}>
+        Undo
+      </.button>
+      <button
+        id={"#{@id}-close"}
+        type="button"
+        aria-label="Close"
+        phx-click={@on_close}
+        class={[
+          "grid size-7 cursor-pointer place-items-center rounded-sm text-muted hover:bg-sunken hover:text-ink",
+          focus_ring()
+        ]}
+      >
+        <.icon name="hero-x-mark" class="size-4" />
+      </button>
+    </div>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".Toast">
+      export default {
+        mounted() {
+          this.held = false
+          const hold = () => { this.held = true; this.stop() }
+          const release = () => {
+            this.held = this.el.matches(":hover, :focus-within")
+            this.arm()
+          }
+          this.el.addEventListener("mouseenter", hold)
+          this.el.addEventListener("focusin", hold)
+          this.el.addEventListener("mouseleave", release)
+          this.el.addEventListener("focusout", release)
+          this.arm()
+        },
+        updated() {
+          this.arm()
+        },
+        destroyed() {
+          this.stop()
+        },
+        arm() {
+          this.stop()
+          if (this.held) return
+          this.timer = setTimeout(() => this.pushEvent(this.el.dataset.close, {}), 8000)
+        },
+        stop() {
+          clearTimeout(this.timer)
+        }
+      }
+    </script>
     """
   end
 
@@ -595,6 +755,51 @@ defmodule SwitchbackWeb.CoreComponents do
   def icon(%{name: "hero-" <> _} = assigns) do
     ~H"""
     <span class={[@name, @class]} />
+    """
+  end
+
+  @glyphs %{
+    language: "hero-code-bracket-mini",
+    framework: "hero-cube-mini",
+    tool: "hero-wrench-screwdriver-mini",
+    platform: "hero-wrench-screwdriver-mini",
+    practice: "hero-light-bulb-mini"
+  }
+
+  @doc """
+  Draws a skill's Simple Icons mark from the layout's sprite, or its kind's Heroicon glyph in muted
+  when the skill has no mark. A custom skill always takes the concept glyph. Always `aria-hidden`:
+  the name beside it is the label.
+
+      <.skill_icon icon="elixir" kind={:language} size={16} />
+  """
+  attr :icon, :string, default: nil, doc: "the Simple Icons slug, or nil"
+
+  attr :kind, :atom,
+    default: :practice,
+    values: [:language, :framework, :tool, :practice, :platform]
+
+  attr :custom, :boolean, default: false, doc: "true for a learner's own skill"
+  attr :size, :integer, default: 16, values: [12, 16, 18, 20]
+
+  def skill_icon(assigns) do
+    assigns =
+      assign(assigns,
+        glyph: if(assigns.custom, do: @glyphs.practice, else: Map.fetch!(@glyphs, assigns.kind)),
+        slot:
+          Map.fetch!(
+            %{12 => "size-3", 16 => "size-4", 18 => "size-4.5", 20 => "size-5"},
+            assigns.size
+          )
+      )
+
+    ~H"""
+    <span class={["inline-flex shrink-0 items-center justify-center", @slot]} aria-hidden="true">
+      <svg :if={@icon && !@custom} class={[@slot, "fill-current"]} focusable="false">
+        <use href={"#si-#{@icon}"} />
+      </svg>
+      <.icon :if={!@icon || @custom} name={@glyph} class={[@slot, "text-muted"]} />
+    </span>
     """
   end
 
