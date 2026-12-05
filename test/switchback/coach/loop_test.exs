@@ -1,0 +1,205 @@
+defmodule Switchback.Coach.LoopTest do
+  use Switchback.DataCase, async: false
+
+  @moduletag :capture_log
+
+  alias Switchback.Coach
+  alias Switchback.Coach.Anthropic
+  alias Switchback.Coach.Error
+  alias Switchback.Coach.Loop
+  alias Switchback.Fixtures.Anthropic, as: Fixture
+  alias Switchback.Learners
+  alias Switchback.Learners.Scope
+  alias Switchback.Skills.Skill
+
+  @custom {"add_custom_skill", %{"name" => "Zig", "kind" => "language", "base_hours" => 20}}
+
+  setup do
+    {:ok, learner} = Learners.create_learner()
+    %{scope: Scope.for_learner(learner), ref: make_ref()}
+  end
+
+  defp script(bodies) do
+    test = self()
+
+    Enum.each(bodies, fn body ->
+      Req.Test.expect(Anthropic, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        send(test, {:request, Jason.decode!(raw)})
+        Req.Test.json(conn, body)
+      end)
+    end)
+  end
+
+  defp forever(body) do
+    test = self()
+
+    Req.Test.stub(Anthropic, fn conn ->
+      send(test, {:request, nil})
+      Req.Test.json(conn, body)
+    end)
+  end
+
+  defp run(scope, ref, opts \\ [], history \\ []) do
+    opts =
+      Keyword.merge(
+        [
+          api_key: "test-key-not-real",
+          ref: ref,
+          sleep: fn _ -> :ok end,
+          now: fn -> 0 end
+        ],
+        opts
+      )
+
+    Loop.run(scope, history, "Hello", opts)
+  end
+
+  defp requests(n \\ 0) do
+    receive do
+      {:request, _} -> requests(n + 1)
+    after
+      0 -> n
+    end
+  end
+
+  defp custom_skills, do: Repo.aggregate(Skill, :count)
+
+  test "a two-turn exchange returns every result in one user message and keeps content as is",
+       %{scope: scope, ref: ref} do
+    first =
+      Fixture.tool_use([{"search_skills", %{"query" => "x"}}, {"nope", %{}}], [Fixture.thinking()])
+
+    script([first, Fixture.text("Done.")])
+
+    assert {:ok, %{history: history, text: "Done."}} = run(scope, ref)
+
+    assert_received {:request, first_request}
+    assert first_request["output_config"] == %{"effort" => "low"}
+    assert_received {:request, second}
+    assert [user, assistant, results] = second["messages"]
+    assert user == %{"role" => "user", "content" => "Hello"}
+    assert assistant == %{"role" => "assistant", "content" => first["content"]}
+    assert %{"role" => "user", "content" => [one, two]} = results
+    assert %{"type" => "tool_result", "tool_use_id" => "toolu_1"} = one
+    refute Map.has_key?(one, "is_error")
+    assert %{"tool_use_id" => "toolu_2", "is_error" => true} = two
+    assert second["system"] == Coach.Prompt.system()
+    assert length(second["tools"]) == 10
+    assert length(history) == 4
+
+    assert_received {:coach_progress, ^ref, {:tool, "search_skills", :ok}}
+    assert_received {:coach_progress, ^ref, {:tool, "nope", :error}}
+  end
+
+  test "a final reply with offered replies returns them", %{scope: scope, ref: ref} do
+    script([
+      Fixture.tool_use([{"offer_replies", %{"replies" => ["Yes", "No"]}}]),
+      Fixture.text("Which?")
+    ])
+
+    assert {:ok, %{replies: ["Yes", "No"], text: "Which?"}} = run(scope, ref)
+  end
+
+  test "the retrying notice reaches the caller tagged with the run", %{scope: scope, ref: ref} do
+    test = self()
+
+    Req.Test.expect(Anthropic, fn conn ->
+      Req.Test.json(Plug.Conn.put_status(conn, 429), Fixture.error("rate_limit_error", "slow"))
+    end)
+
+    Req.Test.expect(Anthropic, fn conn -> Req.Test.json(conn, Fixture.text("Back.")) end)
+
+    assert {:ok, %{text: "Back."}} = run(scope, ref, sleep: fn ms -> send(test, {:slept, ms}) end)
+    assert_received {:coach_progress, ^ref, {:retrying, %Error{kind: :rate_limited}, 1, _}}
+  end
+
+  test "failure row 7: a malformed reply runs no tool", %{scope: scope, ref: ref} do
+    before = custom_skills()
+
+    for body <- [
+          %{Fixture.tool_use([@custom]) | "stop_reason" => "bogus"},
+          Map.delete(Fixture.tool_use([@custom]), "stop_reason"),
+          %{Fixture.message() | "content" => "not a list"},
+          %{Fixture.message() | "stop_reason" => "tool_use"}
+        ] do
+      script([body])
+      assert {:error, %Error{kind: :malformed}, []} = run(scope, ref)
+    end
+
+    assert custom_skills() == before
+  end
+
+  test "failure row 7: a 200 that is not JSON runs no tool", %{scope: scope, ref: ref} do
+    Req.Test.expect(Anthropic, fn conn ->
+      conn |> Plug.Conn.put_resp_content_type("text/html") |> Plug.Conn.send_resp(200, "<html>")
+    end)
+
+    assert {:error, %Error{kind: :malformed}, []} = run(scope, ref)
+  end
+
+  test "failure row 8: refusal and truncated turns run no tool", %{scope: scope, ref: ref} do
+    before = custom_skills()
+
+    script([Fixture.refusal([@custom])])
+    assert {:error, %Error{kind: :refusal}, []} = run(scope, ref)
+
+    script([Fixture.max_tokens([@custom])])
+    assert {:error, %Error{kind: :truncated}, []} = run(scope, ref)
+
+    assert custom_skills() == before
+    refute_received {:coach_progress, _, {:tool, _, _}}
+  end
+
+  test "failure row 10: the loop cap stops and reports what was done", %{scope: scope, ref: ref} do
+    forever(Fixture.tool_use([{"search_skills", %{"query" => "x"}}]))
+
+    assert {:error, %Error{kind: :loop_cap}, done} = run(scope, ref, max_turns: 3)
+    assert done == ["search_skills", "search_skills", "search_skills"]
+    assert requests() == 3
+  end
+
+  test "failure row 10: the overall deadline stops the run", %{scope: scope, ref: ref} do
+    forever(Fixture.tool_use([{"search_skills", %{"query" => "x"}}]))
+    {:ok, clock} = Agent.start_link(fn -> 0 end)
+    now = fn -> Agent.get_and_update(clock, &{&1, &1 + 1000}) end
+
+    assert {:error, %Error{kind: :deadline}, done} = run(scope, ref, now: now, deadline_ms: 2500)
+    assert done != []
+    assert requests() == length(done)
+  end
+
+  test "failure row 12: a run cut off after a tool call keeps no half history", %{
+    scope: scope,
+    ref: ref
+  } do
+    history = [%{"role" => "user", "content" => "Earlier"}]
+    script([Fixture.tool_use([@custom])])
+    Req.Test.stub(Anthropic, fn conn -> Plug.Conn.send_resp(conn, 529, "{}") end)
+
+    assert {:error, %Error{kind: :server}, ["add_custom_skill"]} = run(scope, ref, [], history)
+    assert history == [%{"role" => "user", "content" => "Earlier"}]
+  end
+
+  test "status is derived from config presence and never exposes the key" do
+    previous = Application.get_env(:switchback, :anthropic_api_key)
+    on_exit(fn -> Application.put_env(:switchback, :anthropic_api_key, previous) end)
+
+    for value <- [nil, ""] do
+      Application.put_env(:switchback, :anthropic_api_key, value)
+      assert Coach.status() == :off
+    end
+
+    Application.put_env(:switchback, :anthropic_api_key, "test-key-not-real")
+    assert Coach.status() == :ready
+  end
+
+  test "failure row 1: Coach.run with no key makes no request", %{scope: scope, ref: ref} do
+    forever(Fixture.text("never"))
+
+    assert {:error, %Error{kind: :no_key}, []} =
+             Coach.run(scope, [], "Hi", api_key: nil, ref: ref)
+
+    assert requests() == 0
+  end
+end

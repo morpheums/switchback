@@ -1,0 +1,162 @@
+defmodule Switchback.Coach.Loop do
+  @moduledoc """
+  The coach tool loop (design 6.2, 6.3). A plain function, so the LiveView can run it under
+  `start_async`.
+
+  Options: `:ref` (tags every progress message), `:caller` (pid, default self), `:now`
+  (0-arity, monotonic ms), `:max_turns`, `:deadline_ms`, plus the `Coach.Anthropic` options.
+  Progress goes to the caller as `{:coach_progress, ref, {:tool, name, :ok | :error}}` and
+  `{:coach_progress, ref, {:retrying, error, n, delay_ms}}`.
+  """
+
+  alias Switchback.Coach.Anthropic
+  alias Switchback.Coach.Error
+  alias Switchback.Coach.Prompt
+  alias Switchback.Coach.Tools
+
+  @max_turns 8
+  @deadline_ms 120_000
+  @max_tokens 16_000
+  @effort "low"
+  @min_timeout 1_000
+
+  @type result ::
+          {:ok, %{history: [map()], text: String.t(), replies: [String.t()]}}
+          | {:error, Error.t(), [String.t()]}
+
+  @doc """
+  Sends `message` after `history` and runs tools until the model finishes.
+
+  Returns the history with the new messages only on `{:ok, _}`. On failure it returns the
+  error and the names of the tools that already ran, and the caller keeps its old history.
+  """
+  @spec run(Switchback.Learners.Scope.t(), [map()], String.t(), keyword()) :: result()
+  def run(scope, history, message, opts \\ []) do
+    now = Keyword.get(opts, :now, fn -> System.monotonic_time(:millisecond) end)
+
+    state = %{
+      scope: scope,
+      opts: opts,
+      now: now,
+      stop_at: now.() + Keyword.get(opts, :deadline_ms, @deadline_ms),
+      max_turns: Keyword.get(opts, :max_turns, @max_turns),
+      ref: opts[:ref],
+      caller: Keyword.get(opts, :caller, self())
+    }
+
+    new = [%{"role" => "user", "content" => message}]
+    turn(state, history, new, 0, [], [])
+  end
+
+  defp turn(state, history, new, n, done, replies) do
+    cond do
+      n >= state.max_turns -> fail(:loop_cap, "The coach reached its step limit.", done)
+      state.now.() >= state.stop_at -> fail(:deadline, "The coach ran out of time.", done)
+      true -> request(state, history, new, n, done, replies)
+    end
+  end
+
+  defp request(state, history, new, n, done, replies) do
+    case Anthropic.messages(body(history ++ new, state.opts), api_opts(state)) do
+      {:ok, response} -> handle(response, state, history, new, n, done, replies)
+      {:error, error} -> {:error, error, Enum.reverse(done)}
+    end
+  end
+
+  defp handle(
+         %{"content" => content, "stop_reason" => reason},
+         state,
+         history,
+         new,
+         n,
+         done,
+         replies
+       )
+       when is_list(content) do
+    assistant = %{"role" => "assistant", "content" => content}
+    calls = Enum.filter(content, &(is_map(&1) and &1["type"] == "tool_use"))
+
+    case {reason, calls} do
+      {"tool_use", [_ | _]} ->
+        {results, done, replies} = run_tools(state, calls, done, replies)
+        next = new ++ [assistant, %{"role" => "user", "content" => results}]
+        turn(state, history, next, n + 1, done, replies)
+
+      {stop, _} when stop in ["end_turn", "stop_sequence"] ->
+        {:ok, %{history: history ++ new ++ [assistant], text: text(content), replies: replies}}
+
+      {"refusal", _} ->
+        fail(:refusal, "The coach declined to answer that.", done)
+
+      {"max_tokens", _} ->
+        fail(:truncated, "The reply was cut short.", done)
+
+      _ ->
+        malformed(done)
+    end
+  end
+
+  defp handle(_response, _state, _history, _new, _n, done, _replies), do: malformed(done)
+
+  defp run_tools(state, calls, done, replies) do
+    Enum.reduce(calls, {[], done, replies}, fn call, {results, done, replies} ->
+      name = to_string(call["name"])
+
+      {block, tick, replies} =
+        case Tools.dispatch(state.scope, name, call["input"]) do
+          {:ok, result} ->
+            {result_block(call, Jason.encode!(result), false), :ok,
+             offered(name, result, replies)}
+
+          {:error, message} ->
+            {result_block(call, to_string(message), true), :error, replies}
+        end
+
+      progress(state, {:tool, name, tick})
+      {results ++ [block], [name | done], replies}
+    end)
+  end
+
+  defp offered("offer_replies", %{replies: list}, _replies) when is_list(list), do: list
+  defp offered(_name, _result, replies), do: replies
+
+  defp result_block(call, content, error?) do
+    block = %{"type" => "tool_result", "tool_use_id" => call["id"], "content" => content}
+    if error?, do: Map.put(block, "is_error", true), else: block
+  end
+
+  defp text(content) do
+    for %{"type" => "text", "text" => text} <- content, into: "", do: text
+  end
+
+  defp body(messages, opts) do
+    %{
+      "max_tokens" => @max_tokens,
+      "output_config" => %{"effort" => Keyword.get(opts, :effort, @effort)},
+      "system" => Prompt.system(),
+      "tools" => Tools.specs(),
+      "tool_choice" => %{"type" => "auto"},
+      "messages" => messages
+    }
+  end
+
+  defp api_opts(state) do
+    remaining = max(state.stop_at - state.now.(), @min_timeout)
+
+    state.opts
+    |> Keyword.take([:api_key, :sleep])
+    |> Keyword.put(:notify, &progress(state, &1))
+    |> Keyword.put(
+      :receive_timeout,
+      min(remaining, Keyword.get(state.opts, :receive_timeout, remaining))
+    )
+  end
+
+  defp progress(%{caller: caller, ref: ref}, event),
+    do: send(caller, {:coach_progress, ref, event})
+
+  defp malformed(done), do: fail(:malformed, "The coach's reply was not understood.", done)
+
+  defp fail(kind, message, done),
+    do: {:error, Error.new(kind, message: message), Enum.reverse(done)}
+end

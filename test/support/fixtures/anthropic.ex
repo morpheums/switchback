@@ -19,6 +19,28 @@ defmodule Switchback.Fixtures.Anthropic do
     }
   end
 
+  def text(text, stop_reason \\ "end_turn"),
+    do: %{
+      message()
+      | "content" => [%{"type" => "text", "text" => text}],
+        "stop_reason" => stop_reason
+    }
+
+  def tool_use(calls, extra \\ []) do
+    blocks =
+      for {{name, input}, n} <- Enum.with_index(calls, 1) do
+        %{"type" => "tool_use", "id" => "toolu_#{n}", "name" => name, "input" => input}
+      end
+
+    %{message() | "content" => extra ++ blocks, "stop_reason" => "tool_use"}
+  end
+
+  def thinking, do: %{"type" => "thinking", "thinking" => "Plan.", "signature" => "sig-fixture"}
+
+  def refusal(calls), do: %{tool_use(calls) | "stop_reason" => "refusal"}
+
+  def max_tokens(calls), do: %{tool_use(calls) | "stop_reason" => "max_tokens"}
+
   def error(type, message),
     do: %{"type" => "error", "error" => %{"type" => type, "message" => message}}
 end
