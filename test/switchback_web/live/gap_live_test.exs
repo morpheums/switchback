@@ -185,7 +185,12 @@ defmodule SwitchbackWeb.GapLiveTest do
     |> render_submit()
 
     assert has_element?(view, "#custom-errors[role=alert]", "2 things to fix")
-    assert has_element?(view, "#custom-errors a[href='#custom-kind']", "Choose what kind of skill it is")
+
+    assert has_element?(
+             view,
+             "#custom-errors a[href='#custom-kind']",
+             "Choose what kind of skill it is"
+           )
 
     assert has_element?(
              view,
@@ -223,6 +228,9 @@ defmodule SwitchbackWeb.GapLiveTest do
   end
 
   defp custom_id(scope) do
-    scope |> Learners.list_goal_skills() |> Enum.find(&(&1.skill.name == "Gleam")) |> Map.fetch!(:skill_id)
+    scope
+    |> Learners.list_goal_skills()
+    |> Enum.find(&(&1.skill.name == "Gleam"))
+    |> Map.fetch!(:skill_id)
   end
 end

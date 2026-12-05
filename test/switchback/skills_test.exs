@@ -97,6 +97,12 @@ defmodule Switchback.SkillsTest do
       assert {:error, :not_found} = Skills.fetch_skill(a, "abc")
     end
 
+    test "list_custom_skills/1 returns only the learner's own", %{a: a, b: b, mine: mine} do
+      assert [%{id: id}] = Skills.list_custom_skills(a)
+      assert id == mine.id
+      assert Skills.list_custom_skills(b) == []
+    end
+
     test "graph/1 with a scope adds that learner's custom skills only", %{a: a, b: b, mine: mine} do
       assert Map.has_key?(Skills.graph(a).skills, mine.id)
       refute Map.has_key?(Skills.graph(b).skills, mine.id)
