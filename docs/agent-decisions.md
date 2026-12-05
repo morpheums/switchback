@@ -286,3 +286,12 @@ Format: date, the call, why, and how to reverse it if you disagree.
     - The prerequisite filter in `Skills.graph(scope)` checks only `skill_id`, not `requires_id`. This is latent, since no write path creates such rows.
     - The goal "failed replacement" test doesn't exercise the rollback.
   - **Coach id:** the coach LiveView id is `coach-live` rather than the design's `coach`, because `#coach` is the skip-link target. Logged under TASK-008.
+- **TASK-036, coach tools (`Coach.Tools`, D10).**
+  - **Tool specs:** ten tools with strict specs. Optional fields are nullable, because strict mode makes every field required.
+  - **Safety:** dispatch matches tool names as strings and takes the learner only from the session. Each call runs in one transaction.
+  - **Profile skills the coach records:** source "coach", confidence 80, unconfirmed.
+  - **Reordering:** a refused or pushed-back move is a normal answer for the model to explain, not an error.
+  - **Custom skills:** `Skills.create_custom_skill/2` is added here, with slug `mine-<learner>-<name>`, and TASK-022 reuses it.
+  - **Progress tool:** `record_progress` answers "not available yet" until TASK-024 builds progress tracking.
+  - **Reverse:** `lib/switchback/coach/tools.ex`.
+- **Work log compaction.** Each entry's empty "Commits:" and "Looking back:" lines are now one line, with the commits filled in from the `Decision: Dn` trailers. The log went from 180 to 169 lines, leaving room under the 200-line cap. "Looking back" stays for the owner to fill in.
