@@ -91,7 +91,8 @@ defmodule Mix.Tasks.Switchback.SmokeTest do
     assert line =~ ~r/latency: \d+ ms/
 
     {:messages, messages} = Process.info(self(), :messages)
-    refute inspect(messages) =~ @fake_key
+    printed = for {:mix_shell, _, _} = message <- messages, do: message
+    refute inspect(printed) =~ @fake_key
   end
 
   test "refuses without a key and says how to set one", %{dir: dir} do

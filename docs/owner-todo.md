@@ -68,3 +68,9 @@ Run these on your keyed server. The build has no key and must not use one.
 - **Refusal fallback:** whether the headers and body work (`anthropic-beta: server-side-fallback-2026-07-01` plus `"fallbacks": "default"`).
 - **Timeout:** typical latency, to tune the 120 s `receive_timeout`.
 - **Retry timing:** whether `retry-after` ever arrives as an HTTP date. Only integer seconds are honoured.
+
+## Smoke run (TASK-040)
+
+- Run `mix switchback.smoke` on the keyed server, in your own terminal with `ANTHROPIC_API_KEY` set. It writes key-free fixtures to `test/support/fixtures/anthropic/live/` and prints each call's latency.
+- Check those fixtures for anything private before committing them. They hold request and response bodies only, no headers, and the task refuses to write a body that contains the key.
+- Choose the coach model and effort for the recording from the measured latency (design 16.3). A 429 is not provoked: record one only if it happens.
