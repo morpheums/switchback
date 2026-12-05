@@ -227,6 +227,35 @@ defmodule SwitchbackWeb.PathLiveTest do
       assert has_element?(view, "#budget-toggle", "40 min a day · Mon to Fri")
     end
 
+    test "changing minutes per day redraws the schedule bars and the finish flag", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, plan} = Paths.current(scope)
+      first = hd(plan.steps).skill_id
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      sessions = fn ->
+        view
+        |> element("#bar-#{first}")
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.attribute("data-sessions")
+        |> hd()
+      end
+
+      flag = fn -> view |> element("#schedule-finish") |> render() |> text() end
+      {before_sessions, before_flag} = {sessions.(), flag.()}
+
+      view |> element("#budget-toggle") |> render_click()
+      view |> form("#budget-form", %{"budget" => %{"minutes" => "40"}}) |> render_change()
+
+      assert String.to_integer(sessions.()) < String.to_integer(before_sessions)
+      assert flag.() != before_flag
+    end
+
     test "Other takes any minutes from 10 to 240", %{conn: conn, scope: scope, skills: skills} do
       set_goal(scope, skills)
       {:ok, view, _html} = live(conn, ~p"/path")

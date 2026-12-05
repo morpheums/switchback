@@ -107,3 +107,7 @@ The states are tested by role and element, not seen. Please check at 1440 and 39
 
 ## Look at the demo controls in a browser (TASK-039)
 `/dev/demo` is tested at the HTTP layer, not seen. In dev, open `/dev/demo`: pick each fault and press "Send a test message" to see its error kind; turn the scripted reply on and check the reply starts with "Scripted stand-in, not the real coach." Decision for you: to see the scripted reply inside the coach panel without a key, `Coach.status/0` and `Anthropic.messages/2` must treat `Demo.scripted?/0` as ready (a small change in `coach.ex` and `anthropic.ex`, dev only). Say if you want it.
+
+## TASK-031 browser check
+- Open Learning path with a goal set and look at the schedule card: bars sit under the right weeks, today's disc shows in the first bar, the finish flag and month axis do not collide, and the labels column drops its icons under 760 px. Open the budget drawer: the ghost flag shows, and the hatch shows when the other budget is slower. Tab through the bars (one stop each). No browser was available to the agent, so none of this was checked by eye.
+- The draw-in animation (620 ms, 110 ms stagger) is not built: it needs `@keyframes draw` in `assets/css/app.css`.
