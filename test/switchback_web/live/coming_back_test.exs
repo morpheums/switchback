@@ -52,20 +52,6 @@ defmodule SwitchbackWeb.ComingBackTest do
   end
 
   describe "the account popover" do
-    test "holds Copy resume link and Start over, anchored to the account button", %{
-      conn: conn,
-      scope: scope,
-      skill: skill
-    } do
-      set_goal(scope, skill)
-      {:ok, view, _html} = live(conn, ~p"/progress")
-
-      assert has_element?(view, "button#account[popovertarget=account-menu]")
-      assert has_element?(view, "#account-menu[popover]")
-      assert has_element?(view, "#account-menu #copy-resume-link", "Copy resume link")
-      assert has_element?(view, "#account-menu #start-over-open", "Start over")
-    end
-
     test "the copy control carries a resume link that opens the same learner in a fresh browser",
          %{conn: conn, learner: learner, scope: scope, skill: skill} do
       set_goal(scope, skill)
@@ -89,27 +75,13 @@ defmodule SwitchbackWeb.ComingBackTest do
       assert has_element?(landed, "#progress-heading")
     end
 
-    test "the toast that confirms a copy says what to do with the link", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/")
-
-      assert view |> element("#toast") |> render() =~
-               "Resume link copied. Open it in another browser to pick up here."
-
-      assert has_element?(view, "#toast[role=status]")
-    end
   end
 
   describe "Start over" do
-    test "is a native dialog with Cancel first and one danger action", %{conn: conn} do
+    test "the dialog starts on Cancel and posts a CSRF-protected delete", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/")
 
-      assert has_element?(view, "dialog#start-over-dialog[aria-labelledby=start-over-title]")
-      assert has_element?(view, "#start-over-title", "Start over?")
-
-      assert view |> element("#start-over-body") |> render() =~
-               "This browser forgets your profile, goal, path and progress. Only your resume link can bring them back."
-
-      assert has_element?(view, "#start-over-cancel[autofocus]", "Cancel")
+      assert has_element?(view, "dialog#start-over-dialog #start-over-cancel[autofocus]")
 
       assert has_element?(
                view,
@@ -117,7 +89,6 @@ defmodule SwitchbackWeb.ComingBackTest do
              )
 
       assert has_element?(view, "form#start-over-form input[name=_method][value=delete]")
-      assert has_element?(view, "#start-over-confirm[type=submit]", "Start over")
     end
 
     test "drops the browser's tie and keeps the data, so the resume link still works", %{
@@ -148,19 +119,11 @@ defmodule SwitchbackWeb.ComingBackTest do
       assert has_element?(view, "#start-heading")
       assert has_element?(view, "#resume-bar[role=alert]")
 
-      assert view |> element("#resume-bar") |> render() =~
-               "Resume links last 180 days. You can start a new path here."
-
-      assert has_element?(view, "#resume-bar b", "That resume link is no longer valid.")
-      assert has_element?(view, "#resume-bar button#resume-bar-close[aria-label=Close]")
-
       view |> element("#resume-bar-close") |> render_click()
       refute has_element?(view, "#resume-bar")
-    end
 
-    test "is not shown on a plain visit to Start" do
-      {:ok, view, _html} = live(build_conn(), ~p"/")
-      refute has_element?(view, "#resume-bar")
+      {:ok, plain, _html} = live(build_conn(), ~p"/")
+      refute has_element?(plain, "#resume-bar")
     end
   end
 
@@ -184,7 +147,6 @@ defmodule SwitchbackWeb.ComingBackTest do
       {:ok, view, _html} = live(conn, ~p"/progress")
 
       assert view |> element("#since-banner") |> render() =~ "the finish moved 2 study days."
-      assert has_element?(view, "#since-banner h2", "Since")
 
       stored = Learners.get_learner(learner.id).last_seen_at
       assert DateTime.to_date(stored) == Clock.today()

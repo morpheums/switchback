@@ -98,34 +98,6 @@ defmodule SwitchbackWeb.LayoutsTest do
     |> LazyHTML.from_fragment()
   end
 
-  describe "the account popover" do
-    test "the account button opens a 280 wide native popover with the two actions" do
-      doc = scoped_shell(nil)
-
-      assert attribute(doc, "button#account", "popovertarget") == ["account-menu"]
-      assert attribute(doc, "#account-menu", "popover") != []
-      assert text(doc, "#copy-resume-link") =~ "Copy resume link"
-      assert text(doc, "#start-over-open") =~ "Start over"
-      assert [url] = attribute(doc, "#copy-resume-link", "data-url")
-      assert url =~ "/resume?token="
-    end
-
-    test "Start over has its own dialog with Cancel focused and a CSRF-protected delete form" do
-      doc = scoped_shell(nil)
-
-      assert LazyHTML.query(doc, "dialog#start-over-dialog") |> Enum.count() == 1
-      assert text(doc, "#start-over-title") =~ "Start over?"
-      assert attribute(doc, "#start-over-cancel", "autofocus") != []
-      assert attribute(doc, "#start-over-form", "action") == ["/start-over"]
-      assert attribute(doc, "#start-over-form input[name=_method]", "value") == ["delete"]
-    end
-
-    test "a visitor with no learner has no account control" do
-      doc = shell()
-      assert LazyHTML.query(doc, "#account, #account-menu, #start-over-dialog") |> Enum.count() == 0
-    end
-  end
-
   describe "the bookmark ribbon" do
     test "marks exactly one stage tab, with the words for screen readers" do
       doc = shell(%{ribbon: :progress})

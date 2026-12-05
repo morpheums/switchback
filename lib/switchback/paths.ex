@@ -191,6 +191,76 @@ defmodule Switchback.Paths do
   end
 
   @doc """
+  What changed while the learner was away, or nil when nothing did.
+
+  The scope's `last_seen_at` is the visit before this one. `missed` is the study days after
+  the later of the last logged session and that visit; `moved` is how far the finish
+  slipped, in study days (the schedule only moves forward). `diff` is the path change
+  stored since that visit.
+  """
+  @spec since_last_visit(Scope.t(), Date.t()) :: map() | nil
+  def since_last_visit(%Scope{learner: %{id: id, last_seen_at: seen}} = scope, %Date{} = today) do
+    weekdays = Learners.get_learner(id).weekdays
+    days = session_days(scope)
+    visit = visit_date(seen, today)
+    missed = missed_days(days, visit, today, weekdays)
+    diff = path_change_since(scope, seen)
+
+    if missed == [] and is_nil(diff) do
+      nil
+    else
+      %{
+        since: [visit, List.last(days)] |> Enum.reject(&is_nil/1) |> Enum.max(Date, fn -> nil end),
+        missed: missed,
+        moved: length(missed),
+        finish: finish_date(scope),
+        diff: diff
+      }
+    end
+  end
+
+  defp visit_date(nil, _today), do: nil
+
+  defp visit_date(seen, today) do
+    date = DateTime.to_date(seen)
+    if Date.compare(date, today) == :lt, do: date
+  end
+
+  defp missed_days([], _visit, _today, _weekdays), do: []
+
+  defp missed_days(days, visit, today, weekdays) do
+    first = Date.add(List.last(days), 1)
+    first = if visit, do: Enum.max([first, Date.add(visit, 1)], Date), else: first
+
+    if Date.compare(first, today) == :lt,
+      do: first |> Date.range(Date.add(today, -1)) |> Enum.filter(&(Date.day_of_week(&1) in weekdays)),
+      else: []
+  end
+
+  defp path_change_since(_scope, nil), do: nil
+
+  defp path_change_since(scope, seen) do
+    versions = versions(scope)
+    before = Enum.find(versions, &(DateTime.compare(&1.inserted_at, seen) != :gt))
+
+    with [latest | _] <- versions,
+         %{number: number} when number < latest.number <- before,
+         diff = Diff.between(before.snapshot, latest.snapshot),
+         false <- Diff.empty?(diff) do
+      diff
+    else
+      _ -> nil
+    end
+  end
+
+  defp finish_date(scope) do
+    case current(scope) do
+      {:ok, plan} -> plan.finish_date
+      {:error, _} -> nil
+    end
+  end
+
+  @doc """
   Where the current step stands: `:in_progress`, or `:done_or_more` once its planned time is used.
   """
   @spec session_state(Scope.t(), Date.t()) :: {:ok, map()} | {:error, :no_goal | :no_step}

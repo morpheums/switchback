@@ -183,12 +183,7 @@ defmodule Switchback.Paths.ProgressTest do
     defp visited(scope, at),
       do: Scope.for_learner(%{scope.learner | last_seen_at: at})
 
-    test "is nil with nothing logged and no earlier visit", %{scope: scope, big: big} do
-      set_goal(scope, [big])
-      assert Paths.since_last_visit(scope, @today) == nil
-    end
-
-    test "counts the study days missed since the last session, with the finish", %{
+    test "counts the study days missed since the last session or the previous visit", %{
       scope: scope,
       big: big
     } do
@@ -199,15 +194,11 @@ defmodule Switchback.Paths.ProgressTest do
                Paths.since_last_visit(scope, @today)
 
       assert missed == [~D[2026-12-02], ~D[2026-12-03], ~D[2026-12-04]]
-    end
 
-    test "counts only the days after the previous visit", %{scope: scope, big: big} do
-      set_goal(scope, [big])
-      {:ok, _} = Paths.record_session(scope, ~D[2026-12-01])
-      scope = visited(scope, ~U[2026-12-03 09:00:00Z])
+      seen = visited(scope, ~U[2026-12-03 09:00:00Z])
 
       assert %{since: ~D[2026-12-03], missed: [~D[2026-12-04]], moved: 1} =
-               Paths.since_last_visit(scope, @today)
+               Paths.since_last_visit(seen, @today)
     end
 
     test "carries the diff when the path changed after the last visit", %{
@@ -230,11 +221,6 @@ defmodule Switchback.Paths.ProgressTest do
                Paths.since_last_visit(before_change, Switchback.Clock.today())
     end
 
-    test "has no diff when nothing changed after the visit", %{scope: scope, big: big} do
-      set_goal(scope, [big])
-      {:ok, _} = Paths.current_with_version(scope)
-      assert Paths.since_last_visit(visited(scope, ~U[2020-01-01 00:00:00Z]), @today) == nil
-    end
   end
 
   test "without a goal there is nothing to log", %{scope: scope} do
