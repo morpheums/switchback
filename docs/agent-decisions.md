@@ -331,3 +331,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Supersedes:** design 5.10's "graph grammar" and the map in the hero list. Gap analysis's hero becomes the route rows. `Planning.Layout` stays the pure module, but now computes rows instead of node positions.
   - **Changing next:** TASK-030 and TASK-033 get their descriptions changed to match, once the revised look lands.
   - **Reverse:** restore the map from commit 33c24b0 on the redesign branch.
+- **TASK-024, session log and step completion.**
+  - **Current step:** the first step whose held level is still below its target. Finished steps stay in the plan with 0 hours.
+  - **Session length:** one session logs the learner's `minutes_per_day`.
+  - **"Done or more?"** is asked when the step's remaining estimate reaches 0 hours.
+  - **Completing a step** confirms the skill in the profile, at its target level.
+  - **Fix I made after merge:** completing a step could lower a level held above the target. It now keeps the higher level, with a test (98bc4d7).
+  - **Reverse:** `lib/switchback/paths.ex`.
