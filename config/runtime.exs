@@ -4,6 +4,7 @@ import Config
 
 config :switchback, :anthropic_api_key, System.get_env("ANTHROPIC_API_KEY")
 config :switchback, :coach_model, System.get_env("COACH_MODEL", "claude-opus-5-5")
+config :switchback, Switchback.GitHub, token: System.get_env("GITHUB_TOKEN")
 
 if System.get_env("PHX_SERVER") do
   config :switchback, SwitchbackWeb.Endpoint, server: true

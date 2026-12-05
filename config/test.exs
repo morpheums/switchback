@@ -33,3 +33,6 @@ config :phoenix,
 
 config :switchback, Switchback.Coach.Anthropic,
   req_options: [plug: {Req.Test, Switchback.Coach.Anthropic}]
+
+config :switchback, Switchback.GitHub,
+  req_options: [plug: {Req.Test, Switchback.GitHub}, retry: false]
