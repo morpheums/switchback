@@ -22,25 +22,33 @@ defmodule SwitchbackWeb.StartLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    socket =
-      socket
-      |> assign(
-        page_title: "Start",
-        coach: Coach.status(),
-        username: "",
-        github_error: nil,
-        github_go: false,
-        cv_error: nil,
-        read: nil,
-        handoff: nil
-      )
-      |> allow_upload(:cv,
-        accept: ~w(.pdf .docx .txt),
-        max_entries: 1,
-        max_file_size: @max_cv_bytes
-      )
+    if returning?(socket.assigns.current_scope) do
+      {:ok, push_navigate(socket, to: ~p"/progress")}
+    else
+      {:ok, start(socket), layout: false}
+    end
+  end
 
-    {:ok, socket, layout: false}
+  defp returning?(nil), do: false
+  defp returning?(scope), do: Learners.get_goal(scope) != nil
+
+  defp start(socket) do
+    socket
+    |> assign(
+      page_title: "Start",
+      coach: Coach.status(),
+      username: "",
+      github_error: nil,
+      github_go: false,
+      cv_error: nil,
+      read: nil,
+      handoff: nil
+    )
+    |> allow_upload(:cv,
+      accept: ~w(.pdf .docx .txt),
+      max_entries: 1,
+      max_file_size: @max_cv_bytes
+    )
   end
 
   @impl true

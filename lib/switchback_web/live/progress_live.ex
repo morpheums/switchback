@@ -104,7 +104,7 @@ defmodule SwitchbackWeb.ProgressLive do
           session: nil,
           banner: nil,
           days: [],
-          missed: [],
+          since: nil,
           behind: 0,
           scale: 1,
           finished: nil
@@ -132,7 +132,7 @@ defmodule SwitchbackWeb.ProgressLive do
       session: session,
       banner: banner(version, diff, Map.new(rows, &{&1.id, &1.number}), plan),
       days: days,
-      missed: missed(days, today, learner.weekdays),
+      since: Paths.since_last_visit(scope, today),
       behind: behind,
       finished: if(rows == [], do: finished(scope, days, today)),
       scale: rows |> Enum.map(& &1.planned) |> Enum.max(fn -> 1 end) |> max(1)
@@ -199,17 +199,6 @@ defmodule SwitchbackWeb.ProgressLive do
 
   defp between(first, last) do
     if Date.compare(first, last) == :gt, do: [], else: Enum.to_list(Date.range(first, last))
-  end
-
-  # Study days after the last logged one and before today.
-  defp missed([], _today, _weekdays), do: []
-
-  defp missed(days, today, weekdays) do
-    days
-    |> List.last()
-    |> Date.add(1)
-    |> between(Date.add(today, -1))
-    |> Enum.filter(&study_day?(&1, weekdays))
   end
 
   # Study days from the first session to yesterday with no session.
@@ -439,11 +428,11 @@ defmodule SwitchbackWeb.ProgressLive do
           <.icon name="hero-calendar-days" class="size-4.5 text-ink-2" />
           <div>
             <h2 id="since-title" class="mr-1.5 inline text-base font-semibold">
-              Since {day_name(List.last(@days))}.
+              Since {day_name(@since.since)}.
             </h2>
             <span class="text-ink-2">
-              You missed {day_list(@missed)}. Nothing is lost: the finish moved {count(
-                length(@missed),
+              You missed {day_list(@since.missed)}. Nothing is lost: the finish moved {count(
+                @since.moved,
                 "study day"
               )}.
             </span>
@@ -532,7 +521,7 @@ defmodule SwitchbackWeb.ProgressLive do
   defp th, do: "h-8.5 border-b border-line-strong px-3"
   defp td, do: "h-12 border-b border-line px-3 align-middle whitespace-nowrap"
 
-  defp since_banner?(%{missed: [_ | _], since_hidden?: false}), do: true
+  defp since_banner?(%{since: %{missed: [_ | _]}, since_hidden?: false}), do: true
   defp since_banner?(_assigns), do: false
 
   defp show_banner?(%{banner: %{number: number}, dismissed: dismissed}), do: number != dismissed

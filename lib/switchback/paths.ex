@@ -210,7 +210,8 @@ defmodule Switchback.Paths do
       nil
     else
       %{
-        since: [visit, List.last(days)] |> Enum.reject(&is_nil/1) |> Enum.max(Date, fn -> nil end),
+        since:
+          [visit, List.last(days)] |> Enum.reject(&is_nil/1) |> Enum.max(Date, fn -> nil end),
         missed: missed,
         moved: length(missed),
         finish: finish_date(scope),
@@ -233,7 +234,10 @@ defmodule Switchback.Paths do
     first = if visit, do: Enum.max([first, Date.add(visit, 1)], Date), else: first
 
     if Date.compare(first, today) == :lt,
-      do: first |> Date.range(Date.add(today, -1)) |> Enum.filter(&(Date.day_of_week(&1) in weekdays)),
+      do:
+        first
+        |> Date.range(Date.add(today, -1))
+        |> Enum.filter(&(Date.day_of_week(&1) in weekdays)),
       else: []
   end
 

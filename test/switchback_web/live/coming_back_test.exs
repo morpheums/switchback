@@ -30,7 +30,11 @@ defmodule SwitchbackWeb.ComingBackTest do
   end
 
   describe "opening the app" do
-    test "a learner with a goal lands on Progress check", %{conn: conn, scope: scope, skill: skill} do
+    test "a learner with a goal lands on Progress check", %{
+      conn: conn,
+      scope: scope,
+      skill: skill
+    } do
       set_goal(scope, skill)
 
       assert redirected_to(get(conn, ~p"/")) == "/progress"
@@ -74,7 +78,6 @@ defmodule SwitchbackWeb.ComingBackTest do
       {:ok, landed, _html} = live(recycle(fresh), ~p"/progress")
       assert has_element?(landed, "#progress-heading")
     end
-
   end
 
   describe "Start over" do

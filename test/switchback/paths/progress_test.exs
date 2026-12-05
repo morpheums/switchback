@@ -210,7 +210,9 @@ defmodule Switchback.Paths.ProgressTest do
       {:ok, _} = Paths.current_with_version(scope)
 
       Repo.update_all(Switchback.Paths.PlanVersion,
-        set: [inserted_at: DateTime.add(DateTime.utc_now(), -5 * 86_400) |> DateTime.truncate(:second)]
+        set: [
+          inserted_at: DateTime.add(DateTime.utc_now(), -5 * 86_400) |> DateTime.truncate(:second)
+        ]
       )
 
       set_goal(scope, [big, small])
@@ -220,7 +222,6 @@ defmodule Switchback.Paths.ProgressTest do
       assert %{diff: %Switchback.Planning.Diff{added: [_ | _]}} =
                Paths.since_last_visit(before_change, Switchback.Clock.today())
     end
-
   end
 
   test "without a goal there is nothing to log", %{scope: scope} do
