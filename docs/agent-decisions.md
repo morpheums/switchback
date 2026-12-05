@@ -174,3 +174,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Forks:** skipped. Archived repos count.
   - **Home stack:** mapped onto the stack-tiers table names (TypeScript → "TypeScript (Node.js)" and so on).
   - **Reverse:** `lib/switchback/intake/evidence.ex` (`level/3`, `decay/1`, `confidence/3`, `@stack_names`) and the JSON table.
+- **TASK-017, gap analysis (`Planning.Gap`).**
+  - **Pure function:** profile, goal skills and graph in; a sorted list of gap items out. A stable order is pinned by StreamData properties.
+  - **What gets added:** only missing hard prerequisites are added automatically, as the design says. They are added at level 2 (basic working use), since the design gives no number.
+  - **Held prerequisites:** a prerequisite held at any level is not added.
+  - **Removed skills:** a removed goal skill is never brought back. Its own prerequisites are not pulled in through it.
+  - **Gap items:** they carry the skill id and name, not the struct, so they can be stored as part of the plan snapshot.
+  - **Reverse:** `@prerequisite_target` and `collect_prerequisites` in `lib/switchback/planning/gap.ex`.
