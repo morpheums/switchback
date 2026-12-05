@@ -8,6 +8,8 @@ defmodule Switchback.Paths do
   alias Switchback.Paths.{PlanVersion, SessionLog, StudyDays}
   alias Switchback.Planning.{Diff, Plan, Planner}
 
+  @known_level 3
+
   @doc "The learner's current plan, or `{:error, :no_goal}` when they have no goal. Stores nothing."
   @spec current(Scope.t()) :: {:ok, Planning.Plan.t()} | {:error, :no_goal}
   def current(%Scope{} = scope) do
@@ -92,6 +94,45 @@ defmodule Switchback.Paths do
         :allowed -> apply_move(scope, inputs, plan, {skill_id, position}, insist?)
         other -> other
       end
+    end
+  end
+
+  @doc "The refusal for moving `skill_id` against a hard prerequisite; `chain` runs dependent first."
+  @spec refusal_text([map()], pos_integer()) :: String.t()
+  def refusal_text(chain, skill_id) do
+    dependent = hd(chain)
+    prerequisite = List.last(chain)
+
+    if dependent.skill_id == skill_id do
+      "#{dependent.name} needs #{prerequisite.name} first. That is a hard prerequisite, so #{dependent.name} can't move ahead of #{prerequisite.name}. To start #{dependent.name} sooner, move other steps after it."
+    else
+      "#{prerequisite.name} has to come before #{dependent.name}. That is a hard prerequisite, so #{prerequisite.name} can't move behind #{dependent.name}. To move #{prerequisite.name} later, move #{dependent.name} after it first."
+    end
+  end
+
+  @doc "The button text for a refusal route."
+  @spec route_label(map()) :: String.t()
+  def route_label(%{action: :mark_known, skill_name: name}), do: "I already know #{name}"
+  def route_label(%{action: :drop_skill, skill_name: name}), do: "Drop #{name} from my goal"
+
+  @doc "Takes a refusal route: marks the prerequisite as known, or drops the dependent skill."
+  @spec take_route(Scope.t(), map()) :: :ok | {:error, term()}
+  def take_route(%Scope{} = scope, %{action: :mark_known, skill_id: skill_id}) do
+    level =
+      Enum.find_value(Learners.list_goal_skills(scope), @known_level, fn g ->
+        g.skill_id == skill_id && g.target_level
+      end)
+
+    case Learners.put_profile_skill(scope, %{skill_id: skill_id, level: level}, confirm: true) do
+      {:ok, _row} -> :ok
+      {:error, _} = error -> error
+    end
+  end
+
+  def take_route(%Scope{} = scope, %{action: :drop_skill, skill_id: skill_id}) do
+    case Learners.remove_goal_skill(scope, skill_id) do
+      {:ok, _row} -> :ok
+      {:error, _} = error -> error
     end
   end
 

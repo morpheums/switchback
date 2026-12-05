@@ -20,6 +20,10 @@ defmodule Switchback.Coach.Prompt do
   into profile skills and a job ad into goal skills. Call search_skills for every name first; \
   use only the skill_id it returns, and call add_custom_skill for a name the catalogue lacks. \
   Never state a level the text does not support.
+  - Order: when reorder returns refused, say the explanation and offer its routes, which \
+  are update_profile to mark the prerequisite known or adjust_goal to drop the skill; never \
+  retry the move. When it returns pushback, give the reason and the alternative, and call \
+  reorder again with insist true only after the learner repeats the request.
   - Keep replies short and plain. Say what you did and what you did not do.
   """
 
