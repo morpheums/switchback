@@ -1,6 +1,6 @@
 # DESIGN.md: Switchback design system
 
-Source: `docs/design/learning-path.html` and `docs/design/screens.html`, as redesigned in TASK-061 after the owner's review (work log D12). Everything here is read from those two files.
+Source: `docs/design/learning-path.html` and `docs/design/screens.html`, as redesigned in TASK-061 after the owner's review (work log D12), and `docs/design/states.html`, the gallery of every state and message (UX-61). Everything here is read from those three files.
 
 - Light theme only.
 - No daisyUI, no `@apply`.
@@ -206,7 +206,7 @@ No eyebrow or kicker text above headings.
 | target (green) | at target, done, AI on | decoration, success toasts |
 | partial (amber) | a part-way skill. Amber never carries text itself. | warnings |
 | transfer (blue) | time saved by what you know | links |
-| danger | a destructive action, a form error, and the icon for a rejected key or a crash | missing skills, fills |
+| danger | the outline of the one destructive button (Start over), a field error and its 2 px border, an action failure in its card, the error summary's border, the folded rail's failure dot and label, the icon of an app-wide failure bar, and the icon for a rejected key or a crash (3.29) | missing skills, fills, toasts |
 
 ### 1.6 Contrast
 
@@ -247,6 +247,7 @@ Recheck the shipped pages with a real contrast tool (see owner-todo).
 
 - **One authored moment.** Schedule spans draw in left to right: 620 ms, with a 110 ms stagger.
 - **Everything else is state feedback.** 140 to 240 ms with `--ease-out`: chevrons rotate, the coach folds (the grid column animates in 240 ms), the drawer slides, the tip fades.
+- **Errors arrive once.** An action failure fades and slides 3 px into place in 150 ms. Nothing shakes.
 - **Reduced motion.** `prefers-reduced-motion: reduce` stops all animation and makes transitions instant.
 
 ## 2. Layout
@@ -283,7 +284,7 @@ Each component lists, where they apply: markup, tokens, states, the non-colour s
   - Focus: a 2 px on-shell ring, inset 4.
   - Never disabled (UX-2).
 - **Ribbon.** On the tab that holds the place to continue (3.2), with sr ", continue here".
-- **Account popover.** "Copy resume link", and "Start over" with an inline confirm. Esc closes it and returns focus.
+- **Account popover.** "Copy resume link" (a toast confirms: "Resume link copied. Open it in another browser to pick up here."), and "Start over", which opens the one dialog (3.29). Esc closes it and returns focus.
 
 ### 3.2 Bookmark ribbon
 
@@ -331,11 +332,12 @@ Each component lists, where they apply: markup, tokens, states, the non-colour s
   - default: "Done for today" and "Done early with Elixir";
   - logged: a tick, "Logged: Elixir, session 1 of 84", "Next session Tue 8 Dec." and Undo;
   - confirm early: an effect sentence, "Mark Elixir done" and Cancel;
-  - planned time used: "Done, or need more?" with "Done with Elixir" and "Need more time" (UX-29);
+  - planned time used: "Done, or need more?", "You have done the 84 sessions planned for Elixir.", with "Done with Elixir" and "Need more time" (UX-29);
+  - confirm early, in full: "Mark Elixir done now? Its 81 remaining sessions drop out and Phoenix starts today. Your profile gets Elixir at level 3.";
   - step completed: one line, "Elixir is now level 3 in your Skill profile" (UX-30);
   - loading: the button keeps its width and shows a spinner, with `aria-busy`;
   - error: a white line with an icon, "Could not save. Nothing changed.", and "Try again";
-  - finished: "All steps done. Finished Fri 13 Aug." with no button.
+  - finished: "All steps done. Finished Fri 13 Aug." and "6 steps, 60 h, from Mon 7 Dec 2026.", with no button.
 
 ### 3.6 Card
 
@@ -376,12 +378,13 @@ Each component lists, where they apply: markup, tokens, states, the non-colour s
 
 - **Trigger.** A default button in the schedule card head reads the current budget: "20 min a day · Mon to Fri", with a chevron.
 - **Open.** A `sunken` well (radius md, padding `14px 16px`) under the head holds:
-  - minutes a day: a `fieldset` segmented control of 20, 30 and 40, on a page track, with the checked option in ink and white text;
+  - minutes a day: a `fieldset` segmented control of 20, 30, 40 and Other, on a page track, with the checked option in ink and white text. Other shows a 36 px "Minutes" field for any value from 10 to 240, the range the coach can also set;
   - study days: a `role="toolbar"` of seven 32 x 28 toggles with `aria-pressed`, off days struck through, one tab stop and arrow keys;
   - a note: "At 40 minutes a day you would finish on **Fri 9 Apr 2027**.";
   - the calendar export, as a quiet small button (UX-27).
 - **Ghost marker.** The 40-minute marker shows on the chart only while the drawer is open.
-- **Guard.** Turning off the last study day is refused, in a polite message line.
+- **Guard.** Turning off the last study day is refused: the day stays on, and a polite line with an info icon says "Keep at least one study day."
+- **Error.** Minutes outside 10 to 240 get the field error (3.29): "Enter 10 to 240 minutes." The schedule keeps the last good budget until it is fixed.
 
 ### 3.10 Schedule chart (hero of Learning path)
 
@@ -438,7 +441,7 @@ Each component lists, where they apply: markup, tokens, states, the non-colour s
   - the math, now without the reason the facts already give ("23 h base − 9 h = 14 h", the saving in transfer 600);
   - the why, max 62ch;
   - "Move up" and "Move down" as default buttons. The moved chip lives in the row, not here, and a done step says so in its badge and dates.
-- **Rule check after a move.** A box in the coach's colours (`coach` fill, `coach-line` border) titled "Same rule as the AI coach", giving the refusal or push-back in the coach's words. Recommended rules offer "Move anyway" and "Keep the order". Esc dismisses. Focus goes to the step after a keyboard move, and to the box's first button after a pressed Move button.
+- **Rule check after a move.** A box in the coach's colours (`coach` fill, `coach-line` border) titled "Same rule as the AI coach", giving the refusal or push-back in the coach's words. A refusal names the chain under it, "Chain: Phoenix needs Elixir", with step badges and icons, and offers OK, which returns focus to the Move button. Recommended rules offer "Move anyway" and "Keep the order". Esc dismisses. Focus goes to the step after a keyboard move, and to the box's first button after a pressed Move button.
 - **States.**
   - hover and focus: the step lights everywhere (3.14);
   - hover: `sunken`;
@@ -476,15 +479,16 @@ The skill map was replaced by route rows at the owner's request after the review
 - **Footer.** The skipped line, then "In all" (600, a line-strong rule above) with the total saving and the total time. The figures must add up: on the sample, 7 + 9 + 5 + 2 + 26 = 49 h saved (the lede's figure) and 28 + 14 + 6 + 5 + 3 + 4 = 60 h (the continue field's).
 - **Known skills that help no step** are not rows. A 12 muted line under the table counts them ("4 more skills you know shorten no step.") with a quiet "Show them" (`aria-expanded`), which lists them inline.
 - **Card head.** The title, a key (a "New" badge, a "Part-way" badge, a filled cell "Have", an outlined cell "To learn", the transfer bar as "Share of the step you skip"), and, at the right, the hint "Point at or focus a step. Click to pin, Esc to clear." or the pin line "Pinned: Phoenix · Clear", then "Add a skill".
-- **Add a skill.** A default button in the card tools, as on Goal. It opens a search combobox under the card head; its last option adds a custom skill through an inline form (UX-14). Prerequisites a new skill needs join as rows by themselves.
+- **Add a skill.** A default button in the card tools, as on Goal. It opens a search combobox under the card head; its last option adds a custom skill through an inline form (UX-14, 3.16). Prerequisites a new skill needs join as rows by themselves. A custom skill joins last with its own hours and a "Custom" chip; nothing you know shortens it, so its cells are dashes. A toast confirms it: "Added Gleam, a custom skill: 30 h." with Undo.
+- **Remove.** At once, with no question: the rows renumber, the totals drop, and a toast says "Removed Docker from the goal. 57 h in all now." with Undo.
 - **Interaction.**
   - Pointing at a row, or focusing its button, lights the step (3.14). Clicking anywhere on the row, or Enter or Space on its button, pins it; `aria-pressed` reflects the pin. Esc or Clear unpins.
   - Hover: `sunken`. Active (pointed, focused or pinned): `primary-tint`. Prerequisite rows of the active step: `sunken`. Other rows dim by colour (1.6): their badges go to the soft tints, their meters, bars and savings to neutral, their names to ink-2. The known skill in the active row gets a `transfer-tint` fill with a transfer ring.
   - No free lines: nothing is drawn between cells.
 - **Keyboard.** One tab stop for the rows (roving `tabindex` on the row buttons); the current row's remove button is the next tab stop. Up and Down move, Home and End jump. The focus ring is the standard 2 px ink outline on the row button.
-- **Narrow screens.** The table keeps a 900 px minimum and scrolls sideways inside its card (`overflow-x: auto`, a focusable `role="region"` named by the card title), so the page itself never scrolls sideways. Checked at 390 px.
+- **Narrow screens.** The table keeps a 900 px minimum and scrolls sideways inside its card (`overflow-x: auto`, a focusable `role="region"` named by the card title), so the page itself never scrolls sideways. The scroll wrapper is `position: relative`, so visually hidden text inside it cannot widen the page. Checked at 390 px.
 - **Empty states.**
-  - No goal: the card is replaced by "No goal yet. Set one to see what you need.", with "Set a goal" in the continue field.
+  - No goal: the card is replaced by "No goal yet. Set one to see what you need." The continue field reads "Next: choose a goal", "Gap analysis compares a goal with your 11 skills." and "Set a goal".
   - Nothing to learn: no rows; the footer's skipped line stays, and the card says "You already meet the goal: nothing to learn."
   - Nothing you know helps: every "Helped by" cell is a dash, the Saves column shows dashes, and the line under the table reads "None of the skills you know shortens a step."
 
@@ -520,14 +524,18 @@ The skill map was replaced by route rows at the owner's request after the review
 | Last used | 104 px, right | "Dec 2026" |
 | (Details) | 48 px | A chevron button |
 
-- **Open row.** One at a time. The row takes the ground fill, and a detail row under it holds a `sunken` well with the evidence sentence, a years input, and Confirm and Remove.
-- **Card head.** "Your skills 11", the import line (3.20), "+ Add a skill" and "Confirm all 4 inferred".
+- **Open row.** One at a time. The row takes the ground fill, and a detail row under it holds a `sunken` well with the evidence sentence, the level as a control (3.17), a years input, and Confirm and Remove.
+- **Card head.** "Your skills 11", the import line (3.20), "+ Add a skill" and "Confirm all 4 inferred". Confirm all ends with a toast, "Confirmed 2 inferred skills.", with Undo.
+- **Errors** (3.29). Years outside 0 to 80: "Enter 0 to 80 years." No level: "Choose a level from 1 to 5." Both from one Confirm: the summary "2 things to fix" leads the card. A save that does not reach the database puts the row back to its saved values and says so in the well, as an alert: "Could not save Express.js. It is back to level 3, 3 years: make the change again."
+- **Empty.** "No skills yet. Add the ones you know, or go back to Start to read GitHub or a CV."
+- **Add a skill.** A search combobox in a `sunken` well under the card head, placeholder "Search skills, for example Elixir". Options show the icon, the name and the category; a skill you already have shows "In your profile · 3" and cannot be picked. A picked skill opens a level meter and "Add Elixir"; Add without a level gives "Choose a level from 1 to 5." under the meter. No match: "No skill in the graph matches "Gleam".", and the last option, always there, is 'Add "Gleam" as a custom skill'.
+- **Custom skill form.** "New custom skill": Name, Kind (a select: language, framework, tool, practice, platform), and "Hours to learn it" with the help "From zero to a working level.". Errors: "Choose what kind of skill it is." and "Enter the hours to learn it, from 1 to 500."
 
 ### 3.17 Level meter
 
 - Five 14 x 8 cells, radius 2, gap 2, filled ink-2 against line.
 - Inferred levels draw hatched cells with an ink-2 outline, plus the "Inferred" tag.
-- As a control it is a `radiogroup` (for example "Elixir target level") of five `role="radio"` cells named "3, Working", with one tab stop. Arrows change it, and the value is spoken with its level word: Novice, Beginner, Working, Strong, Expert. Control cells are 20 x 8 with a 4 px gap, and each has a 24 x 24 hit area.
+- As a control it is a `radiogroup` (for example "Elixir target level") of five `role="radio"` cells named "3, Working", with one tab stop. Arrows change it, and the value is spoken with its level word: Novice, Beginner, Working, Strong, Expert. Control cells are 20 x 8 with a 4 px gap, and each has a 24 x 24 hit area. Unchecked control cells take the page fill with a 1 px line-graph ring, so they keep 3:1 against any surface (WCAG 1.4.11). With an error the group gets `aria-invalid` and a 2 px danger outline, and "No level" replaces the word.
 - On Gap analysis the same meter shows have against need: held cells filled, cells still to learn outlined (3.13).
 
 ### 3.18 Goal skill table
@@ -539,7 +547,9 @@ The skill map was replaced by route rows at the owner's request after the review
   - Remove: a 32 px icon button.
 - **Card head.** "Goal skills 9" and "+ Add a skill". The goal's source is in the lede, not repeated as a chip.
 - **Change goal.** Below, on the endpaper: "**Change goal.** Pick a role or stack template, describe a project, or paste a job ad to the coach." with a "Change goal" disclosure.
-- **No goal yet.** The chooser is open as the hero, and its "Use this goal" sits in the continue field.
+- **No goal yet.** The chooser is open as the hero, and its "Use this goal" sits in the continue field, under "First: choose a goal" and "Picking a template sets it straight away. Or describe it, then use it."
+- **Template.** Pressing one sets the goal at once, presses its button, fills the table, and confirms with a toast: "Goal set: Backend engineer, 9 skills." with Undo. If the template cannot be used, the line under the templates says: "That template could not be used. Pick another, or describe the goal yourself."
+- **A goal skill added again.** The search shows it as "In your goal · target 3". Picking it changes nothing, and a polite line says: "Docker is already in your goal, with target 3. Change the target in its row."
 
 ### 3.19 Have against need (Gap analysis)
 
@@ -591,6 +601,7 @@ Merged into the route rows (3.13) by the principles pass (UX-56). Each step's ro
   - Compose: pinned at the bottom.
 - **Folded.**
   - A 52 px rail holds the mark button ("Open the AI coach. AI on."), a plum dot when there is something new, the status dot, and a vertical "AI coach" label.
+  - A failure turns the dot to danger and writes the problem on the rail, in danger: "AI coach · Key rejected", or "AI coach · Did not finish" for any other failure. The mark button says it too: "Open the AI coach. Key rejected: the last request failed." The coach does not unfold for a failure.
   - The fold state is remembered per browser.
   - The coach unfolds by itself only when it asks a question or finishes a run the person started.
 - **Drawer (under 1180).** Opened by the shell's "AI coach" button, which carries the status dot and names the state ("AI coach, AI on"). Close sits in the head. While it is open the page behind it is `inert`. Esc closes the drawer and returns focus.
@@ -615,14 +626,18 @@ Merged into the route rows (3.13) by the principles pass (UX-56). Each step's ro
   - A disabled textarea points at its reason with `aria-describedby`: the hint line, or the failure notice.
 - **Empty.** One coach message suited to the page.
 
-### 3.24 Notice, status line, flash
+### 3.24 Notice, toast, app bar
 
 - **Notice.**
   - A grid of icon and text; padding `12px 14px`; page fill; radius 10; 13 px.
   - Border: coach-line inside the coach, line on page surfaces.
   - A bold first sentence, an ink-2 second sentence, and at most one small button.
-- **Status line after an edit.** `target-tint`, radius md, padding `8px 12px`, a tick, the text, and a quiet Undo; `role="status"`.
-- **Flash (UX-35).** A notice at the top right under the shell, with `shadow-pop` and a close button. It never auto-dismisses.
+- **Toast (success and Undo only).** Bottom left of the work area: page fill, line-strong border, radius 10, `shadow-pop`, padding `8px 8px 8px 12px`, 13 px. A 16 px tick in target, the sentence, a small "Undo" and a close button. `role="status"`. It stays at least 8 s, and its timer stops while it is hovered or holds focus (WCAG 2.2.1). One at a time; a new one replaces the old. Never for an error. It replaces the green status line after an edit.
+- **App bar (replaces the flash, UX-35).** A full-width bar right under the shell: page fill, a line-strong rule under it, padding `11px var(--pad)`, 14 px, an icon, a bold first sentence and a plain second. It stays until the problem is gone, never on a timer.
+  - Reconnecting: a circular-arrow icon, still, and `role="status"`: "**Reconnecting to Switchback.** Everything saved so far is safe; what you do now saves once the connection is back." It goes by itself once the socket is back.
+  - Server error: a danger exclamation icon and `role="alert"`: "**Switchback hit a problem on its side.** Reconnecting now. Everything saved so far is safe."
+  - Resume link not valid: on Start, `role="alert"`, with a close button: "**That resume link is no longer valid.** Resume links last 180 days. You can start a new path here."
+  - These two replace the generated `client-error` and `server-error` flashes in `Layouts`. Their spinning icon goes: no spinners outside buttons.
 
 ### 3.25 Tip, popovers, chips, form fields
 
@@ -632,7 +647,7 @@ Merged into the route rows (3.13) by the principles pass (UX-56). Each step's ro
   - `aria-hidden`, because the target's label carries the sentence.
 - **Popovers (history, account).**
   - A native `popover` anchored to its button: 320 wide (account 280), padding 6, line-strong border, radius 10, `shadow-pop`.
-  - History rows: "**v2 · current**" (sunken), what changed and who, and Restore on older rows. Restore saves a new version (UX-28).
+  - History rows: "**v2 · current**" (sunken), what changed and who, and Restore on older rows. Restore saves a new version (UX-28), which says what it did: "**v3 · current** Restored v1. By you."
 - **Chips.**
   - A 22 px pill at 12/550: ink-2 on page, an inset line-strong ring, a 12 px icon.
   - Variants: moved (by you, by the AI coach), shown in the step row; done (target-tint); added; source (GitHub with the GitHub mark, CV with the `document-text` glyph, Your answer, AI coach, By hand, New custom skill).
@@ -641,7 +656,7 @@ Merged into the route rows (3.13) by the principles pass (UX-56). Each step's ro
 - **Inputs.**
   - 36 px (the Start field is 44, 3.27), radius md, line-strong border. Focus: an ink-2 border with `shadow-input-focus`.
   - Label above and help below, both 12 muted.
-  - Error (UX-34): an icon and danger text under the field, with `aria-invalid` and `aria-describedby`. The border thickens to 1.5 px.
+  - Error (UX-34, 3.29): a 16 px exclamation icon and danger text at 14/500 under the field, with `aria-invalid` and `aria-describedby`. The border becomes 2 px danger.
   - Inside the continue field the input is white, with a white focus ring.
 
 ### 3.26 Skip links
@@ -667,7 +682,11 @@ Start offers three equal ways in, in one format, side by side under the lede. Th
   - Body: a `<form>` named by the title; the visible `<label>` "GitHub username" (13/550, ink-2); a 44 px field (page fill, line-strong border, radius md, 16 px text, padding 0 14, `autocomplete="username"`, `spellcheck="false"`). Hover: a muted border. Focus: an ink-2 border with `shadow-input-focus`.
   - Button: "Read my GitHub", the form's submit.
   - Help: "Public repos only, no token: about 12 of GitHub's 60 requests an hour. Only the skills are kept."
-  - Error (UX-34): under the field, inside the body: an icon and danger text naming the problem and the recovery, such as: No GitHub user "ana-sampel". Check the spelling and try again. The field gets `aria-invalid` and a 1.5 px danger border, and `aria-describedby` lists the error, then the help.
+  - Empty: Read my GitHub with no username says under the field: "Type a GitHub username first."
+  - Error (UX-34, 3.29): between the field and the button: an icon and danger text at 14/500 naming the problem and the recovery, such as: No GitHub user "ana-sampel". Check the spelling and try again. The field gets `aria-invalid` and a 2 px danger border, and `aria-describedby` lists the error, then the help. The message is `role="alert"`; focus stays in the field, which keeps the text.
+  - When GitHub fails, not the username, the same message shows but the field is not marked: "GitHub did not answer (rate limited until 14:05). Try again after 14:05, or pick skills by hand." or "GitHub did not answer. Check your connection and try again, or pick skills by hand."
+  - No public repos is not an error: a neutral line with an info icon, `role="status"`: "ana-sample has no public repos to read. Upload your CV or pick skills by hand."
+  - A partial read is the import line on Skill profile: "Read 9 of 10 repos · 1 skipped: timed out" (3.20).
   - Reading: the button keeps its width and shows a spinner with "Reading…" and `aria-busy`; the field is read-only on a ground fill. The repo list fills in on Skill profile (3.20).
 - **Upload your CV.** Heroicons `document-arrow-up`.
   - Line: "Lists the skills, levels and years your CV shows."
@@ -676,8 +695,9 @@ Start offers three equal ways in, in one format, side by side under the lede. Th
   - Help: "Read by the AI coach; only the skills are kept."
   - File chosen: a file row takes the zone's place at the same height: the `document-text` glyph, the file name (13/600, ellipsized), "PDF · 212 KB" (12 muted), and a quiet "Remove" with an × whose label names the file. "Read my CV" takes the place of "Choose a file". Dropping another file replaces the chosen one.
   - Reading: the button keeps its width and shows a spinner with "Reading…" and `aria-busy`; Remove is disabled. Once the file is in, Skill profile opens with the coach open and reading it (3.23).
-  - Error: type and size are checked in the browser and again on the server, before anything is read. Under the zone, which takes a 1.5 px danger edge: an icon and danger text naming the file, the problem and the recovery: "ana-cv-scan.pdf is 7.4 MB. Choose a file up to 5 MB." or "ana-cv.pages is not a PDF, DOCX or TXT file. Export it as PDF and choose it again." The button stays "Choose a file" and points at the error.
+  - Error (3.29): type and size are checked in the browser and again on the server, before anything is read. Focus moves to the zone. Under the zone, which takes a 2 px solid danger edge, as an alert: an icon and danger text naming the file, the problem and the recovery: "ana-cv-scan.pdf is 7.4 MB. Choose a file up to 5 MB." or "ana-cv.pages is not a PDF, DOCX or TXT file. Export it as PDF and choose it again." The button stays "Choose a file" and points at the error.
   - AI coach off (UX-10): the card stays, so the three keep their places. The zone goes flat (`sunken`, a solid line-strong edge, muted text, `aria-disabled`), the input and "Choose a file" are disabled, and the help line becomes the reason, in ink-2: "Needs the AI coach, which is off. Start from GitHub or pick skills by hand." The button points at it.
+  - Nothing to read: a file with no text, a locked file or one that names no skills is reported in the coach on Skill profile (section 5), with a not-done line such as "Not done: the pages hold no text" or "Not done: no skills found".
   - What the coach is sent: a PDF goes to the Claude API as a `document` block (base64 source, `application/pdf`); a TXT file as a plain-text `document` block. The API takes no DOCX, so a DOCX file becomes plain text on the server first. The file is not stored: only the skills it yields are.
 - **Pick skills by hand.** Heroicons `list-bullet`.
   - Line: "Search the skill graph and set a level for each skill."
@@ -702,6 +722,33 @@ Start offers three equal ways in, in one format, side by side under the lede. Th
 - **Licence.** Simple Icons is CC0 1.0. The brand marks are trademarks of their owners, used only to name the technology; no endorsement is implied. Heroicons is MIT.
 - **In the mocks and the app.** The mocks define each path once, in a `<symbol>` sprite, and draw it with `<use>`. The app does the same: each skill in the graph carries an `icon` slug (or none) and a `category`; a `skill_icon` component draws `<svg aria-hidden="true"><use href="#si-…"/></svg>` against one sprite of the vendored Simple Icons paths, rendered once in the layout.
 
+### 3.29 Error hierarchy (UX-61)
+
+Errors stay inline, where the person acted, and are made hard to miss. A modal would hide the field to fix, demand a dismissal first, and leave the person to remember the error while they fix it. Inline errors at the point of action, with focus management and live regions, are the current standard in GOV.UK, Stripe, GitHub, Linear and Material 3. `docs/design/states.html` draws every case.
+
+1. **Field errors.**
+   - Directly under the field: a 16 px exclamation icon and danger text at 14/500 naming the problem and the fix ("Enter 0 to 80 years.").
+   - The field gets a 2 px danger border, `aria-invalid="true"` and `aria-describedby` pointing at the message, then the help.
+   - On submit, focus moves to the first invalid field.
+   - **Error summary.** When one submit finds two or more problems, a box leads the form or the card: page fill, a 2 px danger border, radius md, the icon and "2 things to fix" at 14/600, then one line per problem as a danger link that moves focus to its field. It is `role="alert"`, takes focus (`tabindex="-1"`), and the field messages stay too. Drawn for the Profile row and the custom-skill form.
+2. **Action failures** (reading GitHub, reading a CV).
+   - Inside the card that started the action, between the input and the button, as `role="alert"`.
+   - The button comes back from "Reading…" to its label, ready to try again.
+   - Focus stays in the field (GitHub) or moves to the drop zone (CV).
+   - It arrives once: a 150 ms fade and 3 px slide, none under reduced motion. No shaking.
+3. **Coach failures** stay in the coach's log with the status word (section 5). Folded, the rail shows a danger dot and the problem in words (3.23).
+4. **App-wide problems** (connection lost, server error, a dead resume link): a bar under the shell until it is resolved (3.24). `role="status"` while reconnecting, `role="alert"` for a failure. Never a toast. A page that cannot render at all shows an error page on the endpaper, under the shell band alone:
+   - 404: "Page not found", "There is nothing at this address. Your path and progress are safe.", "Go to Switchback".
+   - 500: "Something went wrong", "Switchback hit an error and could not show this page. Your saved work is safe.", "Reload the page" and "Go to Switchback".
+5. **Success and Undo:** a toast (3.24), at least 8 s, kept while hovered or focused. Never a toast for an error (WCAG 2.2.1, 4.1.3).
+6. **Modals only for what nothing can undo.** Today that is one: Start over. Everywhere else, the change happens at once and offers Undo.
+   - A native `<dialog>` opened with `showModal()`, so focus is trapped and the page behind is inert. Esc cancels.
+   - Page fill, radius lg, `shadow-pop`, max 440 wide, padding `20px 22px`, over a shell-coloured scrim at 42%.
+   - "Start over?" at 17/600, then "This browser forgets your profile, goal, path and progress. Only your resume link can bring them back."
+   - "Cancel", a default button, has focus when it opens; "Start over" is a default button with a danger outline and danger text, the only one in the app. Focus returns to the account button.
+
+**Keyboard focus.** Every control shows the 2 px ring: ink on page surfaces with offset 2, on-shell in the band (3.1), white in the continue field (3.5), and inset on table rows so the ring is not clipped.
+
 ## 4. Screens: one hero, one continue action
 
 | Screen | `h1` | The lede states | Continue field (the one primary) | Hero | Below, on request |
@@ -721,7 +768,8 @@ Start offers three equal ways in, in one format, side by side under the lede. Th
 - **One notice per failure,** in the log: an icon, a bold first sentence, a plain second sentence, and at most one action.
 - **Status word and compose** change as the table lists.
 - **Action list first.** After a run that had acted, a "done / not done" list comes before the notice.
-- **Danger colour** appears only on the icon for a rejected key or a crash. Never red fills.
+- **Danger colour** appears only on the icon for a rejected key or a crash, and on the folded rail (3.23). Never red fills.
+- **Drawn** in `docs/design/states.html`, one coach per row, with the working, question and folded states.
 - **The workspace** beside the coach never changes and is never disabled.
 
 | Failure | Notice (bold, then plain) | Action | Status / compose |
@@ -742,20 +790,34 @@ Start offers three equal ways in, in one format, side by side under the lede. Th
 
 Icons:
 
-- info circle: off, stopped, refused;
-- circular arrow: retrying, timeout;
-- exclamation circle: rejected, crash.
+- info circle, in ink-2: no key, bad request, malformed reply, refusal or truncated, loop cap, stop pressed, CV yields nothing;
+- circular arrow, in ink-2: rate limit, server error, timeout, GitHub unreachable or limited;
+- exclamation circle, in danger: key rejected, crash.
 
-## 6. Empty and loading
+Words the table leaves open, as drawn: a bad request reads "The request was refused: unknown model in COACH_MODEL." The CV row's action list holds what was read and what was not, such as "Read ana-cv-2026.pdf: 2 pages" and "Not done: no skills found".
+
+## 6. Empty, loading and errors
 
 **Empty.** One sentence names what is missing, and the one action that fills it sits in place. When that action moves the person forward, it goes in the continue field.
 
 - Gap analysis without a goal: "No goal yet. Set one to see what you need.", then "Set a goal".
 - Learning path with nothing to learn: "Nothing to learn yet: you already meet the goal."
-- Progress check before a path exists: "Your first session appears here once you have a path.", then "Open Learning path".
+- Progress check before a path exists: "Your first session appears here once you have a path.", then "Open Learning path" under "Next: your learning path" and "6 steps, 60 h, from your gap analysis."
+- Skill profile with no skills: "No skills yet. Add the ones you know, or go back to Start to read GitHub or a CV."
+- Goal with no goal: the chooser, with "Use this goal" in the continue field (3.18).
 
 **Loading.**
 
 - No page spinners or skeletons.
 - A pressed button keeps its width and shows a spinner, with `aria-busy` (UX-36).
 - The GitHub import (3.20) and the CV read (its progress lines in the coach, 3.23) are the only progressive loads.
+
+**Errors.** Where each kind goes, and how it is announced, is the error hierarchy (3.29). The wording, by screen:
+
+- Start: GitHub and CV (3.27).
+- Skill profile: years, level, save failed, add skill and custom skill (3.16).
+- Goal: template failed, a goal skill added again (3.18).
+- Learning path: the rule check and its chain (3.12), the budget (3.9).
+- Progress check: "Could not save. Nothing changed." with "Try again" (3.5).
+- AI coach: section 5.
+- App-wide: the bars and the error pages (3.24, 3.29).
