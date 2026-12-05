@@ -66,7 +66,7 @@ defmodule Switchback.Planning.Layout do
 
     rows =
       for {step, number} <- Enum.with_index(learn, 1) do
-        row(step, number, items[step.skill_id], plan, graph, held, numbers)
+        row(step, number, items[step.skill_id], plan, graph, numbers)
       end
 
     skipped =
@@ -99,7 +99,7 @@ defmodule Switchback.Planning.Layout do
     }
   end
 
-  defp row(step, number, item, plan, graph, held, numbers) do
+  defp row(step, number, item, plan, graph, numbers) do
     held_level = step.held_level || 0
     estimate = plan.estimates[step.skill_id]
     credit = estimate.credit
@@ -116,7 +116,7 @@ defmodule Switchback.Planning.Layout do
       held: held_level,
       target: step.target_level,
       needs_first: needs_first(graph, step.skill_id, numbers),
-      helper: credit && helper(graph, step.skill_id, held, credit),
+      helper: credit && helper(graph, credit),
       saves: ((credit && credit.hours) || 0) + already,
       hours: estimate.total,
       reason: (item && item.reason) || step.reason
@@ -130,26 +130,14 @@ defmodule Switchback.Planning.Layout do
     |> Enum.sort_by(& &1.number)
   end
 
-  # The same pick as `Switchback.Planning`: highest percent times level (capped at 3), lowest id on a tie.
-  defp helper(graph, id, held, credit) do
-    graph.transfers
-    |> Enum.filter(&(&1.to_id == id and Map.get(held, &1.from_id, 0) > 0))
-    |> Enum.min_by(&{-&1.percent * min(Map.fetch!(held, &1.from_id), 3), &1.from_id}, fn ->
-      nil
-    end)
-    |> case do
-      nil ->
-        nil
-
-      t ->
-        graph
-        |> ref(t.from_id, credit.skill_name)
-        |> Map.merge(%{
-          level: Map.fetch!(held, t.from_id),
-          percent: t.percent,
-          family: family(graph, t.from_id)
-        })
-    end
+  defp helper(graph, credit) do
+    graph
+    |> ref(credit.skill_id, credit.skill_name)
+    |> Map.merge(%{
+      level: credit.level,
+      percent: credit.percent,
+      family: family(graph, credit.skill_id)
+    })
   end
 
   defp family(graph, id) do
