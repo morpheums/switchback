@@ -12,15 +12,17 @@ defmodule Switchback.Skills.Seed do
   @doc "Reads the kit's skills from `skills.json`."
   def kit_skills!, do: Jason.decode!(@kit_json)
 
+  @templates_path Path.expand("../../../priv/data/goal_templates.json", __DIR__)
+  @external_resource @templates_path
+  @templates_json File.read!(@templates_path)
+
+  @overlay_path Path.expand("../../../priv/data/skill_overlay.json", __DIR__)
+  @external_resource @overlay_path
+  @overlay_json File.read!(@overlay_path)
+
   @doc "Reads the goal templates from `priv/data/goal_templates.json`, roles then stacks."
   def goal_templates! do
-    data =
-      :switchback
-      |> :code.priv_dir()
-      |> Path.join("data/goal_templates.json")
-      |> File.read!()
-      |> Jason.decode!()
-
+    data = Jason.decode!(@templates_json)
     templates(data["roles"], :role) ++ templates(data["stacks"], :stack)
   end
 
@@ -46,13 +48,7 @@ defmodule Switchback.Skills.Seed do
   end
 
   @doc "Reads the authored overlay from `priv/data/skill_overlay.json`."
-  def overlay!,
-    do:
-      :switchback
-      |> :code.priv_dir()
-      |> Path.join("data/skill_overlay.json")
-      |> File.read!()
-      |> Jason.decode!()
+  def overlay!, do: Jason.decode!(@overlay_json)
 
   @doc "Upserts every skill, prerequisite and transfer. Running it again changes nothing."
   def run!(kit \\ kit_skills!(), overlay \\ overlay!()) do
@@ -92,7 +88,7 @@ defmodule Switchback.Skills.Seed do
     attrs = Map.put(attrs, :slug, slug(attrs.name))
 
     (existing || %Skill{})
-    |> Skill.changeset(attrs)
+    |> Skill.seed_changeset(attrs)
     |> Repo.insert_or_update!()
   end
 
@@ -110,7 +106,7 @@ defmodule Switchback.Skills.Seed do
           do: {by_name[name], by_name[parent]}
 
     Enum.each(kit_links ++ added_links, fn {skill, parent} ->
-      skill |> Skill.changeset(%{parent_id: parent.id}) |> Repo.update!()
+      skill |> Skill.seed_changeset(%{parent_id: parent.id}) |> Repo.update!()
     end)
   end
 

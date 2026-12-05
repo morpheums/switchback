@@ -78,11 +78,11 @@ defmodule Switchback.LearnersTest do
     attrs = %{name: "Mine", slug: "mine", kind: :tool, base_hours: 5.0}
 
     assert {:ok, _} =
-             %Skill{} |> Skill.changeset(Map.put(attrs, :learner_id, learner.id)) |> Repo.insert()
+             %Skill{learner_id: learner.id} |> Skill.changeset(attrs) |> Repo.insert()
 
     assert_raise Ecto.ConstraintError, fn ->
-      %Skill{}
-      |> Skill.changeset(%{attrs | slug: "ghost"} |> Map.put(:learner_id, 0))
+      %Skill{learner_id: 0}
+      |> Skill.changeset(%{attrs | slug: "ghost"})
       |> Repo.insert()
     end
   end

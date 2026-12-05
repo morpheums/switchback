@@ -24,6 +24,10 @@ defmodule Switchback.SkillsTest do
     assert Skills.search("100%_") == []
   end
 
+  test "search/2 treats LIKE wildcards and backslashes as literal text" do
+    for q <- ["_", "%", "\\", "e_i"], do: assert(Skills.search(q) == [])
+  end
+
   test "graph/1 carries prerequisites and transfers from the seed" do
     %Graph{} = graph = Skills.graph(nil)
     phoenix = Skills.get_by_name("Phoenix")
