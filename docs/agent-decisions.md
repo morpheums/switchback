@@ -187,3 +187,12 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **CV door:** UX-10's disabled "AI coach is off" state is left to TASK-045. That state should come from a coach function that reports whether a key is configured, never from reading the key in the page.
   - **Generator files:** the generator's `PageController` and home page are deleted.
   - **Reverse:** `lib/switchback_web/live/start_live.ex` and `controllers/start_controller.ex`.
+- **TASK-018, hours estimate (`Planning.Estimate`).**
+  - **Level curve:** the cumulative share of base hours needed to reach each level is `[0, .10, .25, .40, .70, 1.0]` for levels 0 to 5. This reproduces the reference page's Docker numbers (8 h and 3 h).
+  - **Distance factor:** it multiplies the hours for the step, so a far stack turns 28 h into 35 h.
+  - **Skip credit:** credit = percent × (held level, capped at 3) ÷ 3. Full credit from level 3 up matches the page's level-3 and level-4 examples.
+  - **Rounding:** whole hours, with at least 1 h for any skill still needed.
+  - **Breakdown:** the result includes the sentence the UI prints.
+  - **Reverse:** `@curve`, `@full_credit_level` in `lib/switchback/planning/estimate.ex`.
+- **Demo data gap, to fix in the group 4 fix pass.** The demo persona is a TypeScript developer aiming at Elixir (design 1 and 5.8), and the reference page credits "you know TypeScript at level 4". The authored overlay has no TypeScript → Elixir transfer, so the demo's headline saving would never appear. I'll add TypeScript → Elixir (20%, the same as Python → Elixir) and JavaScript → Elixir to `priv/data/skill_overlay.json`. Reverse: delete those two entries.
+- **Estimate sentence:** it will use the true minus sign (−) the reference page uses, not an ASCII hyphen. Group 4 fix pass.
