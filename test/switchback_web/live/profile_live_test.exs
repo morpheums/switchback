@@ -260,6 +260,35 @@ defmodule SwitchbackWeb.ProfileLiveTest do
     assert has_element?(view, "#family-framework[hidden]")
   end
 
+  describe "arriving from Start" do
+    test "?add=1 opens the add-skill search and focuses it", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/profile?add=1")
+
+      refute has_element?(view, "#add-skill-panel[hidden]")
+      assert has_element?(view, "#add-skill-toggle[aria-expanded=true]")
+      assert has_element?(view, "#add-skill-q[autofocus]")
+    end
+
+    test "a CV handed over from Start shows that it is waiting for the coach", %{
+      conn: conn,
+      scope: scope
+    } do
+      token =
+        Switchback.Intake.Handoff.put(%{kind: :pdf, name: "ana-cv.pdf", document: %{}})
+
+      :ok = Switchback.Intake.Handoff.claim(token, scope.learner.id)
+
+      {:ok, view, _html} = live(conn, ~p"/profile")
+
+      assert has_element?(view, "#cv-waiting[role=status]", "ana-cv.pdf")
+    end
+
+    test "without a handed-over CV nothing is waiting", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/profile")
+      refute has_element?(view, "#cv-waiting")
+    end
+  end
+
   test "the Skill profile tab is the current page", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/profile")
 
