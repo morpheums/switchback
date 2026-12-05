@@ -4,7 +4,7 @@ defmodule SwitchbackWeb.CoachComponents do
 
   alias Switchback.Coach.Error
 
-  @rows ~w(no_key auth refused retrying unreachable timeout malformed unfinished too_long
+  @rows ~w(no_key auth refused retrying unreachable spend_limit timeout malformed unfinished too_long
            crashed stopped github cv)a
 
   @tools %{
@@ -31,7 +31,9 @@ defmodule SwitchbackWeb.CoachComponents do
     do: :refused
 
   def row_for(%Error{kind: kind})
-      when kind in [:rate_limited, :spend_limit, :server, :connection], do: :unreachable
+      when kind in [:rate_limited, :server, :connection], do: :unreachable
+
+  def row_for(%Error{kind: :spend_limit}), do: :spend_limit
 
   def row_for(%Error{kind: :timeout}), do: :timeout
   def row_for(%Error{kind: :malformed}), do: :malformed
@@ -47,7 +49,7 @@ defmodule SwitchbackWeb.CoachComponents do
   def detail_for(%Error{kind: :bad_request}), do: "the API did not accept it"
   def detail_for(%Error{kind: :server}), do: "3 tries"
   def detail_for(%Error{kind: :rate_limited}), do: "4 tries"
-  def detail_for(%Error{kind: kind}) when kind in [:connection, :spend_limit], do: "2 tries"
+  def detail_for(%Error{kind: kind}) when kind == :connection, do: "2 tries"
   def detail_for(%Error{}), do: nil
 
   @doc "The status word beside the title."
@@ -193,6 +195,16 @@ defmodule SwitchbackWeb.CoachComponents do
       bold: "The API did not answer after #{detail || "3 tries"}.",
       plain: unchanged(done),
       action: {"retry", "Try again"}
+    }
+  end
+
+  defp copy(:spend_limit, _detail, done) do
+    %{
+      icon: "hero-information-circle",
+      danger: false,
+      bold: "The spend limit was reached.",
+      plain: unchanged(done),
+      action: nil
     }
   end
 
@@ -374,7 +386,7 @@ defmodule SwitchbackWeb.CoachComponents do
           <b class="font-semibold text-ink">{@turn.chosen}</b>
         </p>
         <div
-          :if={@turn.replies != [] and is_nil(@turn.chosen)}
+          :if={@turn.current and @turn.replies != [] and is_nil(@turn.chosen)}
           id={dom(@turn, "replies")}
           role="group"
           aria-label={@turn.text}
@@ -386,6 +398,7 @@ defmodule SwitchbackWeb.CoachComponents do
             type="button"
             phx-click="reply"
             phx-value-text={reply}
+            phx-value-turn={@turn.id}
           >
             {reply}
           </.button>
