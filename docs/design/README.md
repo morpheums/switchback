@@ -14,11 +14,16 @@ The look is defined by two self-contained HTML files with made-up sample data. O
 - `learning-path.png` shows the whole Learning path page.
 - `learning-path-step-active.png` shows the same page with step 2 pinned. Its bar and its row light together, its prerequisite row is shaded, and its row is open with the needs-first and helped-by facts.
 - `screens.png` shows all the boards.
+- `start.png` shows the Start board alone, with its error, reading and AI-off states.
 - `gap-route-rows.png` is a close-up of the Gap analysis route rows at 2x.
 
 `DESIGN.md` (in the repo root) holds the tokens, the component specs and the failure-state table. `improvements.md` lists the UX-n items and the task that builds each one.
 
 The strip above the shell switches the demo states. It belongs to the mock, not the app. The mock uses an installed Geist or the system sans, so it opens offline; the app self-hosts Geist.
+
+## Start leads with GitHub (5 Dec, D12, UX-57)
+
+The owner found too much space under the header on Start, and the GitHub door read as a side note: the plum continue card, top right with the ribbon, means "pick up where you left off". Start is now top-aligned like every chapter, and the GitHub form sits inline under the question like a search box, with the screen's one plum button. Start has no continue field and no ribbon. The CV and by-hand doors are one quiet line under the form; "How it goes" is unchanged below. `DESIGN.md` 3.27 holds the form spec.
 
 ## The clean and readable rule on every screen (5 Dec, D12, UX-56)
 
@@ -83,7 +88,7 @@ What changed for each complaint:
    - The continue field is saturated plum.
    - Each job reads apart before any text is read.
 3. **What to click next.**
-   - Every screen has one continue field, top right of the chapter head, with one white button: "Read my GitHub", "Continue to Goal", "See the gap", "Open Learning path" or "Done for today".
+   - Every screen has one continue field, top right of the chapter head, with one white button: "Read my GitHub", "Continue to Goal", "See the gap", "Open Learning path" or "Done for today". (Since UX-57, Start has no continue field: "Read my GitHub" is a plum button inline under the question.)
    - The ribbon marks the same place on the stage tab and on the current step.
    - No other plum button exists.
 4. **The empty area beside the text.**
@@ -92,7 +97,7 @@ What changed for each complaint:
    - The graph sits centred with its legend.
    - The coach is a full-height column that folds to a 52 px rail.
    - Under 1180 px it becomes a drawer.
-   - Start centres its door and flow map in the first viewport.
+   - Start centres its door and flow map in the first viewport (since UX-57 it is top-aligned, with GitHub inline).
 
 ## Earlier passes
 

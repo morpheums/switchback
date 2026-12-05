@@ -603,14 +603,36 @@ body[data-demo="running"] .hide-running { display: none !important; }
 .annot { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 24px; width: 1376px; font-size: var(--text-small); color: var(--color-ink-2); }
 .annot b { display: block; color: var(--color-ink); font-weight: 600; }
 
-/* start */
-.door { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
-.door label { font-size: var(--text-small); color: var(--color-on-primary-muted); }
-.door__row { display: flex; gap: 8px; }
-.door input { flex: 1; min-width: 0; height: 44px; border-radius: var(--radius-md); border: 1px solid oklch(1 0 0 / 0.5); background: var(--color-white); color: var(--color-ink); padding: 0 12px; font-size: 15px; }
-.door input:focus { outline: 2px solid var(--color-white); outline-offset: 2px; }
-.door small { font-size: var(--text-caption); color: var(--color-on-primary-muted); }
-.alt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: var(--text-small); color: var(--color-muted); }
+/* start: the GitHub form is the default path, inline in the reading column like a search box */
+.app--start .main { padding-top: 64px; }
+.start { max-width: 640px; }
+.start .lede { max-width: none; }
+.door { margin-top: 28px; display: grid; gap: 8px; }
+.door label { font-size: var(--text-small); font-weight: 550; color: var(--color-ink-2); }
+.door__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 10px; align-items: start; }
+.door input { width: 100%; min-width: 0; height: 48px; padding: 0 14px; border-radius: var(--radius-md); border: 1px solid var(--color-line-strong); background: var(--color-page); color: var(--color-ink); font-size: var(--text-title); box-shadow: var(--shadow-card); transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out); }
+.door input:hover { border-color: var(--color-muted); }
+.door input:focus { outline: none; border-color: var(--color-ink-2); box-shadow: var(--shadow-input-focus); }
+.door input[aria-invalid="true"] { border: 1.5px solid var(--color-danger); padding-inline: 13.5px; }
+.door__help { font-size: var(--text-small); color: var(--color-muted); }
+.door__err { grid-column: 1; grid-row: 2; display: flex; align-items: center; gap: 6px; font-size: var(--text-small); color: var(--color-danger); }
+.door__err svg { flex: none; }
+/* the one plum button on Start: plum fill, because it sits on the endpaper, not in a plum field */
+.btn-go--solid { height: 48px; min-width: 164px; justify-content: center; padding: 0 20px; background: var(--color-primary); color: var(--color-white); box-shadow: 0 8px 16px -10px oklch(0.36 0.147 340 / 0.8); }
+.btn-go--solid:hover { background: var(--color-primary-hover); box-shadow: 0 10px 18px -10px oklch(0.36 0.147 340 / 0.85); }
+.btn-go--solid:focus-visible { outline-color: var(--color-ink); }
+.btn-go--solid .spin { color: var(--color-white); }
+.alt { margin-top: 18px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; font-size: var(--text-small); color: var(--color-muted); }
+.alt .link { font-size: var(--text-small); }
+.alt .link:disabled { color: var(--color-muted); text-decoration: none; }
+.app--start .card { margin-top: 20px; }
+.door-states { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; width: 1376px; }
+.door-states .part--wide { grid-column: 1 / -1; }
+.door-states .part { padding: 20px; border-radius: var(--radius-lg); background: var(--color-ground); border: 1px solid var(--color-line-strong); gap: 0; }
+.door-states .part > h3 { font-size: var(--text-small); font-weight: 600; margin-bottom: 4px; }
+.door-states .part > p:first-of-type { margin-bottom: 4px; }
+.door-states .door { margin-top: 8px; }
+.door-states .alt { font-size: var(--text-small); max-width: none; }
 /* the four stages on one fixed grid: no line joins them; the replan loop is a chip in the stage it returns to */
 .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 24px; padding: 4px 20px 20px; }
 .flow li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 2px 12px; align-content: start; padding-top: 12px; border-top: 1px solid var(--color-line-strong); }
@@ -618,6 +640,13 @@ body[data-demo="running"] .hide-running { display: none !important; }
 .flow p { grid-column: 2; font-size: var(--text-small); color: var(--color-muted); }
 .flow .chip { grid-column: 2; justify-self: start; margin-top: 8px; }
 .footnote { font-size: var(--text-small); color: var(--color-muted); }
+@media (max-width: 900px) { .flow { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; } }
+@media (max-width: 760px) {
+  .app--start .main { padding-top: 28px; }
+  .door__row { grid-template-columns: minmax(0, 1fr); }
+  .door__row:has(.door__err) .btn-go { grid-row: 3; }
+  .flow { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* grid tables: the route rows' grammar for profile, goal and progress. One fixed grid, equal rows, figures right-aligned */
 .grid-wrap { padding: 0 20px 18px; overflow-x: auto; }
@@ -694,12 +723,11 @@ body[data-demo="running"] .hide-running { display: none !important; }
 .pop-static { position: static; display: block; width: 340px; }
 .ext { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px; align-items: start; }
 
-.app--start .main { min-height: 844px; justify-content: center; padding-bottom: 72px; }
 </style>
 </head>
 <body class="sheet">
 <header class="sheet__head"><h1>Switchback screens</h1><p>Companion to <a class="link" href="learning-path.html">learning-path.html</a>, the interactive reference. Each board is one screen at 1440 px wide, with the first viewport marked. Made-up learner and data; mock only.</p><nav class="sheet__index" aria-label="Boards"><a class="link" href="#shell">App shell</a><a class="link" href="#start">Start</a><a class="link" href="#profile">Skill profile</a><a class="link" href="#goal">Goal</a><a class="link" href="#gap">Gap analysis</a><a class="link" href="#progress">Progress check</a><a class="link" href="#changed">Path changed</a><a class="link" href="#fails">When the AI fails</a><a class="link" href="#ext">Extensions</a></nav></header>
-<section class="board" id="shell" aria-labelledby="shell-h"><div class="board__h"><h2 id="shell-h">App shell</h2><p>The cover band and the coach panel, shared by every page. The ribbon marks where to continue: the current tab when its continue field holds today's session, Progress check from any other page once a path exists, and the next stage before that. It is separate from the current-page underline.</p></div>
+<section class="board" id="shell" aria-labelledby="shell-h"><div class="board__h"><h2 id="shell-h">App shell</h2><p>The cover band and the coach panel, shared by every page. The ribbon marks where to continue: the current tab when its continue field holds today's session, Progress check from any other page once a path exists, and the next stage before that. Start carries none. It is separate from the current-page underline.</p></div>
 <div class="parts">
   <div class="part"><div class="shellbar"><header class="shell"><a class="brand" href="#" aria-label="Switchback, home"><svg width="24" height="24" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M3 21h14a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.5 1.8 23.2 5l-3.7 3.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Switchback</a>
 <nav class="stages" aria-label="Stages"><a href="#"><span class="n n--done" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M1.8 5.2l2 2 4.4-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Skill profile<span class="sr">, done</span></a><a href="#"><span class="n n--done" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M1.8 5.2l2 2 4.4-4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Gap analysis<span class="sr">, done</span></a><a href="#" aria-current="page"><span class="n" aria-hidden="true">3</span>Learning path<span class="sr">, continue here</span><span class="rb" aria-hidden="true"></span></a><a href="#"><span class="n" aria-hidden="true">4</span>Progress check</a></nav><div class="shell__right"><button class="who" type="button"><span class="avatar" aria-hidden="true">A</span><span>Ana</span></button></div></header></div>
@@ -721,23 +749,19 @@ body[data-demo="running"] .hide-running { display: none !important; }
   <div class="part" style="max-width:560px"><p style="font-size:var(--text-small);color:var(--color-ink-2);max-width:62ch">Below 1180 px the panel becomes a drawer from the right, opened by the "AI coach" button in the band, which carries the same status dot. Esc closes it and focus returns to the button. The fold state is remembered per browser. The coach unfolds by itself only when it asks a question or finishes a run the person started.</p>
   <div class="shellbar" style="width:560px"><header class="shell"><a class="brand" href="#" aria-label="Switchback, home"><svg width="24" height="24" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M3 21h14a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.5 1.8 23.2 5l-3.7 3.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Switchback</a>
 <div class="shell__right"><button class="coach-toggle" type="button" style="display:inline-flex"><span class="ai-status" aria-hidden="true"></span>AI coach</button><button class="who" type="button"><span class="avatar" aria-hidden="true">A</span><span>Ana</span></button></div></header></div></div>
-</div></section><section class="board" id="start" aria-labelledby="start-h"><div class="board__h"><h2 id="start-h">Start</h2><p>Artboard 1, with the four stages (artboard 0) under it on one grid. One door in the plum field, two quiet doors beside the question. With the AI off, the CV door stays visible and disabled with "Needs the AI coach, which is off".</p></div><div class="app app--start"><header class="shell"><a class="brand" href="#" aria-label="Switchback, home"><svg width="24" height="24" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M3 21h14a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.5 1.8 23.2 5l-3.7 3.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Switchback</a>
+</div></section><section class="board" id="start" aria-labelledby="start-h"><div class="board__h"><h2 id="start-h">Start</h2><p>Artboard 1, with the four stages (artboard 0) under it on one grid. Top-aligned like every chapter. The GitHub form sits inline under the question as the default path, with the screen's one plum button; nothing to continue yet, so no continue field and no ribbon. The two other doors are one quiet line under it. The states are drawn below the board.</p></div><div class="app app--start"><header class="shell"><a class="brand" href="#" aria-label="Switchback, home"><svg width="24" height="24" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M3 21h14a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.5 1.8 23.2 5l-3.7 3.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Switchback</a>
 <nav class="stages" aria-label="Stages"><a href="#"><span class="n" aria-hidden="true">1</span>Skill profile</a><a href="#"><span class="n" aria-hidden="true">2</span>Gap analysis</a><a href="#"><span class="n" aria-hidden="true">3</span>Learning path</a><a href="#"><span class="n" aria-hidden="true">4</span>Progress check</a></nav><div class="shell__right"><button class="who" type="button"><span class="avatar" aria-hidden="true">A</span><span>Ana</span></button></div></header><div class="frame"><main class="main">
-<div class="chapter">
-  <div>
-    <h1 class="page-h">Where are you starting from?</h1>
-    <p class="lede">Switchback turns what you already know and the role you want into a path with dates. Start from your GitHub; you correct what it gets wrong on the next screen.</p>
-    <p class="alt" style="margin-top:18px"><span>Or:</span><button class="btn" type="button"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Paste a CV to the AI coach</button><button class="btn" type="button"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2 10l1-3 5.5-5.5 2 2L5 9z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>Pick skills by hand</button></p>
-  </div>
-  <section class="continue" aria-labelledby="door-h">
-    <span class="rb" aria-hidden="true"></span>
-    <h2 id="door-h">Start from your GitHub</h2>
-    <p class="continue__meta">Public repos only. Nothing is kept but the skills.</p>
-    <form class="door"><label for="gh">GitHub username</label><div class="door__row"><input id="gh" value="ana-sample" autocomplete="username"><button class="btn-go" type="button">Read my GitHub</button></div>
-    <small>About 12 requests. GitHub allows 60 an hour without a token.</small></form>
-  </section>
+<div class="start">
+  <h1 class="page-h">Where are you starting from?</h1>
+  <p class="lede">Switchback turns what you already know and the role you want into a path with dates. Start from your GitHub; you correct what it gets wrong on the next screen.</p>
+  <form class="door" id="gh-form" aria-label="Start from your GitHub">
+    <label for="gh">GitHub username</label>
+    <div class="door__row"><input id="gh" name="username" value="ana-sample" autocomplete="username" spellcheck="false" aria-describedby="gh-help"><button class="btn-go btn-go--solid" type="button">Read my GitHub</button></div>
+    <p class="door__help" id="gh-help">Public repos only, no token: about 12 of GitHub's 60 requests an hour. Nothing is kept but the skills.</p>
+  </form>
+  <p class="alt"><span>Or: <button class="link" type="button">paste a CV to the AI coach</button></span><span><span aria-hidden="true">· </span><button class="link" type="button">pick skills by hand</button></span></p>
 </div>
-<section class="card" aria-labelledby="flow-h" style="margin-top:12px"><div class="card__h"><h2 id="flow-h">How it goes</h2><span class="key"><span><span class="mark-c" style="width:18px;height:18px;border-radius:5px" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>The AI coach can do any step with you. Every step works without it.</span></span></div><ol class="flow">
+<section class="card" aria-labelledby="flow-h"><div class="card__h"><h2 id="flow-h">How it goes</h2><span class="key"><span><span class="mark-c" style="width:18px;height:18px;border-radius:5px" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>The AI coach can do any step with you. Every step works without it.</span></span></div><ol class="flow">
 <li><span class="stepn" aria-hidden="true">1</span><h3><span class="sr">Stage 1: </span>Skill profile</h3><p>Read from your repos</p></li>
 <li><span class="stepn" aria-hidden="true">2</span><h3><span class="sr">Stage 2: </span>Goal and Gap analysis</h3><p>What you can skip</p></li>
 <li><span class="stepn" aria-hidden="true">3</span><h3><span class="sr">Stage 3: </span>Learning path</h3><p>Steps, hours and dates</p><span class="chip"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M10 6a4 4 0 1 1-1.2-2.85M10 1.8v2.4H7.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>Replans after a change or a missed day</span></li>
@@ -746,9 +770,18 @@ body[data-demo="running"] .hide-running { display: none !important; }
 <p class="footnote">No account. Your progress stays in this browser, and a private link opens it elsewhere.</p></main><aside class="coach" aria-label="AI coach"><div class="coach__in">
 <div class="rail"><button class="rail__open" type="button" aria-label="Open the AI coach. AI on."><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span></button><span class="ai-status" aria-hidden="true"></span><span class="rail__label" aria-hidden="true">AI coach</span></div>
 <div class="coach__head"><h2><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>AI coach</h2><span class="ai-status">AI on</span><button class="icon-btn coach__fold" type="button" aria-label="Fold the AI coach to the side"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M10 3v10M5.5 6.2 7.3 8l-1.8 1.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-<div class="coach__log" role="log"><div class="msg msg--coach"><span class="msg__who">AI coach</span><p>Paste a CV or a job ad here and I will turn it into skills you can check. Or use the door on the left.</p></div></div>
+<div class="coach__log" role="log"><div class="msg msg--coach"><span class="msg__who">AI coach</span><p>Paste a CV or a job ad here and I will turn it into skills you can check. Or start from your GitHub on the left.</p></div></div>
 <form class="compose"><div class="compose__box"><textarea rows="2" placeholder="Ask for a change, paste a job ad, or argue with the order" aria-label="Message the AI coach"></textarea><button class="send" type="button" aria-label="Send"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></form>
-</div></aside></div><div class="fold" aria-hidden="true"><span>First viewport at 1440 × 900</span></div></div></section><section class="board" id="profile" aria-labelledby="profile-h"><div class="board__h"><h2 id="profile-h">Skill profile</h2><p>Artboard 2. One table, one line per skill: source, level, years and last used in aligned columns, with the families as row groups in the skill graph's order. Evidence, years and Confirm open on request, one row at a time. Inferred levels draw hatched meter cells and an "Inferred" tag. The coach interviews with reply buttons.</p></div><div class="app"><header class="shell"><a class="brand" href="#" aria-label="Switchback, home"><svg width="24" height="24" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M3 21h14a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.5 1.8 23.2 5l-3.7 3.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Switchback</a>
+</div></aside></div><div class="fold" aria-hidden="true"><span>First viewport at 1440 × 900</span></div></div>
+<div class="parts" style="padding-top:16px"><div class="door-states">
+<div class="part"><h3>Error</h3><p>Directly under the field, also on phones where the button stacks: an icon, the problem and the recovery. The border thickens to 1.5 px; the field points at the error and the help line.</p>
+<form class="door" aria-label="Start from your GitHub, error"><label for="gh-e">GitHub username</label><div class="door__row"><input id="gh-e" value="ana-sampel" spellcheck="false" aria-invalid="true" aria-describedby="gh-e-err gh-e-help"><button class="btn-go btn-go--solid" type="button">Read my GitHub</button><p class="door__err" id="gh-e-err"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="6.25" stroke="currentColor" stroke-width="1.4"/><path d="M7 3.8v3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="7" cy="10" r=".9" fill="currentColor"/></svg>No GitHub user "ana-sampel". Check the spelling and try again.</p></div><p class="door__help" id="gh-e-help">Public repos only, no token: about 12 of GitHub's 60 requests an hour. Nothing is kept but the skills.</p></form></div>
+<div class="part"><h3>Reading</h3><p>The button keeps its width and shows a spinner, with aria-busy. The field is read-only meanwhile. The repo list fills in on Skill profile (3.20).</p>
+<form class="door" aria-label="Start from your GitHub, reading"><label for="gh-l">GitHub username</label><div class="door__row"><input id="gh-l" value="ana-sample" spellcheck="false" readonly aria-describedby="gh-l-help"><button class="btn-go btn-go--solid btn-go--busy" type="button" aria-busy="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="7.25" stroke="oklch(1 0 0 / 0.35)" stroke-width="1.4"/><path class="spin" d="M8 0.75a7.25 7.25 0 0 1 7.25 7.25" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Reading…</button></div>
+<p class="door__help" id="gh-l-help">Public repos only, no token: about 12 of GitHub's 60 requests an hour. Nothing is kept but the skills.</p></form></div>
+<div class="part part--wide"><h3>AI coach off</h3><p>The CV door stays in the line, disabled, with its reason beside it (UX-10).</p>
+<p class="alt" style="margin-top:12px"><span>Or: <button class="link" type="button" disabled aria-describedby="cv-off">paste a CV to the AI coach</button> <span id="cv-off">(needs the AI coach, which is off)</span></span><span><span aria-hidden="true">· </span><button class="link" type="button">pick skills by hand</button></span></p></div>
+</div></div></section><section class="board" id="profile" aria-labelledby="profile-h"><div class="board__h"><h2 id="profile-h">Skill profile</h2><p>Artboard 2. One table, one line per skill: source, level, years and last used in aligned columns, with the families as row groups in the skill graph's order. Evidence, years and Confirm open on request, one row at a time. Inferred levels draw hatched meter cells and an "Inferred" tag. The coach interviews with reply buttons.</p></div><div class="app"><header class="shell"><a class="brand" href="#" aria-label="Switchback, home"><svg width="24" height="24" viewBox="0 0 26 26" fill="none" aria-hidden="true"><path d="M3 21h14a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.5 1.8 23.2 5l-3.7 3.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Switchback</a>
 <nav class="stages" aria-label="Stages"><a href="#" aria-current="page"><span class="n" aria-hidden="true">1</span>Skill profile</a><a href="#"><span class="n" aria-hidden="true">2</span>Gap analysis</a><a href="#"><span class="n" aria-hidden="true">3</span>Learning path</a><a href="#"><span class="n" aria-hidden="true">4</span>Progress check</a></nav><div class="shell__right"><button class="who" type="button"><span class="avatar" aria-hidden="true">A</span><span>Ana</span></button></div></header><div class="frame"><main class="main"><p class="runhead"><span><strong>Ana</strong>, from <strong>TypeScript (Node.js)</strong></span><span>No goal yet</span><a class="link" href="#">Set a goal</a></p>
 <div class="chapter">
   <div><h1 class="page-h">Skill profile</h1>
