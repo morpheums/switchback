@@ -37,3 +37,10 @@ Where the build agent leaves things that need the owner. Newest at the bottom. R
 ## Designer review (TASK-006)
 
 - Look over `DESIGN.md` and `docs/design/improvements.md` (37 UX items, four rough edges fixed in the reference page); strike any item you do not want before the UI tasks build it.
+
+## Group 1 review concerns, not blocking (full notes in `nazgul/reviews/GROUP-1/consolidated-feedback.md`)
+
+- **Database CHECK constraints:** consider them for percent, strength and kind, and a unique index on shared skill names. Today these rules live only in changesets.
+- **Unpinned `mix`:** red-run captures ran an unpinned `/opt/homebrew/bin/mix`, and none named a failing test case, because ExUnit's output format doesn't match what Nazgul parses.
+- **Unused dependency:** `stream_data` is unused so far. The design's property tests should use it later.
+- **Disabled Credo check:** `Readability.Specs` is off. Your call whether every public function needs a spec.
