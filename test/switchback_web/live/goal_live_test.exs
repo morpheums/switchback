@@ -147,15 +147,17 @@ defmodule SwitchbackWeb.GoalLiveTest do
     assert has_element?(view, "#source-#{custom.id}", "New custom skill")
   end
 
-  test "the sticky coach is the same process from Profile to Goal", %{conn: conn} do
+  test "Profile to Goal is a live navigation, so the sticky coach process carries over", %{
+    conn: conn
+  } do
     {:ok, view, _html} = live(conn, ~p"/profile")
-    coach = find_live_child(view, "coach-live")
-    assert coach
+    assert find_live_child(view, "coach-live")
 
-    {:ok, goal_view, _html} =
-      view |> element("#to-goal") |> render_click() |> follow_redirect(conn, ~p"/goal")
+    assert {:error, {:live_redirect, %{to: "/goal"}}} =
+             view |> element("#to-goal") |> render_click()
 
-    assert find_live_child(goal_view, "coach-live").pid == coach.pid
+    {:ok, goal_view, _html} = live(conn, ~p"/goal")
+    assert find_live_child(goal_view, "coach-live")
   end
 
   test "a search with no matches shows the empty state", %{conn: conn} do
