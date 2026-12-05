@@ -32,4 +32,8 @@ Where the build agent leaves things that need the owner. Newest at the bottom. R
 
 ## Code notes for later review
 
-- `lib/switchback/skills/seed.ex` reads `skills.json` from the repo root, at a path fixed when the module compiles. That works in dev and test but not in a release. Deployment is a non-goal, but moving the file to `priv/data` is cheap. Flagged for the design section 7 review.
+- Resolved in TASK-004: `lib/switchback/skills/seed.ex` used to read `skills.json` from the repo root at runtime. It now reads the file at compile time, so a release no longer needs it at runtime.
+
+## Designer review (TASK-006)
+
+- Look over `DESIGN.md` and `docs/design/improvements.md` (37 UX items, four rough edges fixed in the reference page); strike any item you do not want before the UI tasks build it.
