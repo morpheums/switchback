@@ -86,3 +86,6 @@ The group 3 review asked for a test proving that a failed `set_goal` leaves the 
 1. Allow a "regression guard" exemption for this file.
 2. Move the test out of TASK-062 into a coverage-only change.
 3. Drop the test.
+
+## Look at the rebuilt pages in a browser (2026-12-05)
+These pages pass their tests but have not been seen in a browser: Start (three cards, CV upload, drag-over, the reading progress lines), Skill profile, Goal, Gap analysis, and the coach panel. I will take screenshots at 1440 and 390 px; your eye on them is still worth a minute.

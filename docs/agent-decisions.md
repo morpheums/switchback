@@ -466,3 +466,16 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **DOCX size cap** is read from the zip's central directory (`:zip.list_dir/1`, 20 MB) before inflating. A forged directory could understate it; accepted because the upload is capped at 5 MB and unzip is limited to one entry.
 - **Board against 3.27:** the board shows "Read ana-cv-2026.pdf: 2 pages". The page count is unknown for TXT and DOCX, so the line is "Read <file>". The GitHub tile uses a temporary Heroicon until the Simple Icons sprite lands.
 - **Handoff form always rendered**, with `phx-trigger-action` flipped on, so the browser posts exactly once when the read ends.
+- **TASK-063, Start, merged.** 486 tests pass, and the four Start tests skipped earlier now run.
+  - **Agent's calls I accepted** (its section above gives how to reverse each):
+    - The signed token carries the learner id, file name and counts.
+    - A read that finds no skills stays on Start with "No skills found in <file>…".
+    - After a failure the card returns to the drop zone.
+    - The `primary` button variant became `solid`.
+    - The DOCX uncompressed size is capped at 20 MB.
+    - "Read <file>" has no page count.
+    - The GitHub tile uses a temporary Heroicon until TASK-064.
+  - **Coordinator fix (e0be8b8):** the progress live region was `hidden` before a read, which takes it out of the accessibility tree, so its first line would not be announced. It is now `sr-only`.
+  - **Open follow-up:** a failed or abandoned read leaves one empty learner row, because the learner is created before the read. Deleting it needs `Learners.delete_learner/1`, which is outside this task. It goes on the Group 3 review list.
+  - **Process slip, disclosed:** the implementer once edited `profile_live_test.exs` through a Bash Python script, against the Edit-only rule. The harness denied its second attempt and it switched to Edit. The committed change is a plain deletion of the two obsolete cv-waiting tests.
+  - **Not verified:** a browser check of Start at 1440, 960 and 390 px, the drag-over state, and replacing a dropped file. These are in owner-todo.
