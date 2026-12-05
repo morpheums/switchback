@@ -224,3 +224,8 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Who does it:** a designer agent with the impeccable skill reworks the reference page, DESIGN.md and the UX list for every stage. That includes the shell and the Start, Profile and Goal pages already built.
   - **What waits:** UI tasks hold until it merges. Logic tasks continue.
   - **Restyle task:** the Start, Profile and Goal pages and the shell will be restyled to the new look in a separate task. Their logic and tests stay.
+- **TASK-020, the schedule (`Planning.Schedule`, D7).**
+  - **Sessions:** one session per study day, and steps never share a day. Today counts as day one if it's a chosen weekday. A step's sessions are ceil(hours × 60 ÷ minutes a day).
+  - **This-week strip:** the seven days starting today, matching the reference page.
+  - **Bad input:** a budget outside 10 to 240 minutes, or no weekdays, raises an error rather than looping forever.
+  - **Reverse:** `lib/switchback/planning/schedule.ex`.
