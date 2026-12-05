@@ -60,6 +60,11 @@ defmodule Switchback.Skills do
     }
   end
 
+  @doc "The learner's own custom skills, oldest first."
+  @spec list_custom_skills(Scope.t()) :: [struct()]
+  def list_custom_skills(%Scope{learner: %{id: learner_id}}),
+    do: Repo.all(from s in Skill, where: s.learner_id == ^learner_id, order_by: s.id)
+
   @doc "A skill the scope's learner can see: a shared one or their own custom skill."
   @spec fetch_skill(Scope.t(), term()) :: {:ok, struct()} | {:error, :not_found}
   def fetch_skill(%Scope{} = scope, id) when is_integer(id) do
@@ -71,14 +76,37 @@ defmodule Switchback.Skills do
 
   def fetch_skill(%Scope{}, _id), do: {:error, :not_found}
 
-  @doc "Creates a custom skill for the scope's learner; ownership is set here, never cast."
-  def create_custom_skill(%Scope{learner: %{id: learner_id}}, attrs) when is_map(attrs) do
+  @doc """
+  Creates a custom skill for the scope's learner; ownership is set here, never cast.
+
+  `:prerequisites` is a list of skill ids the learner can see, stored as hard prerequisites.
+  """
+  @spec create_custom_skill(Scope.t(), map()) ::
+          {:ok, struct()} | {:error, Ecto.Changeset.t() | :unknown_prerequisite}
+  def create_custom_skill(%Scope{learner: %{id: learner_id}} = scope, attrs) when is_map(attrs) do
+    {required, attrs} = Map.pop(attrs, :prerequisites, [])
     base = attrs |> Map.get(:name, "") |> to_string() |> slugify()
     attrs = Map.put(attrs, :slug, "mine-#{learner_id}-#{base}")
+    changeset = Skill.changeset(%Skill{learner_id: learner_id}, attrs)
 
-    %Skill{learner_id: learner_id}
-    |> Skill.changeset(attrs)
-    |> Repo.insert()
+    Repo.transact(fn ->
+      with {:ok, skill} <- Repo.insert(changeset),
+           :ok <- add_prerequisites(scope, skill, Enum.uniq(required)) do
+        {:ok, skill}
+      end
+    end)
+  end
+
+  defp add_prerequisites(scope, skill, required) do
+    visible = scope |> visible_skills() |> select([s], s.id) |> Repo.all() |> MapSet.new()
+
+    if Enum.all?(required, &MapSet.member?(visible, &1)) do
+      Enum.each(required, fn id ->
+        Repo.insert!(%Prerequisite{skill_id: skill.id, requires_id: id, strength: :hard})
+      end)
+    else
+      {:error, :unknown_prerequisite}
+    end
   end
 
   defp slugify(name) do

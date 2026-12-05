@@ -118,6 +118,112 @@ defmodule Switchback.Paths.ProgressTest do
     assert {:ok, %{logged_minutes: 60}} = Paths.session_state(scope, @today)
   end
 
+  test "undo_session takes back the session logged for that day and no other", %{
+    scope: scope,
+    big: big
+  } do
+    set_goal(scope, [big])
+    {:ok, _} = Paths.record_session(scope, Date.add(@today, -1))
+    {:ok, _} = Paths.record_session(scope, @today)
+
+    assert :ok = Paths.undo_session(scope, @today)
+
+    assert {:ok, %{logged_minutes: 60, logged_today?: false}} =
+             Paths.session_state(scope, @today)
+
+    assert Paths.session_days(scope) == [Date.add(@today, -1)]
+  end
+
+  test "undo_session with nothing logged that day changes nothing", %{scope: scope, big: big} do
+    set_goal(scope, [big])
+    {:ok, _} = Paths.record_session(scope, Date.add(@today, -1))
+
+    assert :ok = Paths.undo_session(scope, @today)
+    assert Paths.session_days(scope) == [Date.add(@today, -1)]
+  end
+
+  test "undo_session never touches another learner's sessions", %{
+    scope: scope,
+    other: other,
+    big: big
+  } do
+    set_goal(scope, [big])
+    set_goal(other, [big])
+    {:ok, _} = Paths.record_session(other, @today)
+
+    assert :ok = Paths.undo_session(scope, @today)
+    assert Paths.session_days(other) == [@today]
+  end
+
+  test "undo_session needs a goal and a step", %{scope: scope, small: small} do
+    assert {:error, :no_goal} = Paths.undo_session(scope, @today)
+
+    set_goal(scope, [small])
+    {:ok, _} = Paths.complete_step(scope, small.id)
+    assert {:error, :no_step} = Paths.undo_session(scope, @today)
+  end
+
+  test "session_days lists each logged day once, oldest first, for this learner only", %{
+    scope: scope,
+    other: other,
+    big: big
+  } do
+    set_goal(scope, [big])
+    set_goal(other, [big])
+    {:ok, _} = Paths.record_session(scope, @today)
+    {:ok, _} = Paths.record_session(scope, @today)
+    {:ok, _} = Paths.record_session(scope, Date.add(@today, -3))
+    {:ok, _} = Paths.record_session(other, Date.add(@today, -1))
+
+    assert Paths.session_days(scope) == [Date.add(@today, -3), @today]
+    assert Paths.session_days(other) == [Date.add(@today, -1)]
+  end
+
+  describe "since_last_visit" do
+    defp visited(scope, at),
+      do: Scope.for_learner(%{scope.learner | last_seen_at: at})
+
+    test "counts the study days missed since the last session or the previous visit", %{
+      scope: scope,
+      big: big
+    } do
+      set_goal(scope, [big])
+      {:ok, _} = Paths.record_session(scope, ~D[2026-12-01])
+
+      assert %{since: ~D[2026-12-01], missed: missed, moved: 3, finish: %Date{}, diff: nil} =
+               Paths.since_last_visit(scope, @today)
+
+      assert missed == [~D[2026-12-02], ~D[2026-12-03], ~D[2026-12-04]]
+
+      seen = visited(scope, ~U[2026-12-03 09:00:00Z])
+
+      assert %{since: ~D[2026-12-03], missed: [~D[2026-12-04]], moved: 1} =
+               Paths.since_last_visit(seen, @today)
+    end
+
+    test "carries the diff when the path changed after the last visit", %{
+      scope: scope,
+      big: big,
+      small: small
+    } do
+      set_goal(scope, [big])
+      {:ok, _} = Paths.current_with_version(scope)
+
+      Repo.update_all(Switchback.Paths.PlanVersion,
+        set: [
+          inserted_at: DateTime.add(DateTime.utc_now(), -5 * 86_400) |> DateTime.truncate(:second)
+        ]
+      )
+
+      set_goal(scope, [big, small])
+      {:ok, _} = Paths.current_with_version(scope)
+      before_change = visited(scope, DateTime.add(DateTime.utc_now(), -2 * 86_400))
+
+      assert %{diff: %Switchback.Planning.Diff{added: [_ | _]}} =
+               Paths.since_last_visit(before_change, Switchback.Clock.today())
+    end
+  end
+
   test "without a goal there is nothing to log", %{scope: scope} do
     assert {:error, :no_goal} = Paths.record_session(scope, @today)
     assert {:error, :no_goal} = Paths.session_state(scope, @today)

@@ -260,6 +260,16 @@ defmodule SwitchbackWeb.ProfileLiveTest do
     assert has_element?(view, "#family-framework[hidden]")
   end
 
+  describe "arriving from Start" do
+    test "?add=1 opens the add-skill search and focuses it", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/profile?add=1")
+
+      refute has_element?(view, "#add-skill-panel[hidden]")
+      assert has_element?(view, "#add-skill-toggle[aria-expanded=true]")
+      assert has_element?(view, "#add-skill-q[autofocus]")
+    end
+  end
+
   test "the Skill profile tab is the current page", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/profile")
 
@@ -332,6 +342,20 @@ defmodule SwitchbackWeb.ProfileLiveTest do
 
       view |> element("#toggle-#{docker.id}") |> render_click()
       assert has_element?(view, "#skill-detail-#{docker.id}[hidden]")
+    end
+
+    test "two bad values in one row lead with a summary that links to both fields",
+         %{conn: conn, scope: scope, elixir: elixir} do
+      put!(scope, elixir, %{level: 3, years: 2.5})
+      {:ok, view, _html} = live(conn, ~p"/profile")
+
+      render_hook(view, "update_row", %{
+        "row" => %{"skill_id" => to_string(elixir.id), "level" => "9", "years" => "-3"}
+      })
+
+      assert has_element?(view, "#row-errors-#{elixir.id}[role=alert]", "2 things to fix")
+      assert has_element?(view, "#row-errors-#{elixir.id} a[href='#years-#{elixir.id}']")
+      assert has_element?(view, "#row-errors-#{elixir.id} a[href='#levels-#{elixir.id}']")
     end
 
     test "a bad write shows its error beside the field and the row form shows the stored value",

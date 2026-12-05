@@ -1,0 +1,656 @@
+defmodule SwitchbackWeb.GapLive do
+  @moduledoc "Gap analysis: the goal skills against the profile, with prerequisites added and custom skills."
+  use SwitchbackWeb, :live_view
+
+  alias Switchback.Learners
+  alias Switchback.Paths
+  alias Switchback.Planning.Layout
+  alias Switchback.Skills
+  alias SwitchbackWeb.Params
+
+  import SwitchbackWeb.RouteRows
+
+  @level_names ~w(Novice Beginner Working Strong Expert)
+  @default_level 3
+  @custom_level 2
+  @unavailable "That skill is not available."
+  @kind_options [
+    {"Language", "language"},
+    {"Framework", "framework"},
+    {"Tool", "tool"},
+    {"Practice", "practice"},
+    {"Platform", "platform"}
+  ]
+  @goal_nouns %{role: "role", project: "project", stack: "stack"}
+  @field_messages %{
+    name: "Give the skill a name",
+    kind: "Choose what kind of skill it is",
+    base_hours: "Enter the hours to learn it, from 1 to 500"
+  }
+
+  on_mount {SwitchbackWeb.LearnerAuth, :require_scope}
+
+  @impl true
+  def mount(_params, _session, socket) do
+    if connected?(socket), do: Paths.subscribe(socket.assigns.current_scope)
+
+    socket =
+      socket
+      |> stream_configure(:results, dom_id: &"search-result-#{&1.id}")
+      |> stream(:results, [])
+      |> assign(
+        page_title: "Gap analysis",
+        add_form: add_form(""),
+        query: "",
+        results?: false,
+        searched?: false,
+        custom_open?: false,
+        custom_form: custom_form(%{}),
+        custom_errors: [],
+        toast: nil,
+        order: [],
+        pinned: nil,
+        show_unused?: false
+      )
+      |> load()
+
+    {:ok, socket, layout: false}
+  end
+
+  @impl true
+  def handle_params(params, _uri, socket) do
+    ids = Enum.map(socket.assigns.route.rows, & &1.skill.skill_id)
+
+    pinned =
+      with step when is_binary(step) <- params["step"],
+           {:ok, id} <- Params.parse_id(step),
+           true <- id in ids do
+        id
+      else
+        _ -> nil
+      end
+
+    {:noreply, assign(socket, pinned: pinned)}
+  end
+
+  @impl true
+  def handle_event("search", %{"add" => %{"q" => q}}, socket) do
+    held = MapSet.new(socket.assigns.order)
+    results = q |> Skills.search() |> Enum.reject(&MapSet.member?(held, &1.id))
+
+    {:noreply,
+     socket
+     |> assign(
+       add_form: add_form(q),
+       query: String.trim(q),
+       results?: results != [],
+       searched?: String.trim(q) != ""
+     )
+     |> stream(:results, results, reset: true)}
+  end
+
+  def handle_event("add_result", %{"id" => id}, socket) do
+    scope = socket.assigns.current_scope
+
+    with {:ok, skill_id} <- Params.parse_id(id),
+         {:ok, skill} <- Skills.fetch_skill(scope, skill_id),
+         false <- skill.id in socket.assigns.order,
+         {:ok, _row} <-
+           Learners.add_goal_skill(scope, %{skill_id: skill.id, target_level: @default_level}) do
+      {:noreply, socket |> reset_search() |> load()}
+    else
+      true -> {:noreply, put_flash(socket, :info, "That skill is already in your goal.")}
+      _ -> {:noreply, put_flash(socket, :error, @unavailable)}
+    end
+  end
+
+  def handle_event("pin", %{"id" => id}, socket) do
+    pinned = socket.assigns.pinned
+
+    case Params.parse_id(id) do
+      {:ok, ^pinned} -> {:noreply, push_patch(socket, to: ~p"/gap")}
+      {:ok, id} -> {:noreply, push_patch(socket, to: ~p"/gap?step=#{id}")}
+      :error -> {:noreply, socket}
+    end
+  end
+
+  def handle_event("clear_pin", _params, socket), do: {:noreply, push_patch(socket, to: ~p"/gap")}
+
+  def handle_event("toggle_unused", _params, socket),
+    do: {:noreply, update(socket, :show_unused?, &(!&1))}
+
+  def handle_event("open_custom", _params, socket) do
+    form = custom_form(%{"name" => socket.assigns.query, "kind" => "", "base_hours" => ""})
+    {:noreply, assign(socket, custom_open?: true, custom_form: form, custom_errors: [])}
+  end
+
+  def handle_event("cancel_custom", _params, socket) do
+    {:noreply, assign(socket, custom_open?: false, custom_errors: [])}
+  end
+
+  def handle_event("change_custom", %{"custom" => params}, socket) do
+    {:noreply, assign(socket, custom_form: custom_form(params))}
+  end
+
+  def handle_event("add_custom", %{"custom" => params}, socket) do
+    scope = socket.assigns.current_scope
+
+    attrs = %{
+      name: params |> Map.get("name", "") |> String.trim(),
+      kind: Map.get(params, "kind"),
+      base_hours: Map.get(params, "base_hours")
+    }
+
+    case own_custom_outside_goal(socket, attrs.name) ||
+           Skills.create_custom_skill(scope, attrs) do
+      %Skills.Skill{} = skill ->
+        add_custom_to_goal(socket, skill)
+
+      {:ok, skill} ->
+        add_custom_to_goal(socket, skill)
+
+      {:error, %Ecto.Changeset{} = changeset} ->
+        {:noreply,
+         socket
+         |> assign(custom_form: custom_form(params), custom_errors: custom_errors(changeset))
+         |> push_event("sb:focus", %{to: first_invalid(custom_errors(changeset))})}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "That skill could not be saved.")}
+    end
+  end
+
+  def handle_event("remove", %{"id" => id}, socket) do
+    scope = socket.assigns.current_scope
+
+    with {:ok, skill_id} <- Params.parse_id(id),
+         %{target_level: level, skill: skill} <-
+           Enum.find(Learners.list_goal_skills(scope), &(&1.skill_id == skill_id)),
+         {:ok, _row} <- Learners.remove_goal_skill(scope, skill_id) do
+      focus = next_focus(socket.assigns.order, skill_id)
+      socket = load(socket)
+      text = "Removed #{skill.name} from the goal. #{socket.assigns.total_hours} h in all now."
+
+      {:noreply,
+       socket
+       |> assign(toast: %{text: text, undo: {:restore, skill_id, level}})
+       |> push_event("sb:focus", %{to: focus})}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "That skill is not in your goal.")}
+    end
+  end
+
+  def handle_event("undo", _params, %{assigns: %{toast: %{undo: undo}}} = socket) do
+    scope = socket.assigns.current_scope
+
+    case undo do
+      {:restore, skill_id, level} ->
+        Learners.add_goal_skill(scope, %{skill_id: skill_id, target_level: level})
+
+      {:drop, skill_id} ->
+        Learners.remove_goal_skill(scope, skill_id)
+    end
+
+    {:noreply, socket |> assign(toast: nil) |> load()}
+  end
+
+  def handle_event("undo", _params, socket), do: {:noreply, socket}
+
+  def handle_event("close_toast", _params, socket), do: {:noreply, assign(socket, toast: nil)}
+
+  defp add_custom_to_goal(socket, skill) do
+    scope = socket.assigns.current_scope
+
+    case Learners.add_goal_skill(scope, %{skill_id: skill.id, target_level: @custom_level}) do
+      {:ok, _row} ->
+        socket = socket |> reset_search() |> assign(custom_open?: false) |> load()
+        text = "Added #{skill.name}, a custom skill: #{round(skill.base_hours)} h."
+        {:noreply, assign(socket, toast: %{text: text, undo: {:drop, skill.id}})}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "That skill could not be added to your goal.")}
+    end
+  end
+
+  # Search lists only kit skills, so an undone custom skill is reachable again only by its name.
+  defp own_custom_outside_goal(socket, name) do
+    wanted = String.downcase(name)
+
+    socket.assigns.current_scope
+    |> Skills.list_custom_skills()
+    |> Enum.find(&(String.downcase(&1.name) == wanted and &1.id not in socket.assigns.order))
+  end
+
+  defp reset_search(socket) do
+    socket
+    |> assign(add_form: add_form(""), query: "", results?: false, searched?: false)
+    |> stream(:results, [], reset: true)
+  end
+
+  defp next_focus(order, removed) do
+    index = Enum.find_index(order, &(&1 == removed)) || 0
+    remaining = List.delete(order, removed)
+
+    case Enum.at(remaining, index) || Enum.at(remaining, index - 1) do
+      nil -> "#add-goal-skill-toggle"
+      id -> "#remove-#{id}"
+    end
+  end
+
+  defp add_form(q), do: to_form(%{"q" => q}, as: :add)
+  defp custom_form(params), do: to_form(params, as: :custom)
+
+  # One message per field, in form order; a duplicate or unusable slug is reported on the name.
+  defp custom_errors(changeset) do
+    failed = changeset.errors |> Keyword.keys() |> MapSet.new()
+    failed = if :slug in failed, do: MapSet.put(failed, :name), else: failed
+
+    for field <- [:name, :kind, :base_hours], field in failed do
+      {field, slug_message(changeset, field) || @field_messages[field]}
+    end
+  end
+
+  defp slug_message(changeset, :name) do
+    case Keyword.get(changeset.errors, :slug) do
+      {_msg, opts} ->
+        if opts[:constraint] == :unique, do: "You already have a skill with that name"
+
+      nil ->
+        nil
+    end
+  end
+
+  defp slug_message(_changeset, _field), do: nil
+
+  @impl true
+  def handle_info({:plan_changed, _version}, socket), do: {:noreply, load(socket)}
+
+  defp load(socket) do
+    scope = socket.assigns.current_scope
+    goal = Learners.get_goal(scope)
+    order = scope |> Learners.list_goal_skills() |> Enum.map(& &1.skill_id)
+    profile = Learners.list_profile(scope)
+
+    {plan, items} =
+      case goal && Paths.current(scope) do
+        {:ok, plan} -> {plan, plan.gap_items}
+        _ -> {nil, []}
+      end
+
+    layout =
+      if plan,
+        do: Layout.build(plan, Skills.graph(scope), profile),
+        else: %Layout{rows: [], skipped: [], unused: [], saves: 0, hours: 0}
+
+    assign(socket,
+      goal: goal,
+      plan: plan,
+      route: layout,
+      order: order,
+      profile_total: length(profile),
+      counts: counts(items),
+      saved_hours: layout.saves,
+      total_hours: plan && plan.total_hours,
+      nothing?: goal != nil and layout.rows == []
+    )
+  end
+
+  defp counts(items) do
+    by = Enum.frequencies_by(items, & &1.status)
+
+    %{
+      total: length(items),
+      held: by[:held] || 0,
+      partial: by[:partial] || 0,
+      new: by[:missing] || 0
+    }
+  end
+
+  defp gap_path(path),
+    do: Phoenix.VerifiedRoutes.unverified_path(SwitchbackWeb.Endpoint, SwitchbackWeb.Router, path)
+
+  defp finish_line(plan, scope) do
+    finish = plan.finish_date && Calendar.strftime(plan.finish_date, "%a %-d %b %Y")
+    minutes = scope.learner.minutes_per_day
+    steps = length(plan.steps)
+
+    [
+      "#{steps} #{if steps == 1, do: "step", else: "steps"}, #{plan.total_hours} h.",
+      finish && "Finish #{finish} at #{minutes} minutes a day."
+    ]
+    |> Enum.filter(& &1)
+    |> Enum.join(" ")
+  end
+
+  @impl true
+  def render(assigns) do
+    assigns =
+      assign(assigns,
+        level_names: @level_names,
+        kind_options: @kind_options,
+        goal_noun: assigns.goal && Map.get(@goal_nouns, assigns.goal.kind, "goal")
+      )
+
+    ~H"""
+    <Layouts.app
+      flash={@flash}
+      current_scope={@current_scope}
+      socket={@socket}
+      active={:gap}
+      done={[:profile]}
+      ribbon={:path}
+      goal={@goal}
+      hero="your route"
+    >
+      <.focus_listener />
+      <.chapter>
+        <.page_head :if={@goal} goal_noun={@goal_noun} counts={@counts} saved={@saved_hours} />
+        <div :if={!@goal}>
+          <h1
+            id="gap-heading"
+            class="scroll-mt-20 text-(length:--text-page) leading-[1.1] font-heavy tracking-page"
+          >
+            Gap analysis
+          </h1>
+          <p id="gap-no-goal" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
+            No goal yet. Set one to see what you need.
+          </p>
+        </div>
+        <:field>
+          <.continue_field
+            :if={!@goal}
+            title="Next: choose a goal"
+            meta={"Gap analysis compares a goal with your #{@profile_total} skills."}
+          >
+            <.button id="to-goal" navigate={~p"/goal"} variant="go">
+              Set a goal <.icon name="hero-arrow-right" class="size-3.5" />
+            </.button>
+          </.continue_field>
+          <.continue_field
+            :if={@goal && !@nothing?}
+            title="Next: your learning path"
+            meta={finish_line(@plan, @current_scope)}
+          >
+            <.button id="to-path" navigate={gap_path("/path")} variant="go">
+              Open Learning path <.icon name="hero-arrow-right" class="size-3.5" />
+            </.button>
+          </.continue_field>
+          <.continue_field
+            :if={@goal && @nothing?}
+            title="First: raise a target"
+            meta="Raise a target or add a skill on Goal to get a path."
+          >
+            <.button id="to-goal" navigate={~p"/goal"} variant="go">
+              Back to Goal <.icon name="hero-arrow-right" class="size-3.5" />
+            </.button>
+          </.continue_field>
+        </:field>
+      </.chapter>
+
+      <.toast :if={@toast} id="gap-toast" on_undo="undo" on_close="close_toast">
+        {@toast.text}
+      </.toast>
+
+      <div :if={@goal} id="route-rows-slot">
+        <.card aria-labelledby="route-title">
+          <.card_head id="route-title" title="Your route">
+            <:tools>
+              <.button
+                id="add-goal-skill-toggle"
+                type="button"
+                aria-controls="add-goal-skill-panel"
+                aria-expanded="false"
+                phx-click={
+                  JS.toggle_attribute({"hidden", "hidden"}, to: "#add-goal-skill-panel")
+                  |> JS.toggle_attribute({"aria-expanded", "true", "false"})
+                  |> JS.focus(to: "#add-goal-skill-q")
+                }
+              >
+                <.icon name="hero-plus-micro" class="size-3" /> Add a skill
+              </.button>
+            </:tools>
+          </.card_head>
+
+          <.add_panel
+            add_form={@add_form}
+            query={@query}
+            searched?={@searched?}
+            results?={@results?}
+            results={@streams.results}
+            custom_open?={@custom_open?}
+            custom_form={@custom_form}
+            custom_errors={@custom_errors}
+            kind_options={@kind_options}
+          />
+
+          <p :if={@nothing?} id="gap-nothing" class="px-5 pb-4 text-ink-2">
+            You already meet the goal: nothing to learn.
+          </p>
+
+          <.route_rows layout={@route} pinned={@pinned} show_unused?={@show_unused?} />
+        </.card>
+      </div>
+    </Layouts.app>
+    """
+  end
+
+  attr :goal_noun, :string, required: true
+  attr :counts, :map, required: true
+  attr :saved, :integer, required: true
+
+  defp page_head(assigns) do
+    ~H"""
+    <h1
+      id="gap-heading"
+      class="scroll-mt-20 text-(length:--text-page) leading-[1.1] font-heavy tracking-page"
+    >
+      Gap analysis
+    </h1>
+    <p id="gap-lede" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
+      The {@goal_noun} needs <b class="font-semibold text-ink">{@counts.total} {skills(@counts.total)}</b>.
+      You already have <b class="font-semibold text-ink">{@counts.held}</b>,
+      <b class="font-semibold text-ink">{@counts.partial}</b>
+      {if @counts.partial == 1, do: "is", else: "are"} part-way, and <b class="font-semibold text-ink">{@counts.new} {if @counts.new == 1, do: "is", else: "are"} new</b>.
+      <span :if={@saved > 0}>
+        What you know trims <b class="font-semibold text-target-ink">{@saved} h</b> from the path.
+      </span>
+    </p>
+    """
+  end
+
+  defp skills(1), do: "skill"
+  defp skills(_), do: "skills"
+
+  attr :add_form, :any, required: true
+  attr :query, :string, required: true
+  attr :searched?, :boolean, required: true
+  attr :results?, :boolean, required: true
+  attr :results, :any, required: true
+  attr :custom_open?, :boolean, required: true
+  attr :custom_form, :any, required: true
+  attr :custom_errors, :list, required: true
+  attr :kind_options, :list, required: true
+
+  defp add_panel(assigns) do
+    ~H"""
+    <div id="add-goal-skill-panel" hidden class="mx-5 mb-3.5 rounded-md bg-sunken px-4 py-3.5">
+      <.form
+        id="add-goal-skill-form"
+        for={@add_form}
+        phx-change="search"
+        phx-submit="search"
+        autocomplete="off"
+      >
+        <.input
+          id="add-goal-skill-q"
+          field={@add_form[:q]}
+          type="search"
+          label="Add a skill to the goal"
+          placeholder="Search skills, for example Docker"
+          phx-debounce="150"
+          wrapper_class="mb-0"
+          class={input_class()}
+        />
+      </.form>
+      <ul
+        id="search-results"
+        phx-update="stream"
+        aria-label="Matching skills"
+        class={["mt-2 flex flex-wrap gap-2", !@results? && "hidden"]}
+      >
+        <li :for={{dom_id, skill} <- @results} id={dom_id}>
+          <.button
+            id={"result-button-#{skill.id}"}
+            type="button"
+            variant="small"
+            phx-click="add_result"
+            phx-value-id={skill.id}
+          >
+            <.icon name="hero-plus-micro" class="size-3" /> {skill.name}
+          </.button>
+        </li>
+      </ul>
+      <p :if={@searched? and not @results?} id="search-empty" class="mt-1.5 text-small text-muted">
+        Nothing in the graph matches. The last option adds it as a custom skill, which only you see.
+      </p>
+      <.button
+        :if={@searched? and !@custom_open?}
+        id="add-custom-option"
+        type="button"
+        variant="small"
+        class="mt-2"
+        phx-click="open_custom"
+      >
+        <.icon name="hero-plus-micro" class="size-3" /> Add “{@query}” as a custom skill
+      </.button>
+
+      <.custom_skill_form
+        :if={@custom_open?}
+        form={@custom_form}
+        errors={@custom_errors}
+        kind_options={@kind_options}
+      />
+    </div>
+    """
+  end
+
+  attr :form, :any, required: true
+  attr :errors, :list, required: true
+  attr :kind_options, :list, required: true
+
+  defp custom_skill_form(assigns) do
+    assigns = assign(assigns, failed: Keyword.keys(assigns.errors))
+
+    ~H"""
+    <.form
+      id="custom-skill-form"
+      for={@form}
+      phx-change="change_custom"
+      phx-submit="add_custom"
+      class="mt-3 grid gap-3"
+    >
+      <.error_summary id="custom-errors" problems={problems(@errors)} />
+
+      <h3 class="text-base font-semibold">New custom skill</h3>
+      <div class="grid grid-cols-3 gap-3 max-[760px]:grid-cols-1">
+        <.custom_field id="custom-name" label="Name" field={:name} errors={@errors}>
+          <input
+            id="custom-name"
+            type="text"
+            name={@form[:name].name}
+            value={@form[:name].value}
+            maxlength="120"
+            aria-invalid={:name in @failed && "true"}
+            aria-describedby={:name in @failed && "custom-name-error"}
+            class={input_class()}
+          />
+        </.custom_field>
+        <.custom_field id="custom-kind" label="Kind" field={:kind} errors={@errors}>
+          <select
+            id="custom-kind"
+            name={@form[:kind].name}
+            aria-invalid={:kind in @failed && "true"}
+            aria-describedby={:kind in @failed && "custom-kind-error"}
+            class={input_class()}
+          >
+            <option value="" selected={@form[:kind].value in [nil, ""]}>Choose…</option>
+            <option
+              :for={{label, value} <- @kind_options}
+              value={value}
+              selected={@form[:kind].value == value}
+            >
+              {label}
+            </option>
+          </select>
+        </.custom_field>
+        <.custom_field
+          id="custom-base-hours"
+          label="Hours to learn it"
+          field={:base_hours}
+          errors={@errors}
+          help="From zero to a working level."
+        >
+          <input
+            id="custom-base-hours"
+            type="text"
+            inputmode="decimal"
+            name={@form[:base_hours].name}
+            value={@form[:base_hours].value}
+            aria-invalid={:base_hours in @failed && "true"}
+            aria-describedby={
+              if(:base_hours in @failed,
+                do: "custom-base-hours-error custom-base-hours-help",
+                else: "custom-base-hours-help"
+              )
+            }
+            class={[input_class(), "text-right tabular-nums"]}
+          />
+        </.custom_field>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <.button id="custom-submit" type="submit" variant="default">
+          Add {@form[:name].value |> to_string() |> String.trim() |> name_or("skill")}
+        </.button>
+        <.button id="custom-cancel" type="button" variant="quiet" phx-click="cancel_custom">
+          Cancel
+        </.button>
+      </div>
+    </.form>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :label, :string, required: true
+  attr :field, :atom, required: true
+  attr :errors, :list, required: true
+  attr :help, :string, default: nil
+  slot :inner_block, required: true
+
+  defp custom_field(assigns) do
+    assigns = assign(assigns, message: assigns.errors[assigns.field])
+
+    ~H"""
+    <div class="flex flex-col gap-1">
+      <label for={@id} class="text-caption font-label text-muted">{@label}</label>
+      {render_slot(@inner_block)}
+      <.field_error id={"#{@id}-error"} message={@message && @message <> "."} />
+      <p :if={@help} id={"#{@id}-help"} class="text-caption text-muted">{@help}</p>
+    </div>
+    """
+  end
+
+  defp field_id(:base_hours), do: "custom-base-hours"
+  defp field_id(field), do: "custom-#{field}"
+
+  defp problems(errors), do: for({field, message} <- errors, do: {field_id(field), message})
+
+  defp first_invalid([{field, _message}]), do: "#" <> field_id(field)
+  defp first_invalid(_several), do: "#custom-errors"
+
+  defp name_or("", fallback), do: fallback
+  defp name_or(name, _fallback), do: name
+
+  defp input_class do
+    "block h-9 w-full rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-2 aria-[invalid=true]:border-danger"
+  end
+end

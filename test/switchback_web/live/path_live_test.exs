@@ -1,0 +1,663 @@
+defmodule SwitchbackWeb.PathLiveTest do
+  use SwitchbackWeb.ConnCase, async: false
+
+  import Phoenix.LiveViewTest
+
+  alias Switchback.{Learners, Paths}
+  alias Switchback.Learners.Scope
+  alias Switchback.Repo
+  alias Switchback.Skills.{Prerequisite, Skill, Transfer}
+
+  setup %{conn: conn} do
+    {:ok, learner} = Learners.create_learner()
+    scope = Scope.for_learner(learner)
+
+    skills =
+      for name <- ["Elixir", "Phoenix", "OTP", "RabbitMQ", "Docker"], into: %{} do
+        slug = String.downcase(name)
+        {name, Repo.insert!(%Skill{name: name, slug: slug, kind: :tool, base_hours: 10.0})}
+      end
+
+    Repo.insert!(%Prerequisite{
+      skill_id: skills["Phoenix"].id,
+      requires_id: skills["Elixir"].id,
+      strength: :hard
+    })
+
+    Repo.insert!(%Prerequisite{
+      skill_id: skills["RabbitMQ"].id,
+      requires_id: skills["OTP"].id,
+      strength: :recommended
+    })
+
+    %{
+      conn: init_test_session(conn, %{"learner_id" => learner.id}),
+      scope: scope,
+      skills: skills
+    }
+  end
+
+  defp set_goal(scope, skills, rows \\ nil) do
+    rows = rows || for name <- Map.keys(skills), do: {name, 3}
+
+    {:ok, _} =
+      Learners.set_goal(scope, %{
+        kind: :role,
+        title: "Backend developer, Elixir",
+        skills: for({name, level} <- rows, do: %{skill_id: skills[name].id, target_level: level})
+      })
+  end
+
+  defp step_ids(view) do
+    view
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query("#steps-table tbody[id^=step-]")
+    |> LazyHTML.attribute("id")
+    |> Enum.map(&(&1 |> String.replace_prefix("step-", "") |> String.to_integer()))
+  end
+
+  defp finish_text(view), do: view |> element("#finish-date") |> render() |> text()
+
+  defp text(html), do: html |> LazyHTML.from_fragment() |> LazyHTML.text() |> String.trim()
+
+  describe "the page" do
+    test "without a learner it goes back to the start page" do
+      assert {:error, {:redirect, %{to: "/"}}} = live(build_conn(), ~p"/path")
+    end
+
+    test "without a goal it says so and leads to Goal", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      assert has_element?(view, "h1#path-heading", "Learning path")
+      assert has_element?(view, "#path-no-goal", "No goal yet. Set one to see what you need.")
+      assert has_element?(view, "#continue-field-title", "Next: choose a goal")
+      refute has_element?(view, "#steps-table")
+    end
+
+    test "with nothing to learn it says so", %{conn: conn, scope: scope, skills: skills} do
+      set_goal(scope, skills, [{"Docker", 2}])
+      Learners.put_profile_skill(scope, %{skill_id: skills["Docker"].id, level: 3})
+
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      assert has_element?(
+               view,
+               "#path-nothing",
+               "Nothing to learn yet: you already meet the goal."
+             )
+
+      refute has_element?(view, "#steps-table")
+    end
+
+    test "lists the steps in order with hours, sessions and the reason", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, plan} = Paths.current(scope)
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      assert step_ids(view) == Enum.map(plan.steps, & &1.skill_id)
+      assert has_element?(view, "#steps-heading", "Steps")
+      assert has_element?(view, "#steps-total", "In all #{plan.total_hours} h")
+
+      [first | _] = plan.steps
+      assert has_element?(view, "#step-#{first.skill_id}[data-current]")
+      assert has_element?(view, "#step-#{first.skill_id} [data-level]", "0 → 3")
+
+      assert has_element?(
+               view,
+               "#step-#{first.skill_id} [data-hours]",
+               "#{plan.estimates[first.skill_id].total} h"
+             )
+
+      assert has_element?(view, "#path-lede #finish-date")
+      assert has_element?(view, "#schedule-chart-slot")
+    end
+
+    test "the continue field leads to the progress check", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      assert has_element?(view, "#continue-field-title", "Next: your progress check")
+      assert has_element?(view, "#to-progress")
+    end
+  end
+
+  describe "an open step" do
+    test "names the known skill that shortens it, with the share it skips", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills, [{"Phoenix", 3}, {"Elixir", 3}])
+      Learners.put_profile_skill(scope, %{skill_id: skills["Docker"].id, level: 3})
+
+      Repo.insert!(%Transfer{
+        from_id: skills["Docker"].id,
+        to_id: skills["Phoenix"].id,
+        percent: 40
+      })
+
+      phoenix = skills["Phoenix"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+      view |> element("#open-#{phoenix}") |> render_click()
+
+      assert has_element?(view, "#helped-by-#{phoenix}", "Docker")
+      assert has_element?(view, "#helped-by-#{phoenix}", "40% of the step skipped")
+      assert has_element?(view, "#needs-first-#{phoenix}", "Elixir")
+
+      view |> element("#open-#{skills["Elixir"].id}") |> render_click()
+      assert has_element?(view, "#helped-by-#{skills["Elixir"].id}", "Nothing you know")
+    end
+
+    test "shows what it needs first, the math and the why; one row is open at a time", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      phoenix = skills["Phoenix"].id
+      elixir = skills["Elixir"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      refute has_element?(view, "#step-detail-#{phoenix}")
+
+      view |> element("#open-#{phoenix}") |> render_click()
+
+      assert has_element?(view, "#open-#{phoenix}[aria-expanded=true]")
+      assert has_element?(view, "#step-detail-#{phoenix}", "Needs first")
+      assert has_element?(view, "#step-detail-#{phoenix}", "Elixir")
+      assert has_element?(view, "#step-detail-#{phoenix}", "Nothing you know shortens it")
+      assert has_element?(view, "#step-detail-#{phoenix}", "4 h base")
+      assert has_element?(view, "#move-up-#{phoenix}")
+      assert has_element?(view, "#move-down-#{phoenix}")
+
+      view |> element("#open-#{elixir}") |> render_click()
+
+      refute has_element?(view, "#step-detail-#{phoenix}")
+      assert has_element?(view, "#step-detail-#{elixir}")
+    end
+  end
+
+  describe "time budget" do
+    test "the button states the budget and opens the drawer", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      assert has_element?(
+               view,
+               "#budget-toggle[aria-expanded=false]",
+               "20 min a day · Mon to Fri"
+             )
+
+      refute has_element?(view, "#budget-drawer")
+
+      view |> element("#budget-toggle") |> render_click()
+
+      assert has_element?(view, "#budget-toggle[aria-expanded=true]")
+      assert has_element?(view, "#budget-drawer")
+      assert has_element?(view, "#budget-note", "At 40 minutes a day you would finish on")
+    end
+
+    test "changing minutes per day changes the finish date", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, view, _html} = live(conn, ~p"/path")
+      before = finish_text(view)
+
+      view |> element("#budget-toggle") |> render_click()
+      view |> form("#budget-form", %{"budget" => %{"minutes" => "40"}}) |> render_change()
+
+      assert finish_text(view) != before
+      assert Learners.get_learner(scope.learner.id).minutes_per_day == 40
+      assert has_element?(view, "#budget-toggle", "40 min a day · Mon to Fri")
+    end
+
+    test "Other takes any minutes from 10 to 240", %{conn: conn, scope: scope, skills: skills} do
+      set_goal(scope, skills)
+      {:ok, view, _html} = live(conn, ~p"/path")
+      view |> element("#budget-toggle") |> render_click()
+
+      view |> form("#budget-form", %{"budget" => %{"minutes" => "other"}}) |> render_change()
+      assert has_element?(view, "#budget-other")
+
+      view
+      |> form("#budget-form", %{"budget" => %{"minutes" => "other", "other" => "45"}})
+      |> render_change()
+
+      assert Learners.get_learner(scope.learner.id).minutes_per_day == 45
+      assert has_element?(view, "#budget-toggle", "45 min a day")
+      refute has_element?(view, "#budget-minutes-error")
+    end
+
+    test "minutes out of range get the field error and the schedule keeps the last budget", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, view, _html} = live(conn, ~p"/path")
+      before = finish_text(view)
+      view |> element("#budget-toggle") |> render_click()
+      view |> form("#budget-form", %{"budget" => %{"minutes" => "other"}}) |> render_change()
+
+      view
+      |> form("#budget-form", %{"budget" => %{"minutes" => "other", "other" => "300"}})
+      |> render_change()
+
+      assert has_element?(view, "#budget-minutes-error", "Enter 10 to 240 minutes.")
+      assert has_element?(view, "#budget-other[aria-invalid=true]")
+      assert has_element?(view, "#budget-other[aria-describedby~=budget-minutes-error]")
+      assert Learners.get_learner(scope.learner.id).minutes_per_day == 20
+      assert finish_text(view) == before
+
+      view
+      |> form("#budget-form", %{"budget" => %{"minutes" => "other", "other" => "ten"}})
+      |> render_change()
+
+      assert has_element?(view, "#budget-minutes-error", "Enter 10 to 240 minutes.")
+    end
+
+    test "study days toggle and the schedule follows", %{conn: conn, scope: scope, skills: skills} do
+      set_goal(scope, skills)
+      {:ok, view, _html} = live(conn, ~p"/path")
+      view |> element("#budget-toggle") |> render_click()
+
+      assert has_element?(view, "#day-6[aria-pressed=false]")
+      view |> element("#day-6") |> render_click()
+
+      assert has_element?(view, "#day-6[aria-pressed=true]")
+      assert Learners.get_learner(scope.learner.id).weekdays == [1, 2, 3, 4, 5, 6]
+      assert has_element?(view, "#budget-toggle", "Mon to Sat")
+    end
+
+    test "the last study day stays on, with a polite line", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, _} = Learners.set_time_budget(scope, %{minutes_per_day: 20, weekdays: [5]})
+      {:ok, view, _html} = live(conn, ~p"/path")
+      view |> element("#budget-toggle") |> render_click()
+
+      view |> element("#day-5") |> render_click()
+
+      assert has_element?(view, "#day-5[aria-pressed=true]")
+      assert has_element?(view, "#days-message[role=status]", "Keep at least one study day.")
+      assert Learners.get_learner(scope.learner.id).weekdays == [5]
+    end
+  end
+
+  describe "manual reorder" do
+    test "a free move is applied and announced with Undo", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      docker = skills["Docker"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+      assert List.last(step_ids(view)) == docker
+
+      view |> element("#open-#{docker}") |> render_click()
+      view |> element("#move-up-#{docker}") |> render_click()
+
+      assert Enum.at(step_ids(view), -2) == docker
+      assert has_element?(view, "#steps-status[role=status]", "Moved Docker to step 4.")
+      assert has_element?(view, "#undo-move")
+
+      view |> element("#undo-move") |> render_click()
+
+      assert List.last(step_ids(view)) == docker
+      assert Learners.get_learner(scope.learner.id).order_preferences == []
+    end
+
+    test "a hard-prerequisite move is refused with its chain and nothing moves", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      phoenix = skills["Phoenix"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+      before = step_ids(view)
+
+      view |> element("#open-#{phoenix}") |> render_click()
+      view |> element("#move-up-#{phoenix}") |> render_click()
+
+      assert has_element?(view, "#rule-check", "Same rule as the AI coach")
+
+      assert has_element?(
+               view,
+               "#rule-check",
+               "Phoenix needs Elixir first. That is a hard prerequisite, so Phoenix can't move ahead of Elixir. To start Phoenix sooner, move other steps after it."
+             )
+
+      assert has_element?(view, "#rule-chain", "Phoenix")
+      assert has_element?(view, "#rule-chain", "needs")
+      assert has_element?(view, "#rule-chain", "Elixir")
+      assert step_ids(view) == before
+      assert Learners.get_learner(scope.learner.id).order_preferences == []
+
+      view |> element("#rule-ok") |> render_click()
+
+      refute has_element?(view, "#rule-check")
+    end
+
+    test "insisting does not move a step past a hard prerequisite either", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      phoenix = skills["Phoenix"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      view |> element("#open-#{phoenix}") |> render_click()
+      view |> element("#move-up-#{phoenix}") |> render_click()
+
+      refute has_element?(view, "#move-anyway")
+    end
+
+    test "a recommended-order move is pushed back; Keep the order leaves it", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      rabbit = skills["RabbitMQ"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+      before = step_ids(view)
+
+      view |> element("#open-#{rabbit}") |> render_click()
+      view |> element("#move-up-#{rabbit}") |> render_click()
+
+      assert has_element?(view, "#rule-check", "Same rule as the AI coach")
+      assert has_element?(view, "#rule-check", "RabbitMQ is recommended after OTP")
+      assert has_element?(view, "#rule-check", "Move it anyway?")
+      assert step_ids(view) == before
+
+      view |> element("#keep-order") |> render_click()
+
+      refute has_element?(view, "#rule-check")
+      assert step_ids(view) == before
+      assert Learners.get_learner(scope.learner.id).order_preferences == []
+    end
+
+    test "Move anyway saves the learner's order as their preference", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      rabbit = skills["RabbitMQ"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      view |> element("#open-#{rabbit}") |> render_click()
+      view |> element("#move-up-#{rabbit}") |> render_click()
+      view |> element("#move-anyway") |> render_click()
+
+      refute has_element?(view, "#rule-check")
+      assert has_element?(view, "#steps-status", "RabbitMQ")
+      assert has_element?(view, "#undo-move")
+
+      assert has_element?(view, "#steps-status", "Moved RabbitMQ to step")
+      refute has_element?(view, "#steps-status", "recommended order keeps")
+
+      assert Enum.find_index(step_ids(view), &(&1 == rabbit)) <
+               Enum.find_index(step_ids(view), &(&1 == skills["OTP"].id))
+    end
+
+    test "Undo after Move anyway puts the order and the recommended edge back", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      rabbit = skills["RabbitMQ"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+      before = step_ids(view)
+
+      view |> element("#open-#{rabbit}") |> render_click()
+      view |> element("#move-up-#{rabbit}") |> render_click()
+      view |> element("#move-anyway") |> render_click()
+      view |> element("#undo-move") |> render_click()
+
+      assert step_ids(view) == before
+      assert Learners.get_learner(scope.learner.id).order_waivers == []
+    end
+
+    test "a saved move shows the path-changed banner, and Dismiss hides it", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      docker = skills["Docker"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+      refute has_element?(view, "#path-banner")
+
+      view |> element("#open-#{docker}") |> render_click()
+      view |> element("#move-up-#{docker}") |> render_click()
+
+      assert has_element?(view, "#path-banner[role=status]", "Your path changed.")
+      assert has_element?(view, "#banner-line", "Docker moved to step 4")
+      refute has_element?(view, "#banner-more")
+
+      view |> element("#banner-toggle") |> render_click()
+
+      assert has_element?(view, "#banner-toggle[aria-expanded=true]")
+      assert has_element?(view, "#banner-more", "Kept")
+      assert has_element?(view, "#banner-more", "Moved")
+
+      view |> element("#banner-dismiss") |> render_click()
+
+      refute has_element?(view, "#path-banner")
+    end
+  end
+
+  describe "history and live changes" do
+    test "History lists the stored versions, newest first", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, view, _html} = live(conn, ~p"/path")
+      assert has_element?(view, "#history-toggle", "v1")
+
+      refute has_element?(view, "#history-list")
+      view |> element("#history-toggle") |> render_click()
+
+      assert has_element?(view, "#history-list #version-1", "First path from the gap analysis.")
+      assert has_element?(view, "#version-1", "current")
+
+      docker = skills["Docker"].id
+      view |> element("#open-#{docker}") |> render_click()
+      view |> element("#move-up-#{docker}") |> render_click()
+
+      assert has_element?(view, "#history-toggle", "v2")
+      assert has_element?(view, "#history-list #version-2", "current")
+      assert has_element?(view, "#history-list #version-1")
+      refute has_element?(view, "#version-1", "current")
+    end
+
+    test "a plan change made elsewhere updates the open page", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, view, _html} = live(conn, ~p"/path")
+      refute has_element?(view, "#path-banner")
+
+      {:ok, _} = Learners.set_order_preferences(scope, [skills["Docker"].id])
+      {:ok, _} = Paths.current_with_version(scope)
+
+      assert has_element?(view, "#path-banner", "Your path changed.")
+      assert hd(step_ids(view)) == skills["Docker"].id
+    end
+  end
+
+  describe "Paths.reorder/4" do
+    defp order(scope) do
+      {:ok, plan} = Paths.current(scope)
+      Enum.map(plan.steps, & &1.skill_id)
+    end
+
+    test "a free move reorders the path and keeps the order as the learner's preferences", %{
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      docker = skills["Docker"].id
+
+      assert {:ok, plan} = Paths.reorder(scope, docker, 1)
+
+      assert hd(plan.steps).skill_id == docker
+      assert order(scope) == Enum.map(plan.steps, & &1.skill_id)
+      assert Learners.get_learner(scope.learner.id).order_preferences == order(scope)
+    end
+
+    test "a move against a hard prerequisite is refused with the chain and the routes", %{
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      before = order(scope)
+
+      assert {:refused, chain, routes} = Paths.reorder(scope, skills["Phoenix"].id, 1)
+
+      assert Enum.map(chain, & &1.name) == ["Phoenix", "Elixir"]
+      assert Enum.map(routes, & &1.action) == [:mark_known, :drop_skill]
+      assert order(scope) == before
+      assert Learners.get_learner(scope.learner.id).order_preferences == []
+    end
+
+    test "insisting does not override a hard prerequisite", %{scope: scope, skills: skills} do
+      set_goal(scope, skills)
+
+      assert {:refused, _, _} = Paths.reorder(scope, skills["Phoenix"].id, 1, true)
+      assert Learners.get_learner(scope.learner.id).order_preferences == []
+    end
+
+    test "a move against a recommended order is pushed back once and stores nothing", %{
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      rabbit = skills["RabbitMQ"].id
+      position = Enum.find_index(order(scope), &(&1 == skills["OTP"].id)) + 1
+
+      assert {:pushback, reason, alternative} = Paths.reorder(scope, rabbit, position)
+
+      assert reason =~ "RabbitMQ is recommended after OTP"
+      assert alternative.skill_id == rabbit
+      assert Learners.get_learner(scope.learner.id).order_preferences == []
+    end
+
+    test "insisting stores a recommended-order move through Learners", %{
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      rabbit = skills["RabbitMQ"].id
+      position = Enum.find_index(order(scope), &(&1 == skills["OTP"].id)) + 1
+
+      assert {:ok, _plan} = Paths.reorder(scope, rabbit, position, true)
+
+      stored = Learners.get_learner(scope.learner.id).order_preferences
+      assert Enum.find_index(stored, &(&1 == rabbit)) == position - 1
+    end
+
+    test "an insisted recommended-order move changes the plan: it lands before its predecessor",
+         %{
+           scope: scope,
+           skills: skills
+         } do
+      set_goal(scope, skills)
+      %{"RabbitMQ" => %{id: rabbit}, "OTP" => %{id: otp}} = skills
+      position = Enum.find_index(order(scope), &(&1 == otp)) + 1
+      assert Enum.find_index(order(scope), &(&1 == rabbit)) > position - 1
+
+      assert {:ok, plan} = Paths.reorder(scope, rabbit, position, true)
+
+      planned = Enum.map(plan.steps, & &1.skill_id)
+      assert Enum.find_index(planned, &(&1 == rabbit)) < Enum.find_index(planned, &(&1 == otp))
+      assert order(scope) == planned
+      assert Learners.get_learner(scope.learner.id).order_waivers == [[rabbit, otp]]
+    end
+
+    test "an ordinary preference still loses to the recommended order", %{
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      %{"RabbitMQ" => %{id: rabbit}, "OTP" => %{id: otp}} = skills
+      {:ok, _} = Learners.set_order_preferences(scope, [rabbit | order(scope) -- [rabbit]])
+
+      planned = order(scope)
+      assert Enum.find_index(planned, &(&1 == otp)) < Enum.find_index(planned, &(&1 == rabbit))
+    end
+
+    test "a hard-prerequisite move stays refused with insist and writes no waiver", %{
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      before = order(scope)
+
+      assert {:refused, _, _} = Paths.reorder(scope, skills["Phoenix"].id, 1, true)
+
+      assert order(scope) == before
+      assert Learners.get_learner(scope.learner.id).order_waivers == []
+    end
+
+    test "waivers cannot be cast from params", %{scope: scope} do
+      {:ok, learner} =
+        scope.learner
+        |> Switchback.Learners.Learner.changeset(%{"order_waivers" => [[1, 2]]})
+        |> Repo.update()
+
+      assert learner.order_waivers == []
+    end
+
+    test "a waiver is dropped once its edge no longer applies", %{scope: scope, skills: skills} do
+      set_goal(scope, skills)
+      %{"RabbitMQ" => %{id: rabbit}, "OTP" => %{id: otp}, "Docker" => %{id: docker}} = skills
+      position = Enum.find_index(order(scope), &(&1 == otp)) + 1
+      {:ok, _} = Paths.reorder(scope, rabbit, position, true)
+      assert Learners.get_learner(scope.learner.id).order_waivers == [[rabbit, otp]]
+
+      {:ok, _} = Learners.remove_goal_skill(scope, otp)
+      assert {:ok, _} = Paths.reorder(scope, docker, 1)
+
+      assert Learners.get_learner(scope.learner.id).order_waivers == []
+    end
+
+    test "a skill that is not in the path, or no goal, is an error", %{
+      scope: scope,
+      skills: skills
+    } do
+      assert {:error, :no_goal} = Paths.reorder(scope, skills["Docker"].id, 1)
+
+      set_goal(scope, skills)
+      assert {:error, :not_in_path} = Paths.reorder(scope, 0, 1)
+    end
+  end
+end

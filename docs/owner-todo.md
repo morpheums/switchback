@@ -80,3 +80,30 @@ Run these on your keyed server. The build has no key and must not use one.
 ## Restyled pages (TASK-062)
 
 - Look at the rebuilt Start, Skill profile and Goal pages. Start is unchanged apart from losing the coach column; a redesign is pending.
+
+## Rule question: a test that cannot fail first (TASK-062)
+The group 3 review asked for a test proving that a failed `set_goal` leaves the previous goal intact. That behaviour already worked, so the new test in `test/switchback/learners_test.exs` passes before the change: `red-run.sh` shows 13 passed at the base. Nazgul's IMPLEMENTED gate needs a red run for every changed test file, and none of its exemptions (docs-only, comment-only, revert, fixture-capture-only, harness-undiscoverable) honestly fits. I have not faked a red run or claimed an exemption. TASK-062 is merged and its tests are green, but it stays IN_PROGRESS until you choose one of these:
+1. Allow a "regression guard" exemption for this file.
+2. Move the test out of TASK-062 into a coverage-only change.
+3. Drop the test.
+
+## Look at the rebuilt pages in a browser (2026-12-05)
+These pages pass their tests but have not been seen in a browser: Start (three cards, CV upload, drag-over, the reading progress lines), Skill profile, Goal, Gap analysis, and the coach panel. I will take screenshots at 1440 and 390 px; your eye on them is still worth a minute.
+
+## Rule question: a test file added and deleted within one task (TASK-063)
+TASK-063's paused first attempt committed `test/switchback/intake/handoff_test.exs` for a Handoff GenServer the design forbids. The task then deleted that file. Nazgul counts it as a changed test file with no red run. A deleted file cannot be run, and no exemption fits: `revert` is task-wide only and would cover all six real test files. TASK-063 is merged and green, with 486 tests passing, but stays IN_PROGRESS. That holds back TASK-064 (icons) and TASK-065 (app-wide states). Your options:
+1. Another one-time override, like TASK-062's.
+2. Leave it. I build the other tasks first; icons and app-wide states wait.
+I am doing option 2 until you say otherwise.
+- **Also blocked by TASK-063's state:** the file-scope guard applies the lowest-numbered IN_PROGRESS task's scope. While TASK-063 stays IN_PROGRESS, no task numbered above it can write files: TASK-064 (icons), TASK-065 (app-wide states) and TASK-066 ("Move anyway" fix). Tasks numbered below 063 keep going.
+
+## Look at the icons in a browser (TASK-064)
+Skill icons are tested by element, not seen. Please open Skill profile, Goal and Start at 1440 and 390 px and check: the brand mark or category glyph sits before every skill name with names on one edge, the GitHub mark shows on the Start card and on the GitHub source chip, and nothing is coloured.
+- TASK-066: in a browser, move RabbitMQ above OTP on Learning path with Move anyway, then press Undo; check the order changes and comes back.
+- TASK-030: in a browser, open Gap analysis at 1440 and 390 px and check the route rows against `docs/design/gap-route-rows.png`: every row 52 px, columns on one edge, nothing wraps at 1440, the table scrolls sideways inside its card at 390. Press Tab (one stop in the rows), Up, Down, Home and End to move between steps, click a row to pin it (the URL gets `?step=`), then Esc to clear. Also say whether other rows should dim when one is pinned (left out, see agent-decisions).
+
+## Look at the app-wide states in a browser (TASK-065)
+The states are tested by role and element, not seen. Please check at 1440 and 390 px: the 404 page (open any unknown address) and the 500 page (force an error in dev); the reconnecting bar (stop the dev server with a page open) and the server-error bar under the shell; a toast after removing a skill on Gap analysis, left alone for 8 s, then hovered or tabbed into to see the timer hold; and the "2 things to fix" summary on the custom-skill form and an open Profile row, with focus landing on the summary or on the single bad field.
+
+## Look at the demo controls in a browser (TASK-039)
+`/dev/demo` is tested at the HTTP layer, not seen. In dev, open `/dev/demo`: pick each fault and press "Send a test message" to see its error kind; turn the scripted reply on and check the reply starts with "Scripted stand-in, not the real coach." Decision for you: to see the scripted reply inside the coach panel without a key, `Coach.status/0` and `Anthropic.messages/2` must treat `Demo.scripted?/0` as ready (a small change in `coach.ex` and `anthropic.ex`, dev only). Say if you want it.

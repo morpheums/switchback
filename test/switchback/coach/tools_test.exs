@@ -75,6 +75,16 @@ defmodule Switchback.Coach.ToolsTest do
     assert [%{level: 3, source: :coach, confirmed: false}] = Learners.list_profile(scope)
   end
 
+  test "update_profile set takes its source from the :source option", %{
+    scope: scope,
+    elixir: elixir
+  } do
+    input = %{"action" => "set", "skill_id" => elixir.id, "level" => 3, "years" => 2.0}
+    assert {:ok, %{status: "saved"}} = Tools.dispatch(scope, "update_profile", input, source: :cv)
+
+    assert [%{source: :cv}] = Learners.list_profile(scope)
+  end
+
   test "update_profile remove, confirm and confirm_all", %{
     scope: scope,
     elixir: elixir,

@@ -1,6 +1,6 @@
 # Design reference
 
-The look is defined by two self-contained HTML files with made-up sample data. Open them in a browser; they work offline.
+The look is defined by three self-contained HTML files with made-up sample data. Open them in a browser; they work offline.
 
 - `learning-path.html` is the interactive reference for the Learning path page. You can add these tokens to the address, joined with `&`:
   - `#step-2` pins a step;
@@ -11,15 +11,32 @@ The look is defined by two self-contained HTML files with made-up sample data. O
 
   For example: `learning-path.html#step-2&folded`.
 - `screens.html` is the companion. It shows the app shell (tabs, the ribbon, the coach open, folded and as a drawer) and each screen as a 1440 px board with the first viewport marked: Start, Skill profile, Goal, Gap analysis, Progress check with coming back, Path changed, When the AI fails, and Extensions. The Gap analysis route rows are live: point, focus or click a row, and add `#pin-2` to the address to pin step 2. They are also the have-against-need chart.
+- `states.html` is the gallery of every state and message, grouped by screen, with a contents list down the side. Each state is drawn as it renders, with a line on when it appears and what the person can do. It opens with the error hierarchy.
 - `learning-path.png` shows the whole Learning path page.
 - `learning-path-step-active.png` shows the same page with step 2 pinned. Its bar and its row light together, its prerequisite row is shaded, and its row is open with the needs-first and helped-by facts.
 - `screens.png` shows all the boards.
-- `start.png` shows the Start board alone, with its error, reading and AI-off states.
+- `start.png` shows the Start board alone, with the CV card's file chosen, reading, error and AI-off states, and the GitHub card's error and reading states.
 - `gap-route-rows.png` is a close-up of the Gap analysis route rows at 2x.
+- `states.png` shows the whole states gallery at 1440 px.
 
 `DESIGN.md` (in the repo root) holds the tokens, the component specs and the failure-state table. `improvements.md` lists the UX-n items and the task that builds each one.
 
 The strip above the shell switches the demo states. It belongs to the mock, not the app. The mock uses an installed Geist or the system sans, so it opens offline; the app self-hosts Geist.
+
+## States and messages (5 Dec, D12, UX-61)
+
+After approving the look, the owner asked: "Can I see states and error messages?" `states.html` draws all of them, screen by screen: 78 states, each a small rendering in the approved look with one line on when it appears and what the person can do.
+
+- **Error hierarchy.** Errors stay inline, where the person acted, and are hard to miss: under the field with a 2 px danger border; in the card that started an action; in the coach's log; or, for the whole app, in a bar under the shell until it is fixed. Two or more field errors from one submit add a "2 things to fix" summary that takes focus. Toasts are only for success with Undo. The one modal is Start over, which nothing can undo. `DESIGN.md` 3.29 holds the rules and the reasons.
+- **New wording** is in `DESIGN.md` sections 3, 5 and 6.
+
+## Three equal ways in, no coach on Start, skill icons (5 Dec, D12, UX-58 to UX-60)
+
+The owner liked the inline GitHub form but found the CV and by-hand doors read as links, not options: "They are equally valid." He also asked for a CV upload instead of a paste, for no AI coach on Start, and for icons wherever they help.
+
+- **Start.** Three cards side by side in one format: an icon, a title, one line, the card's own action and a short limits or privacy line. GitHub keeps its username field; the CV card has a drop zone and "Choose a file" (PDF, DOCX or TXT, up to 5 MB); the by-hand card opens Skill profile with the add-skill search open. The three buttons share one solid plum style, so none outranks the others. The board draws the CV card's file chosen, reading, error and AI-off states. "How it goes" now sits on the endpaper.
+- **No coach on Start.** The page takes the full width. The coach first appears on Skill profile; arriving from the CV it is open and shows the read as progress lines (drawn under the Skill profile board).
+- **Icons.** Simple Icons marks, monochrome in the text colour, before every skill or tool name in tables, route rows, steps and schedule labels, in a fixed slot so names stay aligned; a category glyph where a skill has no mark. `DESIGN.md` 3.27 and 3.28 hold the specs and the slug map.
 
 ## Start leads with GitHub (5 Dec, D12, UX-57)
 

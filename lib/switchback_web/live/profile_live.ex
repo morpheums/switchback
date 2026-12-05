@@ -18,7 +18,7 @@ defmodule SwitchbackWeb.ProfileLive do
   @level_names ~w(Novice Beginner Working Strong Expert)
   @sources %{
     manual: {"By hand", "hero-hand-raised"},
-    github: {"GitHub", "hero-code-bracket"},
+    github: {"GitHub", nil},
     cv: {"CV", "hero-document-text"},
     answer: {"Your answer", "hero-chat-bubble-left"},
     coach: {"AI coach", "hero-sparkles"}
@@ -30,7 +30,7 @@ defmodule SwitchbackWeb.ProfileLive do
   @not_held "That skill is not in your profile."
 
   @impl true
-  def mount(_params, _session, socket) do
+  def mount(params, _session, socket) do
     socket =
       Enum.reduce(@kinds, socket, fn kind, acc ->
         stream_configure(acc, kind, dom_id: & &1.dom)
@@ -43,6 +43,7 @@ defmodule SwitchbackWeb.ProfileLive do
       |> assign(
         page_title: "Skill profile",
         add_form: add_form("", []),
+        add_open?: params["add"] == "1",
         results?: false,
         searched?: false,
         goal: Learners.get_goal(socket.assigns.current_scope),
@@ -120,7 +121,8 @@ defmodule SwitchbackWeb.ProfileLive do
            open_id: skill_id,
            row_errors: Map.put(socket.assigns.row_errors, skill_id, errors)
          )
-         |> load(only: [skill_id])}
+         |> load(only: [skill_id])
+         |> push_event("sb:focus", %{to: first_invalid(skill_id, errors)})}
 
       _ ->
         {:noreply, put_flash(socket, :error, "That level or number of years was not valid.")}
@@ -161,6 +163,19 @@ defmodule SwitchbackWeb.ProfileLive do
     else
       _ -> {:noreply, put_flash(socket, :error, @not_held)}
     end
+  end
+
+  defp first_invalid(skill_id, errors) do
+    case row_problems(skill_id, errors) do
+      [{field, _message}] -> "#" <> field
+      _several -> "#row-errors-#{skill_id}"
+    end
+  end
+
+  defp row_problems(skill_id, errors) do
+    for {field, dom} <- [years: "years-#{skill_id}", level: "levels-#{skill_id}"],
+        message <- Enum.take(translate_errors(errors, field), 1),
+        do: {dom, message}
   end
 
   defp write_row(scope, skill_id, attrs) do
@@ -262,6 +277,8 @@ defmodule SwitchbackWeb.ProfileLive do
       dom: "skill-#{skill.id}",
       skill_id: skill.id,
       kind: skill.kind,
+      icon: skill.icon,
+      custom?: not is_nil(skill.learner_id),
       name: skill.name,
       level: profile_skill.level,
       years: profile_skill.years,
@@ -335,7 +352,7 @@ defmodule SwitchbackWeb.ProfileLive do
               id="add-skill-toggle"
               type="button"
               aria-controls="add-skill-panel"
-              aria-expanded={to_string(@total == 0)}
+              aria-expanded={to_string(@total == 0 or @add_open?)}
               phx-click={
                 JS.toggle_attribute({"hidden", "hidden"}, to: "#add-skill-panel")
                 |> JS.toggle_attribute({"aria-expanded", "true", "false"})
@@ -357,7 +374,7 @@ defmodule SwitchbackWeb.ProfileLive do
 
         <div
           id="add-skill-panel"
-          hidden={@total > 0}
+          hidden={@total > 0 and not @add_open?}
           class="mx-5 mb-3.5 rounded-md bg-sunken px-4 py-3.5"
         >
           <.form
@@ -373,6 +390,7 @@ defmodule SwitchbackWeb.ProfileLive do
               type="search"
               label="Add a skill"
               placeholder="Search skills, for example Elixir"
+              autofocus={@add_open?}
               phx-debounce="150"
               wrapper_class="mb-0"
               class="block h-9 w-full max-w-md rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
@@ -489,6 +507,7 @@ defmodule SwitchbackWeb.ProfileLive do
     <tr id={@id} class={@entry.open? && "[&>*]:border-b-transparent [&>*]:bg-ground"}>
       <th scope="row" class={[td(), "text-left font-normal"]}>
         <span class="flex items-center gap-2">
+          <.skill_icon icon={@entry.icon} kind={@entry.kind} custom={@entry.custom?} />
           <span class="truncate text-base font-semibold text-ink" title={@entry.name}>
             {@entry.name}
           </span>
@@ -499,7 +518,13 @@ defmodule SwitchbackWeb.ProfileLive do
           id={"source-#{@entry.skill_id}"}
           class="inline-flex h-5.5 items-center gap-1 rounded-full bg-page px-2 text-caption font-label text-ink-2 shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
         >
-          <.icon name={@source_icon} class="size-3 text-muted" /> {@source_label}
+          <span :if={@source_icon} class="inline-flex text-muted">
+            <.icon name={@source_icon} class="size-3" />
+          </span>
+          <span :if={!@source_icon} class="inline-flex text-muted">
+            <.skill_icon icon="github" size={12} />
+          </span>
+          {@source_label}
         </span>
       </td>
       <td class={td()}>
@@ -583,6 +608,12 @@ defmodule SwitchbackWeb.ProfileLive do
     <tr id={@id} hidden={!@entry.open?}>
       <td colspan="6" class="p-0 pb-2.5">
         <div class="mx-2 flex flex-wrap items-start gap-x-4.5 gap-y-2 rounded-md bg-sunken px-3 py-2.5 text-small text-ink-2">
+          <div class="basis-full">
+            <.error_summary
+              id={"row-errors-#{@entry.skill_id}"}
+              problems={row_problems(@entry.skill_id, @entry.errors)}
+            />
+          </div>
           <p :if={@entry.evidence} id={"evidence-#{@entry.skill_id}"} class="py-1.5">
             <b class="font-semibold text-ink">Evidence:</b> {@entry.evidence}
           </p>
@@ -600,13 +631,11 @@ defmodule SwitchbackWeb.ProfileLive do
             label_class="mr-1.5 text-caption text-muted"
             class="h-7.5 w-16 rounded-sm border border-line-strong bg-page px-2 focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
           />
-          <p
+          <.field_error
             :for={msg <- level_errors(@entry.errors)}
             id={"level-error-#{@entry.skill_id}"}
-            class="flex items-center gap-1.5 py-1.5 text-small text-danger"
-          >
-            <.icon name="hero-exclamation-circle" class="size-4 shrink-0" /> {msg}
-          </p>
+            message={msg}
+          />
           <span class="ml-auto flex gap-1.5">
             <.button
               :if={!@entry.confirmed}
