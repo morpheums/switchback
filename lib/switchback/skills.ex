@@ -1,0 +1,135 @@
+defmodule Switchback.Skills do
+  @moduledoc "Public API for the skill graph, search and goal templates."
+
+  import Ecto.Query
+
+  alias Switchback.Learners.Scope
+  alias Switchback.Repo
+  alias Switchback.Skills.{Graph, Prerequisite, Seed, Skill, Transfer}
+
+  @default_limit 20
+
+  @doc "Fetches a skill by id, raising when it does not exist."
+  def get_skill!(id), do: Repo.get!(Skill, id)
+
+  @doc "Fetches a kit or added skill by exact name, or nil."
+  def get_by_name(name),
+    do: Repo.one(from s in Skill, where: s.name == ^name and is_nil(s.learner_id))
+
+  @doc "Case-insensitive substring search over shared skill names, at most `limit` results."
+  def search(term, limit \\ @default_limit) when is_binary(term) and limit > 0 do
+    case String.trim(term) do
+      "" ->
+        []
+
+      trimmed ->
+        pattern = "%" <> escape_like(String.downcase(trimmed)) <> "%"
+
+        Repo.all(
+          from s in Skill,
+            where: is_nil(s.learner_id),
+            where: fragment("lower(?) LIKE ? ESCAPE '\\'", s.name, ^pattern),
+            order_by: [asc: fragment("length(?)", s.name), asc: s.name],
+            limit: ^limit
+        )
+    end
+  end
+
+  @doc """
+  Loads the graph as a plain struct.
+
+  With a learner scope it holds the shared skills plus that learner's custom skills; with nil
+  only the shared ones. Edges that touch another learner's custom skill are left out.
+  """
+  @spec graph(Scope.t() | nil) :: Graph.t()
+  def graph(scope) when is_nil(scope) or is_struct(scope, Scope) do
+    skills = Repo.all(visible_skills(scope))
+    ids = MapSet.new(skills, & &1.id)
+
+    prerequisites =
+      Repo.all(Prerequisite) |> Enum.filter(&(&1.skill_id in ids and &1.requires_id in ids))
+
+    transfers = Repo.all(Transfer) |> Enum.filter(&(&1.from_id in ids and &1.to_id in ids))
+
+    %Graph{
+      skills: Map.new(skills, &{&1.id, &1}),
+      hard: requires_by_skill(prerequisites, :hard),
+      recommended: requires_by_skill(prerequisites, :recommended),
+      transfers: transfers,
+      parents: for(%Skill{parent_id: pid} = s <- skills, pid, into: %{}, do: {s.id, pid})
+    }
+  end
+
+  @doc "The learner's own custom skills, oldest first."
+  @spec list_custom_skills(Scope.t()) :: [struct()]
+  def list_custom_skills(%Scope{learner: %{id: learner_id}}),
+    do: Repo.all(from s in Skill, where: s.learner_id == ^learner_id, order_by: s.id)
+
+  @doc "A skill the scope's learner can see: a shared one or their own custom skill."
+  @spec fetch_skill(Scope.t(), term()) :: {:ok, struct()} | {:error, :not_found}
+  def fetch_skill(%Scope{} = scope, id) when is_integer(id) do
+    case Repo.one(from s in visible_skills(scope), where: s.id == ^id) do
+      nil -> {:error, :not_found}
+      skill -> {:ok, skill}
+    end
+  end
+
+  def fetch_skill(%Scope{}, _id), do: {:error, :not_found}
+
+  @doc """
+  Creates a custom skill for the scope's learner; ownership is set here, never cast.
+
+  `:prerequisites` is a list of skill ids the learner can see, stored as hard prerequisites.
+  """
+  @spec create_custom_skill(Scope.t(), map()) ::
+          {:ok, struct()} | {:error, Ecto.Changeset.t() | :unknown_prerequisite}
+  def create_custom_skill(%Scope{learner: %{id: learner_id}} = scope, attrs) when is_map(attrs) do
+    {required, attrs} = Map.pop(attrs, :prerequisites, [])
+    base = attrs |> Map.get(:name, "") |> to_string() |> slugify()
+    attrs = Map.put(attrs, :slug, "mine-#{learner_id}-#{base}")
+    changeset = Skill.changeset(%Skill{learner_id: learner_id}, attrs)
+
+    Repo.transact(fn ->
+      with {:ok, skill} <- Repo.insert(changeset),
+           :ok <- add_prerequisites(scope, skill, Enum.uniq(required)) do
+        {:ok, skill}
+      end
+    end)
+  end
+
+  defp add_prerequisites(scope, skill, required) do
+    visible = scope |> visible_skills() |> select([s], s.id) |> Repo.all() |> MapSet.new()
+
+    if Enum.all?(required, &MapSet.member?(visible, &1)) do
+      Enum.each(required, fn id ->
+        Repo.insert!(%Prerequisite{skill_id: skill.id, requires_id: id, strength: :hard})
+      end)
+    else
+      {:error, :unknown_prerequisite}
+    end
+  end
+
+  defp slugify(name) do
+    name |> String.downcase() |> String.replace(~r/[^a-z0-9]+/, "-") |> String.trim("-")
+  end
+
+  defp visible_skills(%Scope{learner: %{id: learner_id}}),
+    do: from(s in Skill, where: is_nil(s.learner_id) or s.learner_id == ^learner_id)
+
+  defp visible_skills(nil), do: from(s in Skill, where: is_nil(s.learner_id))
+
+  @doc "All goal templates: roles first, then one per stack."
+  def list_templates, do: Seed.goal_templates!()
+
+  @doc "A goal template by slug, or nil."
+  def get_template(slug), do: Enum.find(list_templates(), &(&1.slug == slug))
+
+  defp requires_by_skill(prerequisites, strength) do
+    for %Prerequisite{strength: ^strength} = p <- prerequisites,
+        reduce: %{} do
+      acc -> Map.update(acc, p.skill_id, [p.requires_id], &[p.requires_id | &1])
+    end
+  end
+
+  defp escape_like(text), do: String.replace(text, ["\\", "%", "_"], &("\\" <> &1))
+end

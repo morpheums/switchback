@@ -1,0 +1,163 @@
+defmodule Switchback.Planning.LayoutTest do
+  use ExUnit.Case, async: true
+  use ExUnitProperties
+
+  alias Switchback.Learners.{GoalSkill, ProfileSkill}
+  alias Switchback.Planning
+  alias Switchback.Planning.Layout
+  alias Switchback.Skills.{Graph, Skill, Transfer}
+
+  doctest Switchback.Planning.Layout
+
+  @today ~D[2026-12-07]
+  @names ~w(Elixir Phoenix OTP TypeScript Docker Git SQL Ecto Testing React Node Linux)
+
+  defp graph do
+    skills =
+      @names
+      |> Enum.with_index(1)
+      |> Map.new(fn {name, id} ->
+        kind = if id in [1, 4, 7], do: :language, else: :tool
+        icon = if id == 1, do: "elixir"
+        {id, %Skill{id: id, name: name, kind: kind, base_hours: 20.0, icon: icon}}
+      end)
+
+    %Graph{
+      skills: skills,
+      hard: %{2 => [1], 3 => [1], 8 => [1, 7]},
+      recommended: %{5 => [3]},
+      transfers: [
+        %Transfer{from_id: 4, to_id: 1, percent: 20},
+        %Transfer{from_id: 10, to_id: 2, percent: 15}
+      ],
+      parents: %{8 => 7, 2 => 1, 4 => 12}
+    }
+  end
+
+  defp holds(id, level), do: %ProfileSkill{skill_id: id, level: level}
+  defp wants(id, level), do: %GoalSkill{skill_id: id, target_level: level}
+
+  defp plan_for(profile, targets) do
+    goal = %{skills: Enum.map(targets, fn {id, l} -> wants(id, l) end), target_stack: nil}
+    Planning.plan(profile, goal, graph(), %{}, @today)
+  end
+
+  defp fixture do
+    profile = [holds(4, 4), holds(10, 3), holds(5, 2), holds(6, 3), holds(11, 3), holds(12, 2)]
+    plan = plan_for(profile, [{1, 3}, {2, 3}, {8, 2}, {7, 2}, {5, 3}, {6, 3}])
+    {profile, plan, Layout.build(plan, graph(), profile)}
+  end
+
+  defp row(layout, id), do: Enum.find(layout.rows, &(&1.skill.skill_id == id))
+
+  test "rows follow the route, numbered from 1, with only the unfinished steps" do
+    {_profile, plan, layout} = fixture()
+
+    assert Enum.map(layout.rows, & &1.number) == Enum.to_list(1..length(layout.rows))
+
+    route =
+      plan.steps |> Enum.filter(&(&1.held_level < &1.target_level)) |> Enum.map(& &1.skill_id)
+
+    assert Enum.map(layout.rows, & &1.skill.skill_id) == route
+    refute row(layout, 6)
+  end
+
+  test "needs-first lists the hard prerequisites that are steps, by step number" do
+    {_profile, _plan, layout} = fixture()
+
+    elixir = row(layout, 1)
+    assert elixir.needs_first == []
+
+    ecto = row(layout, 8)
+    numbers = Enum.map(ecto.needs_first, & &1.number)
+    assert ecto.needs_first |> Enum.map(& &1.skill_id) |> Enum.sort() == [1, 7]
+    assert numbers == Enum.sort(numbers)
+    assert Enum.all?(numbers, &(&1 < ecto.number))
+  end
+
+  test "a step is helped by the known skill behind its credit, with percent and family" do
+    {_profile, plan, layout} = fixture()
+    elixir = row(layout, 1)
+
+    assert %{skill_id: 4, name: "TypeScript", level: 4, percent: 20, family: "Linux family"} =
+             elixir.helper
+
+    assert elixir.saves == plan.estimates[1].credit.hours
+    assert row(layout, 2).helper.family == "Tool family"
+    assert row(layout, 7).helper == nil
+  end
+
+  test "a part-way step saves the level already held and names no helper" do
+    {_profile, _plan, layout} = fixture()
+    docker = row(layout, 5)
+
+    assert docker.status == :partial
+    assert docker.helper == nil
+    assert docker.saves == 5
+  end
+
+  test "skills already at target are skipped with what they would have cost" do
+    {_profile, _plan, layout} = fixture()
+
+    assert [%{skill_id: 6, level: 3, saves: 8}] = layout.skipped
+  end
+
+  test "known skills that help no step are counted apart" do
+    {_profile, _plan, layout} = fixture()
+
+    assert Enum.map(layout.unused, & &1.skill_id) == [12, 11]
+    assert Enum.map(layout.unused, & &1.level) == [2, 3]
+  end
+
+  test "Saves and Time add up to the plan's figures" do
+    {_profile, plan, layout} = fixture()
+
+    assert layout.hours == plan.total_hours
+    assert Enum.sum_by(layout.rows, & &1.hours) == plan.total_hours
+
+    assert layout.saves ==
+             Enum.sum_by(layout.rows, & &1.saves) + Enum.sum_by(layout.skipped, & &1.saves)
+  end
+
+  test "an empty plan gives no rows" do
+    layout = Layout.build(plan_for([], []), graph(), [])
+    assert %{rows: [], skipped: [], unused: [], saves: 0, hours: 0} = layout
+  end
+
+  defp input_gen do
+    ids = Enum.to_list(1..12)
+    pairs = StreamData.tuple({StreamData.member_of(ids), StreamData.integer(1..5)})
+
+    StreamData.tuple(
+      {StreamData.list_of(pairs, max_length: 10), StreamData.list_of(pairs, max_length: 8)}
+    )
+  end
+
+  defp build({held, targets}) do
+    profile = held |> Enum.uniq_by(&elem(&1, 0)) |> Enum.map(fn {id, l} -> holds(id, l) end)
+    targets = Enum.uniq_by(targets, &elem(&1, 0))
+    {profile, plan_for(profile, targets)}
+  end
+
+  property "the rows are independent of input order and their hours add up to the plan's" do
+    check all(input <- input_gen(), seed <- StreamData.integer(1..1000)) do
+      {profile, plan} = build(input)
+      g = graph()
+      layout = Layout.build(plan, g, profile)
+
+      shuffled_plan = %{
+        plan
+        | steps: shuffle(plan.steps, seed),
+          gap_items: shuffle(plan.gap_items, seed + 1)
+      }
+
+      shuffled = Layout.build(shuffled_plan, g, shuffle(profile, seed + 2))
+
+      assert layout == shuffled
+      assert layout.hours == Enum.sum_by(layout.rows, & &1.hours)
+      assert Enum.map(layout.rows, & &1.number) == Enum.to_list(1..length(layout.rows)//1)
+    end
+  end
+
+  defp shuffle(list, seed), do: Enum.sort_by(list, &:erlang.phash2({&1, seed}))
+end

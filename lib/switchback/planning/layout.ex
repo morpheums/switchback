@@ -1,0 +1,186 @@
+defmodule Switchback.Planning.Layout do
+  @moduledoc """
+  The route rows behind Gap analysis and the open steps of the Learning path.
+
+  One row per step still to learn, in route order and numbered from 1: what it needs first,
+  the known skill that shortens it, the hours that saves and the hours left. Steps already at
+  target are `skipped`; known skills that help no step are `unused`. Pure: no Repo, HTTP or clock.
+  """
+
+  alias Switchback.Planning.{Estimate, Plan}
+  alias Switchback.Skills.Graph
+
+  @enforce_keys [:rows, :skipped, :unused, :saves, :hours]
+  defstruct [:rows, :skipped, :unused, :saves, :hours]
+
+  @type ref :: %{
+          skill_id: pos_integer(),
+          name: String.t(),
+          icon: String.t() | nil,
+          kind: atom(),
+          custom?: boolean()
+        }
+  @type row :: %{
+          skill: ref(),
+          number: pos_integer(),
+          status: :missing | :partial,
+          auto?: boolean(),
+          held: 0..5,
+          target: 1..5,
+          needs_first: [map()],
+          helper: map() | nil,
+          saves: non_neg_integer(),
+          hours: non_neg_integer(),
+          reason: String.t() | nil
+        }
+  @type t :: %__MODULE__{
+          rows: [row()],
+          skipped: [map()],
+          unused: [map()],
+          saves: non_neg_integer(),
+          hours: non_neg_integer()
+        }
+
+  @doc """
+  Route rows for `plan` against `graph`; `profile` is the learner's profile skills.
+
+  `saves` is what the learner's knowledge takes off the path: transfer credit, the level already
+  held on a part-way step, and the whole cost of each skipped skill. `hours` is the plan's total.
+
+      iex> plan = %Switchback.Planning.Plan{steps: [], gap_items: [], estimates: %{}}
+      iex> graph = %Switchback.Skills.Graph{skills: %{}, hard: %{}, recommended: %{}, transfers: [], parents: %{}}
+      iex> Switchback.Planning.Layout.build(plan, graph, []).rows
+      []
+  """
+  @spec build(Plan.t(), Graph.t(), [struct()]) :: t()
+  def build(%Plan{} = plan, %Graph{} = graph, profile) do
+    held = held_levels(profile)
+    items = Map.new(plan.gap_items, &{&1.skill_id, &1})
+
+    learn =
+      plan.steps
+      |> Enum.sort_by(&{&1.position, &1.skill_id})
+      |> Enum.filter(&((&1.held_level || 0) < &1.target_level))
+
+    numbers = learn |> Enum.with_index(1) |> Map.new(fn {s, n} -> {s.skill_id, n} end)
+
+    rows =
+      for {step, number} <- Enum.with_index(learn, 1) do
+        row(step, number, items[step.skill_id], plan, graph, numbers)
+      end
+
+    skipped =
+      for %{status: :held} = item <- Enum.sort_by(plan.gap_items, &{&1.skill_name, &1.skill_id}) do
+        skill = ref(graph, item.skill_id, item.skill_name)
+
+        skill
+        |> Map.merge(%{
+          level: item.held_level,
+          saves: base(graph, item.skill_id, 0, item.target_level)
+        })
+      end
+
+    shown = MapSet.new(rows, &(&1.helper && &1.helper.skill_id))
+    steps = MapSet.new(plan.steps, & &1.skill_id)
+
+    unused =
+      for {id, level} <- held,
+          not MapSet.member?(shown, id),
+          not MapSet.member?(steps, id),
+          not Enum.any?(skipped, &(&1.skill_id == id)),
+          do: Map.put(ref(graph, id, nil), :level, level)
+
+    %__MODULE__{
+      rows: rows,
+      skipped: skipped,
+      unused: Enum.sort_by(unused, &{&1.name, &1.skill_id}),
+      saves: Enum.sum_by(rows, & &1.saves) + Enum.sum_by(skipped, & &1.saves),
+      hours: plan.total_hours
+    }
+  end
+
+  defp row(step, number, item, plan, graph, numbers) do
+    held_level = step.held_level || 0
+    estimate = plan.estimates[step.skill_id]
+    credit = estimate.credit
+
+    already =
+      base(graph, step.skill_id, 0, step.target_level) -
+        base(graph, step.skill_id, held_level, step.target_level)
+
+    %{
+      skill: ref(graph, step.skill_id, step.skill_name),
+      number: number,
+      status: if(held_level > 0, do: :partial, else: :missing),
+      auto?: step.auto_added,
+      held: held_level,
+      target: step.target_level,
+      needs_first: needs_first(graph, step.skill_id, numbers),
+      helper: credit && helper(graph, credit),
+      saves: ((credit && credit.hours) || 0) + already,
+      hours: estimate.total,
+      reason: (item && item.reason) || step.reason
+    }
+  end
+
+  defp needs_first(graph, id, numbers) do
+    for pre <- graph.hard |> Map.get(id, []) |> Enum.uniq(), n = numbers[pre] do
+      graph |> ref(pre, nil) |> Map.put(:number, n)
+    end
+    |> Enum.sort_by(& &1.number)
+  end
+
+  defp helper(graph, credit) do
+    graph
+    |> ref(credit.skill_id, credit.skill_name)
+    |> Map.merge(%{
+      level: credit.level,
+      percent: credit.percent,
+      family: family(graph, credit.skill_id)
+    })
+  end
+
+  defp family(graph, id) do
+    case graph.skills[graph.parents[id]] do
+      %{name: name} ->
+        "#{name} family"
+
+      nil ->
+        "#{graph.skills[id] |> then(&((&1 && &1.kind) || :other)) |> to_string() |> String.capitalize()} family"
+    end
+  end
+
+  defp base(graph, id, from, to) do
+    hours = (graph.skills[id] && graph.skills[id].base_hours) || 0
+    if from >= to, do: 0, else: Estimate.estimate(hours, from, to).base
+  end
+
+  defp ref(graph, id, fallback) do
+    case Map.get(graph.skills, id) do
+      nil ->
+        %{
+          skill_id: id,
+          name: fallback || "Skill #{id}",
+          icon: nil,
+          kind: :practice,
+          custom?: false
+        }
+
+      skill ->
+        %{
+          skill_id: id,
+          name: skill.name,
+          icon: skill.icon,
+          kind: skill.kind,
+          custom?: skill.learner_id != nil
+        }
+    end
+  end
+
+  defp held_levels(profile) do
+    profile
+    |> Enum.filter(&(&1.level > 0))
+    |> Enum.group_by(& &1.skill_id, & &1.level)
+    |> Map.new(fn {id, levels} -> {id, Enum.max(levels)} end)
+  end
+end

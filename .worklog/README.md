@@ -52,8 +52,7 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** Elixir 1.20 on OTP 29 with Phoenix 1.8 LiveView, generated with SQLite and no mailer.
 - **Why:** supervised tasks and timeouts for failing LLM calls are part of the runtime, a server-rendered live UI keeps everything in one stack, and the edit-and-reload loop is fast. Trade-off: no static types, so the pure core leans on structs, typespecs and property tests.
 - **Agent's role:** the agent compared both stacks and recommended Elixir. I accepted on the condition that the frontend could be really good, and had it check that before agreeing.
-- **Commits:**
-- **Looking back:**
+- **Commits:** 6037662 · **Looking back:**
 
 ### D2. Coach as a sticky LiveView running supervised tasks, no GenServer
 
@@ -64,8 +63,7 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** the sticky nested LiveView with `start_async`.
 - **Why:** the conversation need not outlive the page, so a custom process would be state without a reason. Unverified in the docs was whether a sticky view inside the Phoenix 1.8 function-component layout keeps a running task across a live navigation. A one-hour spike checked it in headless Chrome: the coach mounted once, the page navigated, and the task started before the navigation delivered its result to the same process afterwards. Trade-off: the layout needs the socket passed in, and all pages must share one `live_session`.
 - **Agent's role:** the agent wrote and ran the spike, then removed the throwaway pages. I had asked for the spike before any build work, with the single-LiveView fallback if it failed.
-- **Commits:**
-- **Looking back:**
+- **Commits:** a23e79f · **Looking back:**
 
 ### D3. Tidewave for current library docs, refused on a keyed server
 
@@ -76,8 +74,7 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** Tidewave 0.9 in dev only, behind a plug that answers 403 when `ANTHROPIC_API_KEY` is set.
 - **Why:** docs for the exact installed versions cost one tool call, and the agent's server never has a key. The refusal keeps that true by construction on the owner's keyed server instead of by habit. Trade-off: no agent tooling on the keyed server, which is the point.
 - **Agent's role:** the agent installed it and wrote the refusal test first. I required the refusal in the design after a review pointed out that the evaluation tool could read a real key.
-- **Commits:**
-- **Looking back:**
+- **Commits:** 7165c37 · **Looking back:**
 
 ### D4. Look reopened: impeccable pass and designer improvements
 
@@ -88,6 +85,94 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** fix all 60 and keep the schedule as hero, redrawn so each bar shows what existing skills saved (real length over a dashed outline of the length without them), with the skip credit in the finish summary and this week in the Today band.
 - **Why:** honesty about time is the brand, and "how long" must read at a glance. Showing the saving inside every bar makes the chart Switchback's own. Manual reorder through the coach's rule check keeps the AI a colleague, not a gate.
 - **Agent's role:** the agent ran the critique and the pass in one page, verified it in headless Chrome at 1440 and 1280, and checked contrast numerically. I ruled that every finding is fixed and asked for the best hero rather than the smallest change; the agent's design-director recommendation above is what was built.
+- **Commits:** 83f01a1 · **Looking back:**
+
+### D5. Authored prerequisite and transfer overlay, added stacks marked as ours
+
+- **When:** day 1
+- **Area:** data
+- **Context:** `skills.json` has names and parents only. The gap analysis needs a kind and base hours per skill, which skills must come first, and how much knowing one skill saves on another. The kit's tier table also lists stacks the file lacks.
+- **Options considered:** derive the edges from the parent tree; ask the LLM for them at run time; author them as data, reviewed by hand.
+- **Choice:** one JSON overlay in `priv/data` with kind and hours for all 100 kit skills, ten added skills flagged `added_by_us` (Elixir, Rust, Ruby, Swift, Scala, Clojure, Phoenix, OTP, LiveView, Ecto), 53 prerequisite pairs marked hard or recommended, and 41 transfer pairs with a percent from 1 to 90. A seed loader upserts it by kit id or slug, so running it twice changes nothing.
+- **Why:** the numbers drive every estimate, so they must be fixed, readable and testable, not drawn fresh from a model. Tests check that every name resolves and that the hard prerequisites have no cycle. Trade-off: the figures are judgment, not measurement, and the 90 percent cap says so.
+- **Agent's role:** the agent authored the sample figures from general knowledge of the stacks. I review them before submission.
+- **Commits:** fc8e702 · **Looking back:**
+
+### D6. A signed cookie and a resume link, no accounts
+
+- **When:** day 1
+- **Area:** identity
+- **Context:** the app must remember a person between visits and let them continue on another device, with nothing to sign up for and no password or email to store.
+- **Options considered:** accounts with email and password; the browser cookie only; a cookie plus a private resume link.
+- **Choice:** a learner row whose id sits in the signed session cookie, and a resume link carrying a `Phoenix.Token` with its own salt, valid 180 days. "Start over" drops the cookie's tie to the learner. Every context function takes a `%Scope{}` first.
+- **Why:** it keeps personal data out of the database and needs no mail server. Trade-off: anyone holding the link is the learner, so it is shown as private and expires.
+- **Agent's role:** the agent chose the token shape and wrote the expiry and tamper tests first. SQLite cannot add a foreign key to a column, so `skills.learner_id` was swapped for a referenced one while the table held no learner data.
+- **Commits:** 80e5b26 · **Looking back:**
+
+### D7. 20-minute sessions and a forward-only schedule
+
+- **When:** day 1
+- **Area:** planning
+- **Context:** a path of hours means little to someone with twenty free minutes a day. The app must say when each step starts and ends, and must not punish a missed day.
+- **Options considered:** show hours only; plan by weeks; plan in sessions, rewriting the past when days are missed.
+- **Choice:** a session is the learner's minutes per day (default 20) on their chosen weekdays (default Monday to Friday). A step takes `ceil(hours * 60 / minutes)` sessions, one per study day, and the next step starts on the next study day. `Planning.Schedule` takes today as an argument and only schedules from it forward, so a missed day moves later dates and never rewrites earlier ones.
+- **Why:** sessions are what a person actually does each day, and a clock-free pure function is easy to test with properties (dates never go backwards, every session lands on a chosen weekday, more minutes never finish later). Trade-off: rounding each step up adds a little idle time, and two steps never share a day.
+- **Agent's role:** the agent chose one session per day with no shared days, and wrote the Friday-to-Tuesday doctest and the four properties first.
+- **Commits:** c0cc107 · **Looking back:**
+
+### D8. The path is a pure function of the profile
+
+- **When:** day 1
+- **Area:** planning
+- **Context:** the path must stay right after every change to skills, goal, order or time, and later versions must be comparable.
+- **Options considered:** store the path and edit it in place; recompute it from stored data each time.
+- **Choice:** `Planning.plan/5` takes the profile, goal, graph, preferences and today, and returns a `%Plan{}`. Only `Paths.current/1` loads data, and `Clock.today/0` is the one place that reads the date, with a dev-only day offset. The far-stack factor applies only to the language step of the target stack, as on the reference page.
+- **Why:** a derived path cannot drift from its inputs, and a property test can prove that planning twice gives the same plan. Trade-off: every change re-plans, and a stored version keeps only the embedded fields.
+- **Agent's role:** the agent chose the distance rule and the best-transfer tie-break (highest percent times level, then lowest skill id), and wrote the tests first.
+- **Commits:** daae969 · **Looking back:**
+
+### D9. Our own Claude client and failure strategy
+
+- **When:** day 1
+- **Area:** coach
+- **Context:** the coach is the one outside dependency that can fail, and the page must show each failure state and stay usable by hand.
+- **Options considered:** `req_llm`; Req's built-in retry; a thin Req client with our own retry.
+- **Choice:** `Coach.Anthropic` posts to `/v1/messages` with `retry: false` and an explicit `receive_timeout`. A recursive function asks the pure `Coach.Retry.decide/2`, sleeps through an injected function and tells the caller it is retrying. Every outcome becomes a `%Coach.Error{}` by status and error type, never by text. Each attempt is a telemetry span. The key comes from `config/runtime.exs`, is never logged, and never appears in an error.
+- **Why:** Req's retry has one `max_retries`, follows `Retry-After` without a cap and tells the page nothing. Our own loop gives each failure row its own policy and a visible notice, and a test per row proves it. Trade-off: about 150 lines to maintain, and the spend-limit marker needs the live check.
+- **Agent's role:** the agent wrote the seven failure-row tests and the log-capture test first, then the client.
+- **Commits:** 957c37b · **Looking back:**
+
+### D10. Coach tools mirror the UI and are bound to the session's learner
+
+- **When:** day 1
+- **Area:** coach
+- **Context:** the model can call tools, and its input is untrusted. A tool that took a learner id, or skipped the UI's validation, would let one learner's chat reach another's data.
+- **Options considered:** tools with their own queries; tools that take a learner id and check it; tools that call the same contexts as the buttons with the learner from the scope.
+- **Choice:** `Coach.Tools.dispatch/3` matches known tool-name strings (never `String.to_atom`), takes the learner from the `%Scope{}` only, picks fields out of the input by name, and calls the same context functions and changesets as the UI. Skill ids go through `Skills.fetch_skill/2`, so another learner's custom skill is refused. Each call is one transaction, so a failure changes nothing. Coach profile rows use `record_profile_skill` with source `:coach`. Reorder returns the Planner's refusal or pushback as data.
+- **Why:** one validation path means a tool cannot do what a button cannot. Trade-off: the tool surface only grows when a context function exists first.
+- **Agent's role:** the agent wrote the tests first, including the foreign-skill and other-learner-id cases, then the module.
+- **Commits:** c0d3bb9 · **Looking back:**
+
+### D11. GitHub intake is deterministic, bounded and cached
+
+- **When:** day 1
+- **Area:** intake
+- **Context:** the import must work with the AI off, survive a bad repo, and fit the 60 requests an hour GitHub allows without a token.
+- **Options considered:** let the coach read GitHub; read it in code with no cache; read it in code and cache per username.
+- **Choice:** `Switchback.GitHub` reads the account, repos, trees for the 10 latest non-fork repos, and manifests from the raw host, over Req. Per-repo reads run under `Task.Supervisor.async_stream_nolink` with a timeout and `on_timeout: :kill_task`, so a crash or hang skips that repo and reports it. Every size is capped (100 repos, 5000 tree entries, 200 KB a manifest) and the username is checked against GitHub's rules before it reaches a URL. A complete import is cached for an hour in `github_cache`, keyed by lowercase username; a partial one is not, so a retry can fill the gap.
+- **Why:** the same account gives the same profile, a failing repo cannot take the page down, and a second import costs no quota. Trade-off: the cache stores the trimmed repo data, including manifests, as JSON.
+- **Agent's role:** the agent chose to cache only complete imports and to keep a skipped repo's metadata, and wrote the failure row 13 and 14 tests first.
+- **Commits:** d51c5d3 · **Looking back:**
+
+### D12. Look redesigned after owner review
+
+- **When:** day 1
+- **Area:** UX / design
+- **Context:** I rejected the second look: too much data on screen, every section the same colour, no clear next step, and a large empty area beside the text.
+- **Options considered:** trim the second look; a dashboard with a fixed sidebar; a "technical book" in which each stage is a chapter.
+- **Choice:** the book. A dark plum cover band holds the stage tabs. Each screen opens with its conclusion in one sentence and one plum continue field holding the only primary button. A bookmark ribbon marks where to continue. Detail opens one item at a time. The coach sits in its own colour and folds to a rail.
+- **Why:** each complaint gets a visible rule: disclosure for the data, a surface per job for the colour, one continue field for the next step, and a two-column chapter head with a full-height coach for the width. The product, screens, graphs and coach states stay as approved. After the owner's review of this look, the skill map was replaced by route rows: one table of steps with what each needs first, what you know that shortens it and the hours saved. The owner called that "clean and readable" and asked for it everywhere, so DESIGN.md now opens with those rules and every screen follows them.
+- **Agent's role:** the agent ran impeccable by hand, built the reference page and a board per screen, checked them in headless Chrome at 1440 and 390, and rewrote DESIGN.md and the UX items. A restyle item (UX-41) carries the look to the shell, Start, Profile and Goal, which were already built.
 - **Commits:**
 - **Looking back:**
 

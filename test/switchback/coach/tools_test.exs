@@ -1,0 +1,386 @@
+defmodule Switchback.Coach.ToolsTest do
+  use Switchback.DataCase, async: false
+
+  alias Switchback.Coach.Tools
+  alias Switchback.Learners
+  alias Switchback.Learners.Scope
+  alias Switchback.Skills.{Prerequisite, Skill}
+
+  setup do
+    {:ok, learner} = Learners.create_learner()
+    {:ok, other} = Learners.create_learner()
+
+    elixir = skill("Elixir", "elixir")
+    phoenix = skill("Phoenix", "phoenix")
+    ecto = skill("Ecto", "ecto")
+
+    Repo.insert!(%Prerequisite{skill_id: phoenix.id, requires_id: elixir.id, strength: :hard})
+    Repo.insert!(%Prerequisite{skill_id: ecto.id, requires_id: elixir.id, strength: :recommended})
+
+    %{
+      scope: Scope.for_learner(learner),
+      other: Scope.for_learner(other),
+      elixir: elixir,
+      phoenix: phoenix,
+      ecto: ecto
+    }
+  end
+
+  defp skill(name, slug, attrs \\ %{}) do
+    Repo.insert!(struct(%Skill{name: name, slug: slug, kind: :language, base_hours: 10.0}, attrs))
+  end
+
+  defp goal(scope, skills) do
+    rows = for s <- skills, do: %{skill_id: s.id, target_level: 3}
+    {:ok, _} = Learners.set_goal(scope, %{kind: :project, title: "Ship", skills: rows})
+  end
+
+  test "specs are strict objects with every property required" do
+    specs = Tools.specs()
+    assert Enum.map(specs, & &1.name) |> Enum.sort() == Enum.sort(Tools.names())
+
+    for spec <- specs do
+      assert spec.strict == true
+      schema = spec.input_schema
+      assert schema.additionalProperties == false
+      assert Enum.sort(schema.required) == schema.properties |> Map.keys() |> Enum.sort()
+    end
+  end
+
+  test "read_overview shows profile, goal, budget and path", %{scope: scope, elixir: elixir} do
+    goal(scope, [elixir])
+    {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: elixir.id, level: 1})
+
+    assert {:ok, result} = Tools.dispatch(scope, "read_overview", %{})
+    assert [%{skill_id: id, level: 1}] = result.profile
+    assert id == elixir.id
+    assert result.goal.title == "Ship"
+    assert result.budget.minutes_per_day == 20
+    assert [%{skill_id: ^id}] = result.path
+  end
+
+  test "read_overview without a goal still answers", %{scope: scope} do
+    assert {:ok, %{goal: nil, path: []}} = Tools.dispatch(scope, "read_overview", %{})
+  end
+
+  test "search_skills finds shared skills", %{scope: scope} do
+    assert {:ok, %{skills: [%{name: "Phoenix"}]}} =
+             Tools.dispatch(scope, "search_skills", %{"query" => "phoen"})
+  end
+
+  test "update_profile set records a coach-sourced row", %{scope: scope, elixir: elixir} do
+    input = %{"action" => "set", "skill_id" => elixir.id, "level" => 3, "years" => 2.0}
+    assert {:ok, %{status: "saved"}} = Tools.dispatch(scope, "update_profile", input)
+
+    assert [%{level: 3, source: :coach, confirmed: false}] = Learners.list_profile(scope)
+  end
+
+  test "update_profile set takes its source from the :source option", %{
+    scope: scope,
+    elixir: elixir
+  } do
+    input = %{"action" => "set", "skill_id" => elixir.id, "level" => 3, "years" => 2.0}
+    assert {:ok, %{status: "saved"}} = Tools.dispatch(scope, "update_profile", input, source: :cv)
+
+    assert [%{source: :cv}] = Learners.list_profile(scope)
+  end
+
+  test "update_profile remove, confirm and confirm_all", %{
+    scope: scope,
+    elixir: elixir,
+    ecto: ecto
+  } do
+    {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: elixir.id, level: 2})
+    {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: ecto.id, level: 2})
+
+    assert {:ok, _} =
+             Tools.dispatch(scope, "update_profile", %{
+               "action" => "confirm",
+               "skill_id" => elixir.id
+             })
+
+    assert {:ok, %{confirmed: 1}} =
+             Tools.dispatch(scope, "update_profile", %{"action" => "confirm_all"})
+
+    assert Enum.all?(Learners.list_profile(scope), & &1.confirmed)
+
+    assert {:ok, _} =
+             Tools.dispatch(scope, "update_profile", %{
+               "action" => "remove",
+               "skill_id" => ecto.id
+             })
+
+    assert [%{skill_id: id}] = Learners.list_profile(scope)
+    assert id == elixir.id
+  end
+
+  test "set_goal from a template slug", %{scope: scope} do
+    slug = hd(Switchback.Skills.list_templates()).slug
+    assert {:ok, %{status: "saved"}} = Tools.dispatch(scope, "set_goal", %{"template" => slug})
+    assert Learners.get_goal(scope).template_key == slug
+  end
+
+  test "set_goal from explicit skills", %{scope: scope, elixir: elixir} do
+    input = %{
+      "kind" => "project",
+      "title" => "Ship it",
+      "skills" => [%{"skill_id" => elixir.id, "target_level" => 4}]
+    }
+
+    assert {:ok, %{status: "saved"}} = Tools.dispatch(scope, "set_goal", input)
+    assert [%{target_level: 4}] = Learners.list_goal_skills(scope)
+  end
+
+  test "adjust_goal adds and removes a goal skill", %{scope: scope, elixir: elixir, ecto: ecto} do
+    goal(scope, [elixir])
+
+    add = %{"action" => "add", "skill_id" => ecto.id, "target_level" => 2}
+    assert {:ok, %{status: "added"}} = Tools.dispatch(scope, "adjust_goal", add)
+    assert length(Learners.list_goal_skills(scope)) == 2
+
+    remove = %{"action" => "remove", "skill_id" => ecto.id, "target_level" => nil}
+    assert {:ok, %{status: "removed"}} = Tools.dispatch(scope, "adjust_goal", remove)
+    assert length(Learners.list_goal_skills(scope)) == 1
+  end
+
+  test "add_custom_skill creates a skill owned by the session learner", %{
+    scope: scope,
+    other: other
+  } do
+    input = %{"name" => "Our Billing API", "kind" => "tool", "base_hours" => 6, "category" => nil}
+    assert {:ok, %{skill_id: id}} = Tools.dispatch(scope, "add_custom_skill", input)
+
+    assert %Skill{learner_id: owner} = Repo.get!(Skill, id)
+    assert owner == scope.learner.id
+    assert {:ok, _} = Switchback.Skills.fetch_skill(scope, id)
+    assert {:error, :not_found} = Switchback.Skills.fetch_skill(other, id)
+  end
+
+  test "reorder moves a free skill and stores the preference", %{
+    scope: scope,
+    elixir: elixir,
+    ecto: ecto
+  } do
+    other_free = skill("Rust", "rust")
+    goal(scope, [elixir, ecto, other_free])
+
+    input = %{"skill_id" => other_free.id, "position" => 1, "insist" => false}
+    assert {:ok, %{status: "moved"}} = Tools.dispatch(scope, "reorder", input)
+    assert Switchback.Learners.get_learner(scope.learner.id).order_preferences != []
+  end
+
+  test "reorder refuses against a hard prerequisite with the chain", %{
+    scope: scope,
+    elixir: elixir,
+    phoenix: phoenix
+  } do
+    goal(scope, [elixir, phoenix])
+
+    input = %{"skill_id" => phoenix.id, "position" => 1, "insist" => true}
+
+    assert {:ok, %{status: "refused", chain: [_, _ | _], routes: [_ | _]}} =
+             Tools.dispatch(scope, "reorder", input)
+
+    assert Switchback.Learners.get_learner(scope.learner.id).order_preferences == []
+  end
+
+  test "reorder pushes back once, then complies when insisted", %{
+    scope: scope,
+    elixir: elixir,
+    ecto: ecto
+  } do
+    goal(scope, [elixir, ecto])
+
+    input = %{"skill_id" => ecto.id, "position" => 1, "insist" => false}
+
+    assert {:ok, %{status: "pushback", reason: _, alternative: %{position: _}}} =
+             Tools.dispatch(scope, "reorder", input)
+
+    assert {:ok, %{status: "moved"}} =
+             Tools.dispatch(scope, "reorder", %{input | "insist" => true})
+  end
+
+  test "reorder of a skill outside the path is an error", %{scope: scope, elixir: elixir} do
+    goal(scope, [elixir])
+    input = %{"skill_id" => 999_999, "position" => 1, "insist" => false}
+    assert {:error, message} = Tools.dispatch(scope, "reorder", input)
+    assert is_binary(message)
+  end
+
+  test "set_time_budget validates through the UI changeset", %{scope: scope} do
+    input = %{"minutes_per_day" => 45, "weekdays" => [1, 3]}
+
+    assert {:ok, %{minutes_per_day: 45, weekdays: [1, 3]}} =
+             Tools.dispatch(scope, "set_time_budget", input)
+
+    assert {:error, message} =
+             Tools.dispatch(scope, "set_time_budget", %{"minutes_per_day" => 5, "weekdays" => [1]})
+
+    assert message =~ "minutes_per_day"
+    assert Switchback.Learners.get_learner(scope.learner.id).minutes_per_day == 45
+  end
+
+  test "record_progress says progress tracking is not available yet", %{
+    scope: scope,
+    elixir: elixir
+  } do
+    input = %{"skill_id" => elixir.id, "minutes" => 20}
+
+    assert {:error, "progress tracking is not available yet"} =
+             Tools.dispatch(scope, "record_progress", input)
+  end
+
+  test "offer_replies returns bounded reply buttons", %{scope: scope} do
+    assert {:ok, %{replies: ["Yes", "No"]}} =
+             Tools.dispatch(scope, "offer_replies", %{"replies" => ["Yes", "No"]})
+
+    assert {:error, _} = Tools.dispatch(scope, "offer_replies", %{"replies" => []})
+
+    too_many = for n <- 1..9, do: "r#{n}"
+    assert {:error, _} = Tools.dispatch(scope, "offer_replies", %{"replies" => too_many})
+  end
+
+  test "unknown tool name is an error and never creates an atom", %{scope: scope} do
+    name = "no_such_tool_#{System.unique_integer([:positive])}"
+    assert {:error, message} = Tools.dispatch(scope, name, %{})
+    assert message =~ "unknown tool"
+    assert_raise ArgumentError, fn -> String.to_existing_atom(name) end
+  end
+
+  test "failure row 9: invalid tool input returns an error and changes nothing", %{
+    scope: scope,
+    elixir: elixir
+  } do
+    bad = [
+      {"update_profile", %{"action" => "set", "skill_id" => elixir.id, "level" => 9}},
+      {"update_profile", %{"action" => "explode"}},
+      {"update_profile", "not a map"},
+      {"set_goal", %{"kind" => "project", "title" => String.duplicate("x", 500), "skills" => []}},
+      {"search_skills", %{"query" => String.duplicate("a", 500)}},
+      {"adjust_goal", %{"action" => "add", "skill_id" => "abc", "target_level" => 2}},
+      {"add_custom_skill", %{"name" => "", "kind" => "bogus", "base_hours" => -1}}
+    ]
+
+    for {name, input} <- bad do
+      assert {:error, message} = Tools.dispatch(scope, name, input)
+      assert is_binary(message)
+    end
+
+    assert Learners.list_profile(scope) == []
+    assert Learners.get_goal(scope) == nil
+    assert Repo.aggregate(from(s in Skill, where: not is_nil(s.learner_id)), :count) == 0
+  end
+
+  test "a failing multi-row call changes nothing", %{scope: scope, elixir: elixir} do
+    goal(scope, [elixir])
+
+    input = %{
+      "kind" => "project",
+      "title" => "New",
+      "skills" => [
+        %{"skill_id" => elixir.id, "target_level" => 2},
+        %{"skill_id" => 999_999, "target_level" => 2}
+      ]
+    }
+
+    assert {:error, _} = Tools.dispatch(scope, "set_goal", input)
+    assert Learners.get_goal(scope).title == "Ship"
+  end
+
+  test "scope: a learner id in the input cannot reach another learner", %{
+    scope: scope,
+    other: other,
+    elixir: elixir
+  } do
+    input = %{
+      "action" => "set",
+      "skill_id" => elixir.id,
+      "level" => 2,
+      "learner_id" => other.learner.id
+    }
+
+    Tools.dispatch(scope, "update_profile", input)
+    assert Learners.list_profile(other) == []
+    assert [_] = Learners.list_profile(scope)
+
+    Tools.dispatch(scope, "set_time_budget", %{
+      "minutes_per_day" => 90,
+      "weekdays" => [2],
+      "learner_id" => other.learner.id
+    })
+
+    assert Learners.get_learner(other.learner.id).minutes_per_day == 20
+  end
+
+  test "a foreign custom skill id is refused everywhere", %{scope: scope, other: other} do
+    foreign = skill("Secret", "secret-skill", %{learner_id: other.learner.id})
+
+    calls = [
+      {"update_profile", %{"action" => "set", "skill_id" => foreign.id, "level" => 2}},
+      {"adjust_goal", %{"action" => "add", "skill_id" => foreign.id, "target_level" => 2}},
+      {"reorder", %{"skill_id" => foreign.id, "position" => 1, "insist" => false}},
+      {"set_goal",
+       %{
+         "kind" => "project",
+         "title" => "X",
+         "skills" => [%{"skill_id" => foreign.id, "target_level" => 2}]
+       }}
+    ]
+
+    for {name, input} <- calls do
+      assert {:error, _} = Tools.dispatch(scope, name, input)
+    end
+
+    assert Learners.list_profile(scope) == []
+    assert Learners.get_goal(scope) == nil
+    assert {:ok, %{skills: []}} = Tools.dispatch(scope, "search_skills", %{"query" => "secret"})
+  end
+
+  test "update_profile set whitelists what the model sends", %{scope: scope, elixir: elixir} do
+    base = %{"action" => "set", "skill_id" => elixir.id, "level" => 3}
+
+    for bad <- [
+          %{"level" => 9},
+          %{"level" => "3"},
+          %{"years" => -1},
+          %{"years" => "lots"},
+          %{"evidence" => String.duplicate("x", 301)}
+        ] do
+      assert {:error, _} = Tools.dispatch(scope, "update_profile", Map.merge(base, bad))
+    end
+
+    forged = Map.merge(base, %{"source" => "manual", "confirmed" => true, "confidence" => 100})
+    assert {:ok, _} = Tools.dispatch(scope, "update_profile", forged)
+    assert [%{source: :coach, confirmed: false, confidence: 80}] = Learners.list_profile(scope)
+  end
+
+  test "import_from_github reads the account into the scope's learner only", %{
+    scope: scope,
+    other: other
+  } do
+    Repo.insert!(%Skill{name: "React.js", slug: "react", kind: :framework, base_hours: 20.0})
+    Switchback.GitHubFixtures.stub()
+
+    input = %{
+      "username" => Switchback.GitHubFixtures.username(),
+      "learner_id" => other.learner.id
+    }
+
+    assert {:ok, %{status: "imported", added: added}} =
+             Tools.dispatch(scope, "import_from_github", input)
+
+    assert added >= 1
+    assert [%{source: :github}] = Learners.list_profile(scope)
+    assert Learners.list_profile(other) == []
+  end
+
+  test "import_from_github turns a GitHub failure into a message for the model", %{scope: scope} do
+    Switchback.GitHubFixtures.stub()
+
+    assert {:error, message} =
+             Tools.dispatch(scope, "import_from_github", %{"username" => "no-such-user-xyz"})
+
+    assert message =~ "No GitHub user"
+    assert {:error, _} = Tools.dispatch(scope, "import_from_github", %{"username" => 5})
+  end
+end

@@ -1,29 +1,40 @@
 defmodule SwitchbackWeb.Layouts do
-  @moduledoc """
-  This module holds layouts and related functionality
-  used by your application.
-  """
+  @moduledoc "App shell, root layout and flash group."
   use SwitchbackWeb, :html
 
-  # Embed all files in layouts/* within this module.
-  # The default root.html.heex file contains the HTML
-  # skeleton of your application, namely HTML headers
-  # and other static content.
+  alias Switchback.Tiers
+
   embed_templates "layouts/*"
 
-  @doc """
-  Renders your app layout.
+  @sprite_path Path.expand("../../../priv/static/images/skill-icons.svg", __DIR__)
+  @external_resource @sprite_path
+  @sprite File.read!(@sprite_path)
 
-  This function is typically invoked from every template,
-  and it often contains your application menu, sidebar,
-  or similar.
+  @doc "The skill-icon sprite, rendered once in the root layout for `<.skill_icon>` to reference."
+  def skill_sprite, do: Phoenix.HTML.raw(@sprite)
+
+  @stages [
+    profile: {"Skill profile", "/profile"},
+    gap: {"Gap analysis", "/gap"},
+    path: {"Learning path", "/path"},
+    progress: {"Progress check", "/progress"}
+  ]
+
+  # `~p` verifies at compile time, so a stage whose page does not exist yet goes through the unverified helper.
+  defp stage_path(:profile, _path), do: ~p"/profile"
+
+  defp stage_path(_key, path),
+    do: Phoenix.VerifiedRoutes.unverified_path(SwitchbackWeb.Endpoint, SwitchbackWeb.Router, path)
+
+  @doc """
+  Renders the app shell: skip links, the plum band with the four stage tabs (UX-2, UX-37),
+  the running head (UX-38), the reading column and the coach column (UX-46).
 
   ## Examples
 
-      <Layouts.app flash={@flash}>
-        <h1>Content</h1>
+      <Layouts.app flash={@flash} active={:path} done={[:profile, :gap]} ribbon={:progress} socket={@socket}>
+        <h1>Learning path</h1>
       </Layouts.app>
-
   """
   attr :flash, :map, required: true, doc: "the map of flash messages"
 
@@ -33,46 +44,442 @@ defmodule SwitchbackWeb.Layouts do
 
   attr :socket, :any, default: nil, doc: "the LiveView socket, needed to render the sticky coach"
 
+  attr :active, :atom,
+    values: [nil | Keyword.keys(@stages)],
+    default: nil,
+    doc: "the current stage"
+
+  attr :done, :list, default: [], doc: "the stages already done, shown with a tick"
+
+  attr :ribbon, :atom,
+    values: [nil | Keyword.keys(@stages)],
+    default: nil,
+    doc: "the one stage tab that holds the place to continue (UX-47); nil on Start"
+
+  attr :goal, :any, default: nil, doc: "the learner's `%Goal{}` for the running head, or nil"
+  attr :on_goal, :boolean, default: false, doc: "true on the Goal page, whose head links back"
+  attr :head, :boolean, default: true, doc: "false leaves out the running head (Start)"
+  slot :bar, doc: "an app-wide bar under the shell"
+  attr :coach, :boolean, default: true, doc: "false renders the page without the coach column"
+  attr :hero, :string, default: "main content", doc: "the name the first skip link announces"
+
   slot :inner_block, required: true
 
   def app(assigns) do
+    assigns = assign(assigns, :stages, @stages |> Enum.with_index(1))
+
     ~H"""
-    <header class="navbar px-4 sm:px-6 lg:px-8">
-      <div class="flex-1">
-        <a href="/" class="flex-1 flex w-fit items-center gap-2">
-          <img src={~p"/images/logo.svg"} width="36" />
-          <span class="text-sm font-semibold">v{Application.spec(:phoenix, :vsn)}</span>
-        </a>
-      </div>
-      <div class="flex-none">
-        <ul class="flex px-1 space-x-4 items-center">
-          <li>
-            <a href="https://phoenixframework.org/" class="btn btn-ghost">Website</a>
-          </li>
-          <li>
-            <a href="https://github.com/phoenixframework/phoenix" class="btn btn-ghost">GitHub</a>
-          </li>
-          <li>
-            <.theme_toggle />
-          </li>
-          <li>
-            <a href="https://phoenix.hexdocs.pm/overview.html" class="btn btn-primary">
-              Get Started <span aria-hidden="true">&rarr;</span>
-            </a>
-          </li>
-        </ul>
+    <div class="absolute top-2 left-2 z-(--z-pop) flex gap-2">
+      <a id="skip-main" href="#main" class={skip_class()}>Skip to {@hero}</a>
+      <a :if={@coach} id="skip-coach" href="#coach" class={skip_class()}>Skip to AI coach</a>
+    </div>
+
+    <header class="sticky top-0 z-(--z-shell) flex h-(--shell-h) items-center gap-7 bg-shell px-(--pad) text-on-shell max-[760px]:static max-[760px]:h-auto max-[760px]:flex-wrap max-[760px]:gap-x-3 max-[760px]:pt-2">
+      <.link
+        navigate={~p"/"}
+        id="brand"
+        aria-label="Switchback, home"
+        class="flex items-center gap-2.5 text-title font-heavy tracking-title text-on-shell focus-visible:outline-on-shell"
+      >
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 26 26"
+          fill="none"
+          aria-hidden="true"
+          class="text-ribbon"
+        >
+          <path
+            d="M3 21h14a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h14"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M19.5 1.8 23.2 5l-3.7 3.2"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        Switchback
+      </.link>
+      <nav
+        id="stages"
+        aria-label="Stages"
+        class="flex h-full overflow-x-auto [scrollbar-width:none] max-[760px]:order-3 max-[760px]:-mx-(--pad) max-[760px]:h-11.5 max-[760px]:w-[calc(100%+var(--pad)*2)]"
+      >
+        <.link
+          :for={{{key, {label, path}}, index} <- @stages}
+          id={"stage-#{key}"}
+          navigate={stage_path(key, path)}
+          aria-current={@active == key && "page"}
+          class={[
+            "relative flex h-full items-center gap-2 px-3.5 font-medium whitespace-nowrap transition-colors duration-150 ease-out hover:bg-shell-hover hover:text-on-shell focus-visible:-outline-offset-4 focus-visible:outline-on-shell",
+            if(@active == key, do: "font-semibold text-on-shell", else: "text-on-shell-muted")
+          ]}
+        >
+          <span
+            aria-hidden="true"
+            class={[
+              "grid size-5 place-items-center rounded-full text-tick font-heavy",
+              cond do
+                @active == key -> "bg-on-shell text-shell"
+                key in @done -> "bg-on-shell/14 text-on-shell"
+                true -> "shadow-[inset_0_0_0_1px_var(--color-on-shell-muted)]"
+              end
+            ]}
+          >
+            <.icon :if={key in @done and @active != key} name="hero-check-micro" class="size-3" />
+            <span :if={key not in @done or @active == key}>{index}</span>
+          </span>
+          {label}<span :if={key in @done} class="sr-only">, done</span><span
+            :if={@ribbon == key}
+            class="sr-only"
+          >, continue here</span>
+          <.ribbon :if={@ribbon == key} class="absolute top-0 left-4.5" />
+          <span
+            :if={@active == key}
+            aria-hidden="true"
+            class="absolute inset-x-3.5 bottom-0 h-0.75 rounded-t-[3px] bg-on-shell"
+          />
+        </.link>
+      </nav>
+      <div class="ml-auto flex items-center gap-2">
+        <button
+          :if={@coach}
+          id="coach-toggle"
+          type="button"
+          aria-controls="coach"
+          aria-expanded="false"
+          data-coach-action="drawer-open"
+          class="hidden h-8.5 items-center gap-2 rounded-md border border-on-shell/28 px-3 text-small font-label text-on-shell hover:bg-shell-hover focus-visible:outline-on-shell max-[1179px]:inline-flex"
+        >
+          AI coach
+        </button>
+        <.account :if={@current_scope} scope={@current_scope} />
       </div>
     </header>
 
-    <main class="px-4 py-20 sm:px-6 lg:px-8">
-      <div class="mx-auto max-w-2xl space-y-4">
-        {render_slot(@inner_block)}
-      </div>
-    </main>
+    <.connection_bar />
+    {render_slot(@bar)}
 
-    {@socket && live_render(@socket, SwitchbackWeb.CoachLive, id: "coach", sticky: true)}
+    <div
+      id="frame"
+      phx-hook=".CoachFold"
+      class={[
+        "group/frame grid grid-cols-[minmax(0,1fr)] items-start transition-[grid-template-columns] duration-240 ease-out",
+        @coach &&
+          "min-[1180px]:grid-cols-[minmax(0,1fr)_var(--coach-w)] in-data-[coach=folded]:min-[1180px]:grid-cols-[minmax(0,1fr)_var(--rail-w)]"
+      ]}
+    >
+      <main
+        id="main"
+        tabindex="-1"
+        class="flex min-w-0 flex-col gap-5 px-(--pad) pt-4.5 pb-14 focus:outline-none [&>*]:min-w-0"
+      >
+        <.running_head
+          :if={@current_scope && @head}
+          scope={@current_scope}
+          goal={@goal}
+          on_goal={@on_goal}
+        />
+        {render_slot(@inner_block)}
+      </main>
+
+      <div
+        :if={@coach}
+        id="coach"
+        tabindex="-1"
+        class="border-l border-coach-line bg-coach focus:outline-none min-[1180px]:self-stretch max-[1179px]:invisible max-[1179px]:fixed max-[1179px]:inset-y-0 max-[1179px]:right-0 max-[1179px]:z-(--z-drawer) max-[1179px]:w-[min(380px,100vw)] max-[1179px]:translate-x-full max-[1179px]:shadow-pop max-[1179px]:transition-transform max-[1179px]:duration-240 max-[1179px]:ease-out in-data-[drawer=open]:max-[1179px]:visible in-data-[drawer=open]:max-[1179px]:translate-x-0"
+      >
+        {@socket &&
+          live_render(@socket, SwitchbackWeb.CoachLive,
+            id: "coach-live",
+            sticky: true,
+            session: coach_session(@current_scope)
+          )}
+      </div>
+    </div>
 
     <.flash_group flash={@flash} />
+
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".CoachFold">
+      export default {
+        mounted() {
+          const root = document.documentElement
+          const key = "switchback:coach"
+          if (localStorage.getItem(key) === "folded") root.dataset.coach = "folded"
+
+          const closeDrawer = () => {
+            if (root.dataset.drawer !== "open") return
+            delete root.dataset.drawer
+            document.getElementById("main")?.removeAttribute("inert")
+            const toggle = document.getElementById("coach-toggle")
+            toggle?.setAttribute("aria-expanded", "false")
+            toggle?.focus()
+          }
+
+          this.onClick = (e) => {
+            const target = e.target.closest("[data-coach-action]")
+            if (!target) return
+            const action = target.dataset.coachAction
+            if (action === "fold" || action === "unfold") {
+              root.dataset.coach = action === "fold" ? "folded" : "open"
+              localStorage.setItem(key, root.dataset.coach)
+            } else if (action === "drawer-open") {
+              root.dataset.drawer = "open"
+              document.getElementById("main")?.setAttribute("inert", "")
+              target.setAttribute("aria-expanded", "true")
+              document.querySelector("#coach [data-coach-action=drawer-close]")?.focus()
+            } else if (action === "drawer-close") {
+              closeDrawer()
+            }
+          }
+          this.onKey = (e) => { if (e.key === "Escape") closeDrawer() }
+          document.addEventListener("click", this.onClick)
+          document.addEventListener("keydown", this.onKey)
+        },
+        destroyed() {
+          document.removeEventListener("click", this.onClick)
+          document.removeEventListener("keydown", this.onKey)
+        }
+      }
+    </script>
+    """
+  end
+
+  attr :scope, :map, required: true
+
+  defp account(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :resume_url,
+        url(
+          ~p"/resume?token=#{Switchback.Learners.sign_resume_token(assigns.scope, SwitchbackWeb.Endpoint)}"
+        )
+      )
+
+    ~H"""
+    <div id="account-wrap" phx-hook=".Account">
+      <button
+        id="account"
+        type="button"
+        popovertarget="account-menu"
+        aria-label={"#{@scope.learner.display_name || "You"}, account menu"}
+        class="inline-flex h-9 cursor-pointer items-center gap-2 rounded-md pr-2.5 pl-1 font-medium text-on-shell transition-colors duration-150 hover:bg-shell-hover focus-visible:outline-2 focus-visible:outline-on-shell max-[760px]:[&>span:last-child]:hidden"
+      >
+        <span
+          aria-hidden="true"
+          class="grid size-7 place-items-center rounded-full bg-on-shell/14 text-caption font-heavy"
+        >
+          {account_initial(@scope)}
+        </span>
+        <span>{@scope.learner.display_name || "You"}</span>
+      </button>
+
+      <div
+        id="account-menu"
+        popover
+        class="fixed inset-auto top-14 right-(--pad) m-0 w-70 rounded-[10px] border border-line-strong bg-page p-1.5 text-ink shadow-pop"
+      >
+        <button id="copy-resume-link" type="button" data-url={@resume_url} class={menu_item()}>
+          Copy resume link
+          <small class="block text-caption font-normal text-muted">
+            Opens this path in another browser. Valid 180 days.
+          </small>
+        </button>
+        <button id="start-over-open" type="button" class={menu_item()}>
+          Start over
+          <small class="block text-caption font-normal text-muted">
+            Removes this browser's tie to the path.
+          </small>
+        </button>
+      </div>
+
+      <dialog
+        id="start-over-dialog"
+        aria-labelledby="start-over-title"
+        aria-describedby="start-over-body"
+        class="m-auto w-[min(440px,calc(100vw-2rem))] rounded-lg border-0 bg-page px-5.5 py-5 text-ink shadow-pop backdrop:bg-shell/42"
+      >
+        <h2 id="start-over-title" class="text-lead font-semibold tracking-tight">Start over?</h2>
+        <p id="start-over-body" class="mt-2 text-ink-2">
+          This browser forgets your profile, goal, path and progress. Only your resume link can bring them back.
+        </p>
+        <.form
+          id="start-over-form"
+          for={%{}}
+          action={~p"/start-over"}
+          method="delete"
+          class="mt-5 flex flex-wrap justify-end gap-2"
+        >
+          <.button id="start-over-cancel" type="button" autofocus>Cancel</.button>
+          <button
+            id="start-over-confirm"
+            type="submit"
+            class="inline-flex h-9 cursor-pointer items-center rounded-md border border-danger bg-page px-3.5 font-label text-danger transition-colors duration-150 hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          >
+            Start over
+          </button>
+        </.form>
+      </dialog>
+
+      <div
+        id="toast"
+        role="status"
+        hidden
+        class="fixed bottom-4 left-4 z-(--z-pop) flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-[10px] border border-line-strong bg-page py-2 pr-2 pl-3 text-small shadow-pop"
+      >
+        <.icon name="hero-check-circle" class="size-4 shrink-0 text-target" />
+        <p>Resume link copied. Open it in another browser to pick up here.</p>
+        <button
+          id="toast-close"
+          type="button"
+          aria-label="Close"
+          class="grid size-7 cursor-pointer place-items-center rounded-sm text-muted hover:bg-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-ink"
+        >
+          <.icon name="hero-x-mark" class="size-4" />
+        </button>
+      </div>
+
+      <script :type={Phoenix.LiveView.ColocatedHook} name=".Account">
+        export default {
+          mounted() {
+            const q = (id) => this.el.querySelector(`#${id}`)
+            const menu = q("account-menu")
+            const dialog = q("start-over-dialog")
+            const toast = q("toast")
+            let timer = null
+
+            const hideToast = () => { toast.hidden = true; clearTimeout(timer) }
+            const armToast = () => { clearTimeout(timer); timer = setTimeout(hideToast, 8000) }
+            const showToast = () => { toast.hidden = false; armToast() }
+
+            toast.addEventListener("mouseenter", () => clearTimeout(timer))
+            toast.addEventListener("mouseleave", armToast)
+            toast.addEventListener("focusin", () => clearTimeout(timer))
+            toast.addEventListener("focusout", armToast)
+            q("toast-close").addEventListener("click", hideToast)
+
+            q("copy-resume-link").addEventListener("click", async (e) => {
+              try {
+                await navigator.clipboard.writeText(e.currentTarget.dataset.url)
+                showToast()
+              } finally {
+                menu.hidePopover()
+              }
+            })
+
+            q("start-over-open").addEventListener("click", () => {
+              menu.hidePopover()
+              dialog.showModal()
+            })
+
+            q("start-over-cancel").addEventListener("click", () => dialog.close())
+            dialog.addEventListener("close", () => q("account").focus())
+          }
+        }
+      </script>
+    </div>
+    """
+  end
+
+  defp menu_item do
+    "block w-full cursor-pointer rounded-sm px-2.5 py-2 text-left font-medium text-ink hover:bg-sunken focus-visible:outline-2 focus-visible:outline-ink"
+  end
+
+  defp account_initial(%{learner: %{display_name: name}}) when is_binary(name) and name != "",
+    do: name |> String.first() |> String.upcase()
+
+  defp account_initial(_scope), do: "Y"
+
+  attr :scope, :map, required: true
+  attr :goal, :any, default: nil
+  attr :on_goal, :boolean, default: false
+
+  defp running_head(assigns) do
+    learner = assigns.scope.learner
+
+    distance =
+      assigns.goal && Tiers.distance_to_stack(learner.home_stack, assigns.goal.target_stack)
+
+    assigns =
+      assign(assigns,
+        learner: learner,
+        distance: distance,
+        who: learner.display_name || "You"
+      )
+
+    ~H"""
+    <p
+      :if={@on_goal}
+      id="running-head"
+      class="flex flex-wrap items-center gap-x-4.5 gap-y-1 pr-6 text-small text-muted"
+    >
+      <span>
+        <strong class="font-semibold text-ink">{@who}</strong><span :if={@learner.home_stack}>, from
+        <strong class="font-semibold text-ink">{@learner.home_stack}</strong></span>
+      </span>
+      <.link id="back-to-profile" navigate={~p"/profile"} class={quiet_link()}>
+        Back to Skill profile
+      </.link>
+    </p>
+    <p
+      :if={!@on_goal and @goal}
+      id="running-head"
+      class="flex flex-wrap items-center gap-x-4.5 gap-y-1 pr-6 text-small text-muted"
+    >
+      <span>
+        <strong class="font-semibold text-ink">{@who}</strong><span :if={@learner.home_stack}>, from <strong class="font-semibold text-ink">{@learner.home_stack}</strong></span>, to
+        <strong class="font-semibold text-ink">{@goal.title}</strong>
+      </span>
+      <.distance_meter :if={@distance} distance={@distance} />
+      <.link id="change-goal" navigate={~p"/goal"} class={quiet_link()}>Change goal</.link>
+    </p>
+    <p
+      :if={!@on_goal and !@goal}
+      id="no-goal"
+      class="flex flex-wrap items-center gap-x-4.5 gap-y-1 pr-6 text-small text-muted"
+    >
+      <span>
+        <strong class="font-semibold text-ink">{@who}</strong><span :if={@learner.home_stack}>, from
+        <strong class="font-semibold text-ink">{@learner.home_stack}</strong></span>
+      </span>
+      <span>No goal yet</span>
+      <.link id="set-goal" navigate={~p"/goal"} class={quiet_link()}>Set a goal</.link>
+    </p>
+    """
+  end
+
+  defp quiet_link do
+    "rounded-xs text-ink-2 underline decoration-line-strong underline-offset-3 hover:text-ink hover:decoration-muted"
+  end
+
+  defp skip_class do
+    "sr-only rounded-md bg-ink px-3 py-2 font-semibold whitespace-nowrap text-white focus:not-sr-only"
+  end
+
+  @doc "Reconnecting and server-error bars under the shell (3.24); app.css shows them from LiveView's own state classes."
+  def connection_bar(assigns) do
+    ~H"""
+    <div id="connection-bar">
+      <div class="conn-wait">
+        <.app_bar id="conn-reconnecting" kind={:status}>
+          <:title>Reconnecting to Switchback.</:title>
+          Everything saved so far is safe; what you do now saves once the connection is back.
+        </.app_bar>
+      </div>
+      <div class="conn-fail">
+        <.app_bar id="conn-server-error" kind={:error}>
+          <:title>Switchback hit a problem on its side.</:title>
+          Reconnecting now. Everything saved so far is safe.
+        </.app_bar>
+      </div>
+    </div>
     """
   end
 
@@ -88,77 +495,13 @@ defmodule SwitchbackWeb.Layouts do
 
   def flash_group(assigns) do
     ~H"""
-    <div id={@id} aria-live="polite">
+    <div id={@id} class="fixed top-16 right-4 z-(--z-pop) flex flex-col gap-2">
       <.flash kind={:info} flash={@flash} />
       <.flash kind={:error} flash={@flash} />
-
-      <.flash
-        id="client-error"
-        kind={:error}
-        title="We can't find the internet"
-        phx-disconnected={
-          show(".phx-client-error #client-error")
-          |> JS.remove_attribute("hidden", to: ".phx-client-error #client-error")
-        }
-        phx-connected={hide("#client-error") |> JS.set_attribute({"hidden", ""})}
-        hidden
-      >
-        Attempting to reconnect
-        <.icon name="hero-arrow-path" class="ml-1 size-3 motion-safe:animate-spin" />
-      </.flash>
-
-      <.flash
-        id="server-error"
-        kind={:error}
-        title="Something went wrong!"
-        phx-disconnected={
-          show(".phx-server-error #server-error")
-          |> JS.remove_attribute("hidden", to: ".phx-server-error #server-error")
-        }
-        phx-connected={hide("#server-error") |> JS.set_attribute({"hidden", ""})}
-        hidden
-      >
-        Attempting to reconnect
-        <.icon name="hero-arrow-path" class="ml-1 size-3 motion-safe:animate-spin" />
-      </.flash>
     </div>
     """
   end
 
-  @doc """
-  Provides dark vs light theme toggle based on themes defined in app.css.
-
-  See <head> in root.html.heex which applies the theme before page load.
-  """
-  def theme_toggle(assigns) do
-    ~H"""
-    <div class="card relative flex flex-row items-center border-2 border-base-300 bg-base-300 rounded-full">
-      <div class="absolute w-1/3 h-full rounded-full border-1 border-base-200 bg-base-100 brightness-200 left-0 [[data-theme=light]_&]:left-1/3 [[data-theme=dark]_&]:left-2/3 [[data-theme-source=system]_&]:!left-0 transition-[left]" />
-
-      <button
-        class="flex p-2 cursor-pointer w-1/3"
-        phx-click={JS.dispatch("phx:set-theme")}
-        data-phx-theme="system"
-      >
-        <.icon name="hero-computer-desktop-micro" class="size-4 opacity-75 hover:opacity-100" />
-      </button>
-
-      <button
-        class="flex p-2 cursor-pointer w-1/3"
-        phx-click={JS.dispatch("phx:set-theme")}
-        data-phx-theme="light"
-      >
-        <.icon name="hero-sun-micro" class="size-4 opacity-75 hover:opacity-100" />
-      </button>
-
-      <button
-        class="flex p-2 cursor-pointer w-1/3"
-        phx-click={JS.dispatch("phx:set-theme")}
-        data-phx-theme="dark"
-      >
-        <.icon name="hero-moon-micro" class="size-4 opacity-75 hover:opacity-100" />
-      </button>
-    </div>
-    """
-  end
+  defp coach_session(%{learner: %{id: id}}), do: %{"learner_id" => id}
+  defp coach_session(_none), do: %{}
 end

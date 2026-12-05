@@ -21,7 +21,9 @@ defmodule Switchback.Skills.Prerequisite do
   end
 
   defp validate_not_self(changeset) do
-    if get_field(changeset, :skill_id) == get_field(changeset, :requires_id) do
+    skill_id = get_field(changeset, :skill_id)
+
+    if skill_id && skill_id == get_field(changeset, :requires_id) do
       add_error(changeset, :requires_id, "cannot be the skill itself")
     else
       changeset

@@ -30,3 +30,9 @@ config :phoenix_live_view,
 # Sort query params output of verified routes for robust url comparisons
 config :phoenix,
   sort_verified_routes_query_params: true
+
+config :switchback, Switchback.Coach.Anthropic,
+  req_options: [plug: {Req.Test, Switchback.Coach.Anthropic}]
+
+config :switchback, Switchback.GitHub,
+  req_options: [plug: {Req.Test, Switchback.GitHub}, retry: false]

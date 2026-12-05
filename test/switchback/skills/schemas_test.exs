@@ -7,7 +7,7 @@ defmodule Switchback.Skills.SchemasTest do
 
   defp skill!(attrs \\ %{}) do
     attrs = Map.merge(@skill, Map.new(attrs))
-    %Skill{} |> Skill.changeset(attrs) |> Repo.insert!()
+    %Skill{} |> Skill.seed_changeset(attrs) |> Repo.insert!()
   end
 
   describe "Skill.changeset/2" do
@@ -51,13 +51,29 @@ defmodule Switchback.Skills.SchemasTest do
       skill!(kit_id: 7)
       skill!(slug: "a")
       skill!(slug: "b")
-      cs = Skill.changeset(%Skill{}, %{@skill | slug: "c"} |> Map.put(:kit_id, 7))
+      cs = Skill.seed_changeset(%Skill{}, %{@skill | slug: "c"} |> Map.put(:kit_id, 7))
       assert {:error, cs} = Repo.insert(cs)
       assert "has already been taken" in errors_on(cs).kit_id
     end
 
+    test "params cannot set learner_id, kit_id, added_by_us or parent_id" do
+      attrs = Map.merge(@skill, %{learner_id: 5, kit_id: 9, added_by_us: true, parent_id: 3})
+      cs = Skill.changeset(%Skill{}, attrs)
+      assert cs.valid?
+
+      for f <- [:learner_id, :kit_id, :added_by_us, :parent_id],
+          do: refute(Map.has_key?(cs.changes, f))
+    end
+
+    test "seed_changeset/2 sets kit_id, added_by_us and parent_id" do
+      attrs = Map.merge(@skill, %{kit_id: 9, added_by_us: true, parent_id: 3, learner_id: 5})
+      cs = Skill.seed_changeset(%Skill{}, attrs)
+      assert %{kit_id: 9, added_by_us: true, parent_id: 3} = cs.changes
+      refute Map.has_key?(cs.changes, :learner_id)
+    end
+
     test "SQLite reports a missing parent as a raised constraint error, not a changeset error" do
-      cs = Skill.changeset(%Skill{}, Map.put(@skill, :parent_id, 9_999))
+      cs = Skill.seed_changeset(%Skill{}, Map.put(@skill, :parent_id, 9_999))
       assert_raise Ecto.ConstraintError, fn -> Repo.insert(cs) end
     end
   end
@@ -100,7 +116,7 @@ defmodule Switchback.Skills.SchemasTest do
       attrs = %{skill_id: b.id, requires_id: a.id, strength: :hard}
       Repo.insert!(Prerequisite.changeset(%Prerequisite{}, attrs))
       assert {:error, cs} = Repo.insert(Prerequisite.changeset(%Prerequisite{}, attrs))
-      assert errors_on(cs) != %{}
+      assert "has already been taken" in errors_on(cs).skill_id
     end
   end
 
@@ -130,6 +146,15 @@ defmodule Switchback.Skills.SchemasTest do
       end
     end
 
+    test "a nil pair adds no self-reference error, only the required ones" do
+      assert errors_on(Transfer.changeset(%Transfer{}, %{percent: 50})).to_id == [
+               "can't be blank"
+             ]
+
+      assert errors_on(Prerequisite.changeset(%Prerequisite{}, %{strength: :hard})).requires_id ==
+               ["can't be blank"]
+    end
+
     test "rejects a transfer from a skill to itself" do
       cs = Transfer.changeset(%Transfer{}, %{from_id: 1, to_id: 1, percent: 50})
       assert "cannot be the skill itself" in errors_on(cs).to_id
@@ -141,7 +166,7 @@ defmodule Switchback.Skills.SchemasTest do
       attrs = %{from_id: a.id, to_id: b.id, percent: 40}
       Repo.insert!(Transfer.changeset(%Transfer{}, attrs))
       assert {:error, cs} = Repo.insert(Transfer.changeset(%Transfer{}, attrs))
-      assert errors_on(cs) != %{}
+      assert "has already been taken" in errors_on(cs).from_id
     end
   end
 end

@@ -1,50 +1,12 @@
 defmodule SwitchbackWeb.CoreComponents do
-  @moduledoc """
-  Provides core UI components.
-
-  At first glance, this module may seem daunting, but its goal is to provide
-  core building blocks for your application, such as tables, forms, and
-  inputs. The components consist mostly of markup and are well-documented
-  with doc strings and declarative assigns. You may customize and style
-  them in any way you want, based on your application growth and needs.
-
-  The foundation for styling is Tailwind CSS, a utility-first CSS framework,
-  augmented with daisyUI, a Tailwind CSS plugin that provides UI components
-  and themes. Here are useful references:
-
-    * [daisyUI](https://daisyui.com/docs/intro/) - a good place to get
-      started and see the available components.
-
-    * [Tailwind CSS](https://tailwindcss.com) - the foundational framework
-      we build on. You will use it for layout, sizing, flexbox, grid, and
-      spacing.
-
-    * [Heroicons](https://heroicons.com) - see `icon/1` for usage.
-
-    * [Phoenix.Component](https://phoenix-live-view.hexdocs.pm/Phoenix.Component.html) -
-      the component system used by Phoenix. Some components, such as `<.link>`
-      and `<.form>`, are defined there.
-
-  """
+  @moduledoc "Core UI components in the Switchback look (DESIGN.md section 3)."
   use Phoenix.Component
 
   alias Phoenix.LiveView.JS
 
-  @doc """
-  Renders flash notices.
+  @focus "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
 
-  ## Examples
-
-      <.flash kind={:info} flash={@flash} />
-      <.flash
-        id="welcome-back"
-        kind={:info}
-        phx-mounted={show("#welcome-back") |> JS.remove_attribute("hidden")}
-        hidden
-      >
-        Welcome Back!
-      </.flash>
-  """
+  @doc "Renders a flash notice. Never auto-dismisses (UX-35)."
   attr :id, :string, doc: "the optional id of flash container"
   attr :flash, :map, default: %{}, doc: "the map of flash messages to display"
   attr :title, :string, default: nil
@@ -60,88 +22,281 @@ defmodule SwitchbackWeb.CoreComponents do
     <div
       :if={msg = render_slot(@inner_block) || Phoenix.Flash.get(@flash, @kind)}
       id={@id}
-      phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
-      role="alert"
-      class="toast toast-top toast-end z-50"
+      role={if @kind == :error, do: "alert", else: "status"}
+      class="flex w-80 max-w-[calc(100vw-2rem)] items-start gap-3 rounded-lg border border-line-strong bg-page p-3 text-small shadow-pop sm:w-96"
       {@rest}
     >
-      <div class={[
-        "alert w-80 sm:w-96 max-w-80 sm:max-w-96 text-wrap",
-        @kind == :info && "alert-info",
-        @kind == :error && "alert-error"
-      ]}>
-        <.icon :if={@kind == :info} name="hero-information-circle" class="size-5 shrink-0" />
-        <.icon :if={@kind == :error} name="hero-exclamation-circle" class="size-5 shrink-0" />
-        <div>
-          <p :if={@title} class="font-semibold">{@title}</p>
-          <p>{msg}</p>
-        </div>
-        <div class="flex-1" />
-        <button type="button" class="group self-start cursor-pointer" aria-label="close">
-          <.icon name="hero-x-mark" class="size-5 opacity-40 group-hover:opacity-70" />
-        </button>
+      <.icon
+        :if={@kind == :info}
+        name="hero-information-circle"
+        class="mt-px size-5 shrink-0 text-ink-2"
+      />
+      <.icon
+        :if={@kind == :error}
+        name="hero-exclamation-circle"
+        class="mt-px size-5 shrink-0 text-danger"
+      />
+      <div class="min-w-0 flex-1">
+        <p :if={@title} class={["font-semibold", @kind == :error && "text-danger"]}>{@title}</p>
+        <p class="text-ink-2">{msg}</p>
       </div>
+      <button
+        type="button"
+        id={"#{@id}-close"}
+        aria-label="Close"
+        phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
+        class={[
+          "-m-1 grid size-7 shrink-0 cursor-pointer place-items-center rounded-sm text-muted transition-colors duration-150 hover:bg-sunken hover:text-ink",
+          focus_ring()
+        ]}
+      >
+        <.icon name="hero-x-mark" class="size-4" />
+      </button>
     </div>
     """
   end
 
   @doc """
-  Renders a button with navigation support.
+  Renders a button, or a link when `href`, `navigate` or `patch` is given.
 
-  ## Examples
-
-      <.button>Send!</.button>
-      <.button phx-click="go" variant="primary">Send!</.button>
-      <.button navigate={~p"/"}>Home</.button>
+  Variants: `go` (white, inside the continue field), `solid` (plum, the three buttons on Start), `default`, `small`, `quiet`, `icon`, `danger`.
+  While a `phx-click` is in flight the spinner shows and the width is kept (UX-36).
   """
-  attr :rest, :global, include: ~w(href navigate patch method download name value disabled)
-  attr :class, :any
-  attr :variant, :string, values: ~w(primary)
+  attr :rest, :global, include: ~w(href navigate patch method download name value disabled type)
+  attr :class, :any, default: nil
+
+  attr :variant, :string,
+    default: "default",
+    values: ~w(solid go default small quiet icon danger)
+
+  attr :busy, :boolean, default: false, doc: "marks the button as loading"
   slot :inner_block, required: true
 
   def button(%{rest: rest} = assigns) do
-    variants = %{"primary" => "btn-primary", nil => "btn-primary btn-soft"}
-
     assigns =
-      assign_new(assigns, :class, fn ->
-        ["btn", Map.fetch!(variants, assigns[:variant])]
-      end)
+      assign(assigns, :classes, [
+        button_class(assigns.variant),
+        assigns.variant not in ~w(go solid) && @focus,
+        assigns.class
+      ])
 
     if rest[:href] || rest[:navigate] || rest[:patch] do
       ~H"""
-      <.link class={@class} {@rest}>
+      <.link class={@classes} {@rest}>
         {render_slot(@inner_block)}
       </.link>
       """
     else
       ~H"""
-      <button class={@class} {@rest}>
+      <button class={@classes} aria-busy={@busy && "true"} {@rest}>
+        <.icon
+          name="hero-arrow-path"
+          class={[
+            "size-3.5 motion-safe:animate-spin",
+            if(@busy, do: "inline-block", else: "hidden phx-click-loading:inline-block")
+          ]}
+        />
         {render_slot(@inner_block)}
       </button>
       """
     end
   end
 
+  # Sized and coloured by `.btn-go--solid` in app.css.
+  defp button_class("solid"), do: "btn-go--solid"
+
+  defp button_class("go") do
+    "inline-flex h-11 cursor-pointer items-center gap-2 rounded-md bg-white pr-4.5 pl-4 text-[15px] font-heavy whitespace-nowrap text-primary shadow-[0_6px_14px_-8px_oklch(0.15_0.08_340/0.7)] transition duration-150 ease-out hover:-translate-y-px hover:bg-primary-tint focus-visible:outline-white focus-visible:outline-offset-3 aria-busy:pointer-events-none"
+  end
+
+  defp button_class("small") do
+    "#{button_class("default")} !h-[26px] !px-[9px] !text-caption"
+  end
+
+  defp button_class("quiet") do
+    "inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-md px-1.5 text-small font-label text-ink-2 underline decoration-line-strong underline-offset-3 transition-colors duration-150 hover:bg-sunken hover:decoration-muted disabled:cursor-not-allowed disabled:text-muted disabled:no-underline"
+  end
+
+  defp button_class("icon") do
+    "inline-grid size-8 cursor-pointer place-items-center rounded-sm text-ink-2 transition-colors duration-150 hover:bg-ink/6"
+  end
+
+  defp button_class("danger") do
+    "#{button_class("default")} !text-danger"
+  end
+
+  defp button_class(_default) do
+    "inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-md border border-line-strong bg-page px-3 text-small font-label whitespace-nowrap text-ink transition-colors duration-150 hover:border-muted hover:bg-sunken aria-expanded:border-ink-2 aria-expanded:bg-sunken disabled:cursor-not-allowed disabled:bg-sunken disabled:text-muted"
+  end
+
+  @doc "The bookmark ribbon: where to continue. Decoration only; the words come from screen-reader text beside it."
+  attr :class, :any, default: nil
+
+  def ribbon(assigns) do
+    ~H"""
+    <span
+      data-ribbon
+      aria-hidden="true"
+      class={[
+        "block h-4.5 w-3 bg-ribbon [clip-path:polygon(0_0,100%_0,100%_100%,50%_74%,0_100%)]",
+        @class
+      ]}
+    />
+    """
+  end
+
+  @doc "Moves focus to the element a server event names, for example after a row is removed (`sb:focus`)."
+  def focus_listener(assigns) do
+    ~H"""
+    <span id="focus-listener" hidden phx-hook=".FocusListener"></span>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".FocusListener">
+      export default {
+        mounted() {
+          this.handleEvent("sb:focus", ({to}) => document.querySelector(to)?.focus())
+        }
+      }
+    </script>
+    """
+  end
+
+  @doc "The continue field: the only saturated region and the only home of the plum primary (UX-39)."
+  attr :id, :string, default: "continue-field"
+  attr :title, :string, required: true
+  attr :meta, :string, default: nil
+  slot :inner_block
+
+  def continue_field(assigns) do
+    ~H"""
+    <section
+      id={@id}
+      aria-labelledby={"#{@id}-title"}
+      class="relative rounded-lg bg-primary px-5 py-4.5 text-white shadow-continue"
+    >
+      <.ribbon class="absolute top-0 right-5.5" />
+      <h2 id={"#{@id}-title"} class="pr-7 text-lead leading-snug font-semibold tracking-lead">
+        {@title}
+      </h2>
+      <p :if={@meta} class="mt-0.5 text-small text-on-primary-muted">{@meta}</p>
+      <div class="mt-3.5 flex min-h-11 flex-wrap items-center gap-x-3.5 gap-y-2">
+        {render_slot(@inner_block)}
+      </div>
+    </section>
+    """
+  end
+
+  @doc "The chapter head: the heading and lede on the left, the continue field on the right (DESIGN 2)."
+  slot :inner_block, required: true, doc: "heading, lede and small context"
+  slot :field, required: true, doc: "the continue field"
+
+  def chapter(assigns) do
+    ~H"""
+    <div class="grid grid-cols-[minmax(0,1fr)_minmax(340px,440px)] items-start gap-x-10 gap-y-5 max-[900px]:grid-cols-1 min-[1281px]:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]">
+      <div class="pt-1.5">{render_slot(@inner_block)}</div>
+      {render_slot(@field)}
+    </div>
+    """
+  end
+
+  @doc "A page-coloured card on the endpaper; the one hero of a screen."
+  attr :rest, :global
+  slot :inner_block, required: true
+
+  def card(assigns) do
+    ~H"""
+    <section class="rounded-lg border border-line bg-page shadow-card" {@rest}>
+      {render_slot(@inner_block)}
+    </section>
+    """
+  end
+
+  @doc "The head row of a card: heading, then tools pushed right."
+  attr :id, :string, required: true
+  attr :title, :string, required: true
+  attr :count, :integer, default: nil
+  slot :inner_block
+  slot :tools
+
+  def card_head(assigns) do
+    ~H"""
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pt-3.5 pb-3">
+      <h2 id={@id} class="text-title font-semibold tracking-title">
+        {@title}<span :if={@count} class="ml-1.5 font-normal text-muted">{@count}</span>
+      </h2>
+      {render_slot(@inner_block)}
+      <div class="ml-auto flex flex-wrap items-center gap-2">{render_slot(@tools)}</div>
+    </div>
+    """
+  end
+
+  @doc "A level meter of five cells; `inferred` hatches the held cells (DESIGN 3.17)."
+  attr :level, :integer, required: true
+  attr :inferred, :boolean, default: false
+
+  def level_meter(assigns) do
+    ~H"""
+    <span aria-hidden="true" class="inline-flex items-center gap-0.5">
+      <span :for={n <- 1..5} class={meter_cell(n <= @level, @inferred)} />
+    </span>
+    """
+  end
+
+  @doc false
+  def meter_cell(on?, inferred?) do
+    [
+      "block h-2 w-3.5 rounded-[2px] transition-colors duration-150",
+      cond do
+        on? and inferred? ->
+          "bg-page shadow-[inset_0_0_0_1.5px_var(--color-ink-2)] bg-[repeating-linear-gradient(90deg,var(--color-ink-2)_0_2px,transparent_2px_4px)]"
+
+        on? ->
+          "bg-ink-2"
+
+        true ->
+          "bg-line"
+      end
+    ]
+  end
+
+  @words %{close: "Close", medium: "Medium", far: "Far"}
+  @segments %{close: 1, medium: 2, far: 3}
+
+  @doc "The distance meter: three segments, the word, and what it costs in time (UX-38)."
+  attr :distance, :atom, required: true, values: [:close, :medium, :far]
+  attr :effect, :boolean, default: true
+
+  def distance_meter(assigns) do
+    assigns =
+      assign(assigns,
+        word: @words[assigns.distance],
+        filled: @segments[assigns.distance],
+        extra: round((Switchback.Tiers.factor(assigns.distance) - 1) * 100)
+      )
+
+    ~H"""
+    <span data-distance={@distance} class="inline-flex items-center gap-x-2 text-small text-muted">
+      <span aria-hidden="true" class="flex gap-0.5">
+        <span
+          :for={n <- 1..3}
+          class={[
+            "block h-1.5 w-3.5 rounded-[2px]",
+            if(n <= @filled, do: "bg-ink-2", else: "bg-line-strong")
+          ]}
+        />
+      </span>
+      <b class="font-semibold text-ink">{@word}</b>
+      <span :if={@effect and @extra > 0}>· about {@extra}% more time than a stack you know</span>
+    </span>
+    """
+  end
+
   @doc """
   Renders an input with label and error messages.
 
-  A `Phoenix.HTML.FormField` may be passed as argument,
-  which is used to retrieve the input name, id, and values.
-  Otherwise all attributes may be passed explicitly.
-
-  ## Types
-
-  This function accepts all HTML input types, considering that:
-
-    * You may also set `type="select"` to render a `<select>` tag
-
-    * `type="checkbox"` is used exclusively to render boolean values
-
-    * For live file uploads, see `Phoenix.Component.live_file_input/1`
-
-  See https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input
-  for more information. Unsupported types, such as radio, are best
-  written directly in your templates.
+  A `Phoenix.HTML.FormField` may be passed as argument, which is used to
+  retrieve the input name, id, and values. Supports every HTML input type,
+  `type="select"` (with `options`) and `type="textarea"`. An error shows under
+  the field with an icon, links through `aria-describedby`, and thickens the
+  border (UX-34).
 
   ## Examples
 
@@ -149,18 +304,6 @@ defmodule SwitchbackWeb.CoreComponents do
   <.input field={@form[:email]} type="email" />
   <.input name="my-input" errors={["oh no!"]} />
   ```
-
-  ## Select type
-
-  When using `type="select"`, you must pass the `options` and optionally
-  a `value` to mark which option should be preselected.
-
-  ```heex
-  <.input field={@form[:user_type]} type="select" options={["Admin": "admin", "User": "user"]} />
-  ```
-
-  For more information on what kind of data can be passed to `options` see
-  [`options_for_select`](https://phoenix-html.hexdocs.pm/Phoenix.HTML.Form.html#options_for_select/2).
   """
   attr :id, :any, default: nil
   attr :name, :any
@@ -182,6 +325,11 @@ defmodule SwitchbackWeb.CoreComponents do
   attr :multiple, :boolean, default: false, doc: "the multiple flag for select inputs"
   attr :class, :any, default: nil, doc: "the input class to use over defaults"
   attr :error_class, :any, default: nil, doc: "the input error class to use over defaults"
+  attr :wrapper_class, :any, default: "mb-2", doc: "classes of the element around label and input"
+
+  attr :label_class, :any,
+    default: "mb-1 block text-caption text-muted",
+    doc: "classes of the label text"
 
   attr :rest, :global,
     include: ~w(accept autocomplete capture cols disabled form list max maxlength min minlength
@@ -211,8 +359,8 @@ defmodule SwitchbackWeb.CoreComponents do
       end)
 
     ~H"""
-    <div class="fieldset mb-2">
-      <label for={@id}>
+    <div class={@wrapper_class}>
+      <label for={@id} class="inline-flex items-center gap-2 text-small text-ink">
         <input
           type="hidden"
           name={@name}
@@ -220,100 +368,272 @@ defmodule SwitchbackWeb.CoreComponents do
           disabled={@rest[:disabled]}
           form={@rest[:form]}
         />
-        <span class="label">
-          <input
-            type="checkbox"
-            id={@id}
-            name={@name}
-            value="true"
-            checked={@checked}
-            class={@class || "checkbox checkbox-sm"}
-            {@rest}
-          />{@label}
-        </span>
+        <input
+          type="checkbox"
+          id={@id}
+          name={@name}
+          value="true"
+          checked={@checked}
+          aria-invalid={@errors != [] && "true"}
+          aria-describedby={@errors != [] && "#{@id}-error"}
+          class={[@class || "size-4 cursor-pointer accent-primary", focus_ring()]}
+          {@rest}
+        />
+        {@label}
       </label>
-      <.error :for={msg <- @errors}>{msg}</.error>
+      <.error id={"#{@id}-error"} errors={@errors} />
     </div>
     """
   end
 
   def input(%{type: "select"} = assigns) do
     ~H"""
-    <div class="fieldset mb-2">
+    <div class={@wrapper_class}>
       <label for={@id}>
-        <span :if={@label} class="label mb-1">{@label}</span>
+        <span :if={@label} class={@label_class}>{@label}</span>
         <select
           id={@id}
           name={@name}
-          class={[@class || "w-full select", @errors != [] && (@error_class || "select-error")]}
+          class={[@class || field_class(), @errors != [] && (@error_class || error_border())]}
           multiple={@multiple}
+          aria-invalid={@errors != [] && "true"}
+          aria-describedby={@errors != [] && "#{@id}-error"}
           {@rest}
         >
           <option :if={@prompt} value="">{@prompt}</option>
           {Phoenix.HTML.Form.options_for_select(@options, @value)}
         </select>
       </label>
-      <.error :for={msg <- @errors}>{msg}</.error>
+      <.error id={"#{@id}-error"} errors={@errors} />
     </div>
     """
   end
 
   def input(%{type: "textarea"} = assigns) do
     ~H"""
-    <div class="fieldset mb-2">
+    <div class={@wrapper_class}>
       <label for={@id}>
-        <span :if={@label} class="label mb-1">{@label}</span>
+        <span :if={@label} class={@label_class}>{@label}</span>
         <textarea
           id={@id}
           name={@name}
           class={[
-            @class || "w-full textarea",
-            @errors != [] && (@error_class || "textarea-error")
+            @class || [field_class(), "min-h-20 py-2 [field-sizing:content]"],
+            @errors != [] && (@error_class || error_border())
           ]}
+          aria-invalid={@errors != [] && "true"}
+          aria-describedby={@errors != [] && "#{@id}-error"}
           {@rest}
         >{Phoenix.HTML.Form.normalize_value("textarea", @value)}</textarea>
       </label>
-      <.error :for={msg <- @errors}>{msg}</.error>
+      <.error id={"#{@id}-error"} errors={@errors} />
     </div>
     """
   end
 
-  # All other inputs text, datetime-local, url, password, etc. are handled here...
   def input(assigns) do
     ~H"""
-    <div class="fieldset mb-2">
+    <div class={@wrapper_class}>
       <label for={@id}>
-        <span :if={@label} class="label mb-1">{@label}</span>
+        <span :if={@label} class={@label_class}>{@label}</span>
         <input
           type={@type}
           name={@name}
           id={@id}
           value={Phoenix.HTML.Form.normalize_value(@type, @value)}
-          class={[
-            @class || "w-full input",
-            @errors != [] && (@error_class || "input-error")
-          ]}
+          class={[@class || field_class(), @errors != [] && (@error_class || error_border())]}
+          aria-invalid={@errors != [] && "true"}
+          aria-describedby={@errors != [] && "#{@id}-error"}
           {@rest}
         />
       </label>
-      <.error :for={msg <- @errors}>{msg}</.error>
+      <.error id={"#{@id}-error"} errors={@errors} />
     </div>
     """
   end
 
-  # Helper used by inputs to generate form errors
+  defp field_class do
+    "block h-9 w-full rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none disabled:border-line disabled:bg-sunken"
+  end
+
+  defp error_border, do: "!border-2 !border-danger"
+
+  defp focus_ring, do: @focus
+
+  attr :id, :string, required: true
+  attr :errors, :list, required: true
+
   defp error(assigns) do
     ~H"""
-    <p class="mt-1.5 flex gap-2 items-center text-sm text-error">
-      <.icon name="hero-exclamation-circle" class="size-5" />
-      {render_slot(@inner_block)}
+    <.field_error id={@id} message={if @errors != [], do: Enum.join(@errors, ", ")} />
+    """
+  end
+
+  @doc "The message under a field (UX-61): a 16 px exclamation and danger text. Renders nothing without a message."
+  attr :id, :string, required: true
+  attr :message, :string, default: nil
+
+  def field_error(assigns) do
+    ~H"""
+    <p :if={@message} id={@id} class="mt-1.5 flex items-start gap-2 text-base font-medium text-danger">
+      <.icon name="hero-exclamation-circle" class="mt-0.5 size-4 shrink-0" />
+      <span>{@message}</span>
     </p>
     """
   end
 
   @doc """
-  Renders a header with title.
+  The "N things to fix" box that leads a form when one submit finds two or more problems (UX-61).
+  Each problem is `{field_dom_id, message}`; it renders nothing for fewer than two.
   """
+  attr :id, :string, required: true
+  attr :problems, :list, required: true
+
+  def error_summary(assigns) do
+    ~H"""
+    <div
+      :if={length(@problems) >= 2}
+      id={@id}
+      role="alert"
+      tabindex="-1"
+      aria-labelledby={"#{@id}-title"}
+      class="flex gap-2.5 rounded-md border-2 border-danger bg-page px-3.5 py-3 focus:outline-none"
+    >
+      <.icon name="hero-exclamation-circle" class="mt-0.5 size-4 shrink-0 text-danger" />
+      <div>
+        <h3 id={"#{@id}-title"} class="text-base font-semibold text-danger">
+          {length(@problems)} things to fix
+        </h3>
+        <ul class="mt-1 list-none">
+          <li :for={{field, message} <- @problems}>
+            <a
+              href={"##{field}"}
+              class="text-small font-medium text-danger underline underline-offset-3 hover:text-ink"
+            >
+              {message}
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+    """
+  end
+
+  @doc """
+  A full-width bar under the shell (UX-35): a bold first sentence, a plain second one, and an optional close.
+  Stays until the problem is gone. `:status` is a wait, `:error` a failure.
+  """
+  attr :id, :string, required: true
+  attr :kind, :atom, values: [:status, :error], default: :error
+  attr :on_close, :any, default: nil, doc: "a `JS` command or event name for the close button"
+  attr :rest, :global
+  slot :title, required: true
+  slot :inner_block
+
+  def app_bar(assigns) do
+    ~H"""
+    <div
+      id={@id}
+      role={if @kind == :error, do: "alert", else: "status"}
+      class="flex items-center gap-3 border-b border-line-strong bg-page px-(--pad) py-2.75 text-base text-ink-2"
+      {@rest}
+    >
+      <.icon
+        name={if @kind == :error, do: "hero-exclamation-circle", else: "hero-arrow-path"}
+        class={["size-4 shrink-0", @kind == :error && "text-danger"]}
+      />
+      <p class="min-w-0 flex-1">
+        <b class="font-semibold text-ink">{render_slot(@title)}</b> {render_slot(@inner_block)}
+      </p>
+      <button
+        :if={@on_close}
+        id={"#{@id}-close"}
+        type="button"
+        aria-label="Close"
+        phx-click={@on_close}
+        class={[
+          "grid size-7 shrink-0 cursor-pointer place-items-center rounded-sm text-muted hover:bg-sunken hover:text-ink",
+          focus_ring()
+        ]}
+      >
+        <.icon name="hero-x-mark" class="size-4" />
+      </button>
+    </div>
+    """
+  end
+
+  @doc """
+  A success toast with an optional Undo (UX-61). Never for an error.
+  The `.Toast` hook sends `on_close` after 8 s, holds the clock while the toast is hovered or focused,
+  and restarts it when a newer toast replaces this one (WCAG 2.2.1).
+  """
+  attr :id, :string, required: true
+  attr :on_close, :string, required: true
+  attr :on_undo, :string, default: nil
+  slot :inner_block, required: true
+
+  def toast(assigns) do
+    ~H"""
+    <div
+      id={@id}
+      role="status"
+      phx-hook=".Toast"
+      data-close={@on_close}
+      class="fixed bottom-4 left-4 z-(--z-pop) flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-[10px] border border-line-strong bg-page py-2 pr-2 pl-3 text-small shadow-pop motion-safe:animate-[toast-in_150ms_ease-out]"
+    >
+      <.icon name="hero-check-circle" class="size-4 shrink-0 text-target" />
+      <p class="min-w-0 flex-1">{render_slot(@inner_block)}</p>
+      <.button :if={@on_undo} id={"#{@id}-undo"} type="button" variant="small" phx-click={@on_undo}>
+        Undo
+      </.button>
+      <button
+        id={"#{@id}-close"}
+        type="button"
+        aria-label="Close"
+        phx-click={@on_close}
+        class={[
+          "grid size-7 cursor-pointer place-items-center rounded-sm text-muted hover:bg-sunken hover:text-ink",
+          focus_ring()
+        ]}
+      >
+        <.icon name="hero-x-mark" class="size-4" />
+      </button>
+    </div>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".Toast">
+      export default {
+        mounted() {
+          this.held = false
+          const hold = () => { this.held = true; this.stop() }
+          const release = () => {
+            this.held = this.el.matches(":hover, :focus-within")
+            this.arm()
+          }
+          this.el.addEventListener("mouseenter", hold)
+          this.el.addEventListener("focusin", hold)
+          this.el.addEventListener("mouseleave", release)
+          this.el.addEventListener("focusout", release)
+          this.arm()
+        },
+        updated() {
+          this.arm()
+        },
+        destroyed() {
+          this.stop()
+        },
+        arm() {
+          this.stop()
+          if (this.held) return
+          this.timer = setTimeout(() => this.pushEvent(this.el.dataset.close, {}), 8000)
+        },
+        stop() {
+          clearTimeout(this.timer)
+        }
+      }
+    </script>
+    """
+  end
+
+  @doc "Renders a page heading: the rubric name is the `h1` (UX-1)."
   slot :inner_block, required: true
   slot :subtitle
   slot :actions
@@ -322,10 +642,10 @@ defmodule SwitchbackWeb.CoreComponents do
     ~H"""
     <header class={[@actions != [] && "flex items-center justify-between gap-6", "pb-4"]}>
       <div>
-        <h1 class="text-lg font-semibold leading-8">
+        <h1 class="text-(length:--text-page) leading-[1.1] font-heavy tracking-page">
           {render_slot(@inner_block)}
         </h1>
-        <p :if={@subtitle != []} class="text-sm text-base-content/70">
+        <p :if={@subtitle != []} class="text-small text-muted">
           {render_slot(@subtitle)}
         </p>
       </div>
@@ -335,7 +655,7 @@ defmodule SwitchbackWeb.CoreComponents do
   end
 
   @doc """
-  Renders a table with generic styling.
+  Renders a table.
 
   ## Examples
 
@@ -366,25 +686,27 @@ defmodule SwitchbackWeb.CoreComponents do
       end
 
     ~H"""
-    <table class="table table-zebra">
+    <table class="w-full border-collapse text-left text-small">
       <thead>
-        <tr>
-          <th :for={col <- @col}>{col[:label]}</th>
-          <th :if={@action != []}>
+        <tr class="border-b border-line-strong">
+          <th :for={col <- @col} scope="col" class="px-3 py-2 text-caption font-semibold text-muted">
+            {col[:label]}
+          </th>
+          <th :if={@action != []} scope="col" class="px-3 py-2">
             <span class="sr-only">Actions</span>
           </th>
         </tr>
       </thead>
       <tbody id={@id} phx-update={is_struct(@rows, Phoenix.LiveView.LiveStream) && "stream"}>
-        <tr :for={row <- @rows} id={@row_id && @row_id.(row)}>
+        <tr :for={row <- @rows} id={@row_id && @row_id.(row)} class="border-b border-line">
           <td
             :for={col <- @col}
             phx-click={@row_click && @row_click.(row)}
-            class={@row_click && "hover:cursor-pointer"}
+            class={["px-3 py-2.5", @row_click && "cursor-pointer hover:bg-sunken"]}
           >
             {render_slot(col, @row_item.(row))}
           </td>
-          <td :if={@action != []} class="w-0 font-semibold">
+          <td :if={@action != []} class="w-0 px-3 py-2.5 font-semibold">
             <div class="flex gap-4">
               <%= for action <- @action do %>
                 {render_slot(action, @row_item.(row))}
@@ -413,34 +735,19 @@ defmodule SwitchbackWeb.CoreComponents do
 
   def list(assigns) do
     ~H"""
-    <ul class="list">
-      <li :for={item <- @item} class="list-row">
-        <div class="list-col-grow">
-          <div class="font-bold">{item.title}</div>
-          <div>{render_slot(item)}</div>
-        </div>
+    <ul class="divide-y divide-line">
+      <li :for={item <- @item} class="py-2.5">
+        <div class="font-semibold">{item.title}</div>
+        <div class="text-ink-2">{render_slot(item)}</div>
       </li>
     </ul>
     """
   end
 
   @doc """
-  Renders a [Heroicon](https://heroicons.com).
-
-  Heroicons come in three styles – outline, solid, and mini.
-  By default, the outline style is used, but solid and mini may
-  be applied by using the `-solid` and `-mini` suffix.
-
-  You can customize the size and colors of the icons by setting
-  width, height, and background color classes.
-
-  Icons are extracted from the `deps/heroicons` directory and bundled within
-  your compiled app.css by the plugin in `assets/vendor/heroicons.js`.
-
-  ## Examples
+  Renders a [Heroicon](https://heroicons.com) from the bundled plugin.
 
       <.icon name="hero-x-mark" />
-      <.icon name="hero-arrow-path" class="ml-1 size-3 motion-safe:animate-spin" />
   """
   attr :name, :string, required: true
   attr :class, :any, default: "size-4"
@@ -451,8 +758,52 @@ defmodule SwitchbackWeb.CoreComponents do
     """
   end
 
-  ## JS Commands
+  @glyphs %{
+    language: "hero-code-bracket-mini",
+    framework: "hero-cube-mini",
+    tool: "hero-wrench-screwdriver-mini",
+    platform: "hero-wrench-screwdriver-mini",
+    practice: "hero-light-bulb-mini"
+  }
 
+  @doc """
+  Draws a skill's Simple Icons mark from the layout's sprite, or its kind's Heroicon glyph in muted
+  when the skill has no mark. A custom skill always takes the concept glyph. Always `aria-hidden`:
+  the name beside it is the label.
+
+      <.skill_icon icon="elixir" kind={:language} size={16} />
+  """
+  attr :icon, :string, default: nil, doc: "the Simple Icons slug, or nil"
+
+  attr :kind, :atom,
+    default: :practice,
+    values: [:language, :framework, :tool, :practice, :platform]
+
+  attr :custom, :boolean, default: false, doc: "true for a learner's own skill"
+  attr :size, :integer, default: 16, values: [12, 16, 18, 20]
+
+  def skill_icon(assigns) do
+    assigns =
+      assign(assigns,
+        glyph: if(assigns.custom, do: @glyphs.practice, else: Map.fetch!(@glyphs, assigns.kind)),
+        slot:
+          Map.fetch!(
+            %{12 => "size-3", 16 => "size-4", 18 => "size-4.5", 20 => "size-5"},
+            assigns.size
+          )
+      )
+
+    ~H"""
+    <span class={["inline-flex shrink-0 items-center justify-center", @slot]} aria-hidden="true">
+      <svg :if={@icon && !@custom} class={[@slot, "fill-current"]} focusable="false">
+        <use href={"#si-#{@icon}"} />
+      </svg>
+      <.icon :if={!@icon || @custom} name={@glyph} class={[@slot, "text-muted"]} />
+    </span>
+    """
+  end
+
+  @doc false
   def show(js \\ %JS{}, selector) do
     JS.show(js,
       to: selector,
@@ -464,6 +815,7 @@ defmodule SwitchbackWeb.CoreComponents do
     )
   end
 
+  @doc false
   def hide(js \\ %JS{}, selector) do
     JS.hide(js,
       to: selector,
@@ -474,27 +826,14 @@ defmodule SwitchbackWeb.CoreComponents do
     )
   end
 
-  @doc """
-  Translates an error message using gettext.
-  """
+  @doc "Interpolates the `%{key}` placeholders of a changeset error message."
   def translate_error({msg, opts}) do
-    # You can make use of gettext to translate error messages by
-    # uncommenting and adjusting the following code:
-
-    # if count = opts[:count] do
-    #   Gettext.dngettext(SwitchbackWeb.Gettext, "errors", msg, msg, count, opts)
-    # else
-    #   Gettext.dgettext(SwitchbackWeb.Gettext, "errors", msg, opts)
-    # end
-
     Enum.reduce(opts, msg, fn {key, value}, acc ->
       String.replace(acc, "%{#{key}}", fn _ -> to_string(value) end)
     end)
   end
 
-  @doc """
-  Translates the errors for a field from a keyword list of errors.
-  """
+  @doc "The translated messages for one field of a keyword list of errors."
   def translate_errors(errors, field) when is_list(errors) do
     for {^field, {msg, opts}} <- errors, do: translate_error({msg, opts})
   end

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# switchback-commit-gate
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+exec mix switchback.commit_gate commit-msg "$1"

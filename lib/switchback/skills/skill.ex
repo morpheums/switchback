@@ -14,6 +14,7 @@ defmodule Switchback.Skills.Skill do
     field :base_hours, :float
     field :added_by_us, :boolean, default: false
     field :category, :string
+    field :icon, :string
     field :learner_id, :integer
 
     belongs_to :parent, __MODULE__
@@ -24,20 +25,10 @@ defmodule Switchback.Skills.Skill do
   @doc "Skill kinds, in display order."
   def kinds, do: @kinds
 
-  @doc false
+  @doc "Changeset for user-supplied fields only; ownership and kit fields are never cast."
   def changeset(skill, attrs) do
     skill
-    |> cast(attrs, [
-      :name,
-      :slug,
-      :kit_id,
-      :parent_id,
-      :kind,
-      :base_hours,
-      :added_by_us,
-      :category,
-      :learner_id
-    ])
+    |> cast(attrs, [:name, :slug, :kind, :base_hours, :category])
     |> validate_required([:name, :slug, :kind, :base_hours])
     |> update_change(:slug, &String.downcase/1)
     |> validate_length(:name, max: 120)
@@ -46,8 +37,17 @@ defmodule Switchback.Skills.Skill do
       message: "must be lowercase letters, digits and dashes"
     )
     |> validate_number(:base_hours, greater_than: 0, less_than_or_equal_to: 500)
-    |> validate_number(:kit_id, greater_than: 0)
     |> unique_constraint(:slug)
     |> unique_constraint(:kit_id)
+  end
+
+  @doc "Changeset for the seed: also sets kit_id, added_by_us, parent_id and icon from trusted attrs."
+  def seed_changeset(skill, attrs) do
+    cs = changeset(skill, attrs)
+
+    attrs
+    |> Map.take([:kit_id, :added_by_us, :parent_id, :icon])
+    |> Enum.reduce(cs, fn {field, value}, acc -> put_change(acc, field, value) end)
+    |> validate_number(:kit_id, greater_than: 0)
   end
 end

@@ -1,0 +1,320 @@
+defmodule SwitchbackWeb.ProgressLiveTest do
+  use SwitchbackWeb.ConnCase, async: false
+
+  import Phoenix.LiveViewTest
+
+  alias Switchback.{Clock, Learners, Paths}
+  alias Switchback.Learners.Scope
+  alias Switchback.Repo
+  alias Switchback.Skills.{Prerequisite, Skill}
+
+  setup %{conn: conn} do
+    {:ok, learner} = Learners.create_learner()
+    scope = Scope.for_learner(learner)
+
+    skills =
+      for name <- ["Elixir", "Phoenix", "OTP", "Docker"], into: %{} do
+        slug = String.downcase(name)
+        {name, Repo.insert!(%Skill{name: name, slug: slug, kind: :tool, base_hours: 10.0})}
+      end
+
+    Repo.insert!(%Prerequisite{
+      skill_id: skills["Phoenix"].id,
+      requires_id: skills["Elixir"].id,
+      strength: :hard
+    })
+
+    %{
+      conn: init_test_session(conn, %{"learner_id" => learner.id}),
+      scope: scope,
+      skills: skills
+    }
+  end
+
+  defp set_goal(scope, skills) do
+    {:ok, _} =
+      Learners.set_goal(scope, %{
+        kind: :role,
+        title: "Backend developer, Elixir",
+        skills: for({_name, skill} <- skills, do: %{skill_id: skill.id, target_level: 3})
+      })
+  end
+
+  defp study_every_day(scope) do
+    {:ok, learner} = Learners.set_time_budget(scope, %{weekdays: [1, 2, 3, 4, 5, 6, 7]})
+    Scope.for_learner(learner)
+  end
+
+  defp text(view, selector),
+    do: view |> element(selector) |> render() |> LazyHTML.from_fragment() |> LazyHTML.text()
+
+  defp use_up_planned_sessions(scope) do
+    {:ok, %{planned_minutes: planned}} = Paths.session_state(scope, Clock.today())
+    sessions = div(planned, scope.learner.minutes_per_day)
+
+    for n <- 1..sessions//1 do
+      {:ok, _} = Paths.record_session(scope, Date.add(Clock.today(), -n))
+    end
+  end
+
+  describe "before a path exists" do
+    test "says so and points at the Learning path", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert has_element?(view, "h1", "Progress check")
+
+      assert text(view, "#progress-no-path") =~
+               "Your first session appears here once you have a path."
+
+      assert has_element?(view, "#continue-field-title", "Next: your learning path")
+      assert has_element?(view, "#to-path", "Open Learning path")
+      refute has_element?(view, "#done-today")
+      refute has_element?(view, "#done-early")
+    end
+  end
+
+  describe "today's session" do
+    setup %{scope: scope, skills: skills} do
+      set_goal(scope, skills)
+      :ok
+    end
+
+    test "shows the step, the minutes and the session number", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert has_element?(view, "#continue-field-title", "Today: Elixir, session 1 of")
+      assert text(view, "#session-meta") =~ "20 minutes · step 1 of"
+      assert has_element?(view, "#done-today", "Done for today")
+      assert has_element?(view, "#done-early", "Done early with Elixir")
+    end
+
+    test "Done for today logs a session, says when the next one is, and Undo takes it back",
+         %{conn: conn, scope: scope} do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      view |> element("#done-today") |> render_click()
+
+      assert text(view, "#session-logged") =~ "Logged: Elixir, session 1 of"
+      assert text(view, "#session-logged") =~ "Next session"
+      assert {:ok, %{logged_today?: true}} = Paths.session_state(scope, Clock.today())
+      refute has_element?(view, "#done-today")
+
+      view |> element("#undo-session") |> render_click()
+
+      assert has_element?(view, "#done-today")
+      refute has_element?(view, "#session-logged")
+
+      assert {:ok, %{logged_today?: false, logged_minutes: 0}} =
+               Paths.session_state(scope, Clock.today())
+    end
+
+    test "the done-against-planned table is a real table with a row per step", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert has_element?(view, "table#progress-table caption")
+      assert has_element?(view, "#progress-table th[scope=col]", "Done")
+      assert has_element?(view, "#progress-table th[scope=col]", "Planned")
+      assert has_element?(view, "#progress-table th[scope=col]", "Behind")
+      assert has_element?(view, "#progress-table tbody tr", "Elixir")
+      assert has_element?(view, "#progress-table tbody tr", "Phoenix")
+    end
+
+    test "names the next step after the current one", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert text(view, "#next-step") =~ "After Elixir:"
+      assert text(view, "#next-step") =~ "Phoenix"
+      assert has_element?(view, "#see-path", "See the whole path")
+    end
+
+    test "failure row: a save that cannot happen says nothing changed and offers Try again",
+         %{conn: conn, scope: scope, skills: skills} do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      for name <- ["Elixir", "Phoenix", "OTP", "Docker"],
+          do: Paths.complete_step(scope, skills[name].id)
+
+      view |> element("#done-today") |> render_click()
+
+      assert text(view, "#session-error") =~ "Could not save. Nothing changed."
+      assert has_element?(view, "#session-error[role=alert]")
+      assert has_element?(view, "#retry-session", "Try again")
+    end
+  end
+
+  describe "done, or need more?" do
+    setup %{scope: scope, skills: skills} do
+      set_goal(scope, skills)
+      use_up_planned_sessions(scope)
+      :ok
+    end
+
+    test "asks once the planned sessions are used", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert has_element?(view, "#done-or-more-title", "Done, or need more?")
+      assert text(view, "#done-or-more") =~ "You have done the"
+      assert text(view, "#done-or-more") =~ "sessions planned for Elixir."
+      assert has_element?(view, "#done-with-step", "Done with Elixir")
+      assert has_element?(view, "#need-more", "Need more time")
+    end
+
+    test "Need more time keeps Elixir going", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      view |> element("#need-more") |> render_click()
+
+      refute has_element?(view, "#done-or-more")
+      assert has_element?(view, "#continue-field-title", "Today: Elixir")
+      assert has_element?(view, "#done-today")
+    end
+
+    test "Done with Elixir raises the profile and moves on to Phoenix",
+         %{conn: conn, scope: scope, skills: skills} do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      view |> element("#done-with-step") |> render_click()
+
+      assert text(view, "#step-completed") =~ "Elixir is now level 3 in your Skill profile."
+      assert has_element?(view, "#continue-field-title", "Today: Phoenix, session 1 of")
+
+      assert Enum.any?(
+               Learners.list_profile(scope),
+               &(&1.skill_id == skills["Elixir"].id and &1.level == 3)
+             )
+    end
+  end
+
+  describe "done early" do
+    setup %{scope: scope, skills: skills} do
+      set_goal(scope, skills)
+      :ok
+    end
+
+    test "spells out the effect, and Cancel leaves it", %{conn: conn, scope: scope} do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      view |> element("#done-early") |> render_click()
+
+      assert text(view, "#confirm-early") =~ "Mark Elixir done now? Its"
+
+      assert text(view, "#confirm-early") =~
+               "remaining sessions drop out and Phoenix starts today."
+
+      assert text(view, "#confirm-early") =~ "Your profile gets Elixir at level 3."
+      assert has_element?(view, "#confirm-done", "Mark Elixir done")
+
+      view |> element("#cancel-early") |> render_click()
+
+      assert has_element?(view, "#done-early")
+      refute has_element?(view, "#confirm-early")
+      assert Learners.list_profile(scope) |> Enum.all?(&(&1.level < 3))
+    end
+
+    test "confirming saves, shows the next step and the path-changed banner", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      view |> element("#done-early") |> render_click()
+      view |> element("#confirm-done") |> render_click()
+
+      assert text(view, "#step-completed") =~ "Elixir is now level 3 in your Skill profile."
+      assert has_element?(view, "#continue-field-title", "Today: Phoenix, session 1 of")
+      assert has_element?(view, "#path-banner h2", "Your path changed.")
+
+      view |> element("#banner-toggle") |> render_click()
+      assert has_element?(view, "#banner-more")
+
+      view |> element("#banner-dismiss") |> render_click()
+      refute has_element?(view, "#path-banner")
+    end
+  end
+
+  describe "coming back after missed days" do
+    setup %{scope: scope, skills: skills} do
+      scope = study_every_day(scope)
+      set_goal(scope, skills)
+      {:ok, _} = Paths.record_session(scope, Date.add(Clock.today(), -3))
+      %{scope: scope}
+    end
+
+    test "says what was missed and that nothing is lost; OK hides it", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert has_element?(view, "#since-banner h2", "Since")
+      assert text(view, "#since-banner") =~ "Nothing is lost: the finish moved 2 study days."
+
+      view |> element("#since-ok") |> render_click()
+
+      refute has_element?(view, "#since-banner")
+    end
+
+    test "the week strip marks each day done, missed, off or today", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert has_element?(view, "#week-strip li[data-state=today]")
+      assert has_element?(view, "#week-strip li[data-state=done]")
+      assert has_element?(view, "#week-strip li[data-state=missed]")
+      assert has_element?(view, "#last-week")
+    end
+  end
+
+  describe "the whole path finished" do
+    test "says so with no button", %{conn: conn, scope: scope, skills: skills} do
+      set_goal(scope, skills)
+      {:ok, _} = Paths.record_session(scope, Date.add(Clock.today(), -1))
+
+      for name <- ["Elixir", "Phoenix", "OTP", "Docker"],
+          do: Paths.complete_step(scope, skills[name].id)
+
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert text(view, "#finished-title") =~ "All steps done. Finished"
+      assert text(view, "#finished") =~ "4 steps"
+      refute has_element?(view, "#done-today")
+      refute has_element?(view, "#done-early")
+    end
+  end
+
+  describe "live updates" do
+    setup %{scope: scope, skills: skills} do
+      set_goal(scope, skills)
+      :ok
+    end
+
+    test "a move made on Learning path reaches an open Progress check",
+         %{conn: conn, scope: scope, skills: skills} do
+      {:ok, progress, _html} = live(conn, "/progress")
+      {:ok, path, _html} = live(conn, "/path")
+      refute has_element?(progress, "#path-banner")
+
+      id = skills["Docker"].id
+      {:ok, plan} = Paths.current(scope)
+      assert Enum.find(plan.steps, &(&1.skill_id == id)).position > 1
+
+      path |> element("#open-#{id}") |> render_click()
+      path |> element("#move-up-#{id}") |> render_click()
+
+      assert has_element?(progress, "#path-banner h2", "Your path changed.")
+    end
+
+    test "a change reaches an open Gap analysis", %{conn: conn, scope: scope, skills: skills} do
+      {:ok, gap, _html} = live(conn, "/gap")
+      assert has_element?(gap, "#gap-row-#{skills["Docker"].id}")
+
+      {:ok, _} = Learners.remove_goal_skill(scope, skills["Docker"].id)
+      {:ok, _} = Paths.current_with_version(scope)
+
+      refute has_element?(gap, "#gap-row-#{skills["Docker"].id}")
+    end
+
+    test "a change reaches an open Learning path", %{conn: conn, scope: scope, skills: skills} do
+      {:ok, path, _html} = live(conn, "/path")
+      assert has_element?(path, "#step-#{skills["Docker"].id}")
+
+      {:ok, _} = Learners.remove_goal_skill(scope, skills["Docker"].id)
+      {:ok, _} = Paths.current_with_version(scope)
+
+      refute has_element?(path, "#step-#{skills["Docker"].id}")
+    end
+  end
+end
