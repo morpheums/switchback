@@ -12,7 +12,9 @@ defmodule Switchback.Planning.SchedulePropertyTest do
     end)
   end
 
-  defp weekdays_gen, do: StreamData.uniq_list_of(StreamData.integer(1..7), min_length: 1)
+  defp weekdays_gen,
+    do: StreamData.map(StreamData.list_of(StreamData.integer(1..7), min_length: 1), &Enum.uniq/1)
+
   defp hours_gen, do: StreamData.list_of(StreamData.integer(0..40), max_length: 8)
   defp today_gen, do: StreamData.map(StreamData.integer(0..800), &Date.add(~D[2026-01-01], &1))
   defp minutes_gen, do: StreamData.integer(10..240)
@@ -64,7 +66,7 @@ defmodule Switchback.Planning.SchedulePropertyTest do
     check all(
             hours <- hours_gen(),
             days <- weekdays_gen(),
-            low <- minutes_gen(),
+            low <- StreamData.integer(10..120),
             extra <- StreamData.integer(0..120),
             today <- today_gen()
           ) do
@@ -74,7 +76,7 @@ defmodule Switchback.Planning.SchedulePropertyTest do
       assert b.total_sessions <= a.total_sessions
 
       assert a.finish_date == nil or
-               Date.compare(b.finish_date || a.finish_date, a.finish_date) != :gt
+               Date.compare(b.finish_date, a.finish_date) != :gt
     end
   end
 end
