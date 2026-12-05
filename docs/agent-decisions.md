@@ -326,3 +326,4 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **First run** on the feature branch (run 47556273711): success.
   - **Reverse:** delete the workflow file.
 - **Redesign (TASK-061) held for the owner.** The branch is pushed but not merged. No screen work starts until the owner approves the look, as they asked.
+- **TASK-024 dependency cut.** The session log now depends on TASK-021 (`Paths.current/1`), not on the Learning path page. It is domain code only, so it can run while the redesign waits for the owner. Reverse: restore "Depends on: TASK-023".
