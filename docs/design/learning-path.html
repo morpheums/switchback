@@ -51,7 +51,7 @@
 
   --font-sans: "Geist", "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --text-tick: 11px; --text-caption: 12px; --text-small: 13px; --text-base: 14px;
-  --text-title: 16px; --text-lead: 17px; --text-page: 34px; --text-figure: 34px;
+  --text-title: 16px; --text-lead: 17px; --text-page: 34px;
 
   --radius-xs: 4px; --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-full: 999px;
 
@@ -305,15 +305,23 @@ h1.page-h { font-size: var(--text-page); line-height: 1.1; font-weight: 650; let
 .toc > li { position: relative; border-radius: var(--radius-md); transition: background-color 180ms var(--ease-out), opacity 180ms var(--ease-out); }
 .toc > li + li::before { content: ""; position: absolute; left: 8px; right: 8px; top: 0; border-top: 1px solid var(--color-line); }
 .toc > li:focus-visible { outline-offset: -2px; border-radius: var(--radius-md); }
-.toc__row { display: grid; grid-template-columns: 26px auto minmax(24px, 1fr) auto 52px 32px; align-items: center; gap: 12px; min-height: 48px; padding: 6px 8px; cursor: pointer; }
+/* one fixed grid for every row, its column heads and its total: badge, name, level, dates, hours, chevron */
+.toc-head, .toc__row { display: grid; grid-template-columns: 26px minmax(0, 1fr) 64px 112px 52px 32px; align-items: center; gap: 12px; }
+.toc-head { margin: 0 12px; padding: 0 8px 8px; border-bottom: 1px solid var(--color-line-strong); font-size: var(--text-caption); font-weight: 550; color: var(--color-muted); }
+.toc-head > :first-child { grid-column: 1 / 3; }
+.toc-head .num, .toc-foot .num { text-align: right; }
+.toc-foot { display: flex; justify-content: space-between; margin: 0 12px; padding: 12px 52px 0 46px; border-top: 1px solid var(--color-line-strong); font-size: var(--text-small); font-weight: 600; }
+.card--plain .toc-head, .card--plain .toc-foot { margin-inline: 0; }
+.toc__row { min-height: 48px; padding: 6px 8px; cursor: pointer; }
 .stepn { width: 24px; height: 24px; border-radius: 50%; background: var(--color-primary); color: var(--color-white); font-weight: 650; font-size: var(--text-caption); display: grid; place-items: center; }
 .stepn--partial { background: var(--color-partial); color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-partial-edge); }
 .stepn--done { background: var(--color-target); }
-.toc__name { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.toc__name h3 { font-size: var(--text-title); font-weight: 600; letter-spacing: -0.012em; white-space: nowrap; }
-.toc__name small { font-size: var(--text-caption); color: var(--color-muted); white-space: nowrap; }
-.toc__lead { height: 1px; align-self: center; margin-top: 6px; background-image: radial-gradient(circle, var(--color-line-graph) 1px, transparent 1.2px); background-size: 6px 2px; background-repeat: repeat-x; height: 2px; }
-.toc__dates { font-size: var(--text-small); color: var(--color-ink-2); white-space: nowrap; }
+.toc__name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.toc__name h3 { font-size: var(--text-title); font-weight: 600; letter-spacing: -0.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toc__lvl { font-size: var(--text-small); color: var(--color-ink-2); white-space: nowrap; }
+.toc__dates { display: grid; grid-template-columns: 44px 20px 46px; align-items: center; font-size: var(--text-small); color: var(--color-ink-2); white-space: nowrap; }
+.toc__dates > :first-child { text-align: right; }
+.toc__dates .ar { text-align: center; color: var(--color-muted); }
 .toc__dates b { color: var(--color-primary); font-weight: 650; }
 .toc__h { font-size: var(--text-small); font-weight: 600; text-align: right; white-space: nowrap; }
 .toc__more { width: 30px; height: 30px; border-radius: var(--radius-sm); border: 1px solid transparent; background: none; color: var(--color-muted); display: grid; place-items: center; transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out); }
@@ -346,14 +354,18 @@ h1.page-h { font-size: var(--text-page); line-height: 1.1; font-weight: 650; let
 .rule .row-btns { display: flex; gap: 8px; }
 .toc-hint { padding: 0 20px 14px; font-size: var(--text-caption); color: var(--color-muted); }
 .toc:not(:focus-within) + .toc-hint { display: none; }
-.toc { padding-bottom: 14px; }
+.toc { padding-bottom: 6px; }
 
-/* connected views: anything carrying text dims to 0.8 so every label keeps 4.5:1 */
-.linking .bar:not(.on) { opacity: .8; }
-.linking .toc > li:not(.on) .stepn { opacity: .8; }
+/* connected views: the rest dims by colour, not opacity. Plum and amber fall back to their soft tints with ink-2 text (8.7:1), transfer falls back to muted (6.8:1), and a line-graph ring (3.1:1) keeps every dimmed shape visible */
+.linking .bar:not(.on) .bar__fill { background: var(--color-primary-soft); color: var(--color-ink-2); box-shadow: inset 0 0 0 1px var(--color-line-graph); }
+.linking .bar--partial:not(.on) .bar__fill { background: var(--color-partial-tint); color: var(--color-ink); }
+.linking .bar:not(.on) .bar__saved { border-color: var(--color-line-graph); background: var(--color-page); color: var(--color-muted); }
+.linking .toc > li:not(.on) .stepn:not(.stepn--done), .linking .rr tbody tr:not(.on) .stepn { background: var(--color-primary-soft); color: var(--color-ink-2); }
+.linking .toc > li:not(.on) .stepn--partial, .linking .rr tbody tr:not(.on) .stepn--partial { background: var(--color-partial-tint); color: var(--color-ink); }
 .toc > li.on { background: var(--color-sunken); }
 .toc > li.is-active { background: var(--color-primary-tint); }
-.bar { transition: opacity 180ms var(--ease-out), box-shadow 180ms var(--ease-out); }
+.bar { transition: box-shadow 180ms var(--ease-out); }
+.bar__fill, .bar__saved, .stepn { transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out); }
 
 /* route facts inside an open step: what it needs first and what you know that shortens it */
 .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 6px 16px; margin: 0 0 10px; font-size: var(--text-small); color: var(--color-ink-2); }
@@ -514,8 +526,10 @@ body[data-demo="running"] .hide-running { display: none !important; }
   .coach { top: 0; }
   .sched { grid-template-columns: 112px 540px; }
   .row__h { display: none; }
-  .toc__row { grid-template-columns: 26px minmax(0, 1fr) auto 32px; }
-  .toc__lead, .toc__dates { display: none; }
+  .toc-head, .toc__row { grid-template-columns: 26px minmax(0, 1fr) 52px 32px; }
+  .toc__lvl, .toc__dates, .toc-head .h-wide { display: none; }
+  .toc__name .chip { padding: 0 6px; }
+  .toc__name .chip__t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .continue__act .btn-go { flex: 1; justify-content: center; }
   .demo p { margin-left: 0; }
 }
@@ -551,7 +565,7 @@ body[data-demo="running"] .hide-running { display: none !important; }
     <a href="#"><span class="n" aria-hidden="true">4</span>Progress check</a>
   </nav>
   <div class="shell__right">
-    <button class="coach-toggle" id="coachToggle" type="button" aria-controls="coach" aria-expanded="false">
+    <button class="coach-toggle" id="coachToggle" type="button" aria-controls="coach" aria-expanded="false" aria-label="AI coach, AI on">
       <span class="ai-status" id="toggleStatus" aria-hidden="true"></span>AI coach
     </button>
     <button class="who" id="whoBtn" type="button" popovertarget="whoMenu" aria-label="Ana, account menu"><span class="avatar" aria-hidden="true">A</span><span>Ana</span></button>
@@ -590,7 +604,7 @@ body[data-demo="running"] .hide-running { display: none !important; }
     </section>
   </div>
 
-  <section class="banner only-changed" aria-labelledby="banner-h" id="banner">
+  <section class="banner only-changed" role="status" aria-labelledby="banner-h" id="banner">
     <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M3 6h10l-3-3M15 12H5l3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <div><h2 id="banner-h">Your path changed.</h2><span class="banner__line" id="bannerLine"></span></div>
     <div class="banner__act">
@@ -610,7 +624,7 @@ body[data-demo="running"] .hide-running { display: none !important; }
       <div class="key" aria-label="Key">
         <span><i class="sw-fill"></i>Study time</span>
         <span><i class="sw-saved"></i>Saved by what you know</span>
-        <span><i class="sw-part"></i>Partial skill</span>
+        <span><i class="sw-part"></i>Part-way</span>
         <span id="freedKey" hidden><i class="sw-freed"></i>Weeks you get back</span>
       </div>
       <div class="card__tools">
@@ -649,8 +663,10 @@ body[data-demo="running"] .hide-running { display: none !important; }
     <div id="panel-steps">
       <div id="stepsStatus" role="status"></div>
       <p class="sr" id="stepsHint">Up and down arrows move between steps. Enter opens a step. Alt with an arrow moves the step.</p>
+      <div class="toc-head" aria-hidden="true"><span>Step</span><span class="h-wide">Level</span><span class="h-wide">Dates</span><span class="num">Time</span><span></span></div>
       <ol class="toc" id="steps" aria-describedby="stepsHint" aria-label="Six steps, in this order"></ol>
       <p class="toc-hint" aria-hidden="true">Up and down move between steps · Enter opens one · Alt with an arrow moves it · Esc closes</p>
+      <p class="toc-foot"><span>In all</span><span class="num" id="stepsTotal"></span></p>
     </div>
   </section>
 </main>
@@ -660,7 +676,7 @@ body[data-demo="running"] .hide-running { display: none !important; }
   <div class="rail">
     <button class="rail__open" type="button" id="railOpen" aria-label="Open the AI coach. AI on. One new message."><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="dot" aria-hidden="true"></span></button>
     <span class="ai-status" id="railStatus" aria-hidden="true"></span>
-    <button class="rail__label" type="button" tabindex="-1" aria-hidden="true" id="railLabel">AI coach</button>
+    <span class="rail__label" aria-hidden="true" id="railLabel">AI coach</span>
   </div>
   <div class="coach__head">
     <h2 id="coach-h"><span class="mark-c" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>AI coach</h2>
@@ -701,7 +717,8 @@ body[data-demo="running"] .hide-running { display: none !important; }
       <button class="send hide-running" type="submit" id="send" aria-label="Send"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button class="btn stop only-running" type="button" id="stop"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="1" y="1" width="8" height="8" rx="1.5" fill="currentColor"/></svg>Stop</button>
     </div>
-    <p class="compose__hint only-running">One run at a time. Stop cancels it and keeps nothing half-done.</p>
+    <p class="compose__hint only-running" id="askRunning">One run at a time. Stop cancels it and keeps nothing half-done.</p>
+    <p class="compose__hint only-off" id="askOff">The AI coach is off. Everything else on this page works.</p>
   </form>
 </div>
 </aside>
@@ -828,7 +845,7 @@ body[data-demo="running"] .hide-running { display: none !important; }
       if (p.done) return { t: s.name, s: "Done early · step " + k + " of 6", d: "Marked done today. Level " + s.to + " in your profile now." };
       var d = "Level " + s.from + " to " + s.to + ". " + s.h + " h, " + p.n + " sessions, " + fDay(p.s0) + " to " + fFull(p.e - 1) + ".";
       var x = savedH(id) ? savedH(id) + " h saved by " + s.by + "." : "Nothing you know shortens it.";
-      return { t: s.name, s: (s.partial ? "Partial" : "Missing") + " · step " + k + " of 6", d: d + " " + x };
+      return { t: s.name, s: (s.partial ? "Part-way" : "New") + " · step " + k + " of 6", d: d + " " + x };
     }
     var n = LEFT[id];
     var tr = XFER.filter(function (x) { return x[0] === id; })[0];
@@ -975,6 +992,7 @@ body[data-demo="running"] .hide-running { display: none !important; }
       S.open = {}; S.open[id] = true;
       renderSteps(); announce(res.text);
       if (viaKey) focusStep(id);
+      else { var rb = $("steps").querySelector(".rule button"); if (rb) rb.focus(); }
       return;
     }
     var order = S.order.slice(); order[i] = S.order[j]; order[j] = id;
@@ -1038,12 +1056,10 @@ body[data-demo="running"] .hide-running { display: none !important; }
         : s.partial ? 'You\'re at level ' + s.from + ' already' : '<span class="quiet">Nothing you know</span>';
       var facts = '<dl class="facts"><dt>Needs first</dt><dd>' + (needs || '<span class="quiet">Nothing</span>') + '</dd><dt>Helped by</dt><dd>' + helped + '</dd></dl>';
       var badge = p.done ? '<span class="stepn stepn--done" aria-hidden="true">' + ICON.tick + '</span>' : '<span class="stepn' + (s.partial ? " stepn--partial" : "") + '" aria-hidden="true">' + (i + 1) + '</span>';
-      var dates = p.done ? 'Done early' : (isNow ? '<b>Today</b> → ' + fShort(p.e - 1) : fShort(p.s0) + ' → ' + fShort(p.e - 1));
+      var dates = p.done ? '<span style="grid-column:1/-1">Done early</span>' : '<span>' + (isNow ? '<b>Today</b>' : fShort(p.s0)) + '</span><span class="ar" aria-hidden="true">→</span><span><span class="sr"> to </span>' + fShort(p.e - 1) + '</span>';
       var math = s.math.map(function (m) { return m[1] ? '<span class="save">' + m[0] + '</span>' : m[0]; }).join(" ");
       if (s.math.length > 1) math += ' = <span class="eq">' + s.h + ' h</span>';
-      var chips = "";
-      if (p.done) chips += '<span class="chip chip--done">' + ICON.tick + 'Done early</span>';
-      if (mb) chips += '<span class="chip">' + ICON.moved + 'Moved by ' + mb + '</span>';
+      var chip = mb ? '<span class="chip">' + ICON.moved + '<span class="chip__t">Moved by ' + mb + '</span></span>' : '';
       var rule = "";
       if (S.rule && S.rule.id === id) {
         rule = '<div class="rule" role="alert"><span class="mark-c" aria-hidden="true" style="width:20px;height:20px;border-radius:6px">' + ICON.coach + '</span><div><b>Same rule as the AI coach</b>' + S.rule.text + '</div>' +
@@ -1054,19 +1070,19 @@ body[data-demo="running"] .hide-running { display: none !important; }
           '<div>' + (p.done ? '<p class="toc__math">Marked done today. Level ' + s.to + ' in your profile now.</p>' : facts + '<p class="toc__math">' + math + '</p>') +
           '<p class="toc__why">' + s.why + '</p></div>' +
           '<div class="toc__side">' +
-            '<div class="chips">' + chips + '</div>' +
             '<div class="mv"><button type="button" data-dir="up"' + (i === 0 ? " disabled" : "") + '>' + ICON.up + 'Move up</button><button type="button" data-dir="down"' + (i === S.order.length - 1 ? " disabled" : "") + '>' + ICON.down + 'Move down</button></div>' +
           '</div>' + rule + '</div>' : '';
       html += '<li data-skill="' + id + '" aria-labelledby="st-' + id + '"' + (isNow ? ' class="is-now"' : '') + '>' + (isNow ? '<span class="rb rb--ink" aria-hidden="true"></span>' : '') +
         '<div class="toc__row" data-toggle="' + id + '">' + badge +
-        '<div class="toc__name"><h3 id="st-' + id + '"><span class="sr">Step ' + (i + 1) + ': </span>' + s.name + '</h3><small>level ' + s.from + ' → ' + s.to + '</small>' + (isNow ? '<span class="sr">, continue here</span>' : '') + '</div>' +
-        '<span class="toc__lead" aria-hidden="true"></span>' +
+        '<div class="toc__name"><h3 id="st-' + id + '"><span class="sr">Step ' + (i + 1) + ': </span>' + s.name + '</h3>' + chip + (isNow ? '<span class="sr">, continue here</span>' : '') + '</div>' +
+        '<span class="toc__lvl"><span class="sr">Level </span>' + s.from + ' → ' + s.to + '</span>' +
         '<span class="toc__dates">' + dates + '</span>' +
         '<span class="toc__h">' + (p.done ? '' : s.h + ' h') + '</span>' +
         '<button class="toc__more" type="button" aria-expanded="' + open + '" aria-controls="det-' + id + '" aria-label="' + (open ? "Close " : "Open ") + s.name + '">' + ICON.chev + '</button>' +
         '</div>' + detail + '</li>';
     });
     $("steps").innerHTML = html;
+    $("stepsTotal").textContent = S.order.reduce(function (t, q) { return t + (P.by[q].done ? 0 : STEP[q].h); }, 0) + " h";
     $("stepsStatus").innerHTML = S.status ? '<div class="status">' + ICON.check16 + '<span>' + S.status.text + '</span>' +
       (S.status.undo != null ? '<button class="btn btn--quiet btn--sm" type="button" data-action="undo">Undo</button>' : '') +
       (S.status.early ? '<button class="btn btn--quiet btn--sm" type="button" data-action="undo-early">Undo</button>' : '') + '</div>' : "";
@@ -1303,9 +1319,11 @@ body[data-demo="running"] .hide-running { display: none !important; }
     [$("aiStatus"), $("railStatus"), $("toggleStatus")].forEach(function (s) { s.className = cls; });
     $("aiStatus").textContent = word;
     $("railOpen").setAttribute("aria-label", "Open the AI coach. " + word + ".");
+    $("coachToggle").setAttribute("aria-label", "AI coach, " + word);
     var ask = $("ask");
     ask.disabled = v !== "normal" && v !== "changed";
     $("send").disabled = ask.disabled;
+    if (v === "off" || v === "running") ask.setAttribute("aria-describedby", v === "off" ? "askOff" : "askRunning"); else ask.removeAttribute("aria-describedby");
     ask.placeholder = v === "off" ? "The AI coach is off. Everything else on this page works." : v === "running" ? "Wait for the AI coach, or stop it" : "Ask for a change, paste a job ad, or argue with the order";
   }
   $("demo").addEventListener("change", function (e) { setDemo(e.target.value); });
@@ -1331,6 +1349,7 @@ body[data-demo="running"] .hide-running { display: none !important; }
   function drawer(open) {
     body.classList.toggle("coach-open", open);
     toggle.setAttribute("aria-expanded", String(open));
+    $("main").inert = open; document.querySelector(".shell").inert = open;
     if (open) $("coach").focus(); else toggle.focus();
   }
   toggle.addEventListener("click", function () { drawer(!body.classList.contains("coach-open")); });
@@ -1370,7 +1389,10 @@ body[data-demo="running"] .hide-running { display: none !important; }
   function announce(t) { var a = $("announce"); a.textContent = ""; setTimeout(function () { a.textContent = t; }, 30); }
 
   var rt = 0;
-  addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { renderSchedule(false); applyLinking(); }, 120); });
+  addEventListener("resize", function () {
+    if (innerWidth > 1180 && body.classList.contains("coach-open")) { body.classList.remove("coach-open"); toggle.setAttribute("aria-expanded", "false"); $("main").inert = false; document.querySelector(".shell").inert = false; }
+    clearTimeout(rt); rt = setTimeout(function () { renderSchedule(false); applyLinking(); }, 120);
+  });
   addEventListener("hashchange", fromHash);
   /* mock only: #step-2, #folded, #budget, #demo-off etc. can be combined with & for screenshots */
   function fromHash() {
