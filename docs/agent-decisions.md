@@ -479,3 +479,13 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Open follow-up:** a failed or abandoned read leaves one empty learner row, because the learner is created before the read. Deleting it needs `Learners.delete_learner/1`, which is outside this task. It goes on the Group 3 review list.
   - **Process slip, disclosed:** the implementer once edited `profile_live_test.exs` through a Bash Python script, against the Edit-only rule. The harness denied its second attempt and it switched to Edit. The committed change is a plain deletion of the two obsolete cv-waiting tests.
   - **Not verified:** a browser check of Start at 1440, 960 and 390 px, the drag-over state, and replacing a dropped file. These are in owner-todo.
+- **Start checked in a browser (dev server, 1440 px, AI coach off because dev has no key).** It matches the approved board:
+  - three equal cards on one grid, with titles, lines, buttons and help lines aligned;
+  - the CV card disabled, with its reason;
+  - no coach column.
+
+  Two small differences from the mock go to the Group 3 polish list:
+  - the "How it goes" stage badges are plain grey, where the mock fills them with plum;
+  - the gap between the cards and "How it goes" is tighter than the mock's.
+
+  Not checked yet: 390 px (headless Chrome clamps the width), and the reading state with a live key.
