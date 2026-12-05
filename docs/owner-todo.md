@@ -35,4 +35,7 @@ Restart the session to load Tidewave, then run `/nazgul:start --yolo`. It only c
 - `elixir scripts/scrub_session_logs.exs` turns `.session-logs/raw/` into `.session-logs/scrubbed/` and fails if a home path, email, key pattern or listed term is left. The whole folder is git-ignored so no agent can commit a transcript by accident.
 - Before submission: read the scrubbed copies, add anything private you spot to `.session-logs/scrub-terms.txt` (never committed), run the script again, then `git add -f .session-logs/scrubbed`. A commit cannot be taken back.
 - The first session listed the neighbouring project folders. Distinctive names are on the terms list; generic ones (single common words) are not, so check that listing by eye.
-- Only main-session transcripts are archived. Subagent transcripts stay in the build profile's `projects/` folder and are not copied.
+- The archive hook copies every session of this project and its subagent transcripts. Tool-result side files are not copied.
+- Hackathon checklist, agent files: Nazgul runs in local mode, so its config, plan and the generated reviewer agents are not in the repo. To have them reviewed, force-add `.claude/agents/generated/` and the Nazgul plan and config at submission, after checking them for paths.
+- Hackathon checklist, plugins: the plugins in use are named only in the build profile outside the repo. The README should list them (superpowers, impeccable, agent-comment-lint, nazgul, security-guidance).
+- Rule question for you: your own plugins (nazgul, agent-comment-lint) are allowed only if they are public and other people already use them.

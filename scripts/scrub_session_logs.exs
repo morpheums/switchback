@@ -23,15 +23,17 @@ defmodule ScrubSessionLogs do
 
   def run do
     terms = terms()
-    files = Path.wildcard(Path.join(@raw_dir, "*.jsonl"))
+    files = Path.wildcard(Path.join(@raw_dir, "**/*.jsonl"))
     File.rm_rf!(@out_dir)
     File.mkdir_p!(@out_dir)
 
     {leaks, _uuids} =
       Enum.flat_map_reduce(files, %{}, fn file, uuids ->
         {text, uuids} = file |> File.read!() |> scrub(terms, uuids)
-        {name, uuids} = file |> Path.basename() |> replace_uuids(uuids)
-        File.write!(Path.join(@out_dir, name), text)
+        {name, uuids} = file |> Path.relative_to(@raw_dir) |> replace_uuids(uuids)
+        out = Path.join(@out_dir, name)
+        File.mkdir_p!(Path.dirname(out))
+        File.write!(out, text)
         {Enum.map(leaks(text, terms), &{name, &1}), uuids}
       end)
 
