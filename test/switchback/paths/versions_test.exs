@@ -81,6 +81,39 @@ defmodule Switchback.Paths.VersionsTest do
     assert second.id != first.id
   end
 
+  test "a change to one learner's plan is not broadcast to another learner", %{
+    scope: scope,
+    elixir: elixir
+  } do
+    {:ok, other} = Learners.create_learner()
+    :ok = Paths.subscribe(Scope.for_learner(other))
+
+    test_pid = self()
+
+    listener =
+      start_supervised!(
+        {Task,
+         fn ->
+           :ok = Paths.subscribe(scope)
+           send(test_pid, :listening)
+
+           receive do
+             {:plan_changed, version} -> send(test_pid, {:owner_got, version.id})
+           end
+         end}
+      )
+
+    assert_receive :listening
+    {:ok, _} = set_goal(scope, elixir, 5)
+    {:ok, %{version: version}} = Paths.current_with_version(scope)
+
+    ref = Process.monitor(listener)
+    assert_receive {:owner_got, id}
+    assert id == version.id
+    assert_receive {:DOWN, ^ref, :process, ^listener, _}
+    refute_receive {:plan_changed, _}
+  end
+
   test "a snapshot round-trips through the database unchanged", %{scope: scope} do
     {:ok, %{plan: plan, version: version}} = Paths.current_with_version(scope)
     [stored] = Paths.versions(scope)

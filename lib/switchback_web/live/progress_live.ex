@@ -2,9 +2,10 @@ defmodule SwitchbackWeb.ProgressLive do
   @moduledoc "Progress check: today's session, done against planned, and what comes next."
   use SwitchbackWeb, :live_view
 
+  import SwitchbackWeb.Charts, only: [progress_chart: 1, progress_key: 1]
   import SwitchbackWeb.PlanComponents
 
-  alias Switchback.{Clock, Learners, Paths}
+  alias Switchback.{Clock, Learners, Paths, Skills}
 
   @hatch "bg-[repeating-linear-gradient(135deg,transparent_0_3px,oklch(0.36_0.147_340/0.35)_3px_4px)]"
   @letters ~w(M T W T F S S)
@@ -104,7 +105,7 @@ defmodule SwitchbackWeb.ProgressLive do
           session: nil,
           banner: nil,
           days: [],
-          missed: [],
+          since: nil,
           behind: 0,
           scale: 1,
           finished: nil
@@ -123,7 +124,7 @@ defmodule SwitchbackWeb.ProgressLive do
         {:error, _} -> nil
       end
 
-    rows = rows(plan, session, learner.minutes_per_day)
+    rows = rows(plan, session, learner.minutes_per_day, Skills.graph(scope))
     behind = behind(days, today, learner.weekdays)
 
     assign(socket,
@@ -132,7 +133,7 @@ defmodule SwitchbackWeb.ProgressLive do
       session: session,
       banner: banner(version, diff, Map.new(rows, &{&1.id, &1.number}), plan),
       days: days,
-      missed: missed(days, today, learner.weekdays),
+      since: Paths.since_last_visit(scope, today),
       behind: behind,
       finished: if(rows == [], do: finished(scope, days, today)),
       scale: rows |> Enum.map(& &1.planned) |> Enum.max(fn -> 1 end) |> max(1)
@@ -153,7 +154,7 @@ defmodule SwitchbackWeb.ProgressLive do
   end
 
   # Steps still to learn, in order; sessions come from the planned hours and the daily minutes.
-  defp rows(plan, session, minutes) do
+  defp rows(plan, session, minutes, graph) do
     slots = Enum.filter(plan.schedule.steps, &(&1.step.held_level < &1.step.target_level))
 
     for {slot, number} <- Enum.with_index(slots, 1) do
@@ -171,12 +172,20 @@ defmodule SwitchbackWeb.ProgressLive do
         id: step.skill_id,
         number: number,
         name: step.skill_name,
+        skill: icon_ref(graph, step.skill_id),
         slot: slot,
         step: step,
         current?: current?,
         done: done,
         planned: planned
       }
+    end
+  end
+
+  defp icon_ref(graph, id) do
+    case Map.get(graph.skills, id) do
+      nil -> %{icon: nil, kind: :practice, custom?: false}
+      skill -> %{icon: skill.icon, kind: skill.kind, custom?: skill.learner_id != nil}
     end
   end
 
@@ -199,17 +208,6 @@ defmodule SwitchbackWeb.ProgressLive do
 
   defp between(first, last) do
     if Date.compare(first, last) == :gt, do: [], else: Enum.to_list(Date.range(first, last))
-  end
-
-  # Study days after the last logged one and before today.
-  defp missed([], _today, _weekdays), do: []
-
-  defp missed(days, today, weekdays) do
-    days
-    |> List.last()
-    |> Date.add(1)
-    |> between(Date.add(today, -1))
-    |> Enum.filter(&study_day?(&1, weekdays))
   end
 
   # Study days from the first session to yesterday with no session.
@@ -271,20 +269,6 @@ defmodule SwitchbackWeb.ProgressLive do
 
   defp lede_behind(0), do: "You are on the plan"
   defp lede_behind(n), do: "You are #{count(n, "session")} behind the plan"
-
-  defp caption(rows, behind) do
-    case Enum.find(rows, & &1.current?) do
-      nil ->
-        "Sessions done against planned, per step."
-
-      current ->
-        late = if behind == 0, do: "none behind", else: "#{behind} behind"
-
-        "Sessions done against planned, per step. #{current.name}: #{current.done} done of #{current.planned} planned, #{late}."
-    end
-  end
-
-  defp percent(n, scale), do: "#{Float.round(n * 100 / scale, 2)}%"
 
   @impl true
   def render(assigns) do
@@ -439,11 +423,11 @@ defmodule SwitchbackWeb.ProgressLive do
           <.icon name="hero-calendar-days" class="size-4.5 text-ink-2" />
           <div>
             <h2 id="since-title" class="mr-1.5 inline text-base font-semibold">
-              Since {day_name(List.last(@days))}.
+              Since {day_name(@since.since)}.
             </h2>
             <span class="text-ink-2">
-              You missed {day_list(@missed)}. Nothing is lost: the finish moved {count(
-                length(@missed),
+              You missed {day_list(@since.missed)}. Nothing is lost: the finish moved {count(
+                @since.moved,
                 "study day"
               )}.
             </span>
@@ -455,56 +439,9 @@ defmodule SwitchbackWeb.ProgressLive do
 
       <.card :if={@plan && @rows != []} id="progress-card" aria-labelledby="progress-title">
         <.card_head id="progress-title" title="Done against planned">
-          <.key />
+          <.progress_key />
         </.card_head>
-        <div class="overflow-x-auto px-5 pb-3">
-          <table id="progress-table" class="w-full min-w-160 table-fixed border-collapse text-small">
-            <caption class="sr-only">{caption(@rows, @behind)}</caption>
-            <colgroup>
-              <col style="width: 170px" />
-              <col />
-              <col style="width: 84px" />
-              <col style="width: 84px" />
-              <col style="width: 84px" />
-            </colgroup>
-            <thead>
-              <tr class="text-caption font-label text-muted">
-                <th scope="col" class={[th(), "text-left"]}>Step</th>
-                <th scope="col" class={[th(), "text-left"]}>Sessions, on one scale</th>
-                <th scope="col" class={[th(), "text-right"]}>Done</th>
-                <th scope="col" class={[th(), "text-right"]}>Planned</th>
-                <th scope="col" class={[th(), "text-right"]}>Behind</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr :for={row <- @rows} id={"progress-row-#{row.id}"}>
-                <th scope="row" class={[td(), "text-left font-normal"]}>
-                  <span class="flex items-center gap-2.5">
-                    <span
-                      aria-hidden="true"
-                      class="grid size-5 shrink-0 place-items-center rounded-full bg-primary-soft text-tick font-heavy text-ink-2"
-                    >
-                      {row.number}
-                    </span>
-                    <span class="truncate font-medium text-ink">{row.name}</span>
-                  </span>
-                </th>
-                <td class={[td(), "pr-5"]}>
-                  <.track row={row} scale={@scale} behind={if(row.current?, do: @behind, else: 0)} />
-                </td>
-                <td class={[td(), "text-right font-semibold tabular-nums"]}>{row.done}</td>
-                <td class={[td(), "text-right tabular-nums"]}>{row.planned}</td>
-                <td class={[td(), "text-right tabular-nums"]}>
-                  <%= if row.current? and @behind > 0 do %>
-                    {@behind}
-                  <% else %>
-                    <span aria-hidden="true" class="text-muted">—</span><span class="sr-only">none</span>
-                  <% end %>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <.progress_chart rows={@rows} scale={@scale} behind={@behind} />
       </.card>
 
       <p
@@ -529,10 +466,7 @@ defmodule SwitchbackWeb.ProgressLive do
     """
   end
 
-  defp th, do: "h-8.5 border-b border-line-strong px-3"
-  defp td, do: "h-12 border-b border-line px-3 align-middle whitespace-nowrap"
-
-  defp since_banner?(%{missed: [_ | _], since_hidden?: false}), do: true
+  defp since_banner?(%{since: %{missed: [_ | _]}, since_hidden?: false}), do: true
   defp since_banner?(_assigns), do: false
 
   defp show_banner?(%{banner: %{number: number}, dismissed: dismissed}), do: number != dismissed
@@ -645,64 +579,6 @@ defmodule SwitchbackWeb.ProgressLive do
         Next milestone<br /><b class="font-semibold text-ink">{@milestone}</b>
       </p>
     </div>
-    """
-  end
-
-  defp key(assigns) do
-    assigns = assign(assigns, :hatch, @hatch)
-
-    ~H"""
-    <ul id="progress-key" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted">
-      <li class="flex items-center gap-1.5">
-        <i class="inline-block h-2.5 w-4 rounded-[3px] bg-primary"></i>Done
-      </li>
-      <li class="flex items-center gap-1.5">
-        <i class="inline-block h-2.5 w-4 rounded-[4px] shadow-[inset_0_0_0_1px_var(--color-line-strong)]">
-        </i>Planned
-      </li>
-      <li class="flex items-center gap-1.5">
-        <i class={["inline-block h-2.5 w-4", @hatch]}></i>Missed
-      </li>
-      <li class="flex items-center gap-1.5">
-        <i class="inline-block h-3 w-0.5 rounded-[1px] bg-ink"></i>Planned by today
-      </li>
-    </ul>
-    """
-  end
-
-  attr :row, :map, required: true
-  attr :scale, :integer, required: true
-  attr :behind, :integer, required: true
-
-  defp track(assigns) do
-    assigns =
-      assign(assigns,
-        hatch: @hatch,
-        late: min(assigns.behind, max(assigns.row.planned - assigns.row.done, 0))
-      )
-
-    ~H"""
-    <span aria-hidden="true" class="relative block h-3.5">
-      <span
-        class="absolute inset-y-0 left-0 rounded-[5px] shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
-        style={"width: #{percent(@row.planned, @scale)}"}
-      ></span>
-      <span
-        :if={@row.done > 0}
-        class="absolute inset-y-0 left-0 rounded-l-[5px] bg-primary"
-        style={"width: #{percent(@row.done, @scale)}"}
-      ></span>
-      <span
-        :if={@late > 0}
-        class={["absolute inset-y-0", @hatch]}
-        style={"left: #{percent(@row.done, @scale)}; width: #{percent(@late, @scale)}"}
-      ></span>
-      <span
-        :if={@row.current? and @row.done + @late > 0}
-        class="absolute -inset-y-1 w-0.5 rounded-[1px] bg-ink"
-        style={"left: #{percent(@row.done + @late, @scale)}"}
-      ></span>
-    </span>
     """
   end
 end

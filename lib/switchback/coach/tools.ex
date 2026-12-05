@@ -6,7 +6,6 @@ defmodule Switchback.Coach.Tools do
 
   alias Switchback.{Learners, Paths, Repo, Skills}
   alias Switchback.Learners.{Learner, Scope}
-  alias Switchback.Planning.Planner
 
   @names ~w(read_overview search_skills update_profile set_goal adjust_goal add_custom_skill
             reorder set_time_budget record_progress offer_replies)
@@ -198,12 +197,10 @@ defmodule Switchback.Coach.Tools do
   defp run("reorder", scope, input) do
     with {:ok, id} <- parse_id(input["skill_id"]),
          {:ok, skill} <- Skills.fetch_skill(scope, id),
-         {:ok, position} <- position(input["position"]),
-         {:ok, plan} <- Paths.current(scope) do
-      graph = Skills.graph(scope)
-      insist = input["insist"] == true
-      classify = Planner.classify_move(plan.steps, skill.id, position, graph, insist: insist)
-      reorder_result(scope, plan.steps, skill, position, classify)
+         {:ok, position} <- position(input["position"]) do
+      scope
+      |> Paths.reorder(skill.id, position, input["insist"] == true)
+      |> reorder_result(skill, position)
     end
   end
 
@@ -319,15 +316,10 @@ defmodule Switchback.Coach.Tools do
 
   defp goal_row(_row), do: {:error, "each goal skill needs skill_id and target_level"}
 
-  defp reorder_result(scope, steps, skill, position, :allowed) do
-    order = steps |> Planner.move(skill.id, position) |> Enum.map(& &1.skill_id)
+  defp reorder_result({:ok, plan}, skill, position),
+    do: {:ok, %{status: "moved", skill: skill.name, position: min(position, length(plan.steps))}}
 
-    with {:ok, _} <- Learners.set_order_preferences(scope, order) do
-      {:ok, %{status: "moved", skill: skill.name, position: min(position, length(steps))}}
-    end
-  end
-
-  defp reorder_result(_scope, _steps, skill, _position, {:refused, chain, routes}) do
+  defp reorder_result({:refused, chain, routes}, skill, _position) do
     {:ok,
      %{
        status: "refused",
@@ -337,11 +329,17 @@ defmodule Switchback.Coach.Tools do
      }}
   end
 
-  defp reorder_result(_scope, _steps, skill, _position, {:pushback, reason, alternative}),
+  defp reorder_result({:pushback, reason, alternative}, skill, _position),
     do: {:ok, %{status: "pushback", skill: skill.name, reason: reason, alternative: alternative}}
 
-  defp reorder_result(_scope, _steps, _skill, _position, {:error, :not_in_path}),
+  defp reorder_result({:error, :not_in_path}, _skill, _position),
     do: {:error, "that skill is not in the learning path"}
+
+  defp reorder_result({:error, :no_goal}, _skill, _position),
+    do: {:error, "the learner has no goal yet"}
+
+  defp reorder_result({:error, _}, _skill, _position),
+    do: {:error, "could not save that order"}
 
   defp profile_row(row) do
     %{

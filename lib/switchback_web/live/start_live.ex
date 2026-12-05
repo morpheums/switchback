@@ -6,6 +6,7 @@ defmodule SwitchbackWeb.StartLive do
   use SwitchbackWeb, :live_view
 
   alias Switchback.{Coach, Learners}
+  alias Switchback.Intake
   alias Switchback.Intake.CV
   alias Switchback.Learners.Scope
   alias SwitchbackWeb.StartController
@@ -22,37 +23,52 @@ defmodule SwitchbackWeb.StartLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    socket =
-      socket
-      |> assign(
-        page_title: "Start",
-        coach: Coach.status(),
-        username: "",
-        github_error: nil,
-        github_go: false,
-        cv_error: nil,
-        read: nil,
-        handoff: nil
-      )
-      |> allow_upload(:cv,
-        accept: ~w(.pdf .docx .txt),
-        max_entries: 1,
-        max_file_size: @max_cv_bytes
-      )
+    if returning?(socket.assigns.current_scope) do
+      {:ok, push_navigate(socket, to: ~p"/progress")}
+    else
+      {:ok, start(socket), layout: false}
+    end
+  end
 
-    {:ok, socket, layout: false}
+  defp returning?(nil), do: false
+  defp returning?(scope), do: Learners.get_goal(scope) != nil
+
+  defp start(socket) do
+    socket
+    |> assign(
+      page_title: "Start",
+      coach: Coach.status(),
+      username: "",
+      github_error: nil,
+      github_invalid: false,
+      github_run: nil,
+      cv_error: nil,
+      read: nil,
+      handoff: nil
+    )
+    |> allow_upload(:cv,
+      accept: ~w(.pdf .docx .txt),
+      max_entries: 1,
+      max_file_size: @max_cv_bytes
+    )
   end
 
   @impl true
   def handle_event("github_change", %{"username" => username}, socket) do
-    {:noreply, assign(socket, username: username, github_error: nil)}
+    {:noreply, assign(socket, username: username, github_error: nil, github_invalid: false)}
   end
 
+  def handle_event("github_submit", _params, %{assigns: %{github_run: %{}}} = socket),
+    do: {:noreply, socket}
+
   def handle_event("github_submit", %{"username" => username}, socket) do
-    if String.trim(username) == "" do
-      {:noreply, assign(socket, github_error: "Type a GitHub username first.")}
-    else
-      {:noreply, assign(socket, github_error: nil, github_go: true)}
+    case String.trim(username) do
+      "" ->
+        {:noreply,
+         assign(socket, github_error: "Type a GitHub username first.", github_invalid: true)}
+
+      name ->
+        {:noreply, start_github(socket, name)}
     end
   end
 
@@ -95,6 +111,15 @@ defmodule SwitchbackWeb.StartLive do
 
   def handle_info({:coach_progress, _ref, _event}, socket), do: {:noreply, socket}
 
+  def handle_info(
+        {:github_repo, ref, report},
+        %{assigns: %{github_run: %{ref: ref} = run}} = socket
+      ) do
+    {:noreply, assign(socket, github_run: %{run | repos: run.repos + 1, last: report.name})}
+  end
+
+  def handle_info({:github_repo, _ref, _report}, socket), do: {:noreply, socket}
+
   @impl true
   def handle_async(:cv_read, _result, %{assigns: %{read: nil}} = socket), do: {:noreply, socket}
 
@@ -131,6 +156,94 @@ defmodule SwitchbackWeb.StartLive do
        "#{file} could not be read: the AI coach did not finish. Try again, or pick skills by hand."
      )}
   end
+
+  def handle_async(:github_import, _result, %{assigns: %{github_run: nil}} = socket),
+    do: {:noreply, socket}
+
+  def handle_async(:github_import, {:ok, {:ok, %{added: added} = summary}}, socket)
+      when added > 0 do
+    run = socket.assigns.github_run
+
+    token =
+      StartController.cv_token(%{
+        learner_id: run.learner.id,
+        file: "#{summary.account} on GitHub",
+        added: added,
+        skipped: summary.outside
+      })
+
+    {:noreply, assign(socket, handoff: token, github_run: %{run | done?: true})}
+  end
+
+  def handle_async(:github_import, {:ok, {:ok, _empty}}, socket) do
+    name = socket.assigns.github_run.name
+
+    {:noreply,
+     fail_github(
+       socket,
+       "No skills found in #{name}'s public repos. Try another account, or pick skills by hand.",
+       false
+     )}
+  end
+
+  def handle_async(:github_import, {:ok, {:error, reason}}, socket) do
+    name = socket.assigns.github_run.name
+
+    {:noreply,
+     fail_github(
+       socket,
+       Intake.failure_message(reason, name),
+       Intake.username_error?(reason)
+     )}
+  end
+
+  def handle_async(:github_import, {:exit, _reason}, socket) do
+    {:noreply,
+     fail_github(
+       socket,
+       "The GitHub read stopped before it finished. Try again, or pick skills by hand.",
+       false
+     )}
+  end
+
+  defp fail_github(socket, message, invalid?),
+    do: assign(socket, github_run: nil, github_error: message, github_invalid: invalid?)
+
+  defp start_github(socket, name) do
+    case Learners.create_learner() do
+      {:ok, learner} ->
+        run_github(socket, name, learner)
+
+      {:error, _changeset} ->
+        assign(socket,
+          github_error: "Could not start the import. Try again.",
+          github_invalid: false
+        )
+    end
+  end
+
+  defp run_github(socket, name, learner) do
+    ref = make_ref()
+    scope = Scope.for_learner(learner)
+    notify = github_notifier(self(), ref)
+
+    socket
+    |> assign(
+      github_error: nil,
+      github_invalid: false,
+      github_run: %{ref: ref, name: name, learner: learner, repos: 0, last: nil, done?: false}
+    )
+    |> start_async(:github_import, fn -> Intake.import(scope, name, notify) end,
+      supervisor: Switchback.TaskSupervisor
+    )
+  end
+
+  defp github_notifier(lv, ref),
+    do: fn {:repo, report} -> send(lv, {:github_repo, ref, report}) end
+
+  defp github_line(%{done?: true, repos: repos}), do: {"Read #{repos} repos", true}
+  defp github_line(%{repos: 0}), do: {"Reading public repos…", false}
+  defp github_line(%{repos: repos}), do: {"Reading public repos… #{repos} done", false}
 
   defp fail_read(socket, message), do: assign(socket, read: nil, cv_error: message)
 
@@ -264,7 +377,24 @@ defmodule SwitchbackWeb.StartLive do
       |> assign(:kinds, @kinds)
 
     ~H"""
-    <Layouts.app flash={@flash} socket={@socket} coach={false} hero="the ways in">
+    <Layouts.app
+      flash={Map.delete(@flash, "error")}
+      current_scope={@current_scope}
+      head={false}
+      socket={@socket}
+      coach={false}
+      hero="the ways in"
+    >
+      <:bar :if={Phoenix.Flash.get(@flash, :error)}>
+        <.app_bar
+          id="resume-bar"
+          kind={:error}
+          on_close={JS.push("lv:clear-flash", value: %{key: "error"})}
+        >
+          <:title>That resume link is no longer valid.</:title>
+          Resume links last 180 days. You can start a new path here.
+        </.app_bar>
+      </:bar>
       <div class="pt-10 max-[760px]:pt-3">
         <div class="max-w-[640px]">
           <h1
@@ -282,7 +412,7 @@ defmodule SwitchbackWeb.StartLive do
           <section id="start-github" class="way" aria-labelledby="start-github-title">
             <div class="way__head">
               <span class="way__icon" aria-hidden="true">
-                <.icon name="hero-code-bracket-square" class="size-5" />
+                <.skill_icon icon="github" size={20} />
               </span>
               <h2 id="start-github-title">Start from your GitHub</h2>
             </div>
@@ -290,13 +420,10 @@ defmodule SwitchbackWeb.StartLive do
             <.form
               id="start-github-form"
               for={%{}}
-              action={~p"/start"}
-              method="post"
               class="way__do"
               aria-labelledby="start-github-title"
               phx-change="github_change"
               phx-submit="github_submit"
-              phx-trigger-action={@github_go}
             >
               <div class="way__body">
                 <.input
@@ -309,8 +436,8 @@ defmodule SwitchbackWeb.StartLive do
                   value={@username}
                   autocomplete="username"
                   spellcheck="false"
-                  readonly={@github_go}
-                  aria-invalid={@github_error && "true"}
+                  readonly={@github_run != nil}
+                  aria-invalid={@github_invalid && "true"}
                   aria-describedby={
                     if(@github_error,
                       do: "start-github-error start-github-help",
@@ -328,14 +455,33 @@ defmodule SwitchbackWeb.StartLive do
                   id="start-github-submit"
                   type="submit"
                   variant="solid"
-                  busy={@github_go}
+                  busy={@github_run != nil}
                   aria-describedby="start-github-help"
                 >
-                  {if @github_go, do: "Reading…", else: "Read my GitHub"}
+                  {if @github_run, do: "Reading…", else: "Read my GitHub"}
                 </.button>
+                <ul
+                  id="start-github-progress"
+                  role="status"
+                  class={["way__progress basis-full", !@github_run && "sr-only"]}
+                >
+                  <li :for={{text, done?} <- List.wrap(@github_run && github_line(@github_run))}>
+                    <.icon
+                      :if={done?}
+                      name="hero-check-micro"
+                      class="size-3 shrink-0 text-target-ink"
+                    />
+                    <.icon
+                      :if={!done?}
+                      name="hero-arrow-path"
+                      class="size-3 shrink-0 motion-safe:animate-spin"
+                    />
+                    {text}
+                  </li>
+                </ul>
               </div>
               <p id="start-github-help" class="way__help">
-                Public repos only, no token: about 12 of GitHub's 60 requests an hour. Only the skills are kept.
+                Public repos only, no token: about 12 of GitHub's 60 requests an hour, cached for an hour. Only the skills are kept.
               </p>
             </.form>
           </section>

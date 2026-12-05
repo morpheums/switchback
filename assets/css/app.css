@@ -221,3 +221,10 @@
 }
 
 @keyframes way-in { from { opacity: 0; translate: 0 3px; } }
+
+.conn-wait, .conn-fail { display: none; }
+.phx-client-error .conn-wait { display: block; }
+.phx-server-error .conn-wait { display: none; }
+.phx-server-error .conn-fail { display: block; }
+
+@keyframes toast-in { from { opacity: 0; translate: 0 3px; } }

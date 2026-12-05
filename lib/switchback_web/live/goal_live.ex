@@ -195,6 +195,8 @@ defmodule SwitchbackWeb.GoalLive do
     %{
       skill_id: skill.id,
       name: skill.name,
+      kind: skill.kind,
+      icon: skill.icon,
       custom?: not is_nil(skill.learner_id),
       have: Map.get(held, skill.id),
       level: goal_skill.target_level,
@@ -513,6 +515,7 @@ defmodule SwitchbackWeb.GoalLive do
     <tr id={@id}>
       <th scope="row" class={[td(), "text-left font-normal"]}>
         <span class="flex items-center gap-2">
+          <.skill_icon icon={@row.icon} kind={@row.kind} custom={@row.custom?} />
           <span class="truncate text-base font-semibold text-ink" title={@row.name}>{@row.name}</span>
           <span
             :if={@row.custom?}

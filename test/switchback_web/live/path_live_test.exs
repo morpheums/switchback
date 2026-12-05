@@ -6,7 +6,7 @@ defmodule SwitchbackWeb.PathLiveTest do
   alias Switchback.{Learners, Paths}
   alias Switchback.Learners.Scope
   alias Switchback.Repo
-  alias Switchback.Skills.{Prerequisite, Skill}
+  alias Switchback.Skills.{Prerequisite, Skill, Transfer}
 
   setup %{conn: conn} do
     {:ok, learner} = Learners.create_learner()
@@ -131,6 +131,32 @@ defmodule SwitchbackWeb.PathLiveTest do
   end
 
   describe "an open step" do
+    test "names the known skill that shortens it, with the share it skips", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills, [{"Phoenix", 3}, {"Elixir", 3}])
+      Learners.put_profile_skill(scope, %{skill_id: skills["Docker"].id, level: 3})
+
+      Repo.insert!(%Transfer{
+        from_id: skills["Docker"].id,
+        to_id: skills["Phoenix"].id,
+        percent: 40
+      })
+
+      phoenix = skills["Phoenix"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+      view |> element("#open-#{phoenix}") |> render_click()
+
+      assert has_element?(view, "#helped-by-#{phoenix}", "Docker")
+      assert has_element?(view, "#helped-by-#{phoenix}", "40% of the step skipped")
+      assert has_element?(view, "#needs-first-#{phoenix}", "Elixir")
+
+      view |> element("#open-#{skills["Elixir"].id}") |> render_click()
+      assert has_element?(view, "#helped-by-#{skills["Elixir"].id}", "Nothing you know")
+    end
+
     test "shows what it needs first, the math and the why; one row is open at a time", %{
       conn: conn,
       scope: scope,
@@ -199,6 +225,35 @@ defmodule SwitchbackWeb.PathLiveTest do
       assert finish_text(view) != before
       assert Learners.get_learner(scope.learner.id).minutes_per_day == 40
       assert has_element?(view, "#budget-toggle", "40 min a day · Mon to Fri")
+    end
+
+    test "changing minutes per day redraws the schedule bars and the finish flag", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, plan} = Paths.current(scope)
+      first = hd(plan.steps).skill_id
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      sessions = fn ->
+        view
+        |> element("#bar-#{first}")
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.attribute("data-sessions")
+        |> hd()
+      end
+
+      flag = fn -> view |> element("#schedule-finish") |> render() |> text() end
+      {before_sessions, before_flag} = {sessions.(), flag.()}
+
+      view |> element("#budget-toggle") |> render_click()
+      view |> form("#budget-form", %{"budget" => %{"minutes" => "40"}}) |> render_change()
+
+      assert String.to_integer(sessions.()) < String.to_integer(before_sessions)
+      assert flag.() != before_flag
     end
 
     test "Other takes any minutes from 10 to 240", %{conn: conn, scope: scope, skills: skills} do
@@ -390,8 +445,30 @@ defmodule SwitchbackWeb.PathLiveTest do
       assert has_element?(view, "#steps-status", "RabbitMQ")
       assert has_element?(view, "#undo-move")
 
-      stored = Learners.get_learner(scope.learner.id).order_preferences
-      assert Enum.find_index(stored, &(&1 == rabbit)) == 2
+      assert has_element?(view, "#steps-status", "Moved RabbitMQ to step")
+      refute has_element?(view, "#steps-status", "recommended order keeps")
+
+      assert Enum.find_index(step_ids(view), &(&1 == rabbit)) <
+               Enum.find_index(step_ids(view), &(&1 == skills["OTP"].id))
+    end
+
+    test "Undo after Move anyway puts the order and the recommended edge back", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      rabbit = skills["RabbitMQ"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+      before = step_ids(view)
+
+      view |> element("#open-#{rabbit}") |> render_click()
+      view |> element("#move-up-#{rabbit}") |> render_click()
+      view |> element("#move-anyway") |> render_click()
+      view |> element("#undo-move") |> render_click()
+
+      assert step_ids(view) == before
+      assert Learners.get_learner(scope.learner.id).order_waivers == []
     end
 
     test "a saved move shows the path-changed banner, and Dismiss hides it", %{
@@ -535,6 +612,71 @@ defmodule SwitchbackWeb.PathLiveTest do
 
       stored = Learners.get_learner(scope.learner.id).order_preferences
       assert Enum.find_index(stored, &(&1 == rabbit)) == position - 1
+    end
+
+    test "an insisted recommended-order move changes the plan: it lands before its predecessor",
+         %{
+           scope: scope,
+           skills: skills
+         } do
+      set_goal(scope, skills)
+      %{"RabbitMQ" => %{id: rabbit}, "OTP" => %{id: otp}} = skills
+      position = Enum.find_index(order(scope), &(&1 == otp)) + 1
+      assert Enum.find_index(order(scope), &(&1 == rabbit)) > position - 1
+
+      assert {:ok, plan} = Paths.reorder(scope, rabbit, position, true)
+
+      planned = Enum.map(plan.steps, & &1.skill_id)
+      assert Enum.find_index(planned, &(&1 == rabbit)) < Enum.find_index(planned, &(&1 == otp))
+      assert order(scope) == planned
+      assert Learners.get_learner(scope.learner.id).order_waivers == [[rabbit, otp]]
+    end
+
+    test "an ordinary preference still loses to the recommended order", %{
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      %{"RabbitMQ" => %{id: rabbit}, "OTP" => %{id: otp}} = skills
+      {:ok, _} = Learners.set_order_preferences(scope, [rabbit | order(scope) -- [rabbit]])
+
+      planned = order(scope)
+      assert Enum.find_index(planned, &(&1 == otp)) < Enum.find_index(planned, &(&1 == rabbit))
+    end
+
+    test "a hard-prerequisite move stays refused with insist and writes no waiver", %{
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      before = order(scope)
+
+      assert {:refused, _, _} = Paths.reorder(scope, skills["Phoenix"].id, 1, true)
+
+      assert order(scope) == before
+      assert Learners.get_learner(scope.learner.id).order_waivers == []
+    end
+
+    test "waivers cannot be cast from params", %{scope: scope} do
+      {:ok, learner} =
+        scope.learner
+        |> Switchback.Learners.Learner.changeset(%{"order_waivers" => [[1, 2]]})
+        |> Repo.update()
+
+      assert learner.order_waivers == []
+    end
+
+    test "a waiver is dropped once its edge no longer applies", %{scope: scope, skills: skills} do
+      set_goal(scope, skills)
+      %{"RabbitMQ" => %{id: rabbit}, "OTP" => %{id: otp}, "Docker" => %{id: docker}} = skills
+      position = Enum.find_index(order(scope), &(&1 == otp)) + 1
+      {:ok, _} = Paths.reorder(scope, rabbit, position, true)
+      assert Learners.get_learner(scope.learner.id).order_waivers == [[rabbit, otp]]
+
+      {:ok, _} = Learners.remove_goal_skill(scope, otp)
+      assert {:ok, _} = Paths.reorder(scope, docker, 1)
+
+      assert Learners.get_learner(scope.learner.id).order_waivers == []
     end
 
     test "a skill that is not in the path, or no goal, is an error", %{

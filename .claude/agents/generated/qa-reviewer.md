@@ -92,6 +92,11 @@ Rules: database tests are not async on SQLite, pure tests are; no `Process.sleep
 - [ ] No `Process.sleep` and no real waiting: retries get an injected sleep function that returns at once; async work is awaited with `render_async`, `assert_receive`, or `Process.monitor/1`
 - [ ] Does every new check or entry point (commit gate, scrub script, CI step) report what it scanned and say so plainly when it checked nothing?
 - [ ] No test needs, reads or sets an API key, and no test reaches api.anthropic.com, api.github.com or raw.githubusercontent.com
+- [ ] **Meaningful tests only (owner's rule, plan.md rule 13).** Each new test must guard a behaviour someone depends on: a user outcome, a design failure row, a domain rule, or a security property.
+  - Flag tests of static copy, CSS classes, or bare element existence, unless that element is the behaviour: an a11y role, or a disabled state with its reason.
+  - Flag near-duplicates that would fail for the same reason, and say which to merge.
+  - Flag tests that restate the implementation.
+  - Fewer, sharper tests beat many.
 
 ## How to Review
 1. Read `<main_worktree_path>/nazgul/reviews/[UNIT-ID]/diff.patch` FIRST — focus on what specifically changed

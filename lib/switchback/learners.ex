@@ -205,8 +205,7 @@ defmodule Switchback.Learners do
   @doc "Stores the learner's preferred skill order as skill ids. Returns the updated learner."
   def set_order_preferences(%Scope{learner: %Learner{id: id}}, skill_ids)
       when is_list(skill_ids) do
-    if skill_ids == Enum.uniq(skill_ids) and Enum.all?(skill_ids, &is_integer/1) and
-         visible_count(id, skill_ids) == length(skill_ids) do
+    if valid_order?(id, skill_ids) do
       Learner
       |> Repo.get!(id)
       |> Ecto.Changeset.change(order_preferences: skill_ids)
@@ -214,6 +213,32 @@ defmodule Switchback.Learners do
     else
       {:error, :unknown_skill}
     end
+  end
+
+  @doc """
+  Stores the preferred order and the insisted waivers (`[[dependent, prerequisite]]`) together.
+
+  The only writer of `order_waivers`; the changeset never casts it.
+  """
+  def set_order(%Scope{learner: %Learner{id: id}}, skill_ids, waivers)
+      when is_list(skill_ids) and is_list(waivers) do
+    pairs = Enum.flat_map(waivers, & &1)
+
+    if valid_order?(id, skill_ids) and
+         Enum.all?(waivers, &match?([a, b] when is_integer(a) and is_integer(b), &1)) and
+         Enum.all?(pairs, &(&1 in skill_ids)) do
+      Learner
+      |> Repo.get!(id)
+      |> Ecto.Changeset.change(order_preferences: skill_ids, order_waivers: waivers)
+      |> Repo.update()
+    else
+      {:error, :unknown_skill}
+    end
+  end
+
+  defp valid_order?(id, skill_ids) do
+    skill_ids == Enum.uniq(skill_ids) and Enum.all?(skill_ids, &is_integer/1) and
+      visible_count(id, skill_ids) == length(skill_ids)
   end
 
   defp replace_goal(learner_id, attrs, rows) do
