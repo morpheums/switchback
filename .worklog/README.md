@@ -127,6 +127,18 @@ The first command should list the commits for that decision. The second should s
 - **Commits:**
 - **Looking back:**
 
+### D8. The path is a pure function of the profile
+
+- **When:** day 1
+- **Area:** planning
+- **Context:** the path must stay right after every change to skills, goal, order or time, and later versions must be comparable.
+- **Options considered:** store the path and edit it in place; recompute it from stored data each time.
+- **Choice:** `Planning.plan/5` takes the profile, goal, graph, preferences and today, and returns a `%Plan{}`. Only `Paths.current/1` loads data, and `Clock.today/0` is the one place that reads the date, with a dev-only day offset. The far-stack factor applies only to the language step of the target stack, as on the reference page.
+- **Why:** a derived path cannot drift from its inputs, and a property test can prove that planning twice gives the same plan. Trade-off: every change re-plans, and a stored version keeps only the embedded fields.
+- **Agent's role:** the agent chose the distance rule and the best-transfer tie-break (highest percent times level, then lowest skill id), and wrote the tests first.
+- **Commits:**
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
