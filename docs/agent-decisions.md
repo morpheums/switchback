@@ -45,3 +45,16 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Sample hours:** the sample hours were re-authored so every sum adds up (49 h saved in total). Real hours will come from the app's tables.
 - **Implemented tasks merge into the feature branch before their group review, not after.** In group mode a task may start once its dependencies are IMPLEMENTED, but a new task worktree branches from the feature branch and would not see unmerged code. So each IMPLEMENTED task is merged (plain merge commit) before the next worktree is cut, and the group review reads the combined diff on the feature branch. Review fixes land as further commits. Reverse: cut dependent worktrees from the predecessor's task branch instead.
 - **The designer review (TASK-006) runs on Opus, not the default Sonnet.** It sets the tokens and component specs that every UI task builds from, and you asked for the best design, so the stronger model is worth its cost on this one task. Implementation and most reviews stay on the cheaper models. Reverse: `models.specialists` in `nazgul/config.json`.
+- **TASK-002, skill schemas.** Choices the design left open:
+  - **Kinds:** `kind` is required and must be one of `:language, :framework, :tool, :practice, :platform`. The task only gave examples, so the agent fixed the list.
+  - **Base hours:** greater than 0 and at most 500, as a sanity cap.
+  - **Slug:** lowercased and kebab-case, because SQLite string equality is case-sensitive.
+  - **Transfer percent:** 1 to 90 inclusive, as the task says.
+  - **No duplicate pairs:** each prerequisite pair and each transfer pair is unique. A transfer in each direction between two skills is still allowed.
+  - **No self-links:** a skill can't be its own prerequisite or transfer source. The changeset checks this; there is no database constraint.
+  - **Deletes:**
+    - deleting a skill deletes its link rows;
+    - deleting a parent skill keeps its children and clears their parent.
+  - **Learner link:** `learner_id` has no foreign key yet. The learners table arrives in TASK-009, which should add it.
+  - **SQLite finding:** `foreign_key_constraint/3` never turns into a changeset error on SQLite. The database error carries no constraint name, so a missing reference raises `Ecto.ConstraintError` instead, and a test pins that behaviour. **The Skills context must check that referenced rows exist before inserting.**
+  - **Reverse:** each of these is one line in `lib/switchback/skills/*.ex` or the migration.
