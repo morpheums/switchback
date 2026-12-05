@@ -86,3 +86,19 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **`graph/1`:** accepts only `nil` until the learner scope exists. TASK-022 widens it.
   - **Seed:** it now reads `skills.json` at compile time, so a release doesn't need the file at runtime. The kit file stays where the kit put it, which clears the release flag raised under TASK-003.
   - **Reverse:** edit the JSON, or `lib/switchback/skills.ex` and `lib/switchback/skills/graph.ex`.
+- **TASK-006, designer review.** It produced `DESIGN.md` (tokens and 26 component specs) and 37 numbered improvements in `docs/design/improvements.md`. Its main calls, each reversible in those files:
+  - **"This week" moved under the goal** in the reference page, so both header columns balance and the Today card holds one action.
+  - **Dimming:** text-bearing items dim to 0.8 and lines to 0.35. At 0.6, some labels fell below AA contrast.
+  - **Bar labels:** a date label that would cross the finish line moves to the left of its bar.
+  - **"Weeks you get back" hatch:** 12%, with a caption next to it.
+  - **Saving labels:** shown only on hover, focus or pin.
+  - **Page heading:** each page's h1 is the rubric name (UX-1). The goal title stays large but is not the heading.
+  - **Charts:**
+    - Gap analysis: the have-vs-need chart is the gap list, below the map.
+    - Progress check: done-vs-planned reuses the schedule's bar grammar.
+  - **Start page:** keeps three doors, with GitHub primary.
+  - **Tokens:**
+    - Tailwind's stock palette is switched off (`--color-*: initial`).
+    - The page's exact radii and weights are kept, so Geist is self-hosted as the variable font.
+    - Danger red is a token.
+  - **Your review:** a line in `docs/owner-todo.md` asks you to strike any UX item you don't want before the UI tasks build it.
