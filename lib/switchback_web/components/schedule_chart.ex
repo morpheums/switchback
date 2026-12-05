@@ -19,6 +19,7 @@ defmodule SwitchbackWeb.ScheduleChart do
   attr :finish, Date, default: nil
   attr :minutes, :integer, required: true
   attr :weekdays, :list, required: true
+  attr :pinned, :integer, default: nil, doc: "the pinned step's skill id"
 
   attr :ghost, :map,
     default: nil,
@@ -57,15 +58,20 @@ defmodule SwitchbackWeb.ScheduleChart do
           <div
             :for={bar <- @c.bars}
             id={"schedule-label-#{bar.id}"}
+            data-step={bar.id}
+            data-status={if bar.partial?, do: "partial", else: "missing"}
             class="flex h-10 min-w-0 items-center gap-2 border-t border-line pr-3"
           >
-            <span class={[
-              "grid size-5 shrink-0 place-items-center rounded-full text-tick font-heavy",
-              if(bar.partial?,
-                do: "bg-partial text-ink shadow-[inset_0_0_0_1px_var(--color-partial-edge)]",
-                else: "bg-primary text-white"
-              )
-            ]}>
+            <span
+              data-part="badge"
+              class={[
+                "grid size-5 shrink-0 place-items-center rounded-full text-tick font-heavy",
+                if(bar.partial?,
+                  do: "bg-partial text-ink shadow-[inset_0_0_0_1px_var(--color-partial-edge)]",
+                  else: "bg-primary text-white"
+                )
+              ]}
+            >
               {bar.number}
             </span>
             <span class="max-[760px]:hidden">
@@ -135,10 +141,16 @@ defmodule SwitchbackWeb.ScheduleChart do
                 :if={bar.span}
                 id={"bar-#{bar.id}"}
                 type="button"
+                data-step={bar.id}
+                data-status={if bar.partial?, do: "partial", else: "missing"}
+                phx-click="pin"
+                phx-value-id={bar.id}
+                aria-pressed={to_string(bar.id == @pinned)}
+                tabindex={if bar.id == @c.tab_stop, do: "0", else: "-1"}
                 data-sessions={bar.sessions}
                 aria-label={bar.sentence}
                 class="group/bar absolute top-2 flex h-6 rounded-[5px] text-caption leading-6 font-label focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                style={"left: #{bar.span.left}; width: calc(#{bar.span.width} - 2px)"}
+                style={"left: #{bar.span.left}; width: calc(#{bar.span.width} - 2px); --i: #{bar.number - 1}"}
               >
                 <span
                   data-part="fill"
@@ -250,6 +262,7 @@ defmodule SwitchbackWeb.ScheduleChart do
         bottom: if(ghost_end, do: 34, else: 10),
         months: months(today, total, day_px),
         finish_left: finish_end && pct(finish_end, total),
+        tab_stop: tab_stop(bars, a.pinned),
         any_saved?: Enum.any?(bars, & &1.saved),
         any_partial?: Enum.any?(bars, & &1.partial?),
         summary: summary(a, weeks)
@@ -267,6 +280,11 @@ defmodule SwitchbackWeb.ScheduleChart do
       ghost: ghost_marker(ghost, ghost_end, total, day_px),
       freed: freed? && freed(ghost, finish_end, ghost_end, total, day_px)
     }
+  end
+
+  defp tab_stop(bars, pinned) do
+    drawn = Enum.filter(bars, & &1.span)
+    (Enum.find(drawn, &(&1.id == pinned)) || List.first(drawn) || %{id: nil}).id
   end
 
   defp last_day(ends), do: ends |> Enum.reject(&is_nil/1) |> Enum.max(fn -> 7 end)

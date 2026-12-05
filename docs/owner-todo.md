@@ -129,3 +129,6 @@ The import is tested by element and role, not seen. With a real public account t
 
 ## Look at the Progress check chart with icons (TASK-032)
 The done-against-planned chart on Progress check now shows a skill icon before each name, and bars on one shared scale. It is tested, not seen. Please check it at 1440 and 390 px. `have_need_chart/1` is built but not mounted on Gap analysis, because DESIGN 3.19 and UX-56 fold it into the route rows' "Have → need" column. Say if you want it shown as a separate card.
+
+## Look at the connected views on Learning path and Gap analysis (TASK-033)
+Learning path now lights one step everywhere, tested by attribute and not seen. Please check at 1440 and 390 px, against `docs/design/learning-path.html`: point at a schedule bar, a step row and a Gap row (the bar, label and row light, the rest drops to soft tints with a grey ring, the known skill's saving label shows); click a bar to pin (the step opens, "Pinned: ... Clear" shows, the URL reads `?step=`); Esc clears. Tab into the schedule: one stop, then arrows, Home and End move between bars. Reload the page and watch the bars draw in (620 ms, 110 ms stagger); with reduced motion on they should simply appear. Pointing at a Gap row without a pin dims the others by CSS alone, so check that too.
