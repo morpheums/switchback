@@ -1,0 +1,114 @@
+defmodule Switchback.Paths.ProgressTest do
+  use Switchback.DataCase, async: false
+
+  alias Switchback.{Learners, Paths}
+  alias Switchback.Learners.Scope
+  alias Switchback.Skills.Skill
+
+  @today ~D[2026-12-07]
+
+  setup do
+    {:ok, learner} = Learners.create_learner()
+    {:ok, other} = Learners.create_learner()
+    scope = Scope.for_learner(learner)
+    {:ok, _} = Learners.set_time_budget(scope, %{minutes_per_day: 60, weekdays: [1, 2, 3, 4, 5]})
+
+    big = Repo.insert!(%Skill{name: "Big", slug: "big", kind: :tool, base_hours: 30.0})
+    small = Repo.insert!(%Skill{name: "Small", slug: "small", kind: :tool, base_hours: 2.0})
+    %{scope: scope, other: Scope.for_learner(other), big: big, small: small}
+  end
+
+  defp set_goal(scope, skills) do
+    {:ok, _} =
+      Learners.set_goal(scope, %{
+        kind: :project,
+        title: "Ship",
+        skills: Enum.map(skills, &%{skill_id: &1.id, target_level: 3})
+      })
+  end
+
+  test "recording a session moves the remaining hours", %{scope: scope, big: big} do
+    set_goal(scope, [big])
+    {:ok, before} = Paths.current(scope)
+    assert {:ok, _} = Paths.record_session(scope, @today)
+    {:ok, after_plan} = Paths.current(scope)
+
+    assert after_plan.estimates[big.id].total == before.estimates[big.id].total - 1
+    assert {:ok, %{state: :in_progress}} = Paths.session_state(scope, @today)
+  end
+
+  test "once the planned time is used, session_state asks done or more", %{
+    scope: scope,
+    small: small
+  } do
+    set_goal(scope, [small])
+
+    assert {:ok, %{state: :in_progress, step: %{skill_id: id}}} =
+             Paths.session_state(scope, @today)
+
+    assert id == small.id
+
+    {:ok, _} = Paths.record_session(scope, @today)
+
+    assert {:ok, %{state: :done_or_more, logged_minutes: 60, logged_today?: true}} =
+             Paths.session_state(scope, @today)
+  end
+
+  test "completing a step raises the profile level and marks the step done", %{
+    scope: scope,
+    small: small
+  } do
+    set_goal(scope, [small])
+
+    assert {:ok, _} = Paths.complete_step(scope, small.id)
+
+    assert [%{skill_id: id, level: 3}] = Learners.list_profile(scope)
+    assert id == small.id
+    assert [%{level_at_add: 0}] = Learners.list_goal_skills(scope)
+
+    small_id = small.id
+    {:ok, plan} = Paths.current(scope)
+    assert [%{skill_id: ^small_id}] = plan.steps
+    assert {:error, :no_step} = Paths.session_state(scope, @today)
+    assert [%{status: :held}] = plan.gap_items
+  end
+
+  test "complete_step refuses a skill that is not a step", %{scope: scope, big: big} do
+    assert {:error, :no_goal} = Paths.complete_step(scope, big.id)
+    set_goal(scope, [big])
+    assert {:error, :not_a_step} = Paths.complete_step(scope, -1)
+  end
+
+  test "progress survives a reorder: logged minutes stay on the same skill", %{
+    scope: scope,
+    big: big,
+    small: small
+  } do
+    set_goal(scope, [big, small])
+    {:ok, plan} = Paths.current(scope)
+    first = hd(plan.steps).skill_id
+    {:ok, _} = Paths.record_session(scope, @today)
+
+    other = if first == big.id, do: small.id, else: big.id
+    {:ok, _} = Learners.set_order_preferences(scope, [other, first])
+
+    {:ok, replanned} = Paths.current(scope)
+    assert hd(replanned.steps).skill_id == other
+    assert replanned.estimates[first].logged == 1
+    assert replanned.estimates[other].logged == 0
+  end
+
+  test "sessions are per learner", %{scope: scope, other: other, big: big} do
+    set_goal(scope, [big])
+    set_goal(other, [big])
+    {:ok, _} = Paths.record_session(scope, @today)
+
+    assert {:ok, %{logged_minutes: 0}} = Paths.session_state(other, @today)
+    assert {:ok, %{logged_minutes: 60}} = Paths.session_state(scope, @today)
+  end
+
+  test "without a goal there is nothing to log", %{scope: scope} do
+    assert {:error, :no_goal} = Paths.record_session(scope, @today)
+    assert {:error, :no_goal} = Paths.session_state(scope, @today)
+  end
+end
