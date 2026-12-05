@@ -508,3 +508,13 @@ Format: date, the call, why, and how to reverse it if you disagree.
     - Skill icons (TASK-064).
     - The "moved by the AI coach" chip.
     - Linking between views (TASK-033).
+- **TASK-027, the Progress check page, merged.** 534 tests pass.
+  - **Scope widened:** `paths.ex` gained `undo_session/2` and `session_days/1`, both scoped to the learner. A new `PlanComponents` module holds the path-changed banner, which Path and Progress now share.
+  - **Live updates:** Gap now subscribes to plan changes.
+  - **Agent's calls accepted (how to reverse each is in the manifest):**
+    - "Need more time" only dismisses the prompt. Dates do not move, because nothing records extra time on a step.
+    - Missed days and "Behind" are counted from the session days.
+    - The week strip is the 7 days ending today, not Monday to Sunday, so tests do not depend on the weekday.
+    - The session meta line sits in the action row, because `continue_field` has no meta id.
+  - **Not built:** the "Focus:" line, skill icons (TASK-064), and completed steps in the table.
+  - **Follow-up for the Group 5 review:** make "Need more time" move later dates. That needs per-step extra sessions on the learner.
