@@ -362,3 +362,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **What blocked closing:** a leftover round-2 verdict file from the a11y reviewer (an APPROVE, not in the roster) still carried the old round's token.
   - **What I did:** I moved that file to `nazgul/reviews/GROUP-2/round-2/` instead of deleting it or re-stamping it, so it stays on record unchanged. No verdict was written or altered by hand.
   - **Non-blocking concerns carried to TASK-062:** rule 3 wording, units in the Progress table heads, the ring on dimmed badges, `.toc__name` dimming, and `title` on shortened names.
+- **Owner's Start and icon changes (2026-12-05).** The owner asked for four changes.
+  - **Equal options.** Start shows three equal options in one format: GitHub, upload a CV, pick skills by hand.
+  - **No coach on Start.** The AI coach first appears on Skill profile, after the person has given their info.
+  - **CV upload.** The CV arrives as a file upload (PDF, DOCX or TXT, up to 5 MB), not a paste. A PDF goes to Claude as a document block, which the current PDF-support docs confirm exists. TASK-046 now carries this.
+  - **Icons.** Skill and tool icons are used wherever they help. They are Simple Icons (CC0), monochrome in ink, in a fixed slot so names still align. UI icons stay Heroicons.
+  - **TASK-062 adjusted while running:** it skips the Start slice, builds the shell so the coach is absent on Start, and leaves an icon slot in the skill name cells.
+  - **Design pass:** a separate pass draws the new Start, the icon set and the coach-on-arrival state.
