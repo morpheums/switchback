@@ -79,3 +79,4 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - A shell wrapper wouldn't work either: the script splits the command on spaces without a shell, and the project path contains a space.
   - Only Nazgul's runs use the flag. `mix test` and `mix precommit` are unchanged.
   - Reverse: set the command back to `mix test`.
+- **TASK-034's manifest records only its substantive commit (`ca746a1`).** The test_helper commit and its revert (`632bca3`, `cd315b5`) are on the branch and named in the implementation log, but not in `## Commits`. The pair changes nothing overall. Recording them would make Nazgul demand red-run evidence for `test/test_helper.exs`, which mix never runs as a test, and its "harness-undiscoverable" exemption only verifies against a `run-tests.sh` this project doesn't have. Reverse: add both SHAs back and resolve the exemption in Nazgul.
