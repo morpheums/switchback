@@ -86,7 +86,7 @@ tool exactly as it applies to `Bash`.
 
 ## Rules
 
-1. **Port the approved look; do not redesign.** One hero graphic per stage, one reading column, the coach on the right.
+1. **Build the revised look plus the designer's accepted improvements (`nazgul/docs/design-system.md`).** One hero graphic per stage, one reading column, the coach on the right.
 2. No business logic in LiveViews or components. Contexts are the only public API (design 7).
 3. No daisyUI classes, no `@apply`, no hard-coded colours in templates, no inline `<script>`, no external script or stylesheet, no npm.
 4. Verified routes (`~p`), `<.link navigate|patch>`, `push_navigate`, `push_patch`. Never `live_redirect` or `live_patch`.

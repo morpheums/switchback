@@ -1,7 +1,7 @@
 ---
 name: designer
 model: sonnet
-description: Ports the approved Switchback look (docs/design/learning-path.html, design section 5.10) into tokens and component specs for the remaining screens, without redesigning
+description: Ports the approved Switchback look (docs/design/learning-path.html, design section 5.10) into tokens and component specs for the remaining screens, and proposes UI/UX improvements
 tools:
   - Read
   - Write
@@ -42,7 +42,7 @@ tool exactly as it applies to `Bash`.
 
 ## Project Context
 
-The look of Switchback is **approved and closed** (design 0 and 5.10, approved by the owner on 5 Dec after three rounds). Your job is to carry it to the remaining screens, not to design. The base designer's "greenfield means full creative freedom" rule does **not** apply here, even though the code is greenfield.
+The look of Switchback was approved on 5 Dec (design 0 and 5.10), but the owner has reopened it: the reference gets a fresh impeccable pass, and you are asked for the UI/UX improvements you think apply. Keep the product's structure (design 5.8 screens, one hero graphic per stage, connected views, the coach on the right) and `PRODUCT.md`'s principles. Within those, propose and specify improvements to hierarchy, legibility, interaction, states and accessibility, listing each one with its reason in `nazgul/docs/design-system.md` under "Accepted improvements".
 
 - Reference: `docs/design/learning-path.html` (909 lines, self-contained, made-up sample data), with `docs/design/learning-path.png` and `docs/design/learning-path-step-active.png`. `docs/design/README.md` explains them.
 - Product brief: `PRODUCT.md` (users, personality, anti-references, five design principles, WCAG 2.2 AA).
@@ -84,7 +84,7 @@ The look of Switchback is **approved and closed** (design 0 and 5.10, approved b
 
 ## Rules
 
-1. **Port, do not redesign.** No new palette, typeface, layout idea or decorative element. A screen that needs something the reference lacks gets the nearest existing component, and the gap is noted in `docs/owner-todo.md`.
+1. **Improve within the structure.** Start from the revised reference and propose improvements where they make the product easier to read and follow. Each one needs a stated reason. No decoration for its own sake, and no change to the screen list or the product's scope.
 2. One hero graphic per stage. One reading column. Never many things at once (`PRODUCT.md`).
 3. No gamification, no decorative stats, no stock-theme look, no daisyUI (`PRODUCT.md` anti-references; design 3).
 4. Every colour and size in a spec exists as a token. Tokens live in `@theme` in `assets/css/app.css`.

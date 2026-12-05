@@ -6,7 +6,7 @@ This is a solo hackathon entry built by a coding agent. The owner is away while 
 
 ## What to build
 
-The approved design is `docs/superpowers/specs/2026-12-05-switchback-design.md`. Read it in full before anything else. The design and the look are settled: do not restart brainstorming and do not redesign. The approved look is `docs/design/learning-path.html`.
+The approved design is `docs/superpowers/specs/2026-12-05-switchback-design.md`. Read it in full before anything else. The product and architecture are settled: do not restart brainstorming. The look is not frozen: `docs/design/learning-path.html` was made with an older impeccable, so it gets a fresh impeccable pass, and the designer agent's UI/UX improvements are built in. After that pass, the revised `docs/design/learning-path.html` is the look.
 
 ## First run
 
@@ -20,7 +20,7 @@ The approved design is `docs/superpowers/specs/2026-12-05-switchback-design.md`.
 
 The build runs under Nazgul, the owner's public autonomous-loop plugin.
 
-- The approved design is the objective. Nazgul's planning and documents derive from it. They do not re-decide the product, the architecture or the look.
+- The approved design is the objective. Nazgul's planning and documents derive from it. They do not re-decide the product or the architecture. The look changes only through the impeccable pass and the designer's accepted improvements.
 - Use Nazgul's balanced model routing: cheaper models for implementation and most reviews.
 - Reviews run per group, never per task. The planner cuts one group per stage of the design's section 9 priorities, about eight to ten groups for the whole build, and says so in the plan.
 - Merges are plain merge commits. Never squash or rebase, and never force push.

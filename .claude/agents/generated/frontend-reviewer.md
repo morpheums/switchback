@@ -64,7 +64,7 @@ ever seeing an error.
 - Async pattern: `start_async(:name, fun, supervisor: Switchback.TaskSupervisor)` with both `handle_async(:name, {:ok, _}, socket)` and `handle_async(:name, {:exit, _}, socket)` clauses (design 6.2 and 12; proven by the spike in work log D2; not in the code yet).
 - CSS: design tokens in `assets/css/app.css` with Tailwind 4 `@theme`; never `@apply`; no colocated CSS; daisyUI is being removed, so no daisyUI class (`btn`, `alert`, `toast`, `card`, `navbar`, `bg-base-*`) in new code (design 6.4).
 - JS: only colocated hooks with names starting with a dot, and `Phoenix.LiveView.JS` for transitions (design 6.4; `assets/js/app.js:25,32`). No new inline `<script>`.
-- Look: `docs/design/learning-path.html` and design 5.10 are approved. Port tokens and markup; do not redesign. One hero graphic per stage; never two heroes side by side; one reading column; the coach in a column on the right.
+- Look: the revised `docs/design/learning-path.html` (after the impeccable pass) and the accepted improvements in `nazgul/docs/design-system.md` are the target. Check fidelity to those. One hero graphic per stage; never two heroes side by side; one reading column; the coach in a column on the right.
 - Verified LiveView 1.2 facts (design 12): `assign_async`, `start_async`, `stream_async` are macros; `cancel_async/3`; `render_async` in tests; a form with `phx-change` and no id warns in tests.
 
 ## What You Review
