@@ -1,0 +1,389 @@
+defmodule SwitchbackWeb.CoachLiveTest do
+  use SwitchbackWeb.ConnCase, async: false
+
+  import Phoenix.LiveViewTest
+
+  alias Switchback.Fixtures.Anthropic, as: Fixture
+  alias Switchback.Learners
+  alias SwitchbackWeb.CoachComponents
+
+  @moduletag :capture_log
+
+  setup %{conn: conn} do
+    {:ok, learner} = Learners.create_learner()
+    previous = Application.get_all_env(:switchback)
+
+    Application.put_env(:switchback, :anthropic_api_key, "test-key-not-real")
+    Application.put_env(:switchback, :coach_run_opts, sleep: fn _ -> :ok end)
+
+    on_exit(fn ->
+      for key <- [:anthropic_api_key, :coach_run_opts] do
+        case Keyword.fetch(previous, key) do
+          {:ok, value} -> Application.put_env(:switchback, key, value)
+          :error -> Application.delete_env(:switchback, key)
+        end
+      end
+    end)
+
+    %{conn: init_test_session(conn, %{"learner_id" => learner.id}), learner: learner}
+  end
+
+  defp mount_coach(conn) do
+    {:ok, view, _html} = live(conn, ~p"/profile")
+    coach = find_live_child(view, "coach-live")
+    Req.Test.allow(Fixture.Stub, self(), coach.pid)
+    coach
+  end
+
+  defp stub_json(body, status \\ 200) do
+    Req.Test.stub(Switchback.Coach.Anthropic, fn conn ->
+      conn |> Plug.Conn.put_status(status) |> Req.Test.json(body)
+    end)
+  end
+
+  defp stub_hang do
+    test = self()
+
+    Req.Test.stub(Switchback.Coach.Anthropic, fn conn ->
+      send(test, {:in_flight, self()})
+
+      receive do
+        :release -> Req.Test.json(conn, Fixture.text("Done."))
+      end
+    end)
+  end
+
+  defp send_message(coach, text),
+    do: coach |> form("#coach-form", %{"message" => text}) |> render_submit()
+
+  describe "mounting" do
+    test "the sticky coach gets its learner from the session", %{conn: conn} do
+      coach = mount_coach(conn)
+      assert has_element?(coach, "#coach-panel")
+      assert has_element?(coach, "#coach-status", "AI on")
+      assert has_element?(coach, "#coach-input:not([disabled])")
+      assert has_element?(coach, "#coach-empty")
+    end
+
+    test "a reply from the model shows as an AI coach message", %{conn: conn} do
+      stub_json(Fixture.text("Hello, Ana."))
+      coach = mount_coach(conn)
+      send_message(coach, "Hi")
+
+      assert has_element?(coach, "#coach-log [data-role=you]", "Hi")
+      assert has_element?(coach, "#coach-log [data-role=coach]", "Hello, Ana.")
+      assert has_element?(coach, "#coach-log [data-role=coach]", "AI coach")
+    end
+
+    test "tool calls show as lines with a tick before the reply", %{conn: conn} do
+      Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
+        Req.Test.json(conn, Fixture.tool_use([{"read_overview", %{}}]))
+      end)
+
+      Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
+        Req.Test.json(conn, Fixture.text("All read."))
+      end)
+
+      coach = mount_coach(conn)
+      send_message(coach, "Show me where I am")
+      render_async(coach)
+
+      assert has_element?(coach, "#coach-log ul[aria-label] li[data-line=done]", "Read your profile")
+      assert has_element?(coach, "#coach-log", "All read.")
+    end
+
+    test "a question shows its replies, and a click sends that answer", %{conn: conn} do
+      Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
+        Req.Test.json(conn, Fixture.tool_use([{"offer_replies", %{"replies" => ["A little", "No"]}}]))
+      end)
+
+      Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
+        Req.Test.json(conn, Fixture.text("Do you use Kubernetes at work?"))
+      end)
+
+      coach = mount_coach(conn)
+      send_message(coach, "Hi")
+      render_async(coach)
+
+      assert has_element?(coach, "#coach-replies[role=group] button", "A little")
+      test = self()
+
+      Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        send(test, {:body, Jason.decode!(raw)})
+        Req.Test.json(conn, Fixture.text("Noted."))
+      end)
+
+      coach |> element("#coach-replies button", "A little") |> render_click()
+      render_async(coach)
+
+      assert_receive {:body, %{"messages" => messages}}
+      assert List.last(messages)["content"] == "A little"
+      assert has_element?(coach, "#coach-answered", "A little")
+      refute has_element?(coach, "#coach-replies")
+    end
+  end
+
+  describe "the run" do
+    test "while a run goes the message box waits and Stop shows", %{conn: conn} do
+      stub_hang()
+      coach = mount_coach(conn)
+      send_message(coach, "Make it 30 minutes a day.")
+      assert_receive {:in_flight, _}
+
+      assert has_element?(coach, "#coach-status", "Working")
+      assert has_element?(coach, "#coach-input[disabled][aria-describedby=coach-hint]")
+      assert has_element?(coach, "#coach-hint", "One run at a time.")
+      assert has_element?(coach, "#coach-stop", "Stop")
+      refute has_element?(coach, "#coach-send")
+    end
+
+    test "a second message is ignored while a run goes", %{conn: conn} do
+      stub_hang()
+      coach = mount_coach(conn)
+      send_message(coach, "First")
+      assert_receive {:in_flight, _}
+
+      render_submit(coach, "send", %{"message" => "Second"})
+      refute has_element?(coach, "#coach-log", "Second")
+    end
+
+    test "failure row 12: Stop cancels and nothing half-finished is kept", %{conn: conn} do
+      stub_hang()
+      coach = mount_coach(conn)
+      send_message(coach, "Make it 30 minutes a day.")
+      assert_receive {:in_flight, task}
+      ref = Process.monitor(task)
+
+      coach |> element("#coach-stop") |> render_click()
+      assert_receive {:DOWN, ^ref, :process, ^task, _}
+
+      assert has_element?(coach, "#coach-notice", "Stopped.")
+      assert has_element?(coach, "#coach-status", "AI on")
+      assert has_element?(coach, "#coach-input:not([disabled])")
+      refute has_element?(coach, "#coach-notice-action")
+
+      test = self()
+
+      Req.Test.stub(Switchback.Coach.Anthropic, fn conn ->
+        {:ok, raw, conn} = Plug.Conn.read_body(conn)
+        send(test, {:body, Jason.decode!(raw)})
+        Req.Test.json(conn, Fixture.text("Ok."))
+      end)
+
+      send_message(coach, "Again")
+      render_async(coach)
+      assert_receive {:body, %{"messages" => [only]}}
+      assert only["content"] == "Again"
+    end
+
+    test "stale progress messages are ignored", %{conn: conn} do
+      stub_hang()
+      coach = mount_coach(conn)
+      send_message(coach, "Go")
+      assert_receive {:in_flight, _}
+
+      before = render(coach)
+      send(coach.pid, {:coach_progress, make_ref(), {:tool, "reorder", :ok}})
+      send(coach.pid, {:coach_progress, make_ref(), {:retrying, nil, 2, 0}})
+      assert render(coach) == before
+      refute has_element?(coach, "li[data-line=done]")
+    end
+
+    test "failure row 4: a busy API shows the retry notice with Stop", %{conn: conn} do
+      test = self()
+
+      Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
+        conn |> Plug.Conn.put_status(429) |> Req.Test.json(Fixture.error("rate_limit_error", "busy"))
+      end)
+
+      Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
+        send(test, {:in_flight, self()})
+
+        receive do
+          :release -> Req.Test.json(conn, Fixture.text("Done."))
+        end
+      end)
+
+      coach = mount_coach(conn)
+      send_message(coach, "Go")
+      assert_receive {:in_flight, _}
+
+      assert has_element?(coach, "#coach-status", "Retrying")
+      assert has_element?(coach, "#coach-notice", "Retrying (1 of 3)")
+      assert has_element?(coach, "#coach-notice", "The API is busy. Nothing has changed yet.")
+      assert has_element?(coach, "#coach-notice-action", "Stop")
+    end
+  end
+
+  describe "failures" do
+    test "failure row 1: no key", %{conn: conn} do
+      Application.put_env(:switchback, :anthropic_api_key, nil)
+      coach = mount_coach(conn)
+
+      assert has_element?(coach, "#coach-status", "AI off")
+      assert has_element?(coach, "#coach-off", "ANTHROPIC_API_KEY is not set. Everything else works.")
+      assert has_element?(coach, "#coach-input[disabled][aria-describedby=coach-off]")
+      refute has_element?(coach, "#coach-notice-action")
+    end
+
+    test "failure row 2: key rejected, then Try again", %{conn: conn} do
+      stub_json(Fixture.error("authentication_error", "invalid x-api-key"), 401)
+      coach = mount_coach(conn)
+      send_message(coach, "Make it 30 minutes a day.")
+      render_async(coach)
+
+      assert has_element?(coach, "#coach-status", "Key rejected")
+      assert has_element?(coach, "#coach-notice", "The API key was rejected.")
+      assert has_element?(coach, "#coach-notice", "The coach stays off until you try again.")
+      assert has_element?(coach, "#coach-input[disabled]")
+      assert has_element?(coach, "#coach-rail-label", "AI coach · Key rejected")
+      assert has_element?(coach, "#coach-rail-dot[data-failed]")
+
+      assert has_element?(
+               coach,
+               "#coach-rail-open[aria-label='Open the AI coach. Key rejected: the last request failed.']"
+             )
+
+      stub_json(Fixture.text("Fine now."))
+      coach |> element("#coach-notice-action", "Try again") |> render_click()
+      render_async(coach)
+
+      assert has_element?(coach, "#coach-status", "AI on")
+      refute has_element?(coach, "#coach-notice")
+      assert has_element?(coach, "#coach-log", "Fine now.")
+      assert has_element?(coach, "#coach-log [data-role=you]", "Make it 30 minutes a day.")
+    end
+
+    test "failure row 3: a refused request names the problem and keeps the box open", %{conn: conn} do
+      stub_json(Fixture.error("not_found_error", "model: nope"), 404)
+      coach = mount_coach(conn)
+      send_message(coach, "Hi")
+      render_async(coach)
+
+      assert has_element?(coach, "#coach-notice", "The request was refused: unknown model in COACH_MODEL.")
+      assert has_element?(coach, "#coach-input:not([disabled])")
+      assert has_element?(coach, "#coach-status", "AI on")
+      assert has_element?(coach, "#coach-rail-label", "AI coach · Did not finish")
+    end
+
+    test "failure row 5: a server error after 3 tries offers Try again", %{conn: conn} do
+      stub_json(Fixture.error("api_error", "oops"), 500)
+      coach = mount_coach(conn)
+      send_message(coach, "Hi")
+      render_async(coach)
+
+      assert has_element?(coach, "#coach-notice", "The API did not answer after 3 tries.")
+      assert has_element?(coach, "#coach-notice-action", "Try again")
+      assert has_element?(coach, "#coach-status", "AI on")
+    end
+
+    test "failure row 7: an unreadable reply", %{conn: conn} do
+      stub_json(%{"content" => "nope", "stop_reason" => "end_turn"})
+      coach = mount_coach(conn)
+      send_message(coach, "Hi")
+      render_async(coach)
+
+      assert has_element?(
+               coach,
+               "#coach-notice",
+               "The coach's reply could not be read, so nothing was run."
+             )
+
+      assert has_element?(coach, "#coach-notice-action", "Try again")
+    end
+
+    test "failure row 8: a refusal has no action", %{conn: conn} do
+      stub_json(Fixture.refusal([{"read_overview", %{}}]))
+      coach = mount_coach(conn)
+      send_message(coach, "Hi")
+      render_async(coach)
+
+      assert has_element?(
+               coach,
+               "#coach-notice",
+               "The coach could not finish that request. Nothing was run from it."
+             )
+
+      refute has_element?(coach, "#coach-notice-action")
+    end
+
+    test "failure row 9: the step cap lists what was done", %{conn: conn} do
+      stub_json(Fixture.tool_use([{"read_overview", %{}}]))
+      coach = mount_coach(conn)
+      send_message(coach, "Hi")
+      render_async(coach)
+
+      assert has_element?(coach, "#coach-notice", "Stopped: this took too long.")
+      assert has_element?(coach, "li[data-line=done]", "Read your profile")
+      refute has_element?(coach, "#coach-notice-action")
+    end
+
+    test "failure row 11: a crashed task says so and the panel survives", %{conn: conn} do
+      Req.Test.stub(Switchback.Coach.Anthropic, fn _conn -> raise "boom" end)
+      coach = mount_coach(conn)
+      send_message(coach, "Hi")
+      render_async(coach)
+
+      assert has_element?(coach, "#coach-notice", "Coach stopped unexpectedly. Your data is safe.")
+      assert has_element?(coach, "#coach-notice-action", "Try again")
+      assert has_element?(coach, "#coach-status", "AI on")
+      assert has_element?(coach, "#coach-rail-label", "AI coach · Did not finish")
+      assert has_element?(coach, "#coach-input:not([disabled])")
+    end
+  end
+
+  describe "notice rows drawn alone" do
+    test "every row has its words, icon and action" do
+      rows = [
+        {:no_key, "AI coach is off: ANTHROPIC_API_KEY is not set.", nil, "hero-information-circle"},
+        {:auth, "The API key was rejected.", "Try again", "hero-exclamation-circle"},
+        {:refused, "The request was refused:", nil, "hero-information-circle"},
+        {:retrying, "Retrying", "Stop", "hero-arrow-path"},
+        {:unreachable, "The API did not answer", "Try again", "hero-arrow-path"},
+        {:timeout, "Timed out after one retry.", "Try again", "hero-arrow-path"},
+        {:malformed, "The coach's reply could not be read", "Try again", "hero-information-circle"},
+        {:unfinished, "The coach could not finish that request.", nil, "hero-information-circle"},
+        {:too_long, "Stopped: this took too long.", nil, "hero-information-circle"},
+        {:crashed, "Coach stopped unexpectedly.", "Try again", "hero-exclamation-circle"},
+        {:stopped, "Stopped.", nil, "hero-information-circle"},
+        {:github, "GitHub did not answer (rate limited until 14:05).", "Try again", "hero-arrow-path"},
+        {:cv, "Could not read skills from ana-cv-2026.pdf.", nil, "hero-information-circle"}
+      ]
+
+      assert length(rows) == length(CoachComponents.rows())
+
+      for {row, bold, action, icon} <- rows do
+        html =
+          render_component(&CoachComponents.notice/1,
+            id: "n",
+            row: row,
+            detail: detail(row)
+          )
+
+        doc = LazyHTML.from_fragment(html)
+        assert LazyHTML.text(LazyHTML.query(doc, "#n b")) =~ bold, "row #{row}"
+        assert LazyHTML.query(doc, "#n > span.#{icon}") |> Enum.count() == 1, "icon of #{row}"
+
+        case action do
+          nil -> assert Enum.empty?(LazyHTML.query(doc, "#n-action")), "no action on #{row}"
+          label -> assert LazyHTML.text(LazyHTML.query(doc, "#n-action")) =~ label
+        end
+      end
+    end
+
+    test "the danger colour is only on the key and crash icons" do
+      for row <- CoachComponents.rows() do
+        html = render_component(&CoachComponents.notice/1, id: "n", row: row, detail: detail(row))
+        danger? = html =~ "text-danger"
+        assert danger? == (row in [:auth, :crashed]), "row #{row}"
+      end
+    end
+  end
+
+  defp detail(:github), do: "rate limited until 14:05"
+  defp detail(:cv), do: "ana-cv-2026.pdf"
+  defp detail(:refused), do: "unknown model in COACH_MODEL"
+  defp detail(:retrying), do: "Retrying (2 of 3)"
+  defp detail(_row), do: nil
+end
