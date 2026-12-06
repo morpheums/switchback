@@ -1043,6 +1043,33 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Why:** with no years, no GitHub row can fail validation any more (level, confidence and evidence are all bounded), so the old test trigger, a repo from 1900 giving 126 years, no longer fails. A write error is the remaining real failure, and the test that a partly failed import still hands over its saved skills on Start went with it, as a single insert cannot partly fail.
   - **How to reverse:** drop the `rescue` in `insert_imported/1`, and the trigger tests with it.
 
+## TASK-081: estimate, then confirm (D18)
+
+- **No migration: the `confirmed` column and its meaning predate D18.**
+  - **The call:** `profile_skills.confirmed` has been there since migration 20261205175552 (default false) and already drives the "Estimate" mark and Confirm; imports were already saved unconfirmed. So this task adds no migration. The `data-inferred` attribute keeps its name so the import tests, outside this task's files, still match.
+  - **Why:** a blanket `UPDATE profile_skills SET confirmed = 1` would turn every existing imported estimate into a confirmed level without the person doing anything, the silent change D18 forbids.
+  - **How to reverse:** add a data migration if old rows ever need a different state.
+- **Hand-typed and hand-edited levels.**
+  - **The call:** adding a skill on Skill profile now saves an estimate. Editing the level or years of an existing row keeps its state: an estimate stays one until Confirm, a confirmed row stays confirmed. Taking a refusal route or finishing a step still saves confirmed, since the person did that on purpose.
+  - **Why:** the owner said a hand-typed level starts as an estimate; editing is the person working on a row that is already theirs.
+  - **How to reverse:** pass `confirm: true` again in `ProfileLive.write_row/3` and `add_skill/2`.
+- **The coach sets `confirmed` from the source alone.**
+  - **The call:** `update_profile` set passes `confirm: source == :answer`, so basis `answer` confirms, and any other basis, or a CV read that forces source `:cv`, makes the row an estimate, even a row that was confirmed. `put_profile_skill/3` takes `confirm: false` for that.
+  - **Why:** an inferred change to a level the person confirmed would otherwise change it silently.
+  - **How to reverse:** pass `confirm: source == :answer and ...` only when true, as before.
+- **The button reaches the sticky coach over the page's PubSub transport topic, and the starter is built server-side.**
+  - **The call:** `Coach.Walkthrough` builds the starter from the profile (fixed instructions, each estimate with its level, name and evidence) and carries `:check_levels` and `:coach_run_ended` on a `coach_walkthrough:` topic named by the tab's `transport_pid/1`. The panel shows "Check my levels with the coach" as the person's message; the full starter is what is sent. Skill profile and Gap reload on `:coach_run_ended`, since a confirm that leaves the plan unchanged broadcasts no plan version.
+  - **Why:** `CoachPage` is outside this task's files and only accepts starters from a fixed list, and the starter has to name the person's own skills. A tab-scoped topic keeps two tabs apart, as D15 does.
+  - **How to reverse:** fold the two messages into `CoachPage` and delete `Coach.Walkthrough`.
+- **One primary on Skill profile, and a drawer opens on narrow screens.**
+  - **The call:** with the coach on and an estimate left, the continue field holds "Check my levels with the coach" and "Continue to Goal" becomes a plain link under it. The button carries `data-coach-action="unfold"` and, below 1180 px, also opens the drawer.
+  - **Why:** design rule 4, one primary per screen; the answer must be visible when the person asks.
+  - **How to reverse:** restore the single "Continue to Goal" field and drop `data-coach-drawer`.
+- **Coach off: Confirm sits in the row.**
+  - **The call:** with no key each estimate row shows its own Confirm (`confirm-row-ID`) beside the Estimate mark; the one in the opened detail row stays.
+  - **Why:** failure row 1 says the person confirms by hand, and the detail row hides it until opened.
+  - **How to reverse:** remove the `:if={!@entry.confirmed and !@coach?}` button.
+
 ## Live test files and the evidence gate (owner standing rule, 2026-12-06)
 
 - **The call:** for any task that changes `test/live/*`, the coordinator's real `mix switchback.live` run after the merge is the red-run evidence. `guards.red_run_evidence` is switched off for that one IMPLEMENTED move, then straight back on, and each use is logged here and in the task's notes.

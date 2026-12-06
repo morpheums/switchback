@@ -634,4 +634,93 @@ defmodule SwitchbackWeb.CoachLiveTest do
       refute inspect(messages) =~ "tool_result"
     end
   end
+
+  describe "levels check" do
+    setup %{learner: learner} do
+      scope = Switchback.Learners.Scope.for_learner(learner)
+
+      elixir =
+        Switchback.Repo.insert!(%Switchback.Skills.Skill{
+          name: "Elixir",
+          slug: "elixir",
+          kind: :language,
+          base_hours: 10.0
+        })
+
+      {:ok, _} =
+        Learners.record_profile_skill(scope, %{
+          skill_id: elixir.id,
+          level: 2,
+          source: :github,
+          evidence: "6 repos use it"
+        })
+
+      %{scope: scope, elixir: elixir}
+    end
+
+    defp check_levels(conn) do
+      {:ok, view, _html} = live(conn, ~p"/profile")
+      coach = find_live_child(view, "coach-live")
+      Req.Test.allow(Switchback.Coach.Anthropic, self(), coach.pid)
+      view |> element("#check-levels") |> render_click()
+      render_async(coach, @await)
+      {view, coach}
+    end
+
+    test "the button starts the coach on the fixed starter, and a confirming answer confirms the row",
+         %{conn: conn, scope: scope, elixir: elixir} do
+      set = %{
+        "action" => "set",
+        "skill_id" => elixir.id,
+        "level" => 4,
+        "years" => 5,
+        "evidence" => "Five years, owns the billing service",
+        "basis" => "answer"
+      }
+
+      script([Fixture.tool_use([{"update_profile", set}]), Fixture.text("Set to Strong.")])
+      {view, coach} = check_levels(conn)
+
+      assert [%{"messages" => [%{"role" => "user", "content" => first} | _]} | _] =
+               drain_requests()
+
+      assert first =~ "Elixir (skill_id #{elixir.id}): estimate level 2, Beginner"
+      assert first =~ "Evidence: 6 repos use it"
+      assert first =~ "only after I confirm"
+      assert has_element?(coach, "#coach-log [data-role=you]", "Check my levels with the coach")
+
+      assert [%{level: 4, source: :answer, confirmed: true}] = Learners.list_profile(scope)
+      refute has_element?(view, "[data-inferred]")
+      refute has_element?(view, "#check-levels")
+    end
+
+    test "an estimate the coach does not confirm stays an estimate", %{
+      conn: conn,
+      scope: scope
+    } do
+      script([Fixture.text("Is level 2 right? How many years have you used it?")])
+      {view, coach} = check_levels(conn)
+
+      assert has_element?(coach, "#coach-log [data-role=coach]", "How many years")
+      assert [%{level: 2, source: :github, confirmed: false}] = Learners.list_profile(scope)
+      assert has_element?(view, "[data-inferred]")
+      assert has_element?(view, "#check-levels")
+    end
+
+    test "the system prompt is the same on the levels check as on any message", %{conn: conn} do
+      script([Fixture.text("Fine.")])
+      check_levels(conn)
+
+      assert [%{"system" => system}] = drain_requests()
+      assert system == Switchback.Coach.Prompt.system()
+    end
+  end
+
+  defp drain_requests(acc \\ []) do
+    receive do
+      {:request, body} -> drain_requests([body | acc])
+    after
+      0 -> Enum.reverse(acc)
+    end
+  end
 end

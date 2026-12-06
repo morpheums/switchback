@@ -78,6 +78,44 @@ defmodule Switchback.Coach.ToolsTest do
     assert [%{source: :cv}] = Learners.list_profile(scope)
   end
 
+  test "update_profile set confirms the row only on basis answer", %{
+    scope: scope,
+    elixir: elixir,
+    phoenix: phoenix
+  } do
+    set = fn skill, basis, opts ->
+      input = %{"action" => "set", "skill_id" => skill.id, "level" => 3, "basis" => basis}
+      assert {:ok, %{status: "saved"}} = Tools.dispatch(scope, "update_profile", input, opts)
+    end
+
+    set.(elixir, "answer", [])
+    set.(phoenix, "coach", [])
+
+    assert [%{source: :answer, confirmed: true}, %{source: :coach, confirmed: false}] =
+             Learners.list_profile(scope)
+  end
+
+  test "a CV read stays an estimate even when the model says answer", %{
+    scope: scope,
+    elixir: elixir
+  } do
+    input = %{"action" => "set", "skill_id" => elixir.id, "level" => 3, "basis" => "answer"}
+    assert {:ok, _} = Tools.dispatch(scope, "update_profile", input, source: :cv)
+
+    assert [%{source: :cv, confirmed: false}] = Learners.list_profile(scope)
+  end
+
+  test "an inferred change to a confirmed level makes it an estimate again", %{
+    scope: scope,
+    elixir: elixir
+  } do
+    {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: elixir.id, level: 2}, confirm: true)
+    input = %{"action" => "set", "skill_id" => elixir.id, "level" => 4, "basis" => "coach"}
+    Tools.dispatch(scope, "update_profile", input)
+
+    assert [%{level: 4, source: :coach, confirmed: false}] = Learners.list_profile(scope)
+  end
+
   test "update_profile remove, confirm and confirm_all", %{
     scope: scope,
     elixir: elixir,

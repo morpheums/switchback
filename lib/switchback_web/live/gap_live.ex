@@ -2,6 +2,7 @@ defmodule SwitchbackWeb.GapLive do
   @moduledoc "Gap analysis: the goal skills against the profile, with prerequisites added and custom skills."
   use SwitchbackWeb, :live_view
 
+  alias Switchback.Coach.Walkthrough
   alias Switchback.Learners
   alias Switchback.Paths
   alias Switchback.Planning.Layout
@@ -37,7 +38,10 @@ defmodule SwitchbackWeb.GapLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    if connected?(socket), do: Paths.subscribe(socket.assigns.current_scope)
+    if connected?(socket) do
+      Paths.subscribe(socket.assigns.current_scope)
+      Walkthrough.subscribe(transport_pid(socket))
+    end
 
     socket =
       socket
@@ -256,6 +260,8 @@ defmodule SwitchbackWeb.GapLive do
 
   @impl true
   def handle_info({:plan_changed, _version}, socket), do: {:noreply, load(socket)}
+  def handle_info(:coach_run_ended, socket), do: {:noreply, load(socket)}
+  def handle_info(:check_levels, socket), do: {:noreply, socket}
 
   defp load(socket) do
     scope = socket.assigns.current_scope
@@ -286,6 +292,7 @@ defmodule SwitchbackWeb.GapLive do
       route: layout,
       order: order,
       profile_total: length(profile),
+      estimates: Enum.count(profile, &(not &1.confirmed)),
       counts: counts(items),
       saved_hours: layout.saves,
       total_hours: plan && plan.total_hours,
@@ -340,7 +347,13 @@ defmodule SwitchbackWeb.GapLive do
       <.focus_listener />
       <.load_error :if={@load_error?} />
       <.chapter>
-        <.page_head :if={@goal} goal_noun={@goal_noun} counts={@counts} saved={@saved_hours} />
+        <.page_head
+          :if={@goal}
+          goal_noun={@goal_noun}
+          counts={@counts}
+          saved={@saved_hours}
+          estimates={@estimates}
+        />
         <div :if={!@goal}>
           <h1
             id="gap-heading"
@@ -449,6 +462,7 @@ defmodule SwitchbackWeb.GapLive do
   attr :goal_noun, :string, required: true
   attr :counts, :map, required: true
   attr :saved, :integer, required: true
+  attr :estimates, :integer, required: true
 
   defp page_head(assigns) do
     ~H"""
@@ -464,6 +478,12 @@ defmodule SwitchbackWeb.GapLive do
       <span :if={@saved > 0}>
         What you know trims <b class="font-semibold text-target-ink">{@saved} h</b> from the path.
       </span>
+    </p>
+    <p :if={@estimates > 0} id="gap-estimates-note" class="mt-1.5 max-w-[54ch] text-small text-muted">
+      {@estimates} of your levels {if @estimates == 1, do: "is an estimate", else: "are estimates"}.
+      <.link navigate={~p"/profile"} class="underline underline-offset-3 hover:text-ink">
+        Check them on Skill profile
+      </.link>
     </p>
     """
   end

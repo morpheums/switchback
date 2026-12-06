@@ -51,7 +51,10 @@ defmodule Switchback.Coach.Tools do
           years: nullable("number", "Years of experience."),
           evidence: nullable("string", "Why this level, in a short sentence."),
           basis:
-            nullable("string", "answer if the learner told you this, coach if you inferred it.")
+            nullable(
+              "string",
+              "answer if the learner told you or confirmed this in their reply, which also confirms the row; coach if you inferred it."
+            )
         }
       ),
       spec(
@@ -279,7 +282,7 @@ defmodule Switchback.Coach.Tools do
              confidence: @coach_confidence,
              evidence: evidence || "Told to the coach"
            },
-           {:ok, row} <- Learners.record_profile_skill(scope, attrs) do
+           {:ok, row} <- Learners.record_profile_skill(scope, attrs, confirm: source == :answer) do
         {:ok, %{status: "saved", skill: skill.name, level: row.level}}
       end
     end)

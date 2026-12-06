@@ -105,6 +105,20 @@ defmodule Switchback.Learners.ProfileSkillsTest do
              Learners.put_profile_skill(a, %{skill_id: skill.id, level: 2}, confirm: true)
   end
 
+  test "put with confirm: false turns a confirmed row back into an estimate, and no option leaves it",
+       %{
+         a: a,
+         skill: skill
+       } do
+    {:ok, _} = Learners.put_profile_skill(a, %{skill_id: skill.id, level: 2}, confirm: true)
+
+    assert {:ok, %ProfileSkill{level: 3, confirmed: true}} =
+             Learners.put_profile_skill(a, %{skill_id: skill.id, level: 3})
+
+    assert {:ok, %ProfileSkill{level: 4, confirmed: false}} =
+             Learners.put_profile_skill(a, %{skill_id: skill.id, level: 4}, confirm: false)
+  end
+
   test "learner_id is never cast" do
     changeset = ProfileSkill.changeset(%ProfileSkill{}, %{skill_id: 1, level: 3, learner_id: 99})
     assert Ecto.Changeset.get_field(changeset, :learner_id) == nil
