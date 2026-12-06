@@ -286,38 +286,45 @@ defmodule Switchback.Learners do
   @doc """
   Replaces the learner's goal.
 
-  Pass `%{template: slug}` for a role or stack template, or `%{kind:, title:}` with an
-  optional `:target_stack` and `:skills` (maps of `skill_id` and `target_level`) for a manual goal.
-  Nothing changes when any part is rejected.
+  Pass `%{template: slug}` for a role or stack template, `%{template: role, stack: stack}` for a
+  role in a stack, or `%{kind:, title:}` with an optional `:target_stack` and `:skills` (maps of
+  `skill_id` and `target_level`) for a manual goal. Nothing changes when any part is rejected.
   """
   @spec set_goal(Scope.t(), map()) :: {:ok, Goal.t()} | {:error, term()}
-  def set_goal(%Scope{learner: %Learner{id: id}}, %{template: slug}) when is_binary(slug) do
-    case Skills.get_template(slug) do
-      nil ->
-        {:error, :unknown_template}
+  def set_goal(%Scope{learner: %Learner{id: id}}, %{template: role, stack: stack})
+      when is_binary(role) and is_binary(stack),
+      do: template_goal(id, Skills.get_template(role, stack))
 
-      template ->
-        attrs = %{
-          kind: template.kind,
-          title: template.name,
-          template_key: slug,
-          target_stack: if(template.kind == :stack, do: template.name)
-        }
-
-        rows =
-          for %{skill: name, level: level} <- template.skills,
-              %Skill{id: skill_id} <- [Skills.get_by_name(name)],
-              do: {skill_id, level}
-
-        replace_goal(id, attrs, rows)
-    end
-  end
+  def set_goal(%Scope{learner: %Learner{id: id}}, %{template: slug}) when is_binary(slug),
+    do: template_goal(id, Skills.get_template(slug))
 
   def set_goal(%Scope{learner: %Learner{id: id}}, attrs) when is_map(attrs) do
     {skills, attrs} = Map.pop(attrs, :skills, [])
     rows = for s <- skills, do: {s[:skill_id], s[:target_level]}
     replace_goal(id, attrs, rows)
   end
+
+  defp template_goal(_learner_id, nil), do: {:error, :unknown_template}
+
+  defp template_goal(learner_id, template) do
+    attrs = %{
+      kind: template.kind,
+      title: template.name,
+      template_key: template.slug,
+      target_stack: template_stack(template)
+    }
+
+    rows =
+      for %{skill: name, level: level} <- template.skills,
+          %Skill{id: skill_id} <- [Skills.get_by_name(name)],
+          do: {skill_id, level}
+
+    replace_goal(learner_id, attrs, rows)
+  end
+
+  defp template_stack(%{target_stack: stack}), do: stack
+  defp template_stack(%{kind: :stack, name: name}), do: name
+  defp template_stack(_template), do: nil
 
   @doc "Adds a goal skill, or brings back a removed one at the new level. The goal must exist."
   @spec add_goal_skill(Scope.t(), map()) :: {:ok, GoalSkill.t()} | {:error, term()}

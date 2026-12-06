@@ -61,6 +61,45 @@ defmodule Switchback.SkillsTest do
     assert Enum.sort(stack_skills) == Enum.sort(tier_stacks)
   end
 
+  test "a role with a stack takes both skill sets once each, at the higher target level" do
+    role = %{
+      slug: "mobile-developer",
+      name: "Mobile developer",
+      kind: :role,
+      skills: [
+        %{skill: "Kotlin", level: 3},
+        %{skill: "Flutter", level: 4},
+        %{skill: "Git", level: 3}
+      ]
+    }
+
+    stack = %{
+      slug: "stack-dart",
+      name: "Learn Dart",
+      kind: :stack,
+      skills: [
+        %{skill: "Dart", level: 4},
+        %{skill: "Flutter", level: 3},
+        %{skill: "Kotlin", level: 4}
+      ]
+    }
+
+    combined = Skills.combine_templates(role, stack)
+
+    assert combined.name == "Mobile developer · Dart"
+    assert combined.kind == :role
+    assert combined.target_stack == "Learn Dart"
+
+    assert Enum.sort(Enum.map(combined.skills, &{&1.skill, &1.level})) ==
+             [{"Dart", 4}, {"Flutter", 4}, {"Git", 3}, {"Kotlin", 4}]
+
+    assert Skills.get_template("backend-engineer", "stack-elixir").name ==
+             "Backend engineer · Elixir"
+
+    assert Skills.get_template("backend-engineer", "stack-cobol") == nil
+    assert Skills.get_template("stack-go", "stack-elixir") == nil
+  end
+
   describe "learner-scoped skills" do
     setup do
       {:ok, a} = Learners.create_learner()

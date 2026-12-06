@@ -48,12 +48,24 @@ defmodule SwitchbackWeb.GoalLiveTest do
     refute has_element?(view, "#stages [aria-current]")
   end
 
-  test "picking a template sets the goal skills", %{conn: conn, scope: scope, skills: skills} do
+  defp pick_role(view, role, stack \\ "any") do
+    view |> element("#template-#{role}") |> render_click()
+    view |> element("#stack-choice-#{stack}") |> render_click()
+  end
+
+  test "a role with Any stack sets the role's goal skills", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
     {:ok, view, _html} = live(conn, ~p"/goal")
 
     view |> element("#template-backend-engineer") |> render_click()
+    assert Learners.get_goal(scope) == nil
 
-    assert %{title: "Backend engineer", kind: :role} = Learners.get_goal(scope)
+    view |> element("#stack-choice-any") |> render_click()
+
+    assert %{title: "Backend engineer", kind: :role, target_stack: nil} = Learners.get_goal(scope)
     assert length(Learners.list_goal_skills(scope)) == 6
     assert has_element?(view, "#goal-skill-#{skills["SQL"].id}")
     refute has_element?(view, "#source-#{skills["SQL"].id}")
@@ -61,9 +73,25 @@ defmodule SwitchbackWeb.GoalLiveTest do
     refute has_element?(view, "#goal-empty")
   end
 
+  test "a role with a stack sets one goal with both skill sets and the stack's distance", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    {:ok, view, _html} = live(conn, ~p"/goal")
+
+    pick_role(view, "backend-engineer", "stack-elixir")
+
+    assert %{title: "Backend engineer · Elixir", kind: :role} = Learners.get_goal(scope)
+    assert length(Learners.list_goal_skills(scope)) == 7
+    assert has_element?(view, "#goal-skill-#{skills["SQL"].id}")
+    assert has_element?(view, "#goal-skill-#{skills["Elixir"].id}")
+    assert has_element?(view, "#distance-slot [data-distance=far]")
+  end
+
   test "changing a target level persists", %{conn: conn, scope: scope, skills: skills} do
     {:ok, view, _html} = live(conn, ~p"/goal")
-    view |> element("#template-backend-engineer") |> render_click()
+    pick_role(view, "backend-engineer")
     id = skills["SQL"].id
 
     view |> form("#level-form-#{id}", %{"row" => %{"level" => "5"}}) |> render_change()
@@ -86,28 +114,30 @@ defmodule SwitchbackWeb.GoalLiveTest do
       refute has_element?(view, "#suggested-templates #template-stack-elixir")
     end
 
-    test "behind a saved goal one click only selects, and Replace goal confirms", %{
+    test "behind a saved goal a new role and stack wait for Replace goal", %{
       conn: conn,
       scope: scope
     } do
       {:ok, view, _html} = live(conn, ~p"/goal")
-      view |> element("#template-backend-engineer") |> render_click()
+      pick_role(view, "backend-engineer")
 
-      view |> element("#template-stack-elixir") |> render_click()
+      pick_role(view, "frontend-engineer", "stack-elixir")
 
       assert %{title: "Backend engineer"} = Learners.get_goal(scope)
-      assert has_element?(view, "#template-confirm")
-      assert has_element?(view, "#template-stack-elixir[aria-pressed=true]")
+      assert has_element?(view, "#template-confirm", "Frontend engineer · Elixir")
+      assert has_element?(view, "#template-frontend-engineer[aria-pressed=true]")
 
       view |> element("#template-confirm-yes") |> render_click()
 
-      assert %{template_key: "stack-elixir"} = Learners.get_goal(scope)
+      assert %{title: "Frontend engineer · Elixir", target_stack: "Learn Elixir"} =
+               Learners.get_goal(scope)
+
       refute has_element?(view, "#template-confirm")
     end
 
     test "Keep my goal drops the selection and changes nothing", %{conn: conn, scope: scope} do
       {:ok, view, _html} = live(conn, ~p"/goal")
-      view |> element("#template-backend-engineer") |> render_click()
+      pick_role(view, "backend-engineer")
       view |> element("#template-stack-elixir") |> render_click()
 
       view |> element("#template-confirm-cancel") |> render_click()
@@ -123,7 +153,7 @@ defmodule SwitchbackWeb.GoalLiveTest do
     skills: skills
   } do
     {:ok, view, _html} = live(conn, ~p"/goal")
-    view |> element("#template-backend-engineer") |> render_click()
+    pick_role(view, "backend-engineer")
     id = skills["Git"].id
     level = Enum.find(Learners.list_goal_skills(scope), &(&1.skill_id == id)).target_level
 
@@ -237,7 +267,7 @@ defmodule SwitchbackWeb.GoalLiveTest do
   describe "bad client input" do
     setup %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/goal")
-      view |> element("#template-backend-engineer") |> render_click()
+      pick_role(view, "backend-engineer")
       %{view: view}
     end
 
@@ -292,7 +322,7 @@ defmodule SwitchbackWeb.GoalLiveTest do
       assert has_element?(view, "section#continue-field")
       refute has_element?(view, "#to-gap")
 
-      view |> element("#template-backend-engineer") |> render_click()
+      pick_role(view, "backend-engineer")
 
       assert has_element?(view, "section#continue-field #to-gap", "See the gap")
       assert has_element?(view, "#continue-field [data-ribbon]")
@@ -304,7 +334,7 @@ defmodule SwitchbackWeb.GoalLiveTest do
       scope: scope
     } do
       {:ok, view, _html} = live(conn, ~p"/goal")
-      view |> element("#template-backend-engineer") |> render_click()
+      pick_role(view, "backend-engineer")
       {:ok, _} = Switchback.Paths.current_with_version(scope)
 
       {:ok, view, _html} = live(conn, ~p"/goal")
@@ -321,7 +351,7 @@ defmodule SwitchbackWeb.GoalLiveTest do
       refute has_element?(view, "#change-goal-panel[hidden]")
       assert has_element?(view, "#change-goal-toggle[aria-expanded=true]")
 
-      view |> element("#template-backend-engineer") |> render_click()
+      pick_role(view, "backend-engineer")
 
       assert has_element?(view, "#change-goal-panel[hidden]")
       assert has_element?(view, "#change-goal-toggle[aria-expanded=false]")
@@ -335,7 +365,7 @@ defmodule SwitchbackWeb.GoalLiveTest do
     } do
       {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: skills["SQL"].id, level: 2})
       {:ok, view, _html} = live(conn, ~p"/goal")
-      view |> element("#template-backend-engineer") |> render_click()
+      pick_role(view, "backend-engineer")
 
       assert has_element?(view, "table#goal-table caption")
       assert has_element?(view, "#have-#{skills["SQL"].id}", "2")
@@ -348,7 +378,7 @@ defmodule SwitchbackWeb.GoalLiveTest do
       skills: skills
     } do
       {:ok, view, _html} = live(conn, ~p"/goal")
-      view |> element("#template-backend-engineer") |> render_click()
+      pick_role(view, "backend-engineer")
       id = skills["SQL"].id
       view |> form("#level-form-#{id}", %{"row" => %{"level" => "5"}}) |> render_change()
 
@@ -364,7 +394,7 @@ defmodule SwitchbackWeb.GoalLiveTest do
       skills: skills
     } do
       {:ok, view, _html} = live(conn, ~p"/goal")
-      view |> element("#template-backend-engineer") |> render_click()
+      pick_role(view, "backend-engineer")
       id = skills["SQL"].id
       view |> form("#level-form-#{id}", %{"row" => %{"level" => "4"}}) |> render_change()
 
@@ -381,7 +411,7 @@ defmodule SwitchbackWeb.GoalLiveTest do
       scope: scope
     } do
       {:ok, view, _html} = live(conn, ~p"/goal")
-      view |> element("#template-backend-engineer") |> render_click()
+      pick_role(view, "backend-engineer")
       ids = Enum.map(Learners.list_goal_skills(scope), & &1.skill_id)
 
       view |> element("#remove-#{Enum.at(ids, 1)}") |> render_click()

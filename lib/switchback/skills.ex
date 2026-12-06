@@ -6,6 +6,7 @@ defmodule Switchback.Skills do
   alias Switchback.Learners.Scope
   alias Switchback.Repo
   alias Switchback.Skills.{Graph, Prerequisite, Seed, Skill, Transfer}
+  alias Switchback.Tiers
 
   @default_limit 20
 
@@ -147,6 +148,41 @@ defmodule Switchback.Skills do
   @doc "A goal template by slug, or nil."
   @spec get_template(String.t()) :: map() | nil
   def get_template(slug), do: Enum.find(list_templates(), &(&1.slug == slug))
+
+  @doc "A role template combined with a stack template, or nil unless the slugs name one of each."
+  @spec get_template(String.t(), String.t()) :: map() | nil
+  def get_template(role_slug, stack_slug) do
+    with %{kind: :role} = role <- get_template(role_slug),
+         %{kind: :stack} = stack <- get_template(stack_slug) do
+      combine_templates(role, stack)
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
+  A role goal in a stack, such as "Backend engineer · Elixir": the role's skills plus the stack's,
+  each once, at the higher of the two target levels.
+  """
+  @spec combine_templates(map(), map()) :: map()
+  def combine_templates(%{kind: :role} = role, %{kind: :stack} = stack) do
+    levels =
+      Enum.reduce(role.skills ++ stack.skills, %{}, fn %{skill: name, level: level}, acc ->
+        Map.update(acc, name, level, &max(&1, level))
+      end)
+
+    names = Enum.uniq(Enum.map(role.skills ++ stack.skills, & &1.skill))
+
+    %{
+      slug: role.slug <> "+" <> stack.slug,
+      name: role.name <> " · " <> Tiers.target_name(stack.name),
+      kind: :role,
+      role: role.slug,
+      stack: stack.slug,
+      target_stack: stack.name,
+      skills: Enum.map(names, &%{skill: &1, level: Map.fetch!(levels, &1)})
+    }
+  end
 
   defp requires_by_skill(prerequisites, strength) do
     for %Prerequisite{strength: ^strength} = p <- prerequisites,
