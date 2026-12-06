@@ -7,6 +7,7 @@ defmodule SwitchbackWeb.GoalLive do
   alias Switchback.Tiers
   alias SwitchbackWeb.DistanceBadge
   alias SwitchbackWeb.Params
+  alias SwitchbackWeb.Undo
 
   import SwitchbackWeb.SessionComponents, only: [today_for: 2, today_link: 1]
 
@@ -35,6 +36,7 @@ defmodule SwitchbackWeb.GoalLive do
         results?: false,
         searched?: false,
         row_errors: %{},
+        toast: nil,
         order: []
       )
       |> load()
@@ -120,13 +122,24 @@ defmodule SwitchbackWeb.GoalLive do
     scope = socket.assigns.current_scope
 
     with {:ok, skill_id} <- Params.parse_id(id),
+         %{target_level: level, skill: skill} <-
+           Enum.find(Learners.list_goal_skills(scope), &(&1.skill_id == skill_id)),
          {:ok, _row} <- Learners.remove_goal_skill(scope, skill_id) do
       target = next_focus(socket.assigns.order, skill_id)
-      {:noreply, socket |> load() |> push_event("sb:focus", %{to: target})}
+
+      {:noreply,
+       socket
+       |> load()
+       |> Undo.toast("Removed #{skill.name} from the goal.", {:restore_goal, skill_id, level})
+       |> push_event("sb:focus", %{to: target})}
     else
       _ -> {:noreply, put_flash(socket, :error, "That skill is not in your goal.")}
     end
   end
+
+  def handle_event("undo", _params, socket), do: Undo.undo(socket, &load/1)
+
+  def handle_event("close_toast", _params, socket), do: {:noreply, assign(socket, toast: nil)}
 
   # A skill already in the goal is refused, so a stale or crafted event cannot reset its target.
   defp add_goal_skill(socket, skill) do
@@ -285,6 +298,10 @@ defmodule SwitchbackWeb.GoalLive do
       <p :if={@total == 0} id="goal-empty" class="text-ink-2">
         No goal skills yet. Pick a template above, or describe a goal and add skills to it.
       </p>
+
+      <.toast :if={@toast} id="goal-toast" on_undo="undo" on_close="close_toast">
+        {@toast.text}
+      </.toast>
 
       <.card :if={@total > 0 or @goal} aria-labelledby="skills-title">
         <.card_head id="skills-title" title="Goal skills" count={@total}>

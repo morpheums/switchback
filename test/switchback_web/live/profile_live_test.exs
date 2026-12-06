@@ -245,6 +245,26 @@ defmodule SwitchbackWeb.ProfileLiveTest do
     assert Learners.list_profile(scope) == []
   end
 
+  test "removing a skill offers Undo, which brings back the row with its level and years", %{
+    conn: conn,
+    scope: scope,
+    elixir: elixir
+  } do
+    put!(scope, elixir, %{level: 4, years: 2.5})
+    {:ok, view, _html} = live(conn, ~p"/profile")
+
+    view |> element("#remove-#{elixir.id}") |> render_click()
+
+    assert has_element?(view, "#profile-toast", "Removed Elixir")
+    refute has_element?(view, "#skill-#{elixir.id}")
+
+    view |> element("#profile-toast-undo") |> render_click()
+
+    assert has_element?(view, "#skill-#{elixir.id}")
+    refute has_element?(view, "#profile-toast")
+    assert [%{level: 4, years: 2.5}] = Learners.list_profile(scope)
+  end
+
   test "skills sit under their family heading", %{
     conn: conn,
     scope: scope,

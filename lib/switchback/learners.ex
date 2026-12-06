@@ -222,6 +222,25 @@ defmodule Switchback.Learners do
     with {:ok, row} <- fetch_profile_skill(scope, skill_id), do: Repo.delete(row)
   end
 
+  @doc "Puts back a row `remove_profile_skill/2` returned, with everything it carried."
+  @spec restore_profile_skill(Scope.t(), ProfileSkill.t()) :: profile_result()
+  def restore_profile_skill(%Scope{learner: %Learner{id: id}}, %ProfileSkill{} = row) do
+    %ProfileSkill{
+      learner_id: id,
+      source: row.source,
+      confidence: row.confidence,
+      evidence: row.evidence,
+      confirmed: row.confirmed
+    }
+    |> ProfileSkill.changeset(%{
+      skill_id: row.skill_id,
+      level: row.level,
+      years: row.years,
+      last_used_on: row.last_used_on
+    })
+    |> Repo.insert()
+  end
+
   @doc "Marks one row as confirmed by the learner."
   @spec confirm_profile_skill(Scope.t(), term()) :: profile_result()
   def confirm_profile_skill(%Scope{} = scope, skill_id) do

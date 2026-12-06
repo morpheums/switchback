@@ -21,6 +21,8 @@ defmodule SwitchbackWeb.ComingBackTest do
   end
 
   defp set_goal(scope, skill) do
+    {:ok, _} = Learners.set_time_budget(scope, %{weekdays: [1, 2, 3, 4, 5, 6, 7]})
+
     {:ok, _} =
       Learners.set_goal(scope, %{
         kind: :role,

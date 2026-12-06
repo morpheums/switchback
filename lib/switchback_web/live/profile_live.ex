@@ -7,6 +7,7 @@ defmodule SwitchbackWeb.ProfileLive do
   alias Switchback.Skills
   alias Switchback.Skills.Skill
   alias SwitchbackWeb.Params
+  alias SwitchbackWeb.Undo
 
   import SwitchbackWeb.SessionComponents, only: [today_for: 2, today_link: 1]
 
@@ -55,6 +56,7 @@ defmodule SwitchbackWeb.ProfileLive do
         goal: Learners.get_goal(socket.assigns.current_scope),
         open_id: nil,
         row_errors: %{},
+        toast: nil,
         order: []
       )
       |> load(reset: true)
@@ -175,7 +177,8 @@ defmodule SwitchbackWeb.ProfileLive do
     scope = socket.assigns.current_scope
 
     with {:ok, skill_id} <- Params.parse_id(id),
-         {:ok, _row} <- Learners.remove_profile_skill(scope, skill_id) do
+         %{skill: skill} <- Enum.find(Learners.list_profile(scope), &(&1.skill_id == skill_id)),
+         {:ok, row} <- Learners.remove_profile_skill(scope, skill_id) do
       target = next_focus(socket.assigns.order, skill_id)
 
       {:noreply,
@@ -184,11 +187,16 @@ defmodule SwitchbackWeb.ProfileLive do
          open_id: if(socket.assigns.open_id == skill_id, do: nil, else: socket.assigns.open_id)
        )
        |> load(reset: true)
+       |> Undo.toast("Removed #{skill.name} from your profile.", {:restore_profile, row})
        |> push_event("sb:focus", %{to: target})}
     else
       _ -> {:noreply, put_flash(socket, :error, @not_held)}
     end
   end
+
+  def handle_event("undo", _params, socket), do: Undo.undo(socket, &load(&1, reset: true))
+
+  def handle_event("close_toast", _params, socket), do: {:noreply, assign(socket, toast: nil)}
 
   @impl true
   def handle_info({:import_repo, ref, report}, %{assigns: %{import: %{ref: ref} = run}} = socket) do
@@ -517,6 +525,10 @@ defmodule SwitchbackWeb.ProfileLive do
           </.continue_field>
         </:field>
       </.chapter>
+
+      <.toast :if={@toast} id="profile-toast" on_undo="undo" on_close="close_toast">
+        {@toast.text}
+      </.toast>
 
       <.card aria-labelledby="skills-title">
         <.card_head id="skills-title" title="Your skills" count={@total}>

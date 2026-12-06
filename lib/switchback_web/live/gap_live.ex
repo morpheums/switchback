@@ -7,6 +7,7 @@ defmodule SwitchbackWeb.GapLive do
   alias Switchback.Planning.Layout
   alias Switchback.Skills
   alias SwitchbackWeb.Params
+  alias SwitchbackWeb.Undo
 
   import SwitchbackWeb.PlanComponents, only: [load_error: 1, load_failed?: 1]
   import SwitchbackWeb.RouteRows
@@ -180,7 +181,7 @@ defmodule SwitchbackWeb.GapLive do
 
       {:noreply,
        socket
-       |> assign(toast: %{text: text, undo: {:restore, skill_id, level}})
+       |> Undo.toast(text, {:restore_goal, skill_id, level})
        |> push_event("sb:focus", %{to: focus})}
     else
       {:error, %Ecto.Changeset{}} -> {:noreply, put_flash(socket, :error, @not_saved)}
@@ -188,28 +189,7 @@ defmodule SwitchbackWeb.GapLive do
     end
   end
 
-  def handle_event("undo", _params, %{assigns: %{toast: %{undo: undo}}} = socket) do
-    scope = socket.assigns.current_scope
-
-    result =
-      case undo do
-        {:restore, skill_id, level} ->
-          Learners.add_goal_skill(scope, %{skill_id: skill_id, target_level: level})
-
-        {:drop, skill_id} ->
-          Learners.remove_goal_skill(scope, skill_id)
-      end
-
-    case result do
-      {:ok, _} ->
-        {:noreply, socket |> assign(toast: nil) |> load()}
-
-      {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Could not undo that. Nothing changed.")}
-    end
-  end
-
-  def handle_event("undo", _params, socket), do: {:noreply, socket}
+  def handle_event("undo", _params, socket), do: Undo.undo(socket, &load/1)
 
   def handle_event("close_toast", _params, socket), do: {:noreply, assign(socket, toast: nil)}
 
@@ -220,7 +200,7 @@ defmodule SwitchbackWeb.GapLive do
       {:ok, _row} ->
         socket = socket |> reset_search() |> assign(custom_open?: false) |> load()
         text = "Added #{skill.name}, a custom skill: #{round(skill.base_hours)} h."
-        {:noreply, assign(socket, toast: %{text: text, undo: {:drop, skill.id}})}
+        {:noreply, Undo.toast(socket, text, {:drop_goal, skill.id})}
 
       {:error, _} ->
         {:noreply, put_flash(socket, :error, "That skill could not be added to your goal.")}

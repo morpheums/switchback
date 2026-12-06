@@ -85,6 +85,28 @@ defmodule SwitchbackWeb.GoalLiveTest do
     assert length(Learners.list_goal_skills(scope)) == 5
   end
 
+  test "removing a goal skill offers Undo, which puts it back at its level", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    {:ok, view, _html} = live(conn, ~p"/goal")
+    view |> element("#template-backend-engineer") |> render_click()
+    id = skills["Git"].id
+    level = Enum.find(Learners.list_goal_skills(scope), &(&1.skill_id == id)).target_level
+
+    view |> element("#remove-#{id}") |> render_click()
+
+    assert has_element?(view, "#goal-toast", "Removed Git")
+    refute has_element?(view, "#goal-skill-#{id}")
+
+    view |> element("#goal-toast-undo") |> render_click()
+
+    assert has_element?(view, "#goal-skill-#{id}")
+    refute has_element?(view, "#goal-toast")
+    assert Enum.find(Learners.list_goal_skills(scope), &(&1.skill_id == id)).target_level == level
+  end
+
   test "a manual goal takes a title and skills found by search", %{
     conn: conn,
     scope: scope,
