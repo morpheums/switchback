@@ -704,6 +704,7 @@ defmodule SwitchbackWeb.ProfileLive do
             <p
               :if={@import_done && @import_done.thin?}
               id="thin-import-notice"
+              role="status"
               class="mt-1 flex flex-wrap items-center gap-x-1.5 text-small text-ink-2"
             >
               These levels come from little GitHub code and may read low.
