@@ -95,6 +95,7 @@ defmodule SwitchbackWeb.StartLiveTest do
     {:ok, view, _html} = live(conn, ~p"/")
 
     assert has_element?(view, "label[for=start-github-input]", "GitHub username")
+    assert has_element?(view, "#start-github-help", "Reads public repos")
     refute has_element?(view, "#start-github-help", "private")
 
     view |> form("#start-github-form", %{"username" => "  "}) |> render_submit()
