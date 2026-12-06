@@ -59,7 +59,9 @@ defmodule Switchback.MixProject do
       {:bandit, "~> 1.5"},
       {:req, "~> 0.7.5"},
       {:credo, "~> 1.7.19", only: [:dev, :test], runtime: false},
-      {:stream_data, "~> 1.4", only: [:dev, :test]}
+      {:stream_data, "~> 1.4", only: [:dev, :test]},
+      {:phoenix_test, "~> 0.14.0", only: :test, runtime: false},
+      {:phoenix_test_playwright, "~> 0.19.0", only: :test, runtime: false}
     ]
   end
 
@@ -77,6 +79,7 @@ defmodule Switchback.MixProject do
         "phx.server --open priv/repo/seeds.exs"
       ],
       "hooks.install": ["switchback.commit_gate install"],
+      "e2e.setup": &e2e_setup/1,
       "ecto.setup": ["ecto.create", "ecto.migrate", "run priv/repo/seeds.exs"],
       "ecto.reset": ["ecto.drop", "ecto.setup"],
       test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"],
@@ -95,5 +98,32 @@ defmodule Switchback.MixProject do
         "test"
       ]
     ]
+  end
+
+  # Playwright's driver and Chromium stay inside the project: npm's cache too, never the user's.
+  defp e2e_setup(_args) do
+    dir = Path.expand("_build/playwright")
+
+    env = [
+      {"PLAYWRIGHT_BROWSERS_PATH", Path.join(dir, "browsers")},
+      {"npm_config_cache", Path.join(dir, "npm-cache")}
+    ]
+
+    npm_args =
+      ~w(install --no-save --no-audit --no-fund --no-update-notifier --prefix) ++
+        [dir, "playwright@1.64.1"]
+
+    run_e2e_step!("npm", npm_args, env)
+
+    run_e2e_step!(
+      Path.join(dir, "node_modules/.bin/playwright"),
+      ~w(install --only-shell chromium),
+      env
+    )
+  end
+
+  defp run_e2e_step!(command, args, env) do
+    {_, status} = System.cmd(command, args, env: env, into: IO.stream(), stderr_to_stdout: true)
+    if status != 0, do: Mix.raise("e2e.setup: #{command} exited with #{status}")
   end
 end

@@ -902,3 +902,23 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** "Backend engineer · Elixir" is the role template's skills plus the stack template's, de-duplicated with the higher target level winning. On Goal a role opens a stack step ("Any stack" keeps today's role goal); the coach's `set_goal` takes `template` plus `stack`. The goal stores `role+stack` as its template key and the stack template's name as its target stack, so the distance badge and planner treat it as they treat a stack goal. Plain stack templates stay pickable on their own.
   - **Why:** the owner chose it; design 4 offered roles and stacks only as separate goals. Storing the target stack reuses the distance rule unchanged. The tool spec now lists the template slugs, since the coach had no other way to learn them; an unknown stack is refused with the valid list and nothing changes.
   - **How to reverse:** revert the TASK-071 commit; saved goals keep working, as their template key is only used to mark the chosen button.
+- **TASK-072 (owner approved 2026-12-06): browser e2e with `phoenix_test` 0.14.0 and `phoenix_test_playwright` 0.19.0.**
+  - **The call:** both test-only, `runtime: false`, pinned to `~> 0.14.0` and `~> 0.19.0`, the latest stable releases (0.20 is still a release candidate). Journeys live in `test/e2e/`, tagged `:e2e`; `test_helper.exs` excludes `:e2e` and `:live`, so `mix test`, `mix precommit` and CI are unchanged.
+  - **Why:** the owner approved these two libraries; they drive the real LiveView JS, which `Phoenix.LiveViewTest` cannot.
+  - **How to reverse:** delete `test/e2e/`, `test/support/e2e_case.ex`, the two deps, the `e2e.setup` alias and the `:phoenix_test` block in `config/test.exs`.
+- **TASK-072: the Playwright driver and Chromium live in `_build/playwright/`.**
+  - **The call:** version 0.19 runs Playwright's Node driver from its `assets_dir`, so `mix e2e.setup` installs `playwright@1.64.1` (the version `playwright_ex` 0.16 is built against) there with npm, with npm's cache in the same folder, then `playwright install --only-shell chromium` with `PLAYWRIGHT_BROWSERS_PATH=_build/playwright/browsers`. The e2e run sets the same variable, and `TMPDIR=_build/e2e/tmp` for the browser profile. Chromium runs with `--in-process-gpu`: launched from the BEAM on macOS, its GPU child process could not find `icudtl.dat` and the browser quit.
+  - **Why:** nothing may be written outside the project folder. `_build/` is already ignored by git. Node is a test tool here, not product code.
+  - **How to reverse:** delete `_build/playwright`, or point `assets_dir` in `config/test.exs` at another Playwright install.
+- **TASK-072: `Phoenix.Ecto.SQL.Sandbox` plugged behind `:sql_sandbox`.**
+  - **The call:** the plug sits first in the endpoint inside `if Application.compile_env(:switchback, :sql_sandbox, false)`; only `config/test.exs` sets the flag, so dev and prod builds do not carry it. No LiveView `on_mount` allow hook: SQLite tests run `async: false`, so the Playwright case shares the sandbox connection with every process.
+  - **Why:** the phoenix_ecto docs place it this way; it lets the browser's requests reach the test's transaction.
+  - **How to reverse:** delete the `if` block in `endpoint.ex` and `sql_sandbox` in `config/test.exs`.
+- **TASK-072: the e2e endpoint serves only during e2e runs.**
+  - **The call:** `config/test.exs` keeps `server: false`; when `:e2e` is included, `SwitchbackWeb.E2ECase.start!/0` restarts the endpoint child with `server: true` on port 4002 (the test url's port, since `runtime.exs` sets the http port from `PORT` in every env).
+  - **Why:** the default suite never binds a port, so it stays as fast and can run beside a dev server.
+  - **How to reverse:** set `server: true` in `config/test.exs` and drop `serve_endpoint/0`.
+- **TASK-072: the coach in e2e answers through `Req.Test` in shared mode.**
+  - **The call:** the coach and GitHub clients already merge `req_options: [plug: {Req.Test, ...}]` in test. `E2ECase` sets `Req.Test.set_req_test_to_shared/0` per test, so the LiveView process the browser drives finds the test's stub. `CoachScript.script/1` gains a `{:transport_error, reason}` step for timeouts.
+  - **Why:** private-mode stubs are found only through `$callers` and allowances, which a browser-driven LiveView does not have. Shared mode reaches every process and suits `async: false`; no new seam in product code.
+  - **How to reverse:** drop `share_stubs/1` and allow each LiveView pid with `Req.Test.allow/3` instead.

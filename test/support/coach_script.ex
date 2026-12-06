@@ -5,6 +5,7 @@ defmodule Switchback.CoachScript do
 
   @doc """
   Answers requests with `steps` in order; a nil step, or any request past the end, gets a 529.
+  A `{:transport_error, reason}` step fails the request as the network would, e.g. `:timeout`.
   Each request body is sent to the calling test as `{:request, body}`.
   """
   def script(steps) do
@@ -18,6 +19,7 @@ defmodule Switchback.CoachScript do
 
       case Enum.at(steps, n) do
         nil -> Plug.Conn.send_resp(conn, 529, "{}")
+        {:transport_error, reason} -> Req.Test.transport_error(conn, reason)
         body -> Req.Test.json(conn, body)
       end
     end)
