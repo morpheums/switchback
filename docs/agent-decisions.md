@@ -824,3 +824,15 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **TASK-059 pass 3a: one Undo toast module for three pages.**
   - **The call:** `SwitchbackWeb.Undo` holds the toast and the undo action for Goal, Gap and Skill profile. Profile's Undo restores the removed row with its years, last-used date, source, evidence and confirmed flag (`Learners.restore_profile_skill/2`). Goal's restore keeps the level but not `level_at_add`, as Gap's does.
   - **How to reverse:** give each page its own toast handling.
+- **TASK-059 pass 3b: `?step=` is the badge number on Path, Gap and Progress.**
+  - **The call:** all three pages read the number the badges show (`Params.step_from_number/2`), a missing number shows "No step N" (`#step-missing`), and a non-number is ignored. Gap changed too, so one link shape works across the three. `data-step` and `data-pinned` stay skill ids, since the hooks and the schedule chart key on them. Old `?step=<skill id>` links now point at whatever step has that number.
+  - **How to reverse:** read the id in `handle_params` and push the id in `pin`/`toggle`.
+- **TASK-059 pass 3b: the coach rail default is a data attribute read by the existing hook.**
+  - **The call:** the layout renders `data-coach-default` (`folded` while `Coach.status/0` is `:off`); `.CoachFold` uses it only when `localStorage` holds no choice. The choice itself was already kept in `localStorage` (`switchback:coach`).
+  - **How to reverse:** drop the attribute and the `saved ??` fallback in `layouts.ex`.
+- **TASK-059 pass 3b: Goal's orientation mark is a trail, not a current tab.**
+  - **The call:** Goal sits between Skill profile and Gap, so the Skill profile tab gets a thinner half-strength underline (`data-trail`, sr-only ", you are on Goal") and the running head says "You are on Goal" (`aria-current="page"`). No tab claims `aria-current`, since Goal is not a tab.
+  - **How to reverse:** remove the `data-trail` spans and `#goal-here` in `layouts.ex`.
+- **TASK-059 pass 3b: Progress rows pin through a button, and the step list shares Path's roving code.**
+  - **The call:** each Progress row's name is a button (`#pin-<id>`) that patches `?step=N`; pinned bars carry `data-pinned` and the other rows dim. Path's step list got `data-step-button` on the chevron buttons, one tab stop (the pinned step, else the first), and the `.ConnectedViews` `roam` now handles both the bars (left/right/up/down) and the list (up/down). A server patch resets tabindex to the rendered stop; kept because the bars already work that way.
+  - **How to reverse:** remove `data-step-button` and the second selector in `roam`.
