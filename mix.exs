@@ -74,7 +74,7 @@ defmodule Switchback.MixProject do
         "assets.setup",
         "assets.build",
         "hooks.install",
-        "phx.server priv/repo/seeds.exs"
+        "phx.server --open priv/repo/seeds.exs"
       ],
       "hooks.install": ["switchback.commit_gate install"],
       "ecto.setup": ["ecto.create", "ecto.migrate", "run priv/repo/seeds.exs"],

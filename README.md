@@ -14,7 +14,7 @@ You need Elixir 1.20 and Erlang/OTP 29 (`brew install elixir` on macOS). Nothing
 mix dev
 ```
 
-That is the one command, on a fresh clone or every day after. It fetches the dependencies, creates and migrates the database, builds the assets, installs the commit hooks, then starts the server and seeds the skill catalogue, reading `.env` if you have one. Then open [localhost:4000](http://localhost:4000). Every step is safe to repeat. `mix setup` and `mix phx.server` still work on their own.
+That is the one command, on a fresh clone or every day after. It fetches the dependencies, creates and migrates the database, builds the assets, installs the commit hooks, then starts the server, seeds the skill catalogue and opens [localhost:4000](http://localhost:4000) in your browser, reading `.env` if you have one. Every step is safe to repeat. `mix setup` and `mix phx.server` still work on their own; `mix phx.server` opens no browser.
 
 ## Environment variables
 

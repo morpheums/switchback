@@ -894,3 +894,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** a Mix alias runs deps.get, ecto.create, ecto.migrate, the assets, the hooks, then `phx.server priv/repo/seeds.exs`, which starts the server and seeds in the same run. No shell script (Elixir only).
   - **Why:** `["setup", "phx.server"]` does not serve: setup's `mix run priv/repo/seeds.exs` boots the app without its endpoint, and phx.server then finds it running. `phx.server` passes its arguments to `mix run`, so the seed file rides along. Checked twice from an empty `_build` and no database: HTTP 200 both times, 110 skills seeded.
   - **How to reverse:** delete the `dev` alias in `mix.exs`; `mix setup` then `mix phx.server` still work.
+- **TASK-070 (owner request, 2026-12-06): `mix dev` opens the browser.**
+  - **The call:** Phoenix's own `--open` flag on the alias's `phx.server` step. `mix phx.server` alone opens nothing.
+  - **Why:** the owner asked for it. It opens a tab on every `mix dev`; on the very first run the catalogue may still be seeding for a moment, so a reload shows it.
+  - **How to reverse:** drop `--open` from the `dev` alias in `mix.exs`.
