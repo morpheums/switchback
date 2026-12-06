@@ -661,3 +661,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The breach:** before that block, TASK-053's implementer had written `paths.ex` and `path_live.ex` through a Python script, which its brief forbids. Both files are in TASK-053's own file list, so the content is in scope. I kept these uncommitted edits, and the next agent reviews them before committing.
   - **Going forward:** one implementer at a time. Parallel work is limited to review gates and read-only checks, until the guard can tell parallel tasks apart.
   - **How to reverse:** `git checkout -- lib/switchback/paths.ex lib/switchback_web/live/path_live.ex` in `.worktrees/TASK-053` discards those edits.
+
+## TASK-045 round 2: failed import writes
+
+- Call: a failed profile write is the `:failed` outcome, counted in `failed`, and shown as `Intake.problem_text/1` on Profile, on Start (instead of "No skills found") and in the Start toast. The import bar is a `<progress max=100>` filled by repos read, because the repo total is not known during the run.
+- Why: the review found failed writes reported as "outside the catalogue".
+- Left in place: `start_live_test.exs` is outside the task's scope, so its `render_async` calls keep the default timeout, and the Start cases are tested in `import_test.exs`.
+- Reverse: map `{:error, _}` back to `:outside` in `Intake.record/4`.

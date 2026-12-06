@@ -169,21 +169,26 @@ defmodule SwitchbackWeb.StartLive do
         learner_id: run.learner.id,
         file: "#{summary.account} on GitHub",
         added: added,
-        skipped: summary.outside
+        skipped: summary.outside,
+        problem: Intake.problem_text(summary)
       })
 
     {:noreply, assign(socket, handoff: token, github_run: %{run | done?: true})}
   end
 
-  def handle_async(:github_import, {:ok, {:ok, _empty}}, socket) do
+  def handle_async(:github_import, {:ok, {:ok, summary}}, socket) do
     name = socket.assigns.github_run.name
 
-    {:noreply,
-     fail_github(
-       socket,
-       "No skills found in #{name}'s public repos. Try another account, or pick skills by hand.",
-       false
-     )}
+    message =
+      case Intake.problem_text(summary) do
+        nil ->
+          "No skills found in #{name}'s public repos. Try another account, or pick skills by hand."
+
+        problem ->
+          "#{problem} Try again, or pick skills by hand."
+      end
+
+    {:noreply, fail_github(socket, message, false)}
   end
 
   def handle_async(:github_import, {:ok, {:error, reason}}, socket) do

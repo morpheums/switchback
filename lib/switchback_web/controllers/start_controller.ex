@@ -45,12 +45,18 @@ defmodule SwitchbackWeb.StartController do
 
   defp verify_cv(_token), do: :error
 
-  defp cv_message(%{file: file, added: added, skipped: skipped}) do
+  defp cv_message(%{file: file, added: added, skipped: skipped} = read) do
     base = "Added #{skills(added)} from #{file}"
 
-    if skipped > 0,
-      do: "#{base}. #{skills(skipped)} not added: outside the skill graph.",
-      else: base
+    base =
+      if skipped > 0,
+        do: "#{base}. #{skills(skipped)} not added: outside the skill graph.",
+        else: base
+
+    case read[:problem] do
+      nil -> base
+      problem -> "#{base}. #{problem}"
+    end
   end
 
   defp skills(1), do: "1 skill"

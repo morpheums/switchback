@@ -27,6 +27,18 @@ defmodule Switchback.LearnersTest do
     assert Scope.for_learner(nil) == nil
   end
 
+  test "set_home_stack/2 stores the stack and refuses one over 80 characters", %{
+    scope: scope,
+    learner: learner
+  } do
+    assert {:ok, %Learner{home_stack: "Elixir (Phoenix)"}} =
+             Learners.set_home_stack(scope, "Elixir (Phoenix)")
+
+    assert {:error, changeset} = Learners.set_home_stack(scope, String.duplicate("x", 81))
+    assert %{home_stack: [_]} = errors_on(changeset)
+    assert Learners.get_learner(learner.id).home_stack == "Elixir (Phoenix)"
+  end
+
   test "touch_last_seen/2 stores the time", %{scope: scope} do
     at = ~U[2026-12-05 09:30:00Z]
     assert {:ok, %Learner{last_seen_at: ^at}} = Learners.touch_last_seen(scope, at)
