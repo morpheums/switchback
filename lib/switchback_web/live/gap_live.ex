@@ -183,15 +183,22 @@ defmodule SwitchbackWeb.GapLive do
   def handle_event("undo", _params, %{assigns: %{toast: %{undo: undo}}} = socket) do
     scope = socket.assigns.current_scope
 
-    case undo do
-      {:restore, skill_id, level} ->
-        Learners.add_goal_skill(scope, %{skill_id: skill_id, target_level: level})
+    result =
+      case undo do
+        {:restore, skill_id, level} ->
+          Learners.add_goal_skill(scope, %{skill_id: skill_id, target_level: level})
 
-      {:drop, skill_id} ->
-        Learners.remove_goal_skill(scope, skill_id)
+        {:drop, skill_id} ->
+          Learners.remove_goal_skill(scope, skill_id)
+      end
+
+    case result do
+      {:ok, _} ->
+        {:noreply, socket |> assign(toast: nil) |> load()}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Could not undo that. Nothing changed.")}
     end
-
-    {:noreply, socket |> assign(toast: nil) |> load()}
   end
 
   def handle_event("undo", _params, socket), do: {:noreply, socket}
@@ -306,9 +313,6 @@ defmodule SwitchbackWeb.GapLive do
     }
   end
 
-  defp gap_path(path),
-    do: Phoenix.VerifiedRoutes.unverified_path(SwitchbackWeb.Endpoint, SwitchbackWeb.Router, path)
-
   defp finish_line(plan, scope) do
     finish = plan.finish_date && Calendar.strftime(plan.finish_date, "%a %-d %b %Y")
     minutes = scope.learner.minutes_per_day
@@ -371,7 +375,7 @@ defmodule SwitchbackWeb.GapLive do
             title="Next: your learning path"
             meta={finish_line(@plan, @current_scope)}
           >
-            <.button id="to-path" navigate={gap_path("/path")} variant="go">
+            <.button id="to-path" navigate={~p"/path"} variant="go">
               Open Learning path <.icon name="hero-arrow-right" class="size-3.5" />
             </.button>
           </.continue_field>

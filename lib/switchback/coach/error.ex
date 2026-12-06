@@ -60,8 +60,4 @@ defmodule Switchback.Coach.Error do
       message: opts[:message] || ""
     }
   end
-
-  @doc "Every kind an error can take."
-  @spec kinds() :: [kind()]
-  def kinds, do: @kinds
 end

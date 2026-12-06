@@ -122,3 +122,38 @@ The import is tested by element and role, not seen. With a real public account t
 ## TASK-031 browser check
 - Open Learning path with a goal set and look at the schedule card: bars sit under the right weeks, today's disc shows in the first bar, the finish flag and month axis do not collide, and the labels column drops its icons under 760 px. Open the budget drawer: the ghost flag shows, and the hatch shows when the other budget is slower. Tab through the bars (one stop each). No browser was available to the agent, so none of this was checked by eye.
 - The draw-in animation (620 ms, 110 ms stagger) is not built: it needs `@keyframes draw` in `assets/css/app.css`.
+
+## Two Nazgul behaviours seen with parallel tasks (for you as the plugin's author)
+- **The file-scope guard picks the wrong task.** With several tasks IN_PROGRESS, `task-state-guard.sh` checks writes against one task's scope, apparently the newest IN_PROGRESS task, not the task whose worktree the file is in. It blocked the coordinator's edit to TASK-046's `loop_test.exs` while TASK-032 was in progress, and it blocked TASK-031's implementer while TASK-062 was. TASK-031's implementer then wrote its file through Bash. That file was in its own scope, but the write still went around the guard. Implementers are now told to stop and report instead. A fix would resolve the task from the file's worktree path (`.worktrees/TASK-NNN/`).
+- **A resumed subagent is stopped at once.** Sending a follow-up to a finished implementer with SendMessage resumes it, but a stop hook tells it to make no more tool calls, so it reports and does nothing. Fresh dispatches work.
+
+## Look at the Progress check chart with icons (TASK-032)
+The done-against-planned chart on Progress check now shows a skill icon before each name, and bars on one shared scale. It is tested, not seen. Please check it at 1440 and 390 px. The separate have-against-need chart was deleted (TASK-032 round 2), because DESIGN 3.19 and UX-56 fold it into the route rows' "Have → need" column. Say if you want it back as a separate card; docs/agent-decisions.md says how to restore it.
+
+## Look at the skipped line on Gap analysis (TASK-047)
+The route rows' skipped line now reads "Skipped, you know it:", and the "Helped by" column can now name a parent, child, sibling or nearby-language skill, not only an authored transfer. Tested, not seen. Please check it at 1440 and 390 px.
+## Look at the connected views on Learning path and Gap analysis (TASK-033)
+Learning path now lights one step everywhere, tested by attribute and not seen. Please check at 1440 and 390 px, against `docs/design/learning-path.html`: point at a schedule bar, a step row and a Gap row (the bar, label and row light, the rest drops to soft tints with a grey ring, the known skill's saving label shows); click a bar to pin (the step opens, "Pinned: ... Clear" shows, the URL reads `?step=`); Esc clears. Tab into the schedule: one stop, then arrows, Home and End move between bars. Reload the page and watch the bars draw in (620 ms, 110 ms stagger); with reduced motion on they should simply appear. Pointing at a Gap row without a pin dims the others by CSS alone, so check that too.
+
+## Try the demo clock (TASK-048)
+On `/dev/demo` the new Demo clock section moves today forward by days. Click "2 ahead", then open Progress check: the notice should name the missed days and say how far the finish moved. Tested, not seen. Please check it at 1440 and 390 px.
+
+## Try arguing about the order on Learning path (TASK-049)
+Move a step ahead of its hard prerequisite on Learning path. The page should refuse with the same text the coach gives, and offer two buttons: "I already know X" and "Drop Y from my goal". Click each in turn and check the path updates. Then ask the coach for a move against the recommended order: it should push back once, and make the move when you insist. Tested in LiveView, not seen in a browser.
+
+## Look at every built screen (TASK-050)
+The screen pass checked the code, not the pixels. Please open each screen at 1440 and 390 px, with the keyboard and with reduced motion on (Tab reaches every control with a visible ring; animations stop), and say what looks wrong against `docs/design/learning-path.html`:
+- Start (`/`): three equal ways in, no coach column.
+- Skill profile (`/profile`): the skills table, the import line, Continue to Goal.
+- Goal (`/goal`): the goal skills table and Change goal.
+- Gap analysis (`/gap`): the route rows.
+- Learning path (`/path`): the schedule card and the steps.
+- Progress check (`/progress`): the done-against-planned card.
+- With the AI off (no key), each of these still works by hand and the coach rail says why it is off.
+The status of every UX-n item is at the end of `docs/design/improvements.md`.
+
+## Rule question: placeholder key in tests
+CLAUDE.md says never to set an API key. To reach the coach's "ready" state, the coach tests put the placeholder `"test-key-not-real"` into the app environment, and they restore the old value on exit. No real key is read or stored, and all HTTP is stubbed. I've treated a placeholder as allowed. If you want the rule kept literally, the tests need a different seam, such as a key-present check that can be injected. Say which you prefer.
+
+## Look at the distance badge (TASK-052)
+- Look at the distance badge (Goal page and running head) in a browser at 1440 and 390 px (TASK-052).

@@ -335,4 +335,52 @@ defmodule Switchback.Coach.ToolsTest do
     assert Learners.get_goal(scope) == nil
     assert {:ok, %{skills: []}} = Tools.dispatch(scope, "search_skills", %{"query" => "secret"})
   end
+
+  test "update_profile set whitelists what the model sends", %{scope: scope, elixir: elixir} do
+    base = %{"action" => "set", "skill_id" => elixir.id, "level" => 3}
+
+    for bad <- [
+          %{"level" => 9},
+          %{"level" => "3"},
+          %{"years" => -1},
+          %{"years" => "lots"},
+          %{"evidence" => String.duplicate("x", 301)}
+        ] do
+      assert {:error, _} = Tools.dispatch(scope, "update_profile", Map.merge(base, bad))
+    end
+
+    forged = Map.merge(base, %{"source" => "manual", "confirmed" => true, "confidence" => 100})
+    assert {:ok, _} = Tools.dispatch(scope, "update_profile", forged)
+    assert [%{source: :coach, confirmed: false, confidence: 80}] = Learners.list_profile(scope)
+  end
+
+  test "import_from_github reads the account into the scope's learner only", %{
+    scope: scope,
+    other: other
+  } do
+    Repo.insert!(%Skill{name: "React.js", slug: "react", kind: :framework, base_hours: 20.0})
+    Switchback.GitHubFixtures.stub()
+
+    input = %{
+      "username" => Switchback.GitHubFixtures.username(),
+      "learner_id" => other.learner.id
+    }
+
+    assert {:ok, %{status: "imported", added: added}} =
+             Tools.dispatch(scope, "import_from_github", input)
+
+    assert added >= 1
+    assert [%{source: :github}] = Learners.list_profile(scope)
+    assert Learners.list_profile(other) == []
+  end
+
+  test "import_from_github turns a GitHub failure into a message for the model", %{scope: scope} do
+    Switchback.GitHubFixtures.stub()
+
+    assert {:error, message} =
+             Tools.dispatch(scope, "import_from_github", %{"username" => "no-such-user-xyz"})
+
+    assert message =~ "No GitHub user"
+    assert {:error, _} = Tools.dispatch(scope, "import_from_github", %{"username" => 5})
+  end
 end

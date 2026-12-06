@@ -4,11 +4,11 @@ defmodule Switchback.Coach.Tools do
   as the buttons. The learner always comes from the scope, never from the model's input.
   """
 
-  alias Switchback.{Learners, Paths, Repo, Skills}
+  alias Switchback.{Intake, Learners, Paths, Repo, Skills}
   alias Switchback.Learners.{Learner, Scope}
 
   @names ~w(read_overview search_skills update_profile set_goal adjust_goal add_custom_skill
-            reorder set_time_budget record_progress offer_replies)
+            reorder set_time_budget record_progress offer_replies import_from_github)
 
   @max_query 80
   @max_title 160
@@ -17,6 +17,9 @@ defmodule Switchback.Coach.Tools do
   @max_replies 4
   @max_reply 60
   @coach_confidence 80
+  @max_evidence 300
+  @max_username 39
+  @sources [:coach, :cv, :answer]
 
   @doc "Tool names the coach may call."
   def names, do: @names
@@ -41,7 +44,9 @@ defmodule Switchback.Coach.Tools do
           skill_id: nullable("integer", "Skill id from search_skills."),
           level: nullable("integer", "Level 1 to 5."),
           years: nullable("number", "Years of experience."),
-          evidence: nullable("string", "Why this level, in a short sentence.")
+          evidence: nullable("string", "Why this level, in a short sentence."),
+          basis:
+            nullable("string", "answer if the learner told you this, coach if you inferred it.")
         }
       ),
       spec(
@@ -89,7 +94,12 @@ defmodule Switchback.Coach.Tools do
       }),
       spec("offer_replies", "Show reply buttons under a question you just asked.", %{
         replies: %{type: "array", items: %{type: "string"}}
-      })
+      }),
+      spec(
+        "import_from_github",
+        "Read a public GitHub account into the learner's profile as unconfirmed skills.",
+        %{username: string("GitHub username, without the at sign.", @max_username)}
+      )
     ]
   end
 
@@ -106,6 +116,7 @@ defmodule Switchback.Coach.Tools do
     cond do
       name not in @names -> {:error, "unknown tool: #{String.slice(name, 0, 40)}"}
       not is_map(input) -> {:error, "input must be an object"}
+      name == "import_from_github" -> import_github(scope, input)
       true -> transact(scope, name, input, opts)
     end
   end
@@ -127,9 +138,9 @@ defmodule Switchback.Coach.Tools do
     end
   end
 
-  # `:source` labels the skills update_profile saves; a CV read passes :cv.
+  # `:source` labels the skills update_profile saves; a CV read passes :cv and wins over the model.
   defp run("update_profile", scope, %{"action" => "set"} = input, opts),
-    do: set_profile(scope, input, Keyword.get(opts, :source, :coach))
+    do: set_profile(scope, input, source(Keyword.get(opts, :source), input["basis"]))
 
   defp run(name, scope, input, _opts), do: run(name, scope, input)
 
@@ -157,7 +168,7 @@ defmodule Switchback.Coach.Tools do
 
   defp run("update_profile", scope, input) do
     case input["action"] do
-      "set" -> set_profile(scope, input, :coach)
+      "set" -> set_profile(scope, input, source(nil, input["basis"]))
       "remove" -> with_skill(scope, input, &remove_profile(scope, &1))
       "confirm" -> with_skill(scope, input, &confirm_profile(scope, &1))
       "confirm_all" -> {:ok, %{status: "confirmed", confirmed: Learners.confirm_all(scope)}}
@@ -235,20 +246,57 @@ defmodule Switchback.Coach.Tools do
 
   defp set_profile(scope, input, source) do
     with_skill(scope, input, fn skill ->
-      attrs = %{
-        skill_id: skill.id,
-        level: input["level"],
-        years: input["years"],
-        source: source,
-        confidence: @coach_confidence,
-        evidence: input["evidence"] || "Told to the coach"
-      }
-
-      with {:ok, row} <- Learners.record_profile_skill(scope, attrs) do
+      with {:ok, level} <- level(input["level"]),
+           {:ok, years} <- years(input["years"]),
+           {:ok, evidence} <- optional_text(input, "evidence", @max_evidence),
+           attrs = %{
+             skill_id: skill.id,
+             level: level,
+             years: years,
+             source: source,
+             confidence: @coach_confidence,
+             evidence: evidence || "Told to the coach"
+           },
+           {:ok, row} <- Learners.record_profile_skill(scope, attrs) do
         {:ok, %{status: "saved", skill: skill.name, level: row.level}}
       end
     end)
   end
+
+  defp source(forced, _basis) when forced in @sources, do: forced
+  defp source(_forced, "answer"), do: :answer
+  defp source(_forced, _basis), do: :coach
+
+  defp level(n) when is_integer(n) and n in 1..5, do: {:ok, n}
+  defp level(_n), do: {:error, "level must be an integer from 1 to 5"}
+
+  defp years(nil), do: {:ok, nil}
+  defp years(n) when is_number(n) and n >= 0 and n <= 80, do: {:ok, n / 1}
+  defp years(_n), do: {:error, "years must be a number from 0 to 80"}
+
+  # Runs outside the transaction: the HTTP reads must not hold the database write lock.
+  defp import_github(scope, input) do
+    with {:ok, username} <- text(input, "username", @max_username) do
+      scope
+      |> Intake.import(username, fn _event -> :ok end)
+      |> import_result(username)
+    end
+  end
+
+  defp import_result({:ok, summary}, _username) do
+    {:ok,
+     %{
+       status: "imported",
+       account: summary.account,
+       added: summary.added,
+       kept: summary.kept,
+       outside_graph: summary.outside,
+       home_stack: summary.home_stack
+     }}
+  end
+
+  defp import_result({:error, reason}, username),
+    do: {:error, Intake.failure_message(reason, username)}
 
   defp remove_profile(scope, skill) do
     with {:ok, _} <- Learners.remove_profile_skill(scope, skill.id),
@@ -324,8 +372,13 @@ defmodule Switchback.Coach.Tools do
      %{
        status: "refused",
        skill: skill.name,
+       explanation: Paths.refusal_text(chain, skill.id),
        chain: chain,
-       routes: Enum.map(routes, &Map.update!(&1, :action, fn a -> Atom.to_string(a) end))
+       routes:
+         Enum.map(routes, fn route ->
+           %{route | action: Atom.to_string(route.action)}
+           |> Map.put(:label, Paths.route_label(route))
+         end)
      }}
   end
 
