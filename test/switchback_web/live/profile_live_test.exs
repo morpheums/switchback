@@ -538,6 +538,20 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       assert has_element?(view, "#github-import-form")
     end
 
+    test "a GitHub row's empty Years and Last used cells are read as words, not a dash", %{
+      conn: conn,
+      scope: scope,
+      elixir: elixir
+    } do
+      record!(scope, elixir, %{source: :github})
+      {:ok, view, _html} = live(conn, ~p"/profile")
+
+      assert has_element?(view, "#years-cell-#{elixir.id} [aria-hidden=true]", "—")
+      assert has_element?(view, "#years-cell-#{elixir.id} .sr-only", "no years given")
+      assert has_element?(view, "#last-used-cell-#{elixir.id} [aria-hidden=true]", "—")
+      assert has_element?(view, "#last-used-cell-#{elixir.id} .sr-only", "not known")
+    end
+
     test "the Years and Last used columns appear only once a row has a value", %{
       conn: conn,
       scope: scope,

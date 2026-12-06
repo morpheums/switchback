@@ -823,8 +823,8 @@ defmodule SwitchbackWeb.ProfileLive do
               <col style="width: 24%" />
               <col style="width: 18%" />
               <col />
-              <col class="w-18 group-data-no-years/skills:w-0" />
-              <col class="w-26 group-data-no-last-used/skills:w-0" />
+              <col class="w-18 group-data-no-years/skills:hidden" />
+              <col class="w-26 group-data-no-last-used/skills:hidden" />
               <col style="width: 48px" />
             </colgroup>
             <thead>
@@ -832,10 +832,10 @@ defmodule SwitchbackWeb.ProfileLive do
                 <th scope="col" class={[th(), "text-left"]}>Skill</th>
                 <th scope="col" class={[th(), "text-left"]}>Source</th>
                 <th scope="col" class={[th(), "text-left"]}>Level</th>
-                <th scope="col" class={[th(), "text-right group-data-no-years/skills:px-0"]}>
+                <th scope="col" class={[th(), "text-right group-data-no-years/skills:hidden"]}>
                   Years
                 </th>
-                <th scope="col" class={[th(), "text-right group-data-no-last-used/skills:px-0"]}>
+                <th scope="col" class={[th(), "text-right group-data-no-last-used/skills:hidden"]}>
                   Last used
                 </th>
                 <th scope="col" class={th()}><span class="sr-only">Details</span></th>
@@ -1038,11 +1038,19 @@ defmodule SwitchbackWeb.ProfileLive do
           </span>
         </.form>
       </td>
-      <td class={[td(), "text-right font-semibold text-ink group-data-no-years/skills:px-0"]}>
-        {format_years(@entry.years)}
+      <td
+        id={"years-cell-#{@entry.skill_id}"}
+        class={[td(), "text-right font-semibold text-ink group-data-no-years/skills:hidden"]}
+      >
+        <.dash :if={is_nil(@entry.years)} label="no years given" />
+        {@entry.years && format_years(@entry.years)}
       </td>
-      <td class={[td(), "text-right group-data-no-last-used/skills:px-0"]}>
-        {if @entry.last_used_on, do: Calendar.strftime(@entry.last_used_on, "%b %Y"), else: "—"}
+      <td
+        id={"last-used-cell-#{@entry.skill_id}"}
+        class={[td(), "text-right group-data-no-last-used/skills:hidden"]}
+      >
+        <.dash :if={is_nil(@entry.last_used_on)} label="not known" />
+        {@entry.last_used_on && Calendar.strftime(@entry.last_used_on, "%b %Y")}
       </td>
       <td class={[td(), "pr-1 pl-2 text-right"]}>
         <button
@@ -1129,7 +1137,12 @@ defmodule SwitchbackWeb.ProfileLive do
 
   defp level_errors(errors), do: translate_errors(errors, :level)
 
-  defp format_years(nil), do: "—"
+  attr :label, :string, required: true
+
+  defp dash(assigns) do
+    ~H|<span aria-hidden="true">—</span><span class="sr-only">{@label}</span>|
+  end
+
   defp format_years(years) when years == trunc(years), do: trunc(years)
   defp format_years(years), do: years
 end

@@ -131,7 +131,12 @@ defmodule SwitchbackWeb.ImportTest do
       view |> form("#github-import-form", %{"username" => @user}) |> render_submit()
       render_async(view, @await)
 
-      assert has_element?(view, "#import-summary #import-problem", "could not be saved")
+      assert has_element?(
+               view,
+               "#import-summary #import-problem",
+               ~r/^\s*3 skills could not be saved\.\s*$/
+             )
+
       assert Learners.list_profile(scope) == []
     end
 
@@ -143,7 +148,12 @@ defmodule SwitchbackWeb.ImportTest do
       view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
       render_async(view, @await)
 
-      assert has_element?(view, "#start-github-error", "could not be saved")
+      assert has_element?(
+               view,
+               "#start-github-error",
+               ~r/^\s*3 skills could not be saved\. Try again, or pick skills by hand\.\s*$/
+             )
+
       refute has_element?(view, "#start-github-error", "No skills found")
       refute has_element?(view, "#start-cv-handoff[phx-trigger-action]")
     end
@@ -153,14 +163,17 @@ defmodule SwitchbackWeb.ImportTest do
       scope = Scope.for_learner(learner)
 
       Fx.stub(
-        repos: [Fx.repo("solo", %{"language" => "Elixir"})],
+        repos: [
+          Fx.repo("solo", %{"language" => "Elixir"}),
+          Fx.repo("other", %{"language" => "Rust"})
+        ],
         manifest: "{}",
         tree: fn conn, _name -> Req.Test.json(conn, Fx.tree([])) end
       )
 
       fail_profile_writes()
 
-      assert {:ok, %{added: 0, outside: 0, failed: 1} = summary} =
+      assert {:ok, %{added: 0, outside: 1, failed: 1} = summary} =
                Intake.import(scope, @user, fn _ -> :ok end)
 
       assert Intake.problem_text(summary) == "1 skill could not be saved."
