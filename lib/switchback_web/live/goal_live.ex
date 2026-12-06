@@ -15,6 +15,7 @@ defmodule SwitchbackWeb.GoalLive do
   @kinds %{"role" => :role, "project" => :project, "stack" => :stack}
   @default_level 3
   @unavailable "That skill is not available."
+  @suggested_count 5
 
   on_mount {SwitchbackWeb.LearnerAuth, :require_scope}
 
@@ -37,6 +38,7 @@ defmodule SwitchbackWeb.GoalLive do
         searched?: false,
         row_errors: %{},
         toast: nil,
+        pending: nil,
         order: []
       )
       |> load()
@@ -45,12 +47,34 @@ defmodule SwitchbackWeb.GoalLive do
   end
 
   @impl true
-  def handle_event("pick_template", %{"slug" => slug}, socket) do
-    case Learners.set_goal(socket.assigns.current_scope, %{template: slug}) do
-      {:ok, _goal} -> {:noreply, load(socket)}
-      {:error, _} -> {:noreply, put_flash(socket, :error, "That template could not be used.")}
+  def handle_event("pick_template", %{"slug" => slug}, %{assigns: %{goal: goal}} = socket)
+      when not is_nil(goal) do
+    template = Enum.find(socket.assigns.roles ++ socket.assigns.stacks, &(&1.slug == slug))
+
+    cond do
+      template == nil ->
+        {:noreply, put_flash(socket, :error, "That template could not be used.")}
+
+      goal.template_key == slug ->
+        {:noreply, assign(socket, pending: nil)}
+
+      true ->
+        {:noreply,
+         socket
+         |> assign(pending: template)
+         |> push_event("sb:focus", %{to: "#template-confirm-yes"})}
     end
   end
+
+  def handle_event("pick_template", %{"slug" => slug}, socket), do: use_template(socket, slug)
+
+  def handle_event("confirm_template", _params, %{assigns: %{pending: %{slug: slug}}} = socket),
+    do: use_template(socket, slug)
+
+  def handle_event("confirm_template", _params, socket), do: {:noreply, socket}
+
+  def handle_event("cancel_template", _params, socket),
+    do: {:noreply, assign(socket, pending: nil)}
 
   def handle_event("set_manual", %{"manual" => params}, socket) do
     title = params |> Map.get("title", "") |> String.trim()
@@ -140,6 +164,13 @@ defmodule SwitchbackWeb.GoalLive do
   def handle_event("undo", _params, socket), do: Undo.undo(socket, &load/1)
 
   def handle_event("close_toast", _params, socket), do: {:noreply, assign(socket, toast: nil)}
+
+  defp use_template(socket, slug) do
+    case Learners.set_goal(socket.assigns.current_scope, %{template: slug}) do
+      {:ok, _goal} -> {:noreply, socket |> assign(pending: nil) |> load()}
+      {:error, _} -> {:noreply, put_flash(socket, :error, "That template could not be used.")}
+    end
+  end
 
   # A skill already in the goal is refused, so a stale or crafted event cannot reset its target.
   defp add_goal_skill(socket, skill) do
@@ -293,6 +324,7 @@ defmodule SwitchbackWeb.GoalLive do
         roles={@roles}
         stacks={@stacks}
         manual_form={@manual_form}
+        pending={@pending}
       />
 
       <p :if={@total == 0} id="goal-empty" class="text-ink-2">
@@ -412,6 +444,7 @@ defmodule SwitchbackWeb.GoalLive do
         roles={@roles}
         stacks={@stacks}
         manual_form={@manual_form}
+        pending={@pending}
       />
     </Layouts.app>
     """
@@ -427,8 +460,14 @@ defmodule SwitchbackWeb.GoalLive do
   attr :roles, :list, required: true
   attr :stacks, :list, required: true
   attr :manual_form, :any, required: true
+  attr :pending, :any, default: nil
 
   defp change_goal(assigns) do
+    {suggested, more_roles} = Enum.split(assigns.roles, @suggested_count)
+
+    assigns =
+      assign(assigns, suggested: suggested, more_roles: more_roles, more_stacks: assigns.stacks)
+
     ~H"""
     <section id="goal-chooser" aria-labelledby="change-goal-lead" class="flex flex-col gap-3.5">
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-small text-ink-2">
@@ -459,8 +498,70 @@ defmodule SwitchbackWeb.GoalLive do
         <h2 id="templates-title" class="text-title font-semibold tracking-title">
           Start from a template
         </h2>
-        <.template_group id="role-templates" title="Roles" templates={@roles} goal={@goal} />
-        <.template_group id="stack-templates" title="New stacks" templates={@stacks} goal={@goal} />
+        <div class="mt-4">
+          <.template_list
+            id="suggested-templates"
+            templates={@suggested}
+            goal={@goal}
+            pending={@pending}
+          />
+        </div>
+        <.button
+          id="more-templates-toggle"
+          type="button"
+          class="mt-3"
+          aria-controls="more-templates"
+          aria-expanded="false"
+          phx-click={
+            JS.toggle_attribute({"hidden", "hidden"}, to: "#more-templates")
+            |> JS.toggle_attribute({"aria-expanded", "true", "false"})
+          }
+        >
+          More templates <.icon name="hero-chevron-down-micro" class="size-3.5" />
+        </.button>
+        <div id="more-templates" hidden>
+          <.template_group
+            id="role-templates"
+            title="Roles"
+            templates={@more_roles}
+            goal={@goal}
+            pending={@pending}
+          />
+          <.template_group
+            id="stack-templates"
+            title="New stacks"
+            templates={@more_stacks}
+            goal={@goal}
+            pending={@pending}
+          />
+        </div>
+        <div
+          :if={@pending}
+          id="template-confirm"
+          role="group"
+          aria-labelledby="template-confirm-text"
+          class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md bg-sunken px-4 py-3"
+        >
+          <p id="template-confirm-text" class="text-small">
+            Replace your goal with <b class="font-semibold">{@pending.name}</b>? Its skills and levels take the place of the current ones.
+          </p>
+          <.button
+            id="template-confirm-yes"
+            type="button"
+            variant="default"
+            phx-click="confirm_template"
+          >
+            Replace goal
+          </.button>
+          <.button
+            id="template-confirm-cancel"
+            type="button"
+            variant="small"
+            phx-click="cancel_template"
+          >
+            Keep my goal
+          </.button>
+        </div>
         <p id="job-ad-hint" class="mt-4 text-small text-muted">
           Have a job ad? Paste it to the AI coach and it will turn it into goal skills.
         </p>
@@ -513,28 +614,43 @@ defmodule SwitchbackWeb.GoalLive do
   attr :title, :string, required: true
   attr :templates, :list, required: true
   attr :goal, :any, required: true
+  attr :pending, :any, default: nil
 
   defp template_group(assigns) do
     ~H"""
-    <div class="mt-4">
+    <div :if={@templates != []} class="mt-4">
       <h3 class="mb-2 text-caption font-semibold text-muted">{@title}</h3>
-      <ul id={@id} class="flex flex-wrap gap-2">
-        <li :for={t <- @templates}>
-          <.button
-            id={"template-#{t.slug}"}
-            type="button"
-            variant="small"
-            phx-click="pick_template"
-            phx-value-slug={t.slug}
-            aria-pressed={to_string(!!@goal && @goal.template_key == t.slug)}
-          >
-            {t.name}
-          </.button>
-        </li>
-      </ul>
+      <.template_list id={@id} templates={@templates} goal={@goal} pending={@pending} />
     </div>
     """
   end
+
+  attr :id, :string, required: true
+  attr :templates, :list, required: true
+  attr :goal, :any, required: true
+  attr :pending, :any, default: nil
+
+  defp template_list(assigns) do
+    ~H"""
+    <ul id={@id} class="flex flex-wrap gap-2">
+      <li :for={t <- @templates}>
+        <.button
+          id={"template-#{t.slug}"}
+          type="button"
+          variant="small"
+          phx-click="pick_template"
+          phx-value-slug={t.slug}
+          aria-pressed={to_string(selected?(t, @goal, @pending))}
+        >
+          {t.name}
+        </.button>
+      </li>
+    </ul>
+    """
+  end
+
+  defp selected?(template, _goal, %{slug: slug}), do: template.slug == slug
+  defp selected?(template, goal, nil), do: !!goal && goal.template_key == template.slug
 
   attr :id, :string, required: true
   attr :row, :map, required: true

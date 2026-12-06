@@ -85,6 +85,48 @@ defmodule SwitchbackWeb.GoalLiveTest do
     assert length(Learners.list_goal_skills(scope)) == 5
   end
 
+  describe "choosing a template" do
+    test "shows five suggestions and keeps the rest behind More templates", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+
+      doc = view |> render() |> LazyHTML.from_fragment()
+      assert doc |> LazyHTML.query("#suggested-templates button") |> Enum.count() == 5
+      assert has_element?(view, "#more-templates-toggle[aria-controls=more-templates]")
+      assert has_element?(view, "#more-templates[hidden] #template-stack-elixir")
+      refute has_element?(view, "#suggested-templates #template-stack-elixir")
+    end
+
+    test "behind a saved goal one click only selects, and Replace goal confirms", %{
+      conn: conn,
+      scope: scope
+    } do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+      view |> element("#template-backend-engineer") |> render_click()
+
+      view |> element("#template-stack-elixir") |> render_click()
+
+      assert %{title: "Backend engineer"} = Learners.get_goal(scope)
+      assert has_element?(view, "#template-confirm")
+      assert has_element?(view, "#template-stack-elixir[aria-pressed=true]")
+
+      view |> element("#template-confirm-yes") |> render_click()
+
+      assert %{template_key: "stack-elixir"} = Learners.get_goal(scope)
+      refute has_element?(view, "#template-confirm")
+    end
+
+    test "Keep my goal drops the selection and changes nothing", %{conn: conn, scope: scope} do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+      view |> element("#template-backend-engineer") |> render_click()
+      view |> element("#template-stack-elixir") |> render_click()
+
+      view |> element("#template-confirm-cancel") |> render_click()
+
+      refute has_element?(view, "#template-confirm")
+      assert %{title: "Backend engineer"} = Learners.get_goal(scope)
+    end
+  end
+
   test "removing a goal skill offers Undo, which puts it back at its level", %{
     conn: conn,
     scope: scope,
