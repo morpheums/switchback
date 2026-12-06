@@ -17,7 +17,7 @@ Where the build agent leaves things that need the owner. Remove an item once it 
   - Refusal fallback: the header `anthropic-beta: server-side-fallback-2026-07-01` plus `"fallbacks": "default"`.
   - Typical latency, to tune the 120 s `receive_timeout`.
   - Whether `retry-after` ever arrives as an HTTP date (only integer seconds are honoured).
-- **Smoke run:** `mix switchback.smoke`. It writes key-free fixtures to `test/support/fixtures/anthropic/live/` and prints latencies. Check the fixtures for anything private before committing. Pick the recording's model and effort from the latency (design 16.3).
+- **Smoke run:** `mix switchback.smoke`. It writes key-free fixtures to `test/support/fixtures/anthropic/live/` and prints latencies. Check the fixtures for anything private before committing. Pick the recording's model and effort from the latency (design 16.3). A 429 is not provoked: record one only if it happens.
 - **Coach checks (design 15):** the five capabilities end to end; the coach fills a profile, sets a goal, refuses one reorder and makes another when you insist (try a move against the recommended order on Learning path).
 - **No key and wrong key:** start with no key, then a wrong key. Expect a clear message, no crash, and every page working by hand.
 - **Fault switch:** on `/dev/demo`, timeout, 500, 429 and garbage each give the designed message. Check the scripted reply starts with "Scripted stand-in, not the real coach."
@@ -35,9 +35,11 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
 - **Coach panel:** starts as the 52 px rail with no key and stays open once unfolded.
 - **App-wide states:** the 404 page and the 500 page (force an error in dev); the reconnecting bar (stop the dev server with a page open); the toast after removing a skill (8 s, holds on hover or Tab); the "2 things to fix" summary on the custom-skill form.
 - **GitHub import:** with a real public account, the "Reading public repos... N done" line, skills marked Inferred, repo chips, "Read 9 of 10 repos · 1 skipped", the thin progress bar (running, done, failed write). Try a misspelt username and, if you can, a rate-limited run (the reset time is in UTC; say if you want local time).
-- **Progress check:** the done-against-planned chart with icons; "Day off today" with Study anyway; the missed-day notice after `/dev/demo` "2 ahead" in the Demo clock section.
-- **Goal:** the distance badge, the template chooser (five suggestions, More templates, Replace goal / Keep my goal), the Undo toast after removing a skill.
-- **History popover** on Learning path (rows, "By you.", Restore).
+- **Progress check:** the done-against-planned chart with icons, and its bars marked when a step is pinned; "Day off today" with Study anyway; the missed-day notice after `/dev/demo` "2 ahead" in the Demo clock section.
+- **Goal:** the distance badge, the template chooser (five suggestions, More templates, Replace goal / Keep my goal), the Undo toast after removing a skill, and the trail mark under the Skill profile tab ("You are on Goal").
+- **History list** on Learning path: the toggled list of versions (rows, "By you.", Restore).
+- **Gap analysis skipped line and helpers (TASK-047):** the line reads "Skipped, you know it:", and the "Helped by" column can name a parent, child, sibling or nearby-language skill.
+- **Arguing about the order (TASK-049):** move a step ahead of its hard prerequisite on Learning path. It should refuse with the coach's text and offer "I already know X" and "Drop Y from my goal". Click each and check the path updates.
 - **Account menu:** with clipboard access denied (or over plain http), "Copy resume link" keeps the popover open with "Could not copy" and the link selected.
 - **Calendar export:** download the `.ics` from the budget drawer, import it into a calendar app, check one event per session with the right dates and titles.
 - **Close the browser and reopen:** the app lands on today's session for the same learner; the resume link does the same in a private window.
@@ -53,6 +55,7 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
 - **Rule question:** your own plugins (nazgul, agent-comment-lint) are allowed only if public and already used by others.
 - **Rule question:** `docs/design/learning-path.html` keeps inline JavaScript as a design reference. I treat it as a design artifact, not product code.
 - **Skills seen and not used:** the `dataviz` skill, the `claude-platform` docs plugin and the `easel` chart plugin. I could not tell whether they ship with Claude Code.
+- **Have-against-need chart (TASK-032):** it was folded into Gap analysis's "Have → need" column (DESIGN 3.19, UX-56). Say if you want it back as its own card; `docs/agent-decisions.md` says how.
 - **Strike any UX item you do not want** in `docs/design/improvements.md` (37 items).
 
 ## Before the repo goes public and the entry is submitted
@@ -60,6 +63,7 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
 - **Session logs:** run `elixir scripts/scrub_session_logs.exs`, skim the new files in `.session-logs/scrubbed/`, add anything private to `.session-logs/scrub-terms.txt` (never committed), then `git add -f .session-logs/scrubbed` and commit. The script knows patterns and listed terms only; on day 1 it passed a log that named a private project. Read the output of commands that touch GitHub or folders outside this repo. A commit cannot be taken back.
 - **Nazgul records** (plan, tasks, reviews) are not in git. Copy what judges should see into `docs/` after checking for paths.
 - **Search the repo** by hand for the home path, email and key patterns (design 15).
+- **Folder paths in history:** two earlier commits of this file (80b7732 and a2ce360) name two folders under your home folder by their tilde path. No username or full path is in them, but they show your folder layout. The current file no longer has them. History cannot be rewritten (hackathon rule), so decide whether that is acceptable before going public.
 - **Cut the video** (under 3 minutes, every row of design section 11).
 - **Make the repo public** (`gh repo edit --visibility public --accept-visibility-change-consequences`). It is private now and the build never changes that.
 - **Submit.**
@@ -70,6 +74,7 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
 - `red-run.sh` reads exit 2 as "nothing checked", but `mix test` exits 2 on failures. Worked around with `project.test_command` set to `mix test --exit-status 1`.
 - The red-run's pre-change worktree has no `deps/`, so Elixir captures need `MIX_DEPS_PATH` and `MIX_BUILD_PATH`; its output is not parsed into failing case names.
 - The IMPLEMENTED gate checks test files in the main checkout, not the task worktree.
+- Red-run captures run whatever `mix` is on PATH, which no commit pins.
 - The file-scope guard applies the lowest-numbered (or newest) IN_PROGRESS task's scope to every edit, not the scope of the task whose worktree holds the file. A fix would resolve the task from `.worktrees/TASK-NNN/`.
 - A task that adds then deletes a test file counts as a changed test file with no red run, and `revert` cannot be scoped to one file.
 - A resumed subagent is stopped at once by a stop hook; fresh dispatches work.
@@ -77,9 +82,9 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
 
 ## Review concerns, not blocking
 
-- Database CHECK constraints for percent, strength and kind, and a unique index on shared skill names; today these live only in changesets.
+- Database CHECK constraints for percent, strength and kind; today these live only in changesets. Shared skill names already have a unique index (migration `20261206023146`).
 - `stream_data` is used only lightly; `Readability.Specs` is off in Credo (your call on specs everywhere).
 - Group 1 round 2: drop the dead `validate_number(:kit_id)` in `Skill.changeset/2`; rename the one-letter `a` in the two `validate_not_self` guards; `ProfileSkill` casts `source` and `confidence`.
 - Group 3: the resume token appears in the logged request path; the session cookie has no `secure` or `max_age`; the GitHub door ignores the typed username until the import exists. Details in `nazgul/reviews/GROUP-3/`.
 - DESIGN.md contrast figures were spot-checked, not computed; a real audit of the shipped pages is still worth doing.
-- Two empty folders sit next to the project: `~/Documents/Software` and `~/Documents/Software%20Development`. They look like an unquoted path with a space. Delete them if they are yours; the build may not write outside this folder.
+- Two empty folders sit beside this project's folder, left by an earlier unquoted path with a space in it: one named for the first word of the parent folder's name, and one with the space written as `%20`. Delete them if they are yours; the build may not write outside this folder.
