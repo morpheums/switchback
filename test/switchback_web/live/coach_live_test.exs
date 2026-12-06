@@ -512,13 +512,12 @@ defmodule SwitchbackWeb.CoachLiveTest do
       send_message(coach, "Hi")
       render_async(coach, @await)
       first = last_request()
+      assert [%{"role" => "user", "content" => "[Page: Skill profile]\nHi"}] = first["messages"]
 
       navigate(coach, :gap)
       send_message(coach, "Why this order?")
       render_async(coach, @await)
       second = last_request()
-
-      assert [%{"role" => "user", "content" => "[Page: Skill profile]\nHi"}] = first["messages"]
 
       assert [
                %{"role" => "user", "content" => "[Page: Skill profile]\nHi"},
