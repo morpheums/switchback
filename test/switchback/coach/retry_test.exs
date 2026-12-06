@@ -76,6 +76,7 @@ defmodule Switchback.Coach.RetryTest do
   end
 
   test "new/2 rejects an unknown kind" do
-    assert_raise FunctionClauseError, fn -> Error.new(:bogus) end
+    # apply/3 hides the literal from the compile-time type check so the runtime guard is what runs
+    assert_raise FunctionClauseError, fn -> apply(Error, :new, [:bogus]) end
   end
 end
