@@ -12,7 +12,7 @@ defmodule SwitchbackWeb.GoalLive do
 
   import SwitchbackWeb.SessionComponents, only: [today_for: 2, today_link: 1]
 
-  @level_names ~w(Novice Beginner Working Strong Expert)
+  @level_names Skills.level_names()
   @kinds %{"role" => :role, "project" => :project, "stack" => :stack}
   @default_level 3
   @unavailable "That skill is not available."

@@ -137,7 +137,8 @@ defmodule Switchback.Intake do
     %{
       skill_id: known[row.skill].id,
       level: row.level,
-      years: row.years,
+      # Repo span only informs the level: the coach or a CV settles years of use.
+      years: nil,
       last_used_on: row.last_used,
       source: :github,
       confidence: row.confidence,

@@ -22,7 +22,7 @@ defmodule SwitchbackWeb.ProfileLive do
   }
   @rubric Skills.level_rubric()
   @rubric_note Skills.level_rubric_note()
-  @level_names Enum.map(@rubric, & &1.name)
+  @level_names Skills.level_names()
   @sources %{
     manual: {"By hand", "hero-hand-raised"},
     github: {"GitHub", nil},

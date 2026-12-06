@@ -120,6 +120,18 @@ defmodule Switchback.Skills do
     end)
   end
 
+  @doc "The 1 to 5 level rubric: name, years, depth and recency per level, lowest first."
+  @spec level_rubric() :: [Rubric.level()]
+  defdelegate level_rubric, to: Rubric, as: :levels
+
+  @doc "The level names, lowest first."
+  @spec level_names() :: [String.t()]
+  defdelegate level_names, to: Rubric, as: :names
+
+  @doc "The line under the rubric: years are one input, never the whole score."
+  @spec level_rubric_note() :: String.t()
+  defdelegate level_rubric_note, to: Rubric, as: :note
+
   defp add_prerequisites(scope, skill, required) do
     visible = scope |> visible_skills() |> select([s], s.id) |> Repo.all() |> MapSet.new()
 
@@ -140,14 +152,6 @@ defmodule Switchback.Skills do
     do: from(s in Skill, where: is_nil(s.learner_id) or s.learner_id == ^learner_id)
 
   defp visible_skills(nil), do: from(s in Skill, where: is_nil(s.learner_id))
-
-  @doc "The 1 to 5 level rubric: name, years, depth and recency per level, lowest first."
-  @spec level_rubric() :: [Rubric.level()]
-  defdelegate level_rubric, to: Rubric, as: :levels
-
-  @doc "The line under the rubric: years are one input, never the whole score."
-  @spec level_rubric_note() :: String.t()
-  defdelegate level_rubric_note, to: Rubric, as: :note
 
   @doc "All goal templates: roles first, then one per stack."
   @spec list_templates() :: [map()]

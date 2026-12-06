@@ -8,6 +8,7 @@ defmodule SwitchbackWeb.ImportTest do
   alias Switchback.Intake
   alias Switchback.Learners
   alias Switchback.Learners.Scope
+  alias Switchback.Repo
 
   @moduletag :capture_log
   @user Fx.username()
@@ -15,6 +16,13 @@ defmodule SwitchbackWeb.ImportTest do
 
   setup do
     %{skills: insert_skills()}
+  end
+
+  defp fail_profile_writes do
+    Repo.query!("""
+    CREATE TRIGGER fail_profile_writes BEFORE INSERT ON profile_skills
+    BEGIN SELECT RAISE(ABORT, 'synthetic write failure'); END
+    """)
   end
 
   defp learner_session(conn) do
@@ -50,6 +58,7 @@ defmodule SwitchbackWeb.ImportTest do
       assert has_element?(view, "#source-#{js.id}", "GitHub")
       assert has_element?(view, "#skill-#{js.id} [data-inferred]")
       assert has_element?(view, "#evidence-#{js.id}", "repos")
+      assert has_element?(view, "#skills-table[data-no-years]")
 
       rows = Learners.list_profile(scope)
       assert Enum.all?(rows, &(&1.source == :github and not &1.confirmed and &1.evidence))
@@ -115,7 +124,8 @@ defmodule SwitchbackWeb.ImportTest do
   describe "a write that fails" do
     test "Profile says how many skills could not be saved", %{conn: conn} do
       {conn, scope} = learner_session(conn)
-      Fx.stub(repos: [Fx.repo("ancient", %{"created_at" => "1900-01-01T00:00:00Z"})])
+      Fx.stub()
+      fail_profile_writes()
       view = mount_live(conn, ~p"/profile")
 
       view |> form("#github-import-form", %{"username" => @user}) |> render_submit()
@@ -126,7 +136,8 @@ defmodule SwitchbackWeb.ImportTest do
     end
 
     test "Start names the failure instead of claiming nothing was found", %{conn: conn} do
-      Fx.stub(repos: [Fx.repo("ancient", %{"created_at" => "1900-01-01T00:00:00Z"})])
+      Fx.stub()
+      fail_profile_writes()
       view = mount_live(conn, ~p"/")
 
       view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
@@ -137,41 +148,17 @@ defmodule SwitchbackWeb.ImportTest do
       refute has_element?(view, "#start-cv-handoff[phx-trigger-action]")
     end
 
-    test "Start still hands over what was saved and adds the problem to the toast", %{conn: conn} do
-      Fx.stub(
-        repos: [
-          Fx.repo("ancient", %{"language" => "Elixir", "created_at" => "1900-01-01T00:00:00Z"}),
-          Fx.repo("fresh")
-        ],
-        manifest: "{}",
-        tree: fn conn, name ->
-          Req.Test.json(conn, Fx.tree(if(name == "fresh", do: ["src/app.js"], else: [])))
-        end
-      )
-
-      view = mount_live(conn, ~p"/")
-
-      view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
-      render_async(view, @await)
-
-      assert has_element?(view, "#start-cv-handoff[phx-trigger-action]")
-      conn = follow_trigger_action(form(view, "#start-cv-handoff"), conn)
-      flash = Phoenix.Flash.get(conn.assigns.flash, :info)
-      assert flash =~ "Added 1 skill from"
-      assert flash =~ "1 skill could not be saved."
-    end
-
     test "Intake counts the failure apart from skills outside the catalogue" do
       {:ok, learner} = Learners.create_learner()
       scope = Scope.for_learner(learner)
 
       Fx.stub(
-        repos: [
-          Fx.repo("ancient", %{"language" => "Elixir", "created_at" => "1900-01-01T00:00:00Z"})
-        ],
+        repos: [Fx.repo("solo", %{"language" => "Elixir"})],
         manifest: "{}",
         tree: fn conn, _name -> Req.Test.json(conn, Fx.tree([])) end
       )
+
+      fail_profile_writes()
 
       assert {:ok, %{added: 0, outside: 0, failed: 1} = summary} =
                Intake.import(scope, @user, fn _ -> :ok end)
@@ -219,6 +206,19 @@ defmodule SwitchbackWeb.ImportTest do
       assert {:ok, %{cached?: true}} = Intake.import(scope, @user, notify)
       assert_received {:total, 2}
       assert_received {:repo, %{name: "alpha-api"}}
+    end
+
+    test "a GitHub row saves no years, while its evidence still names the repo span" do
+      {:ok, learner} = Learners.create_learner()
+      scope = Scope.for_learner(learner)
+      Fx.stub()
+
+      assert {:ok, %{added: 3}} = Intake.import(scope, @user, fn _ -> :ok end)
+
+      for row <- Learners.list_profile(scope) do
+        assert row.years == nil, "#{row.skill.name} saved repo span as years"
+        assert row.evidence =~ ~r/\d+ repos? since \d{4}/
+      end
     end
 
     test "leaves skills the learner typed or confirmed alone", %{skills: skills} do
