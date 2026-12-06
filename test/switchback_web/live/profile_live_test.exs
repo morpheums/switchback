@@ -218,6 +218,29 @@ defmodule SwitchbackWeb.ProfileLiveTest do
     assert has_element?(view, "#level-#{elixir.id}-4[checked]")
   end
 
+  test "a row's level label links to its line in the folded level rubric", %{
+    conn: conn,
+    scope: scope,
+    elixir: elixir
+  } do
+    put!(scope, elixir, %{level: 3})
+    {:ok, view, _html} = live(conn, ~p"/profile")
+
+    assert has_element?(
+             view,
+             "#level-rubric-toggle[aria-controls=level-rubric][aria-expanded=false]"
+           )
+
+    assert has_element?(view, "#level-rubric[hidden] #rubric-3")
+    assert has_element?(view, "#level-link-#{elixir.id}[href='#rubric-3']")
+
+    view
+    |> form("#row-form-#{elixir.id}", %{"row" => %{"level" => "5"}})
+    |> render_change()
+
+    assert has_element?(view, "#level-link-#{elixir.id}[href='#rubric-5']")
+  end
+
   test "the level control is a labelled group of radios", %{
     conn: conn,
     scope: scope,

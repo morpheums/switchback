@@ -108,7 +108,7 @@ defmodule SwitchbackWeb.ImportTest do
 
       refute has_element?(view, "#import-error")
       react = Enum.find(Learners.list_profile(scope), &(&1.skill.name == "React.js"))
-      assert react.evidence =~ "1 repo,"
+      assert react.evidence =~ "1 repo since"
     end
   end
 

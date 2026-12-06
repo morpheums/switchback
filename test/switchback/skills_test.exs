@@ -186,4 +186,14 @@ defmodule Switchback.SkillsTest do
       refute Enum.any?(Skills.graph(nil).hard, fn {_k, v} -> mine.id in v end)
     end
   end
+
+  test "the level rubric has five ordered levels, each with years, depth and recency" do
+    rubric = Skills.level_rubric()
+
+    assert Enum.map(rubric, & &1.level) == [1, 2, 3, 4, 5]
+
+    for level <- rubric, field <- [:name, :years, :depth, :recency] do
+      assert String.trim(Map.fetch!(level, field)) != "", "level #{level.level} lacks #{field}"
+    end
+  end
 end

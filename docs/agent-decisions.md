@@ -1015,3 +1015,25 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** the Profile and Start help lines now say "Reads public repos."; they keep "public imports are cached for an hour", which stays true with the opt-in on. The Start lead never mentioned repos, so it is unchanged. The Start test checks the help line no longer says "private", since a visitor must not be promised private reading.
   - **Why:** the owner asked for the opt-in in the README only; a visitor of a published server cannot set it.
   - **How to reverse:** restore the TASK-075 help lines in `start_live.ex` and `profile_live.ex`.
+
+## TASK-080: level rubric with years, depth and recency (D17)
+
+- **The rubric is a JSON file read at compile time by a pure `Skills.Rubric`.**
+  - **The call:** `priv/data/level_rubric.json` holds five levels (name, years, depth, recency) and a note that years are one input, never the whole score. `Switchback.Skills.Rubric` reads it with `@external_resource`, as `Intake.Signals` and `Skills.Seed` read their `priv/data` files; `Skills.level_rubric/0` exposes it to the web layer, and `Coach.Prompt` builds its rubric text from it at compile time, so the prompt stays fixed text.
+  - **Why:** authored data lives in `priv/data` in this app, and one file means the page, the level names and the prompt cannot disagree.
+  - **How to reverse:** inline the five levels as a module attribute in `Skills.Rubric` and delete the JSON.
+- **The disclosure is the app's button-and-panel pattern, not `<details>`.**
+  - **The call:** a quiet "What the levels mean" button with `aria-expanded` and a chevron toggles a hidden panel under the skills table (DESIGN 3.8). Each row's level label is a link to `#rubric-N` whose click first opens the panel with a JS command, so the jump lands on a visible line, highlighted with `:target`.
+  - **Why:** DESIGN 3.8 names this trigger for every disclosure, and an anchor into a closed `<details>` does not open it in every browser.
+  - **How to reverse:** swap the button and panel for `<details id="level-rubric">` and drop `open_rubric/0`.
+- **Skill profile's level names come from the rubric; Goal's do not yet.**
+  - **The call:** `ProfileLive` derives its level names from the rubric. `GoalLive` keeps its own copy of the same five names, as it is outside this task's scope.
+  - **How to reverse:** none needed; to finish, set `GoalLive`'s `@level_names` from `Skills.level_rubric/0`.
+- **The CV instruction moved to `Intake.CV.instruction/0`.**
+  - **The call:** the start page and the live intake test send the same text from one function, which asks for each skill's years from the job dates of the roles that used it, cited in the evidence.
+  - **Why:** the live test kept a hand copy of the text, which would drift from the app.
+  - **How to reverse:** put the string back as `@instruction` in `StartLive` and in the live test.
+- **GitHub rows still save the repo span as years.**
+  - **The call:** only the evidence sentence changed ("14 repos since 2019, last push 3 days ago"); `Evidence.build/2` still sets `years` from first to last repo date, which the level rule and the Years column use.
+  - **Why:** the owner's decision keeps the Evidence level rule as the estimate, and design 5.2 lists years for each inferred skill. The coach prompt now says repo dates are a hint and asks for years, and the row stays Inferred until confirmed.
+  - **How to reverse:** to show no years for GitHub rows, drop `years:` from `Intake.attrs/2` (the level rule keeps its own copy).

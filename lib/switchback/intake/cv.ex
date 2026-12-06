@@ -10,6 +10,15 @@ defmodule Switchback.Intake.CV do
   @type kind :: :pdf | :docx | :txt
   @type prepared :: %{kind: kind(), document: map()}
 
+  @instruction "Add the skills this CV shows to my profile with the profile tools. " <>
+                 "Search the skill catalogue for each one. Take each skill's years from the job dates " <>
+                 "of the roles that used it, set the level by the rubric, and cite those dates and " <>
+                 "years in the evidence, for example \"2019 to 2024 at Example Ltd, 5 years\"."
+
+  @doc "The text sent with a CV: what to add and where its years come from."
+  @spec instruction() :: String.t()
+  def instruction, do: @instruction
+
   @doc "The kind of CV file by its extension, or nil when it is not supported."
   @spec kind(String.t()) :: kind() | nil
   def kind(name) do

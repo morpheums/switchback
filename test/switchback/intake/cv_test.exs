@@ -78,4 +78,9 @@ defmodule Switchback.Intake.CVTest do
     assert {:error, :unsupported} = CV.prepare("ana-cv.pages", "x")
     assert {:error, :unsupported} = CV.prepare("ana-cv", "x")
   end
+
+  test "the import instruction takes years per skill from the CV's job dates and cites them" do
+    assert CV.instruction() =~ "job dates"
+    assert CV.instruction() =~ "evidence"
+  end
 end

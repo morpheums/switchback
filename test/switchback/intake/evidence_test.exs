@@ -31,12 +31,13 @@ defmodule Switchback.Intake.EvidenceTest do
     assert one(sig(1, ~D[2025-01-01], ~D[2025-01-10])).years == 1
   end
 
-  test "the evidence sentence names counts and dates" do
+  test "the evidence sentence names counts and dates, with repo dates as a hint, never years" do
     e = one(sig(14, ~D[2019-03-01], ~D[2025-01-17]))
-    assert e.evidence == "14 repos, since 2019, last push 3 days ago"
+    assert e.evidence == "14 repos since 2019, last push 3 days ago"
+    refute e.evidence =~ "year"
 
     assert one(sig(1, ~D[2024-03-01], ~D[2025-01-20])).evidence ==
-             "1 repo, since 2024, last push today"
+             "1 repo since 2024, last push today"
 
     assert one(sig(2, ~D[2022-03-01], ~D[2024-09-20])).evidence =~ "last push 4 months ago"
     assert one(sig(2, ~D[2018-03-01], ~D[2022-09-20])).evidence =~ "last push 2 years ago"
@@ -58,7 +59,7 @@ defmodule Switchback.Intake.EvidenceTest do
       |> Evidence.build(@today)
       |> Map.new(&{&1.skill, &1.evidence})
 
-    assert rows["Golang"] == "2 repos, since 2024, last push today, includes private repos"
+    assert rows["Golang"] == "2 repos since 2024, last push today, includes private repos"
     refute rows["Elixir"] =~ "private"
   end
 

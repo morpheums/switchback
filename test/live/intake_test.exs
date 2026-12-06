@@ -17,10 +17,6 @@ defmodule Switchback.Live.IntakeTest do
   2019 to 2021, Sample Co: junior developer. Python scripts and PostgreSQL reports.
   """
 
-  # Same instruction as the app's CV import on the start page.
-  @cv_instruction "Add the skills this CV shows to my profile with the profile tools. " <>
-                    "Search the skill catalogue for each one, then set a level and the years the CV gives."
-
   setup do
     Seed.run!()
     {:ok, learner} = Learners.create_learner()
@@ -52,9 +48,10 @@ defmodule Switchback.Live.IntakeTest do
     end
   end
 
-  test "L6 CV: a synthetic CV import adds only skills the CV names", %{scope: scope} = context do
+  test "L6 CV: a synthetic CV import adds only skills the CV names, citing years or job dates",
+       %{scope: scope} = context do
     {:ok, prepared} = CV.prepare("synthetic-cv.txt", @synthetic_cv)
-    message = [prepared.document, %{"type" => "text", "text" => @cv_instruction}]
+    message = [prepared.document, %{"type" => "text", "text" => CV.instruction()}]
 
     result = coach!(scope, [], message, source: :cv)
     profile = for row <- Learners.list_profile(scope), row.source == :cv, do: row
@@ -62,7 +59,13 @@ defmodule Switchback.Live.IntakeTest do
 
     assert profile != [], "the coach added no CV skill"
     assert Enum.all?(profile, &(&1.skill.name in @cv_skills)), "a CV skill is not in the CV"
+
+    assert Enum.all?(profile, &cites_dates?(&1.evidence)),
+           "a CV skill's evidence cites no years or job dates"
   end
+
+  defp cites_dates?(evidence),
+    do: is_binary(evidence) and evidence =~ ~r/\b(19|20)\d{2}\b|\byears?\b/
 
   defp rows(profile),
     do: Enum.map(profile, &%{skill: &1.skill.name, level: &1.level, evidence: &1.evidence})
