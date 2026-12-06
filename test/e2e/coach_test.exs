@@ -44,6 +44,31 @@ defmodule SwitchbackWeb.E2E.CoachTest do
              last_request()
   end
 
+  test "E12: moving to another page marks it in the coach, and a starter asks from there", %{
+    conn: conn
+  } do
+    scope = learner_with_goal([{"Elixir", 3}, {"Docker", 3}])
+    script([Fixture.text("Noted."), Fixture.text("Close Elixir first.")])
+
+    conn
+    |> sign_in(scope)
+    |> visit(~p"/profile")
+    |> assert_has(".phx-connected #coach-input:not([disabled])")
+    |> refute_has("#coach-page-divider")
+    |> type("#coach-input", "Hi")
+    |> press("#coach-input", "Enter")
+    |> assert_has("#coach-turn [data-role=coach]", text: "Noted.")
+    |> click("#stage-gap")
+    |> assert_has("#coach-page-divider", text: "Gap analysis")
+    |> assert_has("#coach-turn [data-role=coach]", text: "Noted.")
+    |> click("#coach-starter-1")
+    |> assert_has("#coach-turn [data-role=coach]", text: "Close Elixir first.")
+    |> refute_has("#coach-page-divider")
+
+    assert %{"messages" => messages} = last_request()
+    assert %{"content" => "[Page: Gap analysis]\n" <> _} = List.last(messages)
+  end
+
   test "E7: a scripted coach run moves a step, and Learning path redraws in the order", %{
     conn: conn
   } do
