@@ -151,3 +151,6 @@ The screen pass checked the code, not the pixels. Please open each screen at 144
 - Progress check (`/progress`): the done-against-planned card.
 - With the AI off (no key), each of these still works by hand and the coach rail says why it is off.
 The status of every UX-n item is at the end of `docs/design/improvements.md`.
+
+## Rule question: placeholder key in tests
+CLAUDE.md says never to set an API key. To reach the coach's "ready" state, the coach tests put the placeholder `"test-key-not-real"` into the app environment, and they restore the old value on exit. No real key is read or stored, and all HTTP is stubbed. I've treated a placeholder as allowed. If you want the rule kept literally, the tests need a different seam, such as a key-present check that can be injected. Say which you prefer.
