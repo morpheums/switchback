@@ -5,8 +5,8 @@ defmodule Switchback.LiveCase do
 
   Each test takes the key from the environment into the app config and drops the `Req.Test`
   plug from the coach's and GitHub's Req options, restoring both on exit. The coach uses the
-  app's model (`COACH_MODEL`) at low effort, as the app does. A run is capped at 20 model calls
-  (`Switchback.LiveGate`).
+  app's model (`COACH_MODEL`) at low effort, as the app does. Each case has its own call budget under
+  a run-wide ceiling (`Switchback.LiveGate`), so an early case cannot starve a later one.
   """
 
   use ExUnit.CaseTemplate
@@ -16,9 +16,9 @@ defmodule Switchback.LiveCase do
   alias Switchback.Coach.Error
   alias Switchback.{LiveGate, LiveUnavailable}
 
-  @cap 20
   @max_turns 8
   @unavailable [:rate_limited, :spend_limit, :server, :timeout, :connection, :deadline]
+  @call_cap "call_cap: the case's call budget or the run's ceiling was reached"
   @restored [:anthropic_api_key, Switchback.Coach.Anthropic, Switchback.GitHub]
 
   using do
@@ -55,21 +55,26 @@ defmodule Switchback.LiveCase do
       )
     end
 
-    LiveGate.start!(@cap)
+    LiveGate.start!(Live.call_ceiling(), Live.call_budget())
     File.mkdir_p!(Live.artifacts_dir())
   end
 
   @doc "Points the coach and GitHub at the real services for this test, restoring on exit."
   def go_live do
     if LiveGate.cap_reached?(),
-      do: unavailable!("the run's cap of #{@cap} model calls was reached")
+      do:
+        unavailable!(
+          "call_cap: the run's ceiling of #{Live.call_ceiling()} model calls was reached"
+        )
 
+    LiveGate.begin_case()
     previous = Application.get_all_env(:switchback)
+    on_exit(fn -> Enum.each(@restored, &restore(previous, &1)) end)
+
     Application.put_env(:switchback, :anthropic_api_key, System.get_env("ANTHROPIC_API_KEY"))
     real_http(Switchback.Coach.Anthropic, &Keyword.put(&1, :adapter, LiveGate))
     real_http(Switchback.GitHub, & &1)
-
-    on_exit(fn -> Enum.each(@restored, &restore(previous, &1)) end)
+    :ok
   end
 
   defp restore(previous, name) do
@@ -91,15 +96,15 @@ defmodule Switchback.LiveCase do
   """
   def coach!(scope, history, message, opts \\ []) do
     ref = make_ref()
-    turns = min(@max_turns, @cap - LiveGate.calls())
-    if turns <= 0, do: unavailable!("the run's cap of #{@cap} model calls was reached")
+    turns = min(@max_turns, LiveGate.remaining())
+    if turns <= 0, do: unavailable!(@call_cap)
 
     case Coach.run(scope, history, message, [ref: ref, max_turns: turns] ++ opts) do
       {:ok, result} ->
         Map.put(result, :tools, tools(ref))
 
       {:error, %Error{kind: :loop_cap}, _done} when turns < @max_turns ->
-        unavailable!("the run's cap of #{@cap} model calls was reached mid-turn")
+        unavailable!(@call_cap)
 
       {:error, %Error{} = error, _done} ->
         unavailable_or_fail!(error)
@@ -115,10 +120,15 @@ defmodule Switchback.LiveCase do
     end
   end
 
-  @doc "Raises for a coach error: UNAVAILABLE for 429, 5xx, timeouts and connection errors, else FAIL."
+  @doc "Raises for a coach error: UNAVAILABLE for 429, 5xx, timeouts, connection errors and the call cap, else FAIL."
   def unavailable_or_fail!(%Error{kind: kind, status: status, message: message}) do
     text = "coach #{kind} (status #{inspect(status)}): #{message}"
-    if kind in @unavailable, do: unavailable!(text), else: ExUnit.Assertions.flunk(text)
+
+    cond do
+      kind == :connection and LiveGate.refused?() -> unavailable!(@call_cap)
+      kind in @unavailable -> unavailable!(text)
+      true -> ExUnit.Assertions.flunk(text)
+    end
   end
 
   @doc "Stops the test as UNAVAILABLE."

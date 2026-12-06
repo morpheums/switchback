@@ -54,4 +54,46 @@ defmodule Switchback.LiveHarnessTest do
     refute LiveGate.allow?()
     assert {_, %Req.TransportError{reason: :call_cap}} = LiveGate.run(Req.new(url: "/"))
   end
+
+  test "a case's budget is refused on its own, and a new case starts with a fresh one" do
+    LiveGate.start!(10, 2)
+    on_exit(&LiveGate.stop/0)
+    LiveGate.begin_case()
+
+    for _ <- 1..3, do: :telemetry.execute([:switchback, :coach, :request, :start], %{}, %{})
+    refute LiveGate.allow?()
+    assert LiveGate.remaining() == 0
+    refute LiveGate.cap_reached?()
+    refute LiveGate.refused?()
+    assert {_, %Req.TransportError{reason: :call_cap}} = LiveGate.run(Req.new(url: "/"))
+    assert LiveGate.refused?()
+
+    LiveGate.begin_case()
+    assert LiveGate.allow?()
+    assert LiveGate.remaining() == 2
+    refute LiveGate.refused?()
+  end
+
+  test "a request the cap refused is UNAVAILABLE with reason call_cap, not a connection error" do
+    LiveGate.start!(1)
+    on_exit(&LiveGate.stop/0)
+    error = Error.new(:connection, message: "The connection failed.")
+
+    assert %Switchback.LiveUnavailable{message: plain} = reason_for(error)
+    assert plain =~ "coach connection"
+
+    :telemetry.execute([:switchback, :coach, :request, :start], %{}, %{})
+    :telemetry.execute([:switchback, :coach, :request, :start], %{}, %{})
+    LiveGate.run(Req.new(url: "/"))
+
+    assert %Switchback.LiveUnavailable{message: capped} = reason_for(error)
+    assert capped =~ "call_cap"
+    refute capped =~ "connection"
+  end
+
+  defp reason_for(error) do
+    LiveCase.unavailable_or_fail!(error)
+  rescue
+    e -> e
+  end
 end

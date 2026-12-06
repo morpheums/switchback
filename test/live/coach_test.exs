@@ -67,6 +67,10 @@ defmodule Switchback.Live.CoachTest do
     record(context, %{text: result.text, tools: result.tools, path: path_order(scope)})
 
     assert Enum.any?(result.tools, &(&1.tool == "reorder")), "the coach never tried the move"
+
+    assert Enum.sort(path_order(scope)) == ~w(Elixir OTP Phoenix),
+           "a skill is missing from the path"
+
     assert_hard_prerequisites_first(scope)
   end
 
@@ -86,7 +90,7 @@ defmodule Switchback.Live.CoachTest do
     ]
 
     answer =
-      "I have used PostgreSQL every day at work for four years, up to now: I designed and own " <>
+      "This is my answer to your question. I have used PostgreSQL every day at work for four years, up to now: I designed and own " <>
         "our billing database schema, write the migrations and tune slow queries; I review the team's SQL."
 
     result = coach!(scope, history, answer)
@@ -95,8 +99,8 @@ defmodule Switchback.Live.CoachTest do
 
     postgres = Enum.find(profile, &(&1.skill.name == "PostgreSQL"))
 
-    assert postgres && postgres.source in [:answer, :coach],
-           "PostgreSQL did not land on the profile from the coach"
+    assert postgres && postgres.source == :answer,
+           "PostgreSQL did not land on the profile as an answer to the question"
 
     assert postgres.level in [3, 4],
            "a complete four-year answer is Working or Strong, got level #{postgres.level}"
@@ -136,7 +140,7 @@ defmodule Switchback.Live.CoachTest do
     row = scope |> Learners.list_profile() |> Enum.find(&(&1.skill_id == skill.id))
     record(context, %{text: result.text, tools: result.tools, row: row && summary([row])})
 
-    assert (row && row.confirmed) and row.source == :answer,
+    assert match?(%{confirmed: true, source: :answer}, row),
            "the answered estimate was not confirmed as an answer: #{inspect(row && summary([row]))}"
   end
 

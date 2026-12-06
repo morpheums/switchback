@@ -8,11 +8,13 @@ defmodule Mix.Tasks.Switchback.Live do
 
   Reads `.env` (or `PATH`) through `Switchback.DotEnv`, so a variable already set in the shell
   wins, and stops with a plain message when `ANTHROPIC_API_KEY` is empty. Then runs
-  `mix test --only live` in the test environment, capped at 20 model calls. Artifacts go to
-  `_build/live/`; afterwards they are scanned, and the run fails if any holds key-shaped text.
+  `mix test --only live` in the test environment. Each case may make 8 model calls and the run
+  at most 64, so no case starves another. Artifacts go to `_build/live/`; afterwards, even when
+  a test failed, they are scanned, and the run fails if any holds key-shaped text or the text of
+  `ANTHROPIC_API_KEY` or `GITHUB_TOKEN`. The run exits non-zero on any FAIL or UNAVAILABLE.
   The GitHub import test reads the account from `E2E_GITHUB_USER` and is skipped without it.
   Test paths with a line number (such as `test/live/coach_test.exs:105`) narrow the run to those
-  cases, so one case can have the whole cap.
+  cases.
   """
 
   use Mix.Task
@@ -20,12 +22,13 @@ defmodule Mix.Tasks.Switchback.Live do
   @default_env_file ".env"
   @key_var "ANTHROPIC_API_KEY"
   @key_prefix "sk-ant-"
+  @secret_vars [@key_var, "GITHUB_TOKEN"]
+  @case_budget 8
+  @run_ceiling 64
 
   @impl Mix.Task
   def run(args) do
-    {opts, paths, _} = OptionParser.parse(args, strict: [env_file: :string])
-    selection = selection(paths)
-    env_file = Keyword.get(opts, :env_file, @default_env_file)
+    {env_file, selection} = parse!(args)
 
     with {:error, reason} <- Switchback.DotEnv.load(env_file) do
       Mix.raise("Could not read #{Path.relative_to_cwd(env_file)}: #{:file.format_error(reason)}")
@@ -43,22 +46,89 @@ defmodule Mix.Tasks.Switchback.Live do
     dir = artifacts_dir()
     File.rm_rf!(dir)
     File.mkdir_p!(dir)
-    Mix.shell().info("Live run: real calls with your key, at most 20 model calls.")
 
-    Mix.Task.run(
-      "test",
-      selection ++
-        [
-          "--seed",
-          "0",
-          "--formatter",
-          "ExUnit.CLIFormatter",
-          "--formatter",
-          "Switchback.LiveFormatter"
-        ]
+    Mix.shell().info(
+      "Live run: real calls with your key, at most #{@case_budget} model calls per case " <>
+        "and #{@run_ceiling} in all."
     )
 
-    check_artifacts!(dir)
+    # The task bypasses the test alias, which is what creates and migrates the database.
+    Mix.Task.run("ecto.create", ["--quiet"])
+    Mix.Task.run("ecto.migrate", ["--quiet"])
+
+    try do
+      Mix.Task.run(
+        "test",
+        selection ++
+          [
+            "--seed",
+            "0",
+            "--formatter",
+            "ExUnit.CLIFormatter",
+            "--formatter",
+            "Switchback.LiveFormatter"
+          ]
+      )
+    after
+      check_artifacts!(dir)
+    end
+
+    check_summary!(dir)
+  end
+
+  @doc "Model calls one case may make."
+  @spec call_budget() :: pos_integer()
+  def call_budget, do: @case_budget
+
+  @doc "Model calls the whole run may make."
+  @spec call_ceiling() :: pos_integer()
+  def call_ceiling, do: @run_ceiling
+
+  @doc "The env file and the `mix test` selection for the CLI args; raises on a bad argument."
+  @spec parse!([String.t()]) :: {Path.t(), [String.t()]}
+  def parse!(args) do
+    {opts, paths, invalid} = OptionParser.parse(args, strict: [env_file: :string])
+
+    if invalid != [] do
+      names = Enum.map_join(invalid, ", ", &elem(&1, 0))
+
+      Mix.raise(
+        "Unknown or incomplete option: #{names}. Usage: mix switchback.live [--env-file PATH] [TEST_PATH:LINE ...]"
+      )
+    end
+
+    {Keyword.get(opts, :env_file, @default_env_file), selection(paths)}
+  end
+
+  @doc "Raises unless `summary.txt` in `dir` reports a run with no FAIL and no UNAVAILABLE."
+  @spec check_summary!(Path.t()) :: :ok
+  def check_summary!(dir) do
+    path = Path.join(dir, "summary.txt")
+
+    case File.read(path) do
+      {:ok, text} ->
+        verdict!(text)
+
+      {:error, _} ->
+        Mix.raise("The live run wrote no summary.txt, so it cannot be called a pass.")
+    end
+  end
+
+  defp verdict!(text) do
+    count = fn label ->
+      case Regex.run(~r/(\d+) #{label}\b/, text) do
+        [_, n] -> String.to_integer(n)
+        nil -> 0
+      end
+    end
+
+    case {count.("FAIL"), count.("UNAVAILABLE")} do
+      {0, 0} ->
+        :ok
+
+      {fail, unavailable} ->
+        Mix.raise("Live run not clean: #{fail} FAIL, #{unavailable} UNAVAILABLE.")
+    end
   end
 
   defp selection([]), do: ["--only", "live"]
@@ -76,15 +146,24 @@ defmodule Mix.Tasks.Switchback.Live do
   @spec artifacts_dir() :: Path.t()
   def artifacts_dir, do: Path.expand("_build/live")
 
-  @doc "Files under `dir` that hold key-shaped text."
-  @spec key_shaped_files(Path.t()) :: [Path.t()]
-  def key_shaped_files(dir) do
+  @doc """
+  Files under `dir` that hold key-shaped text or the literal text of one of `secrets`
+  (default: the key and token in the environment). Compared in memory; the values go nowhere.
+  """
+  @spec key_shaped_files(Path.t(), [String.t()]) :: [Path.t()]
+  def key_shaped_files(dir, secrets \\ env_secrets()) do
     dir
     |> Path.join("**")
     |> Path.wildcard(match_dot: true)
-    |> Enum.filter(&(File.regular?(&1) and File.read!(&1) =~ @key_prefix))
+    |> Enum.filter(&(File.regular?(&1) and leaks?(File.read!(&1), secrets)))
     |> Enum.sort()
   end
+
+  defp leaks?(text, secrets),
+    do: text =~ @key_prefix or Enum.any?(secrets, &String.contains?(text, &1))
+
+  defp env_secrets,
+    do: for(var <- @secret_vars, value = System.get_env(var), value not in [nil, ""], do: value)
 
   defp report_github_user do
     if System.get_env("E2E_GITHUB_USER") in [nil, ""],
@@ -100,7 +179,7 @@ defmodule Mix.Tasks.Switchback.Live do
 
       files ->
         Mix.raise(
-          "Key-shaped text (#{@key_prefix}) found in: " <>
+          "Found key text in: " <>
             Enum.map_join(files, ", ", &Path.relative_to_cwd/1) <> ". Delete these files."
         )
     end

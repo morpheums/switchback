@@ -29,10 +29,55 @@ defmodule Mix.Tasks.Switchback.LiveTest do
   test "the artifact scan finds key-shaped text and nothing else", %{tmp_dir: dir} do
     File.mkdir_p!(Path.join(dir, "nested"))
     File.write!(Path.join(dir, "clean.json"), ~s({"text": "Hi, rejected key sk-other"}))
-    assert Live.key_shaped_files(dir) == []
+    assert Live.key_shaped_files(dir, []) == []
 
     planted = Path.join(dir, "nested/transcript.txt")
     File.write!(planted, "header: " <> "sk-" <> "ant-test-not-real")
-    assert Live.key_shaped_files(dir) == [planted]
+    assert Live.key_shaped_files(dir, []) == [planted]
+  end
+
+  test "the artifact scan finds the literal text of a secret, and only names the file", %{
+    tmp_dir: dir
+  } do
+    secret = "plain-fake-secret-value-123"
+    File.write!(Path.join(dir, "clean.json"), ~s({"text": "nothing here"}))
+    leaked = Path.join(dir, "reply.txt")
+    File.write!(leaked, "the model echoed #{secret} back")
+
+    assert Live.key_shaped_files(dir, [secret]) == [leaked]
+    assert Live.key_shaped_files(dir, ["another-secret"]) == []
+  end
+
+  test "an unknown switch stops with a plain message instead of being ignored" do
+    error = assert_raise Mix.Error, fn -> Live.parse!(["--env-fil", "x"]) end
+    assert error.message =~ "Unknown or incomplete option: --env-fil"
+  end
+
+  test "test paths need a line number, and with one the run is narrowed to those cases" do
+    error = assert_raise Mix.Error, fn -> Live.parse!(["test/live/coach_test.exs"]) end
+    assert error.message =~ "line number"
+
+    assert Live.parse!([]) == {".env", ["--only", "live"]}
+
+    assert Live.parse!(["--env-file", "x.env", "test/live/coach_test.exs:105"]) ==
+             {"x.env", ["--include", "live:selected", "test/live/coach_test.exs:105"]}
+  end
+
+  test "the run exits non-zero on a FAIL and on an UNAVAILABLE, and not on a clean summary", %{
+    tmp_dir: dir
+  } do
+    summary = fn text -> File.write!(Path.join(dir, "summary.txt"), text) end
+
+    summary.("Live run: 8 PASS, 0 FAIL, 0 UNAVAILABLE, 0 SKIPPED\n")
+    assert Live.check_summary!(dir) == :ok
+
+    summary.("Live run: 7 PASS, 1 FAIL, 0 UNAVAILABLE, 0 SKIPPED\n")
+    assert_raise Mix.Error, ~r/1 FAIL/, fn -> Live.check_summary!(dir) end
+
+    summary.("Live run: 7 PASS, 0 FAIL, 1 UNAVAILABLE, 0 SKIPPED\n")
+    assert_raise Mix.Error, ~r/1 UNAVAILABLE/, fn -> Live.check_summary!(dir) end
+
+    File.rm!(Path.join(dir, "summary.txt"))
+    assert_raise Mix.Error, ~r/no summary/, fn -> Live.check_summary!(dir) end
   end
 end
