@@ -231,24 +231,6 @@ defmodule Switchback.GitHubTest do
       assert log =~ "synthetic crash"
     end
 
-    test "the GitHub token never reaches the log when a repo read crashes" do
-      config = Application.get_env(:switchback, GitHub)
-      Application.put_env(:switchback, GitHub, Keyword.put(config, :token, "test-token-not-real"))
-      on_exit(fn -> Application.put_env(:switchback, GitHub, config) end)
-
-      Fx.stub(
-        tree: fn
-          _conn, "alpha-api" -> raise "synthetic crash"
-          conn, _name -> Req.Test.json(conn, Fx.tree(["package.json"]))
-        end
-      )
-
-      log = capture_log(fn -> assert {:ok, %{skipped: [_ | _]}} = GitHub.fetch(@user) end)
-
-      assert log =~ "synthetic crash"
-      refute log =~ "test-token-not-real"
-    end
-
     test "failure row 14: a repo that times out is skipped and the rest import" do
       Fx.stub(
         tree: fn

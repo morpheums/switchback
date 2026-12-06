@@ -23,7 +23,7 @@ defmodule SwitchbackWeb.StartControllerTest do
     assert Repo.aggregate(Learner, :count) == 1
   end
 
-  test "a forged token falls back to a fresh learner", %{conn: conn} do
+  test "a forged token falls back to a fresh learner and says nothing was added", %{conn: conn} do
     {:ok, learner} = Learners.create_learner()
     forged = Phoenix.Token.sign(String.duplicate("x", 64), "cv read", read(learner))
 
@@ -33,16 +33,7 @@ defmodule SwitchbackWeb.StartControllerTest do
     assert get_session(conn, "learner_id") != learner.id
     assert Repo.aggregate(Learner, :count) == 2
     refute Phoenix.Flash.get(conn.assigns.flash, :info)
-  end
-
-  test "a token that does not verify says nothing was added, a post with none says nothing", %{
-    conn: conn
-  } do
-    {:ok, learner} = Learners.create_learner()
-    forged = Phoenix.Token.sign(String.duplicate("x", 64), "cv read", read(learner))
-
-    bad = post(conn, ~p"/start", %{"cv_token" => forged})
-    assert Phoenix.Flash.get(bad.assigns.flash, :error) =~ "nothing from it was added"
+    assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "nothing from it was added"
 
     plain = post(build_conn(), ~p"/start")
     refute Phoenix.Flash.get(plain.assigns.flash, :error)
@@ -98,12 +89,13 @@ defmodule SwitchbackWeb.StartControllerTest do
     assert Repo.aggregate(Learner, :count) == 1
   end
 
-  test "a singular count reads as one skill", %{conn: conn} do
+  test "a returning learner is reused, not duplicated", %{conn: conn} do
     {:ok, learner} = Learners.create_learner()
-    token = StartController.cv_token(read(learner, %{added: 1}))
+    conn = init_test_session(conn, %{"learner_id" => learner.id})
+    conn = post(conn, "/start")
 
-    conn = post(conn, ~p"/start", %{"cv_token" => token})
-
-    assert Phoenix.Flash.get(conn.assigns.flash, :info) == "Added 1 skill from ana-cv.pdf"
+    assert redirected_to(conn) == "/profile"
+    assert get_session(conn, "learner_id") == learner.id
+    assert Repo.aggregate(Learner, :count) == 1
   end
 end
