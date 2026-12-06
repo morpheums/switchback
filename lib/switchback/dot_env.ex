@@ -35,8 +35,8 @@ defmodule Switchback.DotEnv do
       {:error, :enoent} ->
         :ok
 
-      {:error, reason} ->
-        {:error, reason}
+      {:error, _} = error ->
+        error
     end
   end
 

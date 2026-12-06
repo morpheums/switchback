@@ -44,6 +44,7 @@ defmodule Switchback.DotEnvTest do
 
   test "a missing file changes nothing", %{path: path} do
     assert DotEnv.load(path) == :ok
+    assert Enum.all?(@vars, &(System.get_env(&1) == nil))
   end
 
   test "a .env that exists but cannot be read is an error, not silence", %{path: path} do
