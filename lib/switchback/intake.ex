@@ -1,6 +1,6 @@
 defmodule Switchback.Intake do
   @moduledoc """
-  The GitHub import: reads a public account (`Switchback.GitHub`), turns its repos into skill
+  The GitHub import: reads an account (`Switchback.GitHub`), turns its repos into skill
   signals and evidence (`Switchback.Intake.Signals`, `Switchback.Intake.Evidence`) and saves the
   skills as unconfirmed rows with source `:github` through `Switchback.Learners`.
 
@@ -25,7 +25,8 @@ defmodule Switchback.Intake do
           home_stack_failed?: boolean(),
           home_stack: String.t() | nil,
           learner: Learner.t(),
-          cached?: boolean()
+          cached?: boolean(),
+          thin?: boolean()
         }
 
   @doc """
@@ -103,6 +104,8 @@ defmodule Switchback.Intake do
     for %{"name" => name} <- scanned, do: notify.({:repo, %{name: name, status: :ok}})
   end
 
+  @thin_repos 5
+
   defp save(scope, username, result) do
     rows = result.repos |> Signals.collect() |> Evidence.build(Clock.today())
     known = rows |> Enum.map(& &1.skill) |> Skills.by_names()
@@ -120,9 +123,15 @@ defmodule Switchback.Intake do
       home_stack_failed?: home_stack_failed?,
       home_stack: learner.home_stack,
       learner: learner,
-      cached?: result.cached?
+      cached?: result.cached?,
+      thin?: thin?(result.repos, inside)
     }
   end
+
+  defp thin?(_repos, []), do: false
+
+  defp thin?(repos, rows),
+    do: Enum.count(repos, &GitHub.scanned?/1) < @thin_repos or Enum.all?(rows, &(&1.level == 1))
 
   defp attrs(row, known) do
     %{

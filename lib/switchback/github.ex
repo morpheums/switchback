@@ -1,12 +1,14 @@
 defmodule Switchback.GitHub do
   @moduledoc """
-  The GitHub boundary for intake: reads a public account over Req and returns repo maps that
-  `Switchback.Intake.Signals` takes as they are.
+  The GitHub boundary for intake: reads an account over Req and returns repo maps that
+  `Switchback.Intake.Signals` takes as they are. Public repos only, unless the configured token
+  belongs to the account being imported: then its own private repos are read too.
 
   Everything GitHub sends is untrusted: sizes are capped, names are validated before they reach
   a URL, and nothing becomes an atom. Per-repo reads run under `Switchback.TaskSupervisor`, so
-  a crash or a hang skips that repo and the import carries on. Complete imports are cached per
-  username for an hour (design 5.2, 6.2).
+  a crash or a hang skips that repo and the import carries on. Complete public imports are
+  cached per username for an hour (design 5.2, 6.2); an import with private repos never touches
+  the cache, so no other import can be served them.
   """
 
   require Logger
@@ -24,7 +26,7 @@ defmodule Switchback.GitHub do
   @max_json_bytes 2_000_000
   @max_text 300
   @manifest_names ~w(package.json composer.json mix.exs requirements.txt pyproject.toml go.mod pom.xml)
-  @repo_fields ~w(name language topics description fork archived size created_at pushed_at default_branch)
+  @repo_fields ~w(name private language topics description fork archived size created_at pushed_at default_branch)
 
   @username_format ~r/\A[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}\z/i
   @repo_name_format ~r/\A[\w.-]{1,100}\z/
@@ -46,7 +48,7 @@ defmodule Switchback.GitHub do
         }
 
   @doc """
-  Imports a public account.
+  Imports an account: its public repos, or all the repos it owns when the token is its own.
 
   Each repo map is the trimmed GitHub JSON; the ones scanned also carry `"files"` and
   `"manifests"`. A skipped repo keeps its metadata and is listed in `:skipped`.
@@ -57,10 +59,21 @@ defmodule Switchback.GitHub do
   @spec fetch(term(), keyword()) :: {:ok, result()} | {:error, error()}
   def fetch(username, opts \\ []) do
     with {:ok, name} <- validate_username(username) do
-      case GitHubCache.get(name) do
-        nil -> import_live(name, opts)
-        payload -> {:ok, build(payload, [], true)}
+      cond do
+        own_account?(name) -> import_live(name, :own, opts)
+        payload = GitHubCache.get(name) -> {:ok, build(payload, [], true)}
+        true -> import_live(name, :public, opts)
       end
+    end
+  end
+
+  defp own_account?(name) do
+    with token when is_binary(token) and token != "" <- config()[:token],
+         {:ok, %{"login" => login}} when is_binary(login) <-
+           get_json(:viewer, @api <> "/user", :api) do
+      String.downcase(login) == name
+    else
+      _ -> false
     end
   end
 
@@ -108,21 +121,25 @@ defmodule Switchback.GitHub do
     }
   end
 
-  defp import_live(name, opts) do
+  defp import_live(name, listing, opts) do
     with {:ok, user} <- get_json(:user, @api <> "/users/#{name}", :api),
-         {:ok, listed} <-
-           get_json(:repos, @api <> "/users/#{name}/repos?per_page=100&sort=pushed", :api),
+         {:ok, listed} <- get_json(:repos, listing_url(listing, name), :api),
          :ok <- shapes(user, listed) do
       repos = listed |> Enum.take(@max_repos) |> Enum.filter(&is_map/1) |> Enum.map(&trim/1)
       notify = Keyword.get(opts, :on_total, fn _ -> :ok end)
       notify.(length(scan_targets(repos)))
       {repos, skipped} = scan(name, repos, opts)
-      if skipped == [], do: cache(name, repos, user)
+      if skipped == [] and listing == :public, do: cache(name, repos, user)
 
       payload = %{"account" => Map.take(user, ["created_at"]), "repos" => repos}
       {:ok, build(payload, skipped, false)}
     end
   end
+
+  defp listing_url(:public, name), do: @api <> "/users/#{name}/repos?per_page=100&sort=pushed"
+
+  defp listing_url(:own, _name),
+    do: @api <> "/user/repos?affiliation=owner&visibility=all&sort=pushed&per_page=100"
 
   defp shapes(user, listed) when is_map(user) and is_list(listed), do: :ok
   defp shapes(_user, _listed), do: {:error, :unreachable}
@@ -190,7 +207,7 @@ defmodule Switchback.GitHub do
     case get_json(:tree, url, :api) do
       {:ok, %{"tree" => tree}} when is_list(tree) ->
         files = files(tree)
-        {:ok, %{"files" => files, "manifests" => manifests(owner, repo["name"], branch, files)}}
+        {:ok, %{"files" => files, "manifests" => manifests(owner, repo, branch, files)}}
 
       {:ok, _} ->
         {:error, :unreachable}
@@ -217,11 +234,9 @@ defmodule Switchback.GitHub do
   end
 
   defp manifests(owner, repo, branch, files) do
-    path = branch |> String.split("/") |> Enum.map_join("/", &URI.encode_www_form/1)
-
     for file <- @manifest_names, file in files, reduce: %{} do
       acc ->
-        case get_raw("#{@raw}/#{owner}/#{repo}/#{path}/#{file}") do
+        case get_manifest(owner, repo, branch, file) do
           {:ok, body} -> Map.put(acc, file, body)
           {:error, _} -> acc
         end
@@ -238,7 +253,16 @@ defmodule Switchback.GitHub do
     end
   end
 
-  defp get_raw(url), do: request(:manifest, url, :raw, @max_manifest_bytes)
+  # The raw host never gets the token, so a private repo's files come through the contents API.
+  defp get_manifest(owner, %{"private" => true, "name" => repo}, branch, file) do
+    url = "#{@api}/repos/#{owner}/#{repo}/contents/#{file}?ref=#{URI.encode_www_form(branch)}"
+    request(:manifest, url, :contents, @max_manifest_bytes)
+  end
+
+  defp get_manifest(owner, %{"name" => repo}, branch, file) do
+    path = branch |> String.split("/") |> Enum.map_join("/", &URI.encode_www_form/1)
+    request(:manifest, "#{@raw}/#{owner}/#{repo}/#{path}/#{file}", :raw, @max_manifest_bytes)
+  end
 
   defp request(kind, url, host, limit) do
     :telemetry.span([:switchback, :github, :request], %{kind: kind}, fn ->
@@ -293,8 +317,10 @@ defmodule Switchback.GitHub do
     end
   end
 
+  defp config, do: Application.get_env(:switchback, __MODULE__, [])
+
   defp client(host) do
-    config = Application.get_env(:switchback, __MODULE__, [])
+    config = config()
 
     base = [
       headers: [{"user-agent", @user_agent}, {"accept", "application/vnd.github+json"}],
@@ -308,11 +334,18 @@ defmodule Switchback.GitHub do
     base
     |> Keyword.merge(Keyword.get(config, :req_options, []))
     |> Req.new()
+    |> accept(host)
     |> authorize(host, Keyword.get(config, :token))
   end
 
-  defp authorize(req, :api, token) when is_binary(token) and token != "",
-    do: Req.Request.put_header(req, "authorization", "Bearer " <> token)
+  defp accept(req, :contents),
+    do: Req.Request.put_header(req, "accept", "application/vnd.github.raw+json")
+
+  defp accept(req, _host), do: req
+
+  defp authorize(req, host, token)
+       when host in [:api, :contents] and is_binary(token) and token != "",
+       do: Req.Request.put_header(req, "authorization", "Bearer " <> token)
 
   defp authorize(req, _host, _token), do: req
 end

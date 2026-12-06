@@ -134,7 +134,14 @@ defmodule Switchback.Intake.SignalsTest do
     c = repo(%{"language" => "Rust"})
 
     got = Signals.collect([a, b, c])
-    assert got["Elixir"] == %{repos: 2, since: ~D[2019-01-10], last_used: ~D[2024-06-01]}
+
+    assert got["Elixir"] == %{
+             repos: 2,
+             since: ~D[2019-01-10],
+             last_used: ~D[2024-06-01],
+             private?: false
+           }
+
     assert got["Rust"].repos == 1
   end
 
@@ -145,6 +152,12 @@ defmodule Switchback.Intake.SignalsTest do
 
   test "bad dates are skipped" do
     r = repo(%{"language" => "Go", "created_at" => "yesterday", "pushed_at" => nil})
-    assert Signals.collect([r])["Golang"] == %{repos: 1, since: nil, last_used: nil}
+
+    assert Signals.collect([r])["Golang"] == %{
+             repos: 1,
+             since: nil,
+             last_used: nil,
+             private?: false
+           }
   end
 end

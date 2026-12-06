@@ -964,3 +964,22 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **The call:** the owner chose "the real run is the evidence" for the live files (`test/live/coach_test.exs`, `test/live/intake_test.exs`) and `test/test_helper.exs`. `guards.red_run_evidence` was switched off for TASK-073's one move to IMPLEMENTED, then straight back on, as with TASK-067.
 - **Why:** at base these files can only fail because the live harness does not exist there, which says nothing about behaviour. The coordinator ran `mix switchback.live` against the real API on 2026-12-06 (owner's instruction): 7 PASS, 0 FAIL, 0 UNAVAILABLE, no key-shaped text in the artifacts.
 - **How to reverse:** capture red runs for the three files and replace the note in the task.
+
+## TASK-075: private repos for your own import, and the thin-data notice (D14)
+
+- **An own-token import skips the cache both ways.**
+  - **The call:** when the token's `GET /user` login matches the imported name (case-insensitive), `Switchback.GitHub` neither reads nor writes `github_cache`; public imports cache as before. A failed `GET /user` falls back to the public listing.
+  - **Why:** the simpler safe option. Keying the cache by name and visibility needs a schema change and still risks serving the wrong row; with no private row stored, no other import can be served one. Cost: one `GET /user` per import when a token is set, and the owner's own import always reads live (the token's limit is 5,000 an hour).
+  - **How to reverse:** in `GitHub.fetch/2` check the cache before `own_account?/1`, and drop the `listing == :public` condition on `cache/3`.
+- **Private manifests come through the contents API.**
+  - **The call:** a repo with `"private": true` reads its manifests from `GET /repos/{owner}/{repo}/contents/{file}?ref=` with `accept: application/vnd.github.raw+json` and the token; public repos keep the raw host, which never gets the token.
+  - **Why:** the raw host cannot read a private repo without a token, and the token must stay on the API host.
+  - **How to reverse:** delete the private clause of `get_manifest/4`; private repos then count by language and file paths only.
+- **Anyone on the server who imports the token owner's name gets the private repos.**
+  - **The call:** the check is "the token is the imported account's own", as the owner chose; the app has no login, so it cannot tell who is at the keyboard. The README says to run a keyed server for yourself.
+  - **Why:** the app is run locally by the token owner; anything stricter needs accounts, which the design does not have.
+  - **How to reverse:** read private repos only when a separate opt-in variable is set, or drop the own-account branch.
+- **The thin-data rule and its notice.**
+  - **The call:** `Intake` marks an import thin when it saved inferred skills and either fewer than 5 repos were scanned or every inferred skill is at level 1; an import that found no known skill shows no notice (the summary already says "no skills found"). The notice reads "These levels come from little GitHub code and may read low." with a quiet Edit levels button that opens the first inferred row and focuses its level control. It says "GitHub code", not "public code", because an own import may include private repos. TASK-077 adds the coach action inside `#thin-import-notice`.
+  - **Why:** one quiet line inside the import well, per "Clean and readable", with the action next to the claim.
+  - **How to reverse:** remove `thin?` from `Intake.save/3` and the `#thin-import-notice` paragraph in `profile_live.ex`.

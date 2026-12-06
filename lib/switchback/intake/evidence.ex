@@ -3,7 +3,7 @@ defmodule Switchback.Intake.Evidence do
   Turns skill signals into a level, years, last-used date, confidence and an evidence sentence,
   and derives the home stack from the repos' languages.
 
-  Pure: no Repo and no HTTP. Levels run 1 to 4: level 5 is never inferred from public code.
+  Pure: no Repo and no HTTP. Levels run 1 to 4: level 5 is never inferred from code alone.
   """
 
   alias Switchback.Intake.Signals
@@ -37,7 +37,7 @@ defmodule Switchback.Intake.Evidence do
 
   defp repo_count(summaries, skill), do: summaries[skill].repos
 
-  defp row(skill, %{repos: repos, since: since, last_used: last}, today) do
+  defp row(skill, %{repos: repos, since: since, last_used: last} = summary, today) do
     years = years(since, last)
     stale = months_since(last, today)
 
@@ -47,7 +47,7 @@ defmodule Switchback.Intake.Evidence do
       years: years,
       last_used: last,
       confidence: confidence(repos, years, stale),
-      evidence: sentence(repos, since, last, today)
+      evidence: sentence(repos, since, last, today, Map.get(summary, :private?, false))
     }
   end
 
@@ -89,11 +89,12 @@ defmodule Switchback.Intake.Evidence do
     base |> Kernel.-(penalty) |> max(0) |> min(100)
   end
 
-  defp sentence(repos, since, last, today) do
+  defp sentence(repos, since, last, today, private?) do
     [
       "#{repos} #{if repos == 1, do: "repo", else: "repos"}",
       since && "since #{since.year}",
-      last && "last push #{ago(Date.diff(today, last))}"
+      last && "last push #{ago(Date.diff(today, last))}",
+      private? && "includes private repos"
     ]
     |> Enum.filter(& &1)
     |> Enum.join(", ")

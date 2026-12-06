@@ -33,7 +33,8 @@ defmodule Switchback.Intake.Signals do
   @type summary :: %{
           repos: pos_integer(),
           since: Date.t() | nil,
-          last_used: Date.t() | nil
+          last_used: Date.t() | nil,
+          private?: boolean()
         }
 
   @doc "Every skill name the table can produce."
@@ -81,8 +82,8 @@ defmodule Switchback.Intake.Signals do
   def for_repo(_), do: []
 
   @doc """
-  Sums signals over repos, per skill: repo count, first created date, last pushed date.
-  Forks are skipped, because they are not the person's own work.
+  Sums signals over repos, per skill: repo count, first created date, last pushed date, and
+  whether any of those repos is private. Forks are skipped, because they are not the person's own work.
   """
   @spec collect([map()]) :: %{String.t() => summary()}
   def collect(repos) when is_list(repos) do
@@ -91,14 +92,18 @@ defmodule Switchback.Intake.Signals do
     |> Enum.flat_map(fn repo ->
       since = parse_date(repo["created_at"])
       last = parse_date(repo["pushed_at"])
-      for %{skill: skill} <- for_repo(repo), do: {skill, since, last}
+      private? = repo["private"] == true
+      for %{skill: skill} <- for_repo(repo), do: {skill, since, last, private?}
     end)
-    |> Enum.reduce(%{}, fn {skill, since, last}, acc ->
-      Map.update(acc, skill, %{repos: 1, since: since, last_used: last}, fn s ->
+    |> Enum.reduce(%{}, fn {skill, since, last, private?}, acc ->
+      first = %{repos: 1, since: since, last_used: last, private?: private?}
+
+      Map.update(acc, skill, first, fn s ->
         %{
           repos: s.repos + 1,
           since: earliest(s.since, since),
-          last_used: latest(s.last_used, last)
+          last_used: latest(s.last_used, last),
+          private?: s.private? or private?
         }
       end)
     end)

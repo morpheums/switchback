@@ -39,13 +39,16 @@ defmodule Switchback.GitHubFixtures do
   Installs a Req.Test stub for `Switchback.GitHub`. Every request notifies the caller with
   `{:hit, host, path}`. Options: `:repos`, `:user`, `:tree` (fun of conn and repo name),
   `:manifest` (binary), `:hold` (the account request sends `{:held, pid}` and waits for
-  `:release`, so the import is known to be running).
+  `:release`, so the import is known to be running), `:viewer` (what `GET /user` returns;
+  401 without it), `:own_repos` (what `GET /user/repos` returns). Every request also
+  sends `{:query, path, query_string}`.
   """
   def stub(opts \\ []) do
     parent = self()
 
     Req.Test.stub(Switchback.GitHub, fn conn ->
       send(parent, {:hit, conn.host, conn.request_path})
+      send(parent, {:query, conn.request_path, conn.query_string})
       if opts[:hold] && conn.path_info == ["users", @user], do: hold(parent)
       route(conn, conn.host, conn.path_info, opts)
     end)
@@ -62,6 +65,24 @@ defmodule Switchback.GitHubFixtures do
   defp route(conn, "raw.githubusercontent.com", [_owner, _repo, _branch, _file], opts) do
     Plug.Conn.send_resp(conn, 200, Keyword.get(opts, :manifest, package_json()))
   end
+
+  defp route(conn, _api, ["user"], opts) do
+    case Keyword.get(opts, :viewer) do
+      nil ->
+        conn
+        |> Plug.Conn.put_status(401)
+        |> Req.Test.json(%{"message" => "Requires authentication"})
+
+      viewer ->
+        Req.Test.json(conn, viewer)
+    end
+  end
+
+  defp route(conn, _api, ["user", "repos"], opts),
+    do: Req.Test.json(conn, Keyword.get(opts, :own_repos, repos()))
+
+  defp route(conn, _api, ["repos", @user, _repo, "contents", _file], opts),
+    do: Plug.Conn.send_resp(conn, 200, Keyword.get(opts, :manifest, package_json()))
 
   defp route(conn, _api, ["users", @user], opts),
     do: Req.Test.json(conn, Keyword.get(opts, :user, user()))

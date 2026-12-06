@@ -24,7 +24,7 @@ All are optional. The app runs with none of them set.
 |---|---|
 | `ANTHROPIC_API_KEY` | Turns the AI coach on. Without it the coach is off and the rest of the app works. |
 | `COACH_MODEL` | The Claude model the coach uses. Default: `claude-opus-5-5`, run at low effort. An unknown name comes back as a "misconfigured request" (failure row 3). |
-| `GITHUB_TOKEN` | Sent with GitHub requests to raise the rate limit for the GitHub import. Without it the import still works, with GitHub's anonymous limit of 60 requests an hour. |
+| `GITHUB_TOKEN` | Sent with GitHub requests to raise the rate limit for the GitHub import. A token for your own account also adds your private repos when you import yourself. Without it the import still works, with GitHub's anonymous limit of 60 requests an hour. |
 
 The app reads them in `config/runtime.exs`. Tests never need a key: they stub HTTP with `Req.Test`.
 
@@ -59,9 +59,10 @@ Without a key the coach panel says "AI coach is off: ANTHROPIC_API_KEY is not se
 
 ## Limits
 
-- GitHub import reads public repositories only.
+- GitHub import reads public repositories, plus your own private ones when `GITHUB_TOKEN` belongs to the account you import (checked with `GET /user`). Anyone using that server who imports that account sees them too, so run it for yourself. Such an import is never cached; evidence from a private repo says "includes private repos".
+- After a thin import (under 5 repos scanned, or every skill at level 1) Skill profile says the levels may read low and offers Edit levels.
 - Without `GITHUB_TOKEN`, GitHub allows 60 API requests an hour. A rate-limited import says when the limit resets; manual entry still works.
-- A complete import is cached per username for an hour. It reads up to 100 repos and scans the 10 most recently pushed non-fork repos for manifests.
+- A complete public import is cached per username for an hour. It reads up to 100 repos and scans the 10 most recently pushed non-fork repos for manifests.
 
 ## Tests and gates
 
