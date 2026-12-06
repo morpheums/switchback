@@ -890,3 +890,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Why:** the owner found `set -a; source .env; set +a` too much for one run. Dev-only keeps a real key out of the test env (tests stub HTTP) and out of prod, where the host sets the environment. A dotenv library would add a dependency the design does not list.
   - **How to reverse:** delete the `if config_env() == :dev` block in `config/runtime.exs` and `lib/switchback/dot_env.ex`.
   - **Also:** a shell variable set to the empty string counts as unset, so `.env` fills it, matching how the app treats an empty key. A failed red-run case name could not be recorded by the tool (it reads no ExUnit case names), so the review accepted a hand capture at b66dfa6, labelled as such in the task record.
+- **TASK-069 (owner request, 2026-12-06): `mix dev` is the one command.**
+  - **The call:** a Mix alias runs deps.get, ecto.create, ecto.migrate, the assets, the hooks, then `phx.server priv/repo/seeds.exs`, which starts the server and seeds in the same run. No shell script (Elixir only).
+  - **Why:** `["setup", "phx.server"]` does not serve: setup's `mix run priv/repo/seeds.exs` boots the app without its endpoint, and phx.server then finds it running. `phx.server` passes its arguments to `mix run`, so the seed file rides along. Checked twice from an empty `_build` and no database: HTTP 200 both times, 110 skills seeded.
+  - **How to reverse:** delete the `dev` alias in `mix.exs`; `mix setup` then `mix phx.server` still work.

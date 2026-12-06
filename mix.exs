@@ -66,6 +66,16 @@ defmodule Switchback.MixProject do
   defp aliases do
     [
       setup: ["deps.get", "ecto.setup", "assets.setup", "assets.build", "hooks.install"],
+      # Seeds ride on phx.server: a separate `mix run` would boot the app without its endpoint.
+      dev: [
+        "deps.get",
+        "ecto.create",
+        "ecto.migrate",
+        "assets.setup",
+        "assets.build",
+        "hooks.install",
+        "phx.server priv/repo/seeds.exs"
+      ],
       "hooks.install": ["switchback.commit_gate install"],
       "ecto.setup": ["ecto.create", "ecto.migrate", "run priv/repo/seeds.exs"],
       "ecto.reset": ["ecto.drop", "ecto.setup"],

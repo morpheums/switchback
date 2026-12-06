@@ -11,11 +11,10 @@ Elixir 1.20 on Erlang/OTP 29, Phoenix 1.8 with LiveView, SQLite through Ecto. As
 You need Elixir 1.20 and Erlang/OTP 29 (`brew install elixir` on macOS). Nothing else to install: the database is a SQLite file.
 
 ```sh
-mix setup
-mix phx.server
+mix dev
 ```
 
-`mix setup` fetches the dependencies, creates and seeds the database, builds the assets and installs the commit hooks. Then open [localhost:4000](http://localhost:4000).
+That is the one command, on a fresh clone or every day after. It fetches the dependencies, creates and migrates the database, builds the assets, installs the commit hooks, then starts the server and seeds the skill catalogue, reading `.env` if you have one. Then open [localhost:4000](http://localhost:4000). Every step is safe to repeat. `mix setup` and `mix phx.server` still work on their own.
 
 ## Environment variables
 
