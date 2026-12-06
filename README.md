@@ -42,6 +42,7 @@ The coach is a Claude model with tools. It operates the app the way the buttons 
 - It turns a pasted CV into profile skills, and a pasted job ad into goal skills.
 - It argues about order. A move against a hard prerequisite is refused with the chain and the two legitimate routes (mark the prerequisite as known, or drop the dependent skill). A move against a recommended order gets one pushback with the reason, then goes through if you insist.
 - It sets the time budget and records progress, and the path replans live while it works.
+- It knows which page you are on. Each message you send goes with a short `[Page: Gap analysis]` line, and moving to another page shows "Now on Gap analysis" in the panel with two or three starter questions for that page. The conversation carries on across pages.
 
 Its 11 tools (`lib/switchback/coach/tools.ex`) call the same context functions and changesets as the pages, for the signed-in learner only. A result that came from the coach is labelled with its source. A run stops after 8 model turns or 2 minutes.
 

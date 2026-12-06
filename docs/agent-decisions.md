@@ -983,3 +983,24 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** `Intake` marks an import thin when it saved inferred skills and either fewer than 5 repos were scanned or every inferred skill is at level 1; an import that found no known skill shows no notice (the summary already says "no skills found"). The notice reads "These levels come from little GitHub code and may read low." with a quiet Edit levels button that opens the first inferred row and focuses its level control. It says "GitHub code", not "public code", because an own import may include private repos. TASK-077 adds the coach action inside `#thin-import-notice`.
   - **Why:** one quiet line inside the import well, per "Clean and readable", with the action next to the claim.
   - **How to reverse:** remove `thin?` from `Intake.save/3` and the `#thin-import-notice` paragraph in `profile_live.ex`.
+
+## TASK-076: the page-aware coach panel (D15)
+
+- **The page signal is a per-tab PubSub topic named after the transport pid.**
+  - **The call:** `SwitchbackWeb.CoachPage` is an `on_mount` hook in the `:learner` live_session that attaches a `:handle_params` hook (documented in `attach_hook/4`); when connected it broadcasts `{:coach_page, page}` on `"coach_page:" <> inspect(transport_pid(socket))`. The sticky `CoachLive` subscribes to the same topic on its connected mount. The first page reaches the coach through the `live_render` session instead, because that page's `handle_params` runs before the sticky child joins.
+  - **Why:** LiveView 1.2 documents no channel from a page to a sticky child: a sticky child has no `parent_pid`, gets no `handle_params`, and its session is read only at its first mount. `transport_pid/1`, `attach_hook/4` and `Phoenix.PubSub` are all documented. A tab's pages and its sticky coach share one socket, so one transport pid; another tab, even of the same learner, has its own, so a page change never crosses tabs or learners. Topic per learner would have crossed tabs.
+  - **How to reverse:** drop `SwitchbackWeb.CoachPage` from the router's `on_mount` list and the subscribe line in `CoachLive.mount/3`.
+- **Tests announce the next page by hand.**
+  - **The call:** LiveViewTest has no sticky navigation (`live_redirect/2` starts a new proxy, so a new coach), and there `transport_pid/1` is the test process. The coach tests call `CoachPage.announce(self(), page)` for the navigation; a separate test drives a real page's hook with `render_patch` and checks the announcement lands only on that tab's topic.
+  - **Why:** the only way to cover both halves without reading LiveViewTest internals. A browser test of real navigation is left for the e2e suite (Playwright was not installed in the task worktree).
+  - **How to reverse:** add an e2e test that sends a message, follows a stage tab, and checks `#coach-page-divider`.
+- **The divider sits below everything, including a running turn, until the next message.**
+  - **The call:** the live divider is an assign rendered after the stream, so a turn still running when you move stays above it and its reply lands there. Moving again before sending replaces it rather than stacking dividers. Your next message (typed, reply or starter) turns it into a plain "Now on …" marker in the log, without starters, before the new turn.
+  - **Why:** the simplest clear order: the reply belongs to the page it was asked on, and the starters stay live (enabled once the run ends) because they are an assign, not a stream item that would need re-inserting.
+  - **How to reverse:** insert the divider into the `:log` stream on arrival in `handle_info({:coach_page, _}, _)`.
+- **The panel shows your text; the API gets the page line.**
+  - **The call:** each turn keeps `user` (shown) and `sent` (`"[Page: Gap analysis]\n" <> text`, used for the request and kept in history). Try again re-sends `sent`, so a retry keeps the page it was asked on. A coach with no known page (rendered outside the pages) sends no line.
+  - **Why:** the line is context for the model, not something you said; history stays append-only and the system prompt and tools never change (design 6.3).
+  - **How to reverse:** show `turn.sent` in `CoachComponents.turn/1`, or pass `turn.user` to `Coach.run/4`.
+- **No starters for Start.** Start has no coach panel (UX-59), so its starters could never show; `CoachPage` lists the five pages that render the coach.
+- **Starter clicks are checked against the page's list.** The `starter` event takes the button's text and sends it only if it is one of the live divider's starters, so a hand-built event cannot pose as a starter (it could still be typed).

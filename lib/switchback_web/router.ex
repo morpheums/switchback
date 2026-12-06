@@ -34,7 +34,8 @@ defmodule SwitchbackWeb.Router do
     get "/path.ics", CalendarController, :show
 
     # Every page joins this one live_session so the sticky coach survives navigation.
-    live_session :learner, on_mount: [{SwitchbackWeb.LearnerAuth, :mount_scope}] do
+    live_session :learner,
+      on_mount: [{SwitchbackWeb.LearnerAuth, :mount_scope}, SwitchbackWeb.CoachPage] do
       live "/", StartLive
       live "/profile", ProfileLive
       live "/goal", GoalLive

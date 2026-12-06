@@ -485,7 +485,9 @@ defmodule SwitchbackWeb.StartLive do
               </span>
               <h2 id="start-github-title">Start from your GitHub</h2>
             </div>
-            <p class="way__line">Reads a GitHub account's repos for languages, frameworks and tools.</p>
+            <p class="way__line">
+              Reads a GitHub account's repos for languages, frameworks and tools.
+            </p>
             <.form
               id="start-github-form"
               for={@blank_form}

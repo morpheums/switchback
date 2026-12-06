@@ -245,7 +245,7 @@ defmodule SwitchbackWeb.Layouts do
           live_render(@socket, SwitchbackWeb.CoachLive,
             id: "coach-live",
             sticky: true,
-            session: coach_session(@current_scope)
+            session: coach_session(@current_scope, @socket)
           )}
       </div>
     </div>
@@ -570,6 +570,9 @@ defmodule SwitchbackWeb.Layouts do
     """
   end
 
-  defp coach_session(%{learner: %{id: id}}), do: %{"learner_id" => id}
-  defp coach_session(_none), do: %{}
+  defp coach_session(scope, socket),
+    do: Map.merge(learner_session(scope), SwitchbackWeb.CoachPage.session(socket.view))
+
+  defp learner_session(%{learner: %{id: id}}), do: %{"learner_id" => id}
+  defp learner_session(_none), do: %{}
 end

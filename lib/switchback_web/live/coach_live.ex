@@ -1,7 +1,8 @@
 defmodule SwitchbackWeb.CoachLive do
   @moduledoc """
   The coach panel. Rendered sticky from `Layouts.app`, so it keeps its process
-  and any running task while the person moves between pages.
+  and any running task while the person moves between pages. A page change shows a divider
+  with that page's starters, and every message sent goes with a line naming the page.
   """
   use SwitchbackWeb, :live_view
 
@@ -9,12 +10,14 @@ defmodule SwitchbackWeb.CoachLive do
   alias Switchback.Coach.Error
   alias Switchback.Coach.Retry
   alias SwitchbackWeb.CoachComponents
+  alias SwitchbackWeb.CoachPage
   alias SwitchbackWeb.LearnerAuth
 
   @impl true
   def mount(_params, session, socket) do
     # The sticky child mounts outside the page's on_mount, so it reads the scope itself.
     {:cont, socket} = LearnerAuth.on_mount(:mount_scope, %{}, session, socket)
+    if connected?(socket), do: CoachPage.subscribe(transport_pid(socket))
 
     socket =
       socket
@@ -26,6 +29,8 @@ defmodule SwitchbackWeb.CoachLive do
         turn: nil,
         turn_count: 0,
         focus: 0,
+        page: CoachPage.from_session(session),
+        divider: nil,
         form: to_form(%{"message" => ""})
       )
       |> stream(:log, [])
@@ -56,6 +61,17 @@ defmodule SwitchbackWeb.CoachLive do
 
   # A reply button without a text or turn id (a hand-built event) is ignored.
   def handle_event("reply", _params, socket), do: {:noreply, socket}
+
+  def handle_event("starter", %{"text" => text}, %{assigns: %{divider: page}} = socket)
+      when page != nil do
+    if can_send?(socket) and text in CoachPage.starters(page) do
+      {:noreply, begin_turn(socket, text)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("starter", _params, socket), do: {:noreply, socket}
 
   def handle_event("retry", _params, %{assigns: %{turn: %{error: error} = turn}} = socket)
       when error != nil do
@@ -88,6 +104,14 @@ defmodule SwitchbackWeb.CoachLive do
   end
 
   def handle_info({:coach_progress, _stale, _event}, socket), do: {:noreply, socket}
+
+  def handle_info({:coach_page, page}, socket) do
+    if page != socket.assigns.page and CoachPage.known?(page) do
+      {:noreply, assign(socket, page: page, divider: page)}
+    else
+      {:noreply, socket}
+    end
+  end
 
   @impl true
   def handle_async(:run, _result, %{assigns: %{run_ref: nil}} = socket), do: {:noreply, socket}
@@ -127,10 +151,13 @@ defmodule SwitchbackWeb.CoachLive do
         previous -> settle(socket, previous)
       end
 
+    socket = settle_divider(socket, count)
+
     turn = %{
       id: "t#{count}",
       current: true,
       user: text,
+      sent: CoachPage.line(socket.assigns.page) <> text,
       lines: [],
       working: true,
       error: nil,
@@ -147,6 +174,15 @@ defmodule SwitchbackWeb.CoachLive do
     stream_insert(socket, :log, %{turn | current: false})
   end
 
+  # The live divider becomes a plain marker in the log once a message follows it.
+  defp settle_divider(%{assigns: %{divider: nil}} = socket, _count), do: socket
+
+  defp settle_divider(socket, count) do
+    socket
+    |> stream_insert(:log, %{id: "p#{count}", page: socket.assigns.divider})
+    |> assign(divider: nil)
+  end
+
   defp run(socket, turn) do
     ref = make_ref()
     scope = socket.assigns.current_scope
@@ -157,7 +193,7 @@ defmodule SwitchbackWeb.CoachLive do
     socket
     |> assign(run_ref: ref, status: :busy, failed: nil)
     |> put_turn(turn)
-    |> start_async(:run, fn -> Coach.run(scope, history, turn.user, opts) end,
+    |> start_async(:run, fn -> Coach.run(scope, history, turn.sent, opts) end,
       supervisor: Switchback.TaskSupervisor
     )
   end
@@ -256,10 +292,18 @@ defmodule SwitchbackWeb.CoachLive do
               <span class="mb-0.5 block text-caption font-semibold text-ink-2">AI coach</span>
               Paste a CV or a job ad here and I will turn it into skills you can check.
             </p>
-            <div :for={{id, turn} <- @streams.log} id={id}>
-              <CoachComponents.turn turn={turn} />
+            <div :for={{id, item} <- @streams.log} id={id}>
+              <CoachComponents.page_divider :if={Map.has_key?(item, :page)} page={item.page} />
+              <CoachComponents.turn :if={!Map.has_key?(item, :page)} turn={item} />
             </div>
           </div>
+          <CoachComponents.page_divider
+            :if={@divider}
+            id="coach-page-divider"
+            page={@divider}
+            starters={@status != :off and @current_scope != nil}
+            disabled={@status != :ready}
+          />
         </div>
         <CoachComponents.compose
           form={@form}

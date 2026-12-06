@@ -45,8 +45,7 @@ The first command should list the commits for that decision. The second should s
 
 ### D1. Elixir with Phoenix LiveView, not Rust
 
-- **When:** day 1
-- **Area:** architecture
+- **When:** day 1 · **Area:** architecture
 - **Context:** the Far tier offers Rust or Elixir. The service needs a live UI, an LLM feature that survives failed calls, and a build that fits four days.
 - **Options considered:** Elixir with Phoenix LiveView; Rust as a CLI or an axum API.
 - **Choice:** Elixir 1.20 on OTP 29 with Phoenix 1.8 LiveView, generated with SQLite and no mailer.
@@ -56,8 +55,7 @@ The first command should list the commits for that decision. The second should s
 
 ### D2. Coach as a sticky LiveView running supervised tasks, no GenServer
 
-- **When:** day 1
-- **Area:** architecture
+- **When:** day 1 · **Area:** architecture
 - **Context:** the coach panel sits on every page and a run can take many seconds. It must survive moving between pages without a process of our own to keep it alive.
 - **Options considered:** a GenServer per conversation; one workspace LiveView with patch navigation; a nested LiveView rendered with `sticky: true` from the layout, running its work with `start_async` under a `Task.Supervisor`.
 - **Choice:** the sticky nested LiveView with `start_async`.
@@ -67,8 +65,7 @@ The first command should list the commits for that decision. The second should s
 
 ### D3. Tidewave for current library docs, refused on a keyed server
 
-- **When:** day 1
-- **Area:** agent setup
+- **When:** day 1 · **Area:** agent setup
 - **Context:** Phoenix 1.8, LiveView 1.2 and Req 0.7 are newer than the agent's training data, so calls written from memory would be wrong. The tool that fixes this can also evaluate code in the running app, and so could read the API key.
 - **Options considered:** let the agent read hexdocs pages by hand; Tidewave in dev on every server; Tidewave in dev, switched off wherever a key is configured.
 - **Choice:** Tidewave 0.9 in dev only, behind a plug that answers 403 when `ANTHROPIC_API_KEY` is set.
@@ -78,8 +75,7 @@ The first command should list the commits for that decision. The second should s
 
 ### D4. Look reopened: impeccable pass and designer improvements
 
-- **When:** day 1
-- **Area:** UX / design
+- **When:** day 1 · **Area:** UX / design
 - **Context:** the approved Learning path page was made with an older impeccable. A fresh critique scored it 28/40 with 60 findings: only the coach could reorder steps, the primary action did nothing defined, the hero read as a stock Gantt and the skip win sat below the fold.
 - **Options considered:** fix the findings and keep the schedule as hero; make "this week" the hero; replace the look.
 - **Choice:** fix all 60 and keep the schedule as hero, redrawn so each bar shows what existing skills saved (real length over a dashed outline of the length without them), with the skip credit in the finish summary and this week in the Today band.
@@ -89,8 +85,7 @@ The first command should list the commits for that decision. The second should s
 
 ### D5. Authored prerequisite and transfer overlay, added stacks marked as ours
 
-- **When:** day 1
-- **Area:** data
+- **When:** day 1 · **Area:** data
 - **Context:** `skills.json` has names and parents only. The gap analysis needs a kind and base hours per skill, which skills must come first, and how much knowing one skill saves on another. The kit's tier table also lists stacks the file lacks.
 - **Options considered:** derive the edges from the parent tree; ask the LLM for them at run time; author them as data, reviewed by hand.
 - **Choice:** one JSON overlay in `priv/data` with kind and hours for all 100 kit skills, ten added skills flagged `added_by_us` (Elixir, Rust, Ruby, Swift, Scala, Clojure, Phoenix, OTP, LiveView, Ecto), 53 prerequisite pairs marked hard or recommended, and 41 transfer pairs with a percent from 1 to 90. A seed loader upserts it by kit id or slug, so running it twice changes nothing.
@@ -100,8 +95,7 @@ The first command should list the commits for that decision. The second should s
 
 ### D6. A signed cookie and a resume link, no accounts
 
-- **When:** day 1
-- **Area:** identity
+- **When:** day 1 · **Area:** identity
 - **Context:** the app must remember a person between visits and let them continue on another device, with nothing to sign up for and no password or email to store.
 - **Options considered:** accounts with email and password; the browser cookie only; a cookie plus a private resume link.
 - **Choice:** a learner row whose id sits in the signed session cookie, and a resume link carrying a `Phoenix.Token` with its own salt, valid 180 days. "Start over" drops the cookie's tie to the learner. Every context function takes a `%Scope{}` first.
@@ -112,8 +106,7 @@ The first command should list the commits for that decision. The second should s
 
 ### D7. 20-minute sessions and a forward-only schedule
 
-- **When:** day 1
-- **Area:** planning
+- **When:** day 1 · **Area:** planning
 - **Context:** a path of hours means little to someone with twenty free minutes a day. The app must say when each step starts and ends, and must not punish a missed day.
 - **Options considered:** show hours only; plan by weeks; plan in sessions, rewriting the past when days are missed.
 - **Choice:** a session is the learner's minutes per day (default 20) on their chosen weekdays (default Monday to Friday). A step takes `ceil(hours * 60 / minutes)` sessions, one per study day, and the next step starts on the next study day. `Planning.Schedule` takes today as an argument and only schedules from it forward, so a missed day moves later dates and never rewrites earlier ones.
@@ -123,8 +116,7 @@ The first command should list the commits for that decision. The second should s
 
 ### D8. The path is a pure function of the profile
 
-- **When:** day 1
-- **Area:** planning
+- **When:** day 1 · **Area:** planning
 - **Context:** the path must stay right after every change to skills, goal, order or time, and later versions must be comparable.
 - **Options considered:** store the path and edit it in place; recompute it from stored data each time.
 - **Choice:** `Planning.plan/5` takes the profile, goal, graph, preferences and today, and returns a `%Plan{}`. Only `Paths.current/1` loads data, and `Clock.today/0` is the one place that reads the date, with a dev-only day offset. The far-stack factor applies only to the language step of the target stack, as on the reference page.
@@ -134,8 +126,7 @@ The first command should list the commits for that decision. The second should s
 
 ### D9. Our own Claude client and failure strategy
 
-- **When:** day 1
-- **Area:** coach
+- **When:** day 1 · **Area:** coach
 - **Context:** the coach is the one outside dependency that can fail, and the page must show each failure state and stay usable by hand.
 - **Options considered:** `req_llm`; Req's built-in retry; a thin Req client with our own retry.
 - **Choice:** `Coach.Anthropic` posts to `/v1/messages` with `retry: false` and an explicit `receive_timeout`. A recursive function asks the pure `Coach.Retry.decide/2`, sleeps through an injected function and tells the caller it is retrying. Every outcome becomes a `%Coach.Error{}` by status and error type, never by text. Each attempt is a telemetry span. The key comes from `config/runtime.exs`, is never logged, and never appears in an error.
@@ -145,8 +136,7 @@ The first command should list the commits for that decision. The second should s
 
 ### D10. Coach tools mirror the UI and are bound to the session's learner
 
-- **When:** day 1
-- **Area:** coach
+- **When:** day 1 · **Area:** coach
 - **Context:** the model can call tools, and its input is untrusted. A tool that took a learner id, or skipped the UI's validation, would let one learner's chat reach another's data.
 - **Options considered:** tools with their own queries; tools that take a learner id and check it; tools that call the same contexts as the buttons with the learner from the scope.
 - **Choice:** `Coach.Tools.dispatch/3` matches known tool-name strings (never `String.to_atom`), takes the learner from the `%Scope{}` only, picks fields out of the input by name, and calls the same context functions and changesets as the UI. Skill ids go through `Skills.fetch_skill/2`, so another learner's custom skill is refused. Each call is one transaction, so a failure changes nothing. Coach profile rows use `record_profile_skill` with source `:coach`. Reorder returns the Planner's refusal or pushback as data.
@@ -156,8 +146,7 @@ The first command should list the commits for that decision. The second should s
 
 ### D11. GitHub intake is deterministic, bounded and cached
 
-- **When:** day 1
-- **Area:** intake
+- **When:** day 1 · **Area:** intake
 - **Context:** the import must work with the AI off, survive a bad repo, and fit the 60 requests an hour GitHub allows without a token.
 - **Options considered:** let the coach read GitHub; read it in code with no cache; read it in code and cache per username.
 - **Choice:** `Switchback.GitHub` reads the account, repos, trees for the 10 latest non-fork repos, and manifests from the raw host, over Req. Per-repo reads run under `Task.Supervisor.async_stream_nolink` with a timeout and `on_timeout: :kill_task`, so a crash or hang skips that repo and reports it. Every size is capped (100 repos, 5000 tree entries, 200 KB a manifest) and the username is checked against GitHub's rules before it reaches a URL. A complete import is cached for an hour in `github_cache`, keyed by lowercase username; a partial one is not, so a retry can fill the gap.
@@ -167,8 +156,7 @@ The first command should list the commits for that decision. The second should s
 
 ### D12. Look redesigned after owner review
 
-- **When:** day 1
-- **Area:** UX / design
+- **When:** day 1 · **Area:** UX / design
 - **Context:** I rejected the second look: too much data on screen, every section the same colour, no clear next step, and a large empty area beside the text.
 - **Options considered:** trim the second look; a dashboard with a fixed sidebar; a "technical book" in which each stage is a chapter.
 - **Choice:** the book. A dark plum cover band holds the stage tabs. Each screen opens with its conclusion in one sentence and one plum continue field holding the only primary button. A bookmark ribbon marks where to continue. Detail opens one item at a time. The coach sits in its own colour and folds to a rail.
@@ -179,8 +167,7 @@ The first command should list the commits for that decision. The second should s
 
 ### D13. Role goals pick a stack
 
-- **When:** day 2
-- **Area:** product / goals
+- **When:** day 2 · **Area:** product / goals
 - **Context:** design 4 has role templates and stack templates as separate goals. I wanted "Backend engineer · Elixir", not a generic backend role.
 - **Choice:** a role template plus a stack template from the same JSON, no new skill data. Skills are the union, once each, at the higher target level. Choosing a role offers the stack; "Any stack" keeps the plain role. The coach's set_goal takes the same pair.
 - **Why:** a role says what you do and the stack says where. The goal stores the stack as its target, so the distance badge and the gap work unchanged.
@@ -193,6 +180,14 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** when `GITHUB_TOKEN` belongs to the imported account (`GET /user`, any case), the listing is `GET /user/repos?affiliation=owner&visibility=all`; private manifests come through the contents API, never the raw host. That import skips the cache both ways, so no other import sees a private repo. Evidence says "includes private repos"; a thin import (under 5 repos scanned, or every skill at level 1) shows a one-line notice with Edit levels.
 - **Why:** levels from five public repos misread a working engineer. Reading only the token owner's own repos keeps every other account public-only.
 - **Commits:** 5e485d5
+
+### D15. The coach knows which page you are on
+
+- **When:** day 2 · **Area:** coach
+- **Context:** the coach panel is one sticky conversation. On my second page it still showed "Updated your profile" from the first, and it did not know where I was.
+- **Choice:** each page announces itself from a `:handle_params` hook on a PubSub topic named after its tab's socket (`transport_pid/1`), where the sticky coach listens. A page change adds a quiet "Now on Gap analysis" line with 2-3 starter questions, kept in the panel and never sent. Every message goes to the API as `[Page: Gap analysis]` plus your text; the panel shows only your text.
+- **Why:** a page line inside the message keeps design 6.3's fixed system prompt, fixed tools and append-only history. A per-tab topic keeps two tabs, even of one learner, apart.
+- **Commits:** `git log --grep="Decision: D15"`
 
 ## Anything else
 
