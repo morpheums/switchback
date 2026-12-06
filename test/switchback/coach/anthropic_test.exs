@@ -136,7 +136,7 @@ defmodule Switchback.Coach.AnthropicTest do
   end
 
   test "failure row 5: a retry that succeeds returns the message" do
-    {:ok, agent} = Agent.start_link(fn -> 0 end)
+    agent = start_supervised!({Agent, fn -> 0 end})
 
     Req.Test.stub(Anthropic, fn conn ->
       n = Agent.get_and_update(agent, &{&1, &1 + 1})

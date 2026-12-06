@@ -68,13 +68,6 @@ defmodule Switchback.Coach.ToolsTest do
              Tools.dispatch(scope, "search_skills", %{"query" => "phoen"})
   end
 
-  test "update_profile set records a coach-sourced row", %{scope: scope, elixir: elixir} do
-    input = %{"action" => "set", "skill_id" => elixir.id, "level" => 3, "years" => 2.0}
-    assert {:ok, %{status: "saved"}} = Tools.dispatch(scope, "update_profile", input)
-
-    assert [%{level: 3, source: :coach, confirmed: false}] = Learners.list_profile(scope)
-  end
-
   test "update_profile set takes its source from the :source option", %{
     scope: scope,
     elixir: elixir
@@ -200,11 +193,16 @@ defmodule Switchback.Coach.ToolsTest do
              Tools.dispatch(scope, "reorder", %{input | "insist" => true})
   end
 
-  test "reorder of a skill outside the path is an error", %{scope: scope, elixir: elixir} do
+  test "reorder of a skill outside the path is an error", %{
+    scope: scope,
+    elixir: elixir,
+    phoenix: phoenix
+  } do
     goal(scope, [elixir])
-    input = %{"skill_id" => 999_999, "position" => 1, "insist" => false}
-    assert {:error, message} = Tools.dispatch(scope, "reorder", input)
-    assert is_binary(message)
+    input = %{"skill_id" => phoenix.id, "position" => 1, "insist" => false}
+
+    assert {:error, "that skill is not in the learning path"} =
+             Tools.dispatch(scope, "reorder", input)
   end
 
   test "set_time_budget validates through the UI changeset", %{scope: scope} do
@@ -396,7 +394,9 @@ defmodule Switchback.Coach.ToolsTest do
 
     forged = Map.merge(base, %{"source" => "manual", "confirmed" => true, "confidence" => 100})
     assert {:ok, _} = Tools.dispatch(scope, "update_profile", forged)
-    assert [%{source: :coach, confirmed: false, confidence: 80}] = Learners.list_profile(scope)
+
+    assert [%{level: 3, source: :coach, confirmed: false, confidence: 80}] =
+             Learners.list_profile(scope)
   end
 
   test "import_from_github reads the account into the scope's learner only", %{

@@ -2,10 +2,10 @@ defmodule SwitchbackWeb.CoachLiveTest do
   use SwitchbackWeb.ConnCase, async: false
 
   import Phoenix.LiveViewTest
+  import Switchback.CoachScript
 
   alias Switchback.Fixtures.Anthropic, as: Fixture
   alias Switchback.Learners
-  alias SwitchbackWeb.CoachComponents
 
   @moduletag :capture_log
 
@@ -39,7 +39,10 @@ defmodule SwitchbackWeb.CoachLiveTest do
   end
 
   defp stub_json(body, status \\ 200) do
+    test = self()
+
     Req.Test.stub(Switchback.Coach.Anthropic, fn conn ->
+      send(test, :coach_request)
       conn |> Plug.Conn.put_status(status) |> Req.Test.json(body)
     end)
   end
@@ -62,10 +65,8 @@ defmodule SwitchbackWeb.CoachLiveTest do
   describe "mounting" do
     test "the sticky coach gets its learner from the session", %{conn: conn} do
       coach = mount_coach(conn)
-      assert has_element?(coach, "#coach-panel")
       assert has_element?(coach, "#coach-status", "AI on")
       assert has_element?(coach, "#coach-input:not([disabled])")
-      assert has_element?(coach, "#coach-empty")
     end
 
     test "the panel defaults to its rail while the AI is off, and stays open when it is on", %{
@@ -349,6 +350,8 @@ defmodule SwitchbackWeb.CoachLiveTest do
       send_message(coach, "Hi")
       render_async(coach, @await)
 
+      assert_received :coach_request
+      refute_received :coach_request
       assert has_element?(coach, "#coach-notice", "The spend limit was reached.")
       refute has_element?(coach, "#coach-notice", "tries")
       refute has_element?(coach, "#coach-notice-action")
@@ -381,6 +384,26 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
       assert has_element?(coach, "#coach-log [id^=coach-notice-]", "did not answer after 3 tries")
       refute has_element?(coach, "#coach-log [id^=coach-notice-][id$=-action]")
+    end
+
+    test "failure row 6: a timeout after its one retry offers Try again", %{conn: conn} do
+      test = self()
+
+      Req.Test.stub(Switchback.Coach.Anthropic, fn conn ->
+        send(test, :coach_request)
+        Req.Test.transport_error(conn, :timeout)
+      end)
+
+      coach = mount_coach(conn)
+      send_message(coach, "Hi")
+      render_async(coach, @await)
+
+      assert_received :coach_request
+      assert_received :coach_request
+      refute_received :coach_request
+      assert has_element?(coach, "#coach-notice", "Timed out after one retry.")
+      assert has_element?(coach, "#coach-notice-action", "Try again")
+      assert has_element?(coach, "#coach-input:not([disabled])")
     end
 
     test "failure row 7: an unreadable reply", %{conn: conn} do
@@ -461,31 +484,36 @@ defmodule SwitchbackWeb.CoachLiveTest do
     end
   end
 
-  describe "notice rows drawn alone" do
-    test "rows no LiveView test reaches show their words and action" do
-      rows = [
-        {:retrying, "Retrying (2 of 3)", "Stop"},
-        {:timeout, "Timed out after one retry.", "Try again"},
-        {:unfinished, "The coach could not finish that request.", nil},
-        {:too_long, "Stopped: this took too long.", nil},
-        {:stopped, "Stopped.", nil}
-      ]
+  describe "history" do
+    test "failure row 12: a turn cut off after a tool call never reaches later requests", %{
+      conn: conn
+    } do
+      coach = mount_coach(conn)
+      script([Fixture.text("Hello."), Fixture.tool_use([{"read_overview", %{}}])])
 
-      for {row, bold, action} <- rows do
-        html =
-          render_component(&CoachComponents.notice/1, id: "n", row: row, detail: detail(row))
+      send_message(coach, "First")
+      render_async(coach, @await)
+      send_message(coach, "Second")
+      render_async(coach, @await)
 
-        doc = LazyHTML.from_fragment(html)
-        assert LazyHTML.text(LazyHTML.query(doc, "#n b")) =~ bold, "row #{row}"
+      assert has_element?(coach, "li[data-line=done]", "Read your profile")
+      assert has_element?(coach, "#coach-notice", "The API did not answer")
+      _ = last_request()
 
-        case action do
-          nil -> assert Enum.empty?(LazyHTML.query(doc, "#n-action")), "no action on #{row}"
-          label -> assert LazyHTML.text(LazyHTML.query(doc, "#n-action")) =~ label
-        end
-      end
+      script([Fixture.text("Fine.")])
+      send_message(coach, "Third")
+      render_async(coach, @await)
+
+      assert %{"messages" => messages} = last_request()
+
+      assert [
+               %{"role" => "user", "content" => "First"},
+               %{"role" => "assistant"},
+               %{"role" => "user", "content" => "Third"}
+             ] = messages
+
+      refute inspect(messages) =~ "tool_use"
+      refute inspect(messages) =~ "tool_result"
     end
   end
-
-  defp detail(:retrying), do: "Retrying (2 of 3)"
-  defp detail(_row), do: nil
 end

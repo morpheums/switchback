@@ -64,10 +64,22 @@ defmodule Switchback.Coach.RetryTest do
     assert Retry.decide(err(:malformed), 0) == :stop
   end
 
-  test "failure rows 8, 10, 11, 12: every other outcome is never retried" do
-    for kind <- [:refusal, :truncated, :loop_cap, :deadline, :crashed, :cancelled] do
-      assert Retry.decide(err(kind), 0) == :stop
-    end
+  test "failure row 8: a refusal or truncated reply is never retried" do
+    assert Retry.decide(err(:refusal), 0) == :stop
+    assert Retry.decide(err(:truncated), 0) == :stop
+  end
+
+  test "failure row 10: the loop cap and the deadline are never retried" do
+    assert Retry.decide(err(:loop_cap), 0) == :stop
+    assert Retry.decide(err(:deadline), 0) == :stop
+  end
+
+  test "failure row 11: a crashed run is never retried" do
+    assert Retry.decide(err(:crashed), 0) == :stop
+  end
+
+  test "failure row 12: a cancelled run is never retried" do
+    assert Retry.decide(err(:cancelled), 0) == :stop
   end
 
   test "the error struct has no field that could carry a request or key" do
