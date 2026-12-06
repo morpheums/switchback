@@ -5,6 +5,7 @@ defmodule SwitchbackWeb.GoalLive do
   alias Switchback.Learners
   alias Switchback.Skills
   alias Switchback.Tiers
+  alias SwitchbackWeb.DistanceBadge
   alias SwitchbackWeb.Params
 
   @level_names ~w(Novice Beginner Working Strong Expert)
@@ -241,7 +242,7 @@ defmodule SwitchbackWeb.GoalLive do
           Choose what you are aiming at, then say how well you need each skill.
         </p>
         <div id="distance-slot" class="mt-2.5">
-          <.distance_meter :if={@distance} distance={@distance} />
+          <DistanceBadge.badge :if={@distance} distance={@distance} />
         </div>
         <:field>
           <.continue_field

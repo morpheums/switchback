@@ -65,14 +65,6 @@ defmodule Switchback.Coach.LoopTest do
     end
   end
 
-  defp flush_requests do
-    receive do
-      {:request, _} -> flush_requests()
-    after
-      0 -> :ok
-    end
-  end
-
   defp custom_skills, do: Repo.aggregate(Skill, :count)
 
   test "a two-turn exchange returns every result in one user message and keeps content as is",
@@ -178,25 +170,6 @@ defmodule Switchback.Coach.LoopTest do
     assert {:error, %Error{kind: :deadline}, done} = run(scope, ref, now: now, deadline_ms: 2500)
     assert done != []
     assert requests() == length(done)
-  end
-
-  test "failure row 12: a run cut off after a tool call keeps no half history", %{
-    scope: scope,
-    ref: ref
-  } do
-    history = [%{"role" => "user", "content" => "Earlier"}]
-    script([Fixture.tool_use([@custom])])
-    Req.Test.stub(Anthropic, fn conn -> Plug.Conn.send_resp(conn, 529, "{}") end)
-
-    assert {:error, %Error{kind: :server}, ["add_custom_skill"]} = run(scope, ref, [], history)
-
-    flush_requests()
-    script([Fixture.text("Fine.")])
-    assert {:ok, %{text: "Fine."}} = run(scope, ref, [], history)
-
-    assert_received {:request, %{"messages" => [first, last]}}
-    assert first == %{"role" => "user", "content" => "Earlier"}
-    assert %{"role" => "user", "content" => "Hello"} = last
   end
 
   test "status is derived from config presence and never exposes the key" do

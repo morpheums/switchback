@@ -3,6 +3,7 @@ defmodule SwitchbackWeb.Layouts do
   use SwitchbackWeb, :html
 
   alias Switchback.Tiers
+  alias SwitchbackWeb.DistanceBadge
 
   embed_templates "layouts/*"
 
@@ -437,7 +438,7 @@ defmodule SwitchbackWeb.Layouts do
         <strong class="font-semibold text-ink">{@who}</strong><span :if={@learner.home_stack}>, from <strong class="font-semibold text-ink">{@learner.home_stack}</strong></span>, to
         <strong class="font-semibold text-ink">{@goal.title}</strong>
       </span>
-      <.distance_meter :if={@distance} distance={@distance} />
+      <DistanceBadge.badge :if={@distance} distance={@distance} />
       <.link id="change-goal" navigate={~p"/goal"} class={quiet_link()}>Change goal</.link>
     </p>
     <p

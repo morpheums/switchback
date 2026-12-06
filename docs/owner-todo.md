@@ -128,7 +128,7 @@ The import is tested by element and role, not seen. With a real public account t
 - **A resumed subagent is stopped at once.** Sending a follow-up to a finished implementer with SendMessage resumes it, but a stop hook tells it to make no more tool calls, so it reports and does nothing. Fresh dispatches work.
 
 ## Look at the Progress check chart with icons (TASK-032)
-The done-against-planned chart on Progress check now shows a skill icon before each name, and bars on one shared scale. It is tested, not seen. Please check it at 1440 and 390 px. `have_need_chart/1` is built but not mounted on Gap analysis, because DESIGN 3.19 and UX-56 fold it into the route rows' "Have → need" column. Say if you want it shown as a separate card.
+The done-against-planned chart on Progress check now shows a skill icon before each name, and bars on one shared scale. It is tested, not seen. Please check it at 1440 and 390 px. The separate have-against-need chart was deleted (TASK-032 round 2), because DESIGN 3.19 and UX-56 fold it into the route rows' "Have → need" column. Say if you want it back as a separate card; docs/agent-decisions.md says how to restore it.
 
 ## Look at the skipped line on Gap analysis (TASK-047)
 The route rows' skipped line now reads "Skipped, you know it:", and the "Helped by" column can now name a parent, child, sibling or nearby-language skill, not only an authored transfer. Tested, not seen. Please check it at 1440 and 390 px.
@@ -151,3 +151,15 @@ The screen pass checked the code, not the pixels. Please open each screen at 144
 - Progress check (`/progress`): the done-against-planned card.
 - With the AI off (no key), each of these still works by hand and the coach rail says why it is off.
 The status of every UX-n item is at the end of `docs/design/improvements.md`.
+
+## Rule question: placeholder key in tests
+CLAUDE.md says never to set an API key. To reach the coach's "ready" state, the coach tests put the placeholder `"test-key-not-real"` into the app environment, and they restore the old value on exit. No real key is read or stored, and all HTTP is stubbed. I've treated a placeholder as allowed. If you want the rule kept literally, the tests need a different seam, such as a key-present check that can be injected. Say which you prefer.
+
+## Look at the distance badge (TASK-052)
+- Look at the distance badge (Goal page and running head) in a browser at 1440 and 390 px (TASK-052).
+
+## Look at the history popover (TASK-053)
+- Look at the history popover (rows, "By you.", Restore buttons) on Learning path in a browser at 1440 and 390 px (TASK-053).
+
+## Look at the import bar (TASK-045)
+- Look at the thin progress bar on Skill profile's GitHub import (running, done, and a failed write) in a browser at 1440 and 390 px (TASK-045).

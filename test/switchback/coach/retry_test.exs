@@ -76,6 +76,8 @@ defmodule Switchback.Coach.RetryTest do
   end
 
   test "new/2 rejects an unknown kind" do
-    assert_raise FunctionClauseError, fn -> Error.new(:bogus) end
+    # A runtime lookup hides the literal from the compile-time type check so the runtime guard is what runs
+    kind = Process.get(:no_such_key, :bogus)
+    assert_raise FunctionClauseError, fn -> Error.new(kind) end
   end
 end
