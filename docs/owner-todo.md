@@ -151,3 +151,5 @@ The screen pass checked the code, not the pixels. Please open each screen at 144
 - Progress check (`/progress`): the done-against-planned card.
 - With the AI off (no key), each of these still works by hand and the coach rail says why it is off.
 The status of every UX-n item is at the end of `docs/design/improvements.md`.
+
+- Look at the distance badge (Goal page and running head) in a browser at 1440 and 390 px (TASK-052).

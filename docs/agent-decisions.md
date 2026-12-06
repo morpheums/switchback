@@ -638,3 +638,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **The call:** the status table lives in `docs/design/improvements.md`, a file outside the manifest's list, because the acceptance criterion says the items are marked there.
 - **The call:** Start's smoke test uses a fresh learner, since Start sends a learner with a path to Progress check. The other five pages use the seeded learner.
 - **Keyboard and reduced motion:** `app.css` already has a global reduced-motion rule and a global focus-visible ring, and every page has skip links. No change was needed.
+
+## TASK-052: distance badge as its own component
+
+- Call: the meter from TASK-015 moved into `SwitchbackWeb.DistanceBadge.badge/1`, which states the effect as "x1.25 hours" read from `Tiers.factor/1`, the same source `Estimate` uses. The design text says "x1.4"; the real far factor is 1.25, so the badge shows 1.25.
+- Why: one source for the number on screen and in the estimate.
+- Left in place: the old `distance_meter` in `core_components.ex` is now unused. That file is outside the task's scope and the guard would not allow touching it. Delete it in a later task.
+- Reverse: point `goal_live.ex` and `layouts.ex` back at `<.distance_meter>`.
