@@ -408,7 +408,7 @@ defmodule SwitchbackWeb.StartLive do
           </p>
         </div>
 
-        <div class="ways">
+        <div id="start-ways" class="ways">
           <section id="start-github" class="way" aria-labelledby="start-github-title">
             <div class="way__head">
               <span class="way__icon" aria-hidden="true">
