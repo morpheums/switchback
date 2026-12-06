@@ -2,6 +2,11 @@ import Config
 
 # Runtime config: runs for every environment, including releases.
 
+# Dev only, so tests can never pick up a real key from .env.
+if config_env() == :dev and Code.ensure_loaded?(Switchback.DotEnv) do
+  Switchback.DotEnv.load(Path.expand("../.env", __DIR__))
+end
+
 config :switchback, :anthropic_api_key, System.get_env("ANTHROPIC_API_KEY")
 config :switchback, :coach_model, System.get_env("COACH_MODEL", "claude-opus-5-5")
 config :switchback, Switchback.GitHub, token: System.get_env("GITHUB_TOKEN")

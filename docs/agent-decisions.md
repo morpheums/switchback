@@ -885,3 +885,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** the README failure table was regenerated from the test names in the suite, since the audit renamed, split and moved failure-row tests.
   - **How to reverse:** `git show ba7c308:README.md`.
 - **TASK-067: two error arms stay untested.** `cv_failure/2`'s changeset clause and `discard_unstarted/1`'s non-`:has_goal` arm are reachable only through a database error, and the owner rule rules out mocking the Repo to fake one.
+- **TASK-068 (owner request, 2026-12-06): dev reads `.env` by itself.**
+  - **The call:** `Switchback.DotEnv` (about 50 lines, no dependency) loads `.env` at the top of `config/runtime.exs` in dev only. A variable set in the shell wins; empty values are skipped; a missing file does nothing.
+  - **Why:** the owner found `set -a; source .env; set +a` too much for one run. Dev-only keeps a real key out of the test env (tests stub HTTP) and out of prod, where the host sets the environment. A dotenv library would add a dependency the design does not list.
+  - **How to reverse:** delete the `if config_env() == :dev` block in `config/runtime.exs` and `lib/switchback/dot_env.ex`.
