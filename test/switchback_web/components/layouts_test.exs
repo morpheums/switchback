@@ -11,10 +11,14 @@ defmodule SwitchbackWeb.LayoutsTest do
   @tabs ~w(profile gap path progress)
 
   defp shell(attrs \\ %{}) do
-    assigns = Map.merge(%{flash: %{}, active: :path, done: [:profile, :gap], ribbon: nil}, attrs)
+    assigns =
+      Map.merge(
+        %{flash: %{}, active: :path, done: [:profile, :gap], ribbon: nil, on_goal: false},
+        attrs
+      )
 
     rendered_to_string(~H"""
-    <Layouts.app flash={@flash} active={@active} done={@done} ribbon={@ribbon}>
+    <Layouts.app flash={@flash} active={@active} done={@done} ribbon={@ribbon} on_goal={@on_goal}>
       <h1 id="page-h1">Learning path</h1>
     </Layouts.app>
     """)
@@ -41,6 +45,18 @@ defmodule SwitchbackWeb.LayoutsTest do
     assert text(doc, "#stage-path") =~ "Learning path"
     assert text(doc, "#stage-progress") =~ "Progress check"
     assert attribute(doc, "nav#stages", "aria-label") == ["Stages"]
+  end
+
+  test "on the Goal page the Skill profile tab shows the trail" do
+    doc = shell(%{active: nil, on_goal: true})
+    assert LazyHTML.query(doc, "nav#stages [aria-current]") |> Enum.count() == 0
+    assert attribute(doc, "#stage-profile", "data-trail") == [""]
+    assert text(doc, "#stage-profile") =~ "you are on Goal"
+    assert LazyHTML.query(doc, "nav#stages [data-trail]") |> Enum.count() == 1
+  end
+
+  test "off the Goal page no tab shows a trail" do
+    assert LazyHTML.query(shell(), "nav#stages [data-trail]") |> Enum.count() == 0
   end
 
   test "only the active tab carries aria-current" do

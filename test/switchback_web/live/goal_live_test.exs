@@ -47,6 +47,16 @@ defmodule SwitchbackWeb.GoalLiveTest do
     assert has_element?(view, "#job-ad-hint")
   end
 
+  test "the page says where you are: a trail on Skill profile and no current stage tab", %{
+    conn: conn
+  } do
+    {:ok, view, _html} = live(conn, ~p"/goal")
+
+    assert has_element?(view, "#stage-profile[data-trail]")
+    assert has_element?(view, "#running-head #goal-here[aria-current=page]")
+    refute has_element?(view, "#stages [aria-current]")
+  end
+
   test "picking a template sets the goal skills", %{conn: conn, scope: scope, skills: skills} do
     {:ok, view, _html} = live(conn, ~p"/goal")
 

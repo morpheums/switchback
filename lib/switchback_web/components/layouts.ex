@@ -150,6 +150,7 @@ defmodule SwitchbackWeb.Layouts do
           id={"stage-#{key}"}
           navigate={stage_path(key, path)}
           aria-current={@active == key && "page"}
+          data-trail={(@on_goal and key == :profile) && ""}
           class={[
             "relative flex h-full items-center gap-2 px-3.5 font-medium whitespace-nowrap transition-colors duration-150 ease-out hover:bg-shell-hover hover:text-on-shell focus-visible:-outline-offset-4 focus-visible:outline-on-shell",
             if(@active == key, do: "font-semibold text-on-shell", else: "text-on-shell-muted")
@@ -175,12 +176,20 @@ defmodule SwitchbackWeb.Layouts do
           >, done</span><span
             :if={@ribbon == key}
             class="sr-only"
-          >, continue here</span>
+          >, continue here</span><span
+            :if={@on_goal and key == :profile}
+            class="sr-only"
+          >, you are on Goal</span>
           <.ribbon :if={@ribbon == key} class="absolute top-0 left-4.5" />
           <span
             :if={@active == key}
             aria-hidden="true"
             class="absolute inset-x-3.5 bottom-0 h-0.75 rounded-t-[3px] bg-on-shell"
+          />
+          <span
+            :if={@on_goal and key == :profile}
+            aria-hidden="true"
+            class="absolute inset-x-3.5 bottom-0 h-0.5 rounded-t-[2px] bg-on-shell/55"
           />
         </.link>
       </nav>
@@ -467,6 +476,7 @@ defmodule SwitchbackWeb.Layouts do
       <.link id="back-to-profile" navigate={~p"/profile"} class={quiet_link()}>
         Back to Skill profile
       </.link>
+      <span id="goal-here" aria-current="page" class="font-semibold text-ink">You are on Goal</span>
     </p>
     <p
       :if={!@on_goal and @goal}
