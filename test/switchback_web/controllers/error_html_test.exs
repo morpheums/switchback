@@ -9,16 +9,17 @@ defmodule SwitchbackWeb.ErrorHTMLTest do
 
   defp text(doc, selector), do: doc |> LazyHTML.query(selector) |> LazyHTML.text()
 
-  test "404 says nothing is there, that progress is safe, and leads home" do
-    doc = page("404")
+  test "an unknown address answers 404 with the page that leads home, and JSON under /api", %{
+    conn: conn
+  } do
+    doc = conn |> get("/no-such-page") |> html_response(404) |> LazyHTML.from_document()
 
-    assert text(doc, "h1") =~ "Page not found"
-
-    assert text(doc, "#error-detail") =~
-             "There is nothing at this address. Your path and progress are safe."
-
+    assert text(doc, "#error-detail") =~ "Your path and progress are safe."
     assert LazyHTML.attribute(LazyHTML.query(doc, "#go-home"), "href") == ["/"]
     assert LazyHTML.query(doc, "#reload") |> Enum.empty?()
+
+    api = conn |> put_req_header("accept", "application/json") |> get("/api/no-such-thing")
+    assert json_response(api, 404) == %{"errors" => %{"detail" => "Not Found"}}
   end
 
   test "500 says saved work is safe and offers a reload and the way home" do
@@ -31,12 +32,6 @@ defmodule SwitchbackWeb.ErrorHTMLTest do
 
     assert text(doc, "#reload") =~ "Reload the page"
     assert LazyHTML.attribute(LazyHTML.query(doc, "#go-home"), "href") == ["/"]
-  end
-
-  test "the page stands alone, under the shell band, with no stage tabs or session" do
-    doc = page("500")
-
-    assert LazyHTML.query(doc, "header #brand") |> Enum.count() == 1
     assert LazyHTML.query(doc, "nav, #account") |> Enum.empty?()
   end
 

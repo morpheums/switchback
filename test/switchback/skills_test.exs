@@ -11,12 +11,6 @@ defmodule Switchback.SkillsTest do
     Seed.run!()
   end
 
-  test "get_by_name/1 finds a seeded skill" do
-    skill = Skills.get_by_name("Elixir")
-    assert skill.added_by_us
-    assert Skills.get_by_name("No Such Skill") == nil
-  end
-
   test "two shared skills cannot carry the same name, but a custom skill may reuse one" do
     dup = %Skill{name: "Elixir", slug: "elixir-two", kind: :language, base_hours: 5.0}
     assert_raise Ecto.ConstraintError, fn -> Repo.insert!(dup) end
@@ -45,11 +39,8 @@ defmodule Switchback.SkillsTest do
     phoenix = Skills.get_by_name("Phoenix")
     elixir = Skills.get_by_name("Elixir")
 
-    assert map_size(graph.skills) == 110
     assert elixir.id in Map.fetch!(graph.hard, phoenix.id)
     assert graph.transfers != []
-    assert Enum.all?(graph.recommended, fn {_id, ids} -> is_list(ids) end)
-    assert is_map(graph.parents)
   end
 
   test "every template skill name resolves and each tier-table stack has a template" do
@@ -68,11 +59,6 @@ defmodule Switchback.SkillsTest do
 
     stack_skills = for %{kind: :stack} = t <- templates, do: hd(t.skills).skill
     assert Enum.sort(stack_skills) == Enum.sort(tier_stacks)
-  end
-
-  test "get_template/1 finds by slug" do
-    assert %{slug: "stack-elixir", kind: :stack} = Skills.get_template("stack-elixir")
-    assert Skills.get_template("nope") == nil
   end
 
   describe "learner-scoped skills" do

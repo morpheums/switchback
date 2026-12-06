@@ -3,7 +3,7 @@ defmodule Switchback.Skills.SeedTest do
 
   alias Switchback.Skills.{Prerequisite, Seed, Skill, Transfer}
 
-  test "every name in the overlay resolves to a skill" do
+  test "every name in the overlay, icon keys included, resolves to a skill" do
     overlay = Seed.overlay!()
 
     known =
@@ -13,6 +13,7 @@ defmodule Switchback.Skills.SeedTest do
 
     referenced =
       Map.keys(overlay["skills"]) ++
+        Map.keys(overlay["icons"]) ++
         Enum.flat_map(overlay["added"], &List.wrap(&1["parent"])) ++
         Enum.flat_map(overlay["prerequisites"], &[&1["skill"], &1["requires"]]) ++
         Enum.flat_map(overlay["transfers"], &[&1["from"], &1["to"]])
@@ -26,14 +27,14 @@ defmodule Switchback.Skills.SeedTest do
   test "seeding stores kit skills, added skills and the authored pairs" do
     Seed.run!()
 
-    assert Repo.aggregate(Skill, :count) == 110
-    assert Repo.aggregate(from(s in Skill, where: s.added_by_us), :count) == 10
-    assert Repo.aggregate(from(s in Skill, where: not is_nil(s.kit_id)), :count) == 100
     overlay = Seed.overlay!()
+    assert Repo.aggregate(from(s in Skill, where: not is_nil(s.kit_id)), :count) == 100
+
+    assert Repo.aggregate(from(s in Skill, where: s.added_by_us), :count) ==
+             length(overlay["added"])
+
     assert Repo.aggregate(Prerequisite, :count) == length(overlay["prerequisites"])
-    assert length(overlay["prerequisites"]) == 53
     assert Repo.aggregate(Transfer, :count) == length(overlay["transfers"])
-    assert length(overlay["transfers"]) == 41
 
     phoenix = Repo.get_by!(Skill, name: "Phoenix")
     assert Repo.get!(Skill, phoenix.parent_id).name == "Elixir"

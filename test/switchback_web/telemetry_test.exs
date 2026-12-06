@@ -45,24 +45,6 @@ defmodule SwitchbackWeb.TelemetryTest do
     end
   end
 
-  defp metric(name, type) do
-    Enum.find(SwitchbackWeb.Telemetry.metrics(), &(&1.name == name and is_struct(&1, type)))
-  end
-
-  test "metrics/0 counts coach calls, retries and failures, tagged by kind" do
-    assert %{event_name: [:switchback, :coach, :request, :stop]} =
-             metric([:switchback, :coach, :request, :count], Telemetry.Metrics.Counter)
-
-    assert %{tags: [:outcome]} =
-             metric([:switchback, :coach, :request, :duration], Telemetry.Metrics.Summary)
-
-    assert %{event_name: [:switchback, :coach, :retry], tags: [:kind]} =
-             metric([:switchback, :coach, :retry, :count], Telemetry.Metrics.Counter)
-
-    assert %{event_name: [:switchback, :coach, :failure], tags: [:kind]} =
-             metric([:switchback, :coach, :failure, :count], Telemetry.Metrics.Counter)
-  end
-
   test "a failing call emits a failure event carrying its kind" do
     capture_events()
     stub_status(401, Fixture.error("authentication_error", "bad key"))

@@ -249,7 +249,7 @@ defmodule Switchback.GitHubTest do
       assert Map.has_key?(by_name(result, "alpha-api"), "files")
     end
 
-    test "failure row 14: progress is reported once per scanned repo" do
+    test "progress is reported once per scanned repo, so the bar can count them" do
       Fx.stub()
       parent = self()
       assert {:ok, _} = GitHub.fetch(@user, on_repo: &send(parent, {:repo, &1}))

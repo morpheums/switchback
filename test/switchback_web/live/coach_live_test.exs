@@ -47,16 +47,18 @@ defmodule SwitchbackWeb.CoachLiveTest do
     end)
   end
 
-  defp stub_hang do
-    test = self()
+  defp stub_hang, do: Req.Test.stub(Switchback.Coach.Anthropic, hang(self()))
 
-    Req.Test.stub(Switchback.Coach.Anthropic, fn conn ->
+  # LiveViewTest waits up to 5 s for a running async at teardown, so the request ends with the test.
+  defp hang(test) do
+    fn _conn ->
       send(test, {:in_flight, self()})
+      ref = Process.monitor(test)
 
       receive do
-        :release -> Req.Test.json(conn, Fixture.text("Done."))
+        {:DOWN, ^ref, :process, _, _} -> exit(:shutdown)
       end
-    end)
+    end
   end
 
   defp send_message(coach, text),
@@ -259,13 +261,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
         |> Req.Test.json(Fixture.error("rate_limit_error", "busy"))
       end)
 
-      Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
-        send(test, {:in_flight, self()})
-
-        receive do
-          :release -> Req.Test.json(conn, Fixture.text("Done."))
-        end
-      end)
+      Req.Test.expect(Switchback.Coach.Anthropic, hang(test))
 
       coach = mount_coach(conn)
       send_message(coach, "Go")

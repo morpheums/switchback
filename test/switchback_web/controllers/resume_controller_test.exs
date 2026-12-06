@@ -19,19 +19,14 @@ defmodule SwitchbackWeb.ResumeControllerTest do
     assert cookie =~ "SameSite=Lax"
   end
 
-  test "an invalid token shows a flash and keeps no learner", %{conn: conn} do
-    conn = get(conn, ~p"/resume?token=not-a-token")
+  test "an invalid or missing token shows a calm flash and keeps no learner", %{conn: conn} do
+    for path <- [~p"/resume?token=not-a-token", ~p"/resume"] do
+      conn = get(conn, path)
 
-    assert redirected_to(conn) == "/"
-    assert get_session(conn, "learner_id") == nil
-    assert Phoenix.Flash.get(conn.assigns.flash, :error)
-  end
-
-  test "a resume link without a token shows the same calm flash", %{conn: conn} do
-    conn = get(conn, ~p"/resume")
-
-    assert redirected_to(conn) == "/"
-    assert Phoenix.Flash.get(conn.assigns.flash, :error)
+      assert redirected_to(conn) == "/"
+      assert get_session(conn, "learner_id") == nil
+      assert Phoenix.Flash.get(conn.assigns.flash, :error)
+    end
   end
 
   test "the session cookie lasts as long as the token", %{conn: conn} do

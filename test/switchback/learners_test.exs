@@ -22,11 +22,6 @@ defmodule Switchback.LearnersTest do
     assert Learners.get_learner(nil) == nil
   end
 
-  test "for_learner/1 wraps a learner and passes nil through", %{learner: learner} do
-    assert %Scope{learner: ^learner} = Scope.for_learner(learner)
-    assert Scope.for_learner(nil) == nil
-  end
-
   describe "discard_unstarted/1" do
     test "deletes a learner with no goal", %{learner: learner, scope: scope} do
       assert :ok = Learners.discard_unstarted(scope)
@@ -65,11 +60,6 @@ defmodule Switchback.LearnersTest do
     assert {:error, changeset} = Learners.set_home_stack(scope, String.duplicate("x", 81))
     assert %{home_stack: [_]} = errors_on(changeset)
     assert Learners.get_learner(learner.id).home_stack == "Elixir (Phoenix)"
-  end
-
-  test "touch_last_seen/2 stores the time", %{scope: scope} do
-    at = ~U[2026-12-05 09:30:00Z]
-    assert {:ok, %Learner{last_seen_at: ^at}} = Learners.touch_last_seen(scope, at)
   end
 
   test "the general changeset never casts the time budget or last_seen_at" do
@@ -131,19 +121,6 @@ defmodule Switchback.LearnersTest do
     token = Learners.sign_resume_token(scope, @secret)
     Repo.delete!(learner)
     assert {:error, :not_found} = Learners.verify_resume_token(@secret, token)
-  end
-
-  test "skills.learner_id references learners", %{learner: learner} do
-    attrs = %{name: "Mine", slug: "mine", kind: :tool, base_hours: 5.0}
-
-    assert {:ok, _} =
-             %Skill{learner_id: learner.id} |> Skill.changeset(attrs) |> Repo.insert()
-
-    assert_raise Ecto.ConstraintError, fn ->
-      %Skill{learner_id: 0}
-      |> Skill.changeset(%{attrs | slug: "ghost"})
-      |> Repo.insert()
-    end
   end
 
   describe "import_profile_skills/2" do

@@ -42,7 +42,7 @@ defmodule SwitchbackWeb.GoalLiveTest do
   } do
     {:ok, view, _html} = live(conn, ~p"/goal")
 
-    assert has_element?(view, "#stage-profile[data-trail]")
+    assert has_element?(view, "#stage-profile[data-trail]", "you are on Goal")
     assert has_element?(view, "#running-head #goal-here[aria-current=page]")
     assert has_element?(view, "#running-head #back-to-profile")
     refute has_element?(view, "#stages [aria-current]")

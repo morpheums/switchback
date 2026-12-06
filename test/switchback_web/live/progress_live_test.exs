@@ -245,7 +245,7 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       assert has_element?(view, "#see-path", "See the whole path")
     end
 
-    test "failure row: a save that cannot happen says nothing changed and offers Try again",
+    test "a save that cannot happen says nothing changed and offers Try again",
          %{conn: conn, scope: scope, skills: skills} do
       {:ok, view, _html} = live(conn, "/progress")
 

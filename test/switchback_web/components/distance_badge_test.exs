@@ -4,6 +4,7 @@ defmodule SwitchbackWeb.DistanceBadgeTest do
   import Phoenix.Component
   import Phoenix.LiveViewTest
 
+  alias Switchback.Tiers
   alias SwitchbackWeb.DistanceBadge
 
   defp badge(distance) do
@@ -19,17 +20,12 @@ defmodule SwitchbackWeb.DistanceBadgeTest do
   defp text(doc, selector), do: doc |> LazyHTML.query(selector) |> LazyHTML.text()
   defp count(doc, selector), do: doc |> LazyHTML.query(selector) |> Enum.count()
 
-  for {distance, word, hours} <- [
-        {:close, "Close", "x1.05 hours"},
-        {:medium, "Medium", "x1.1 hours"},
-        {:far, "Far", "x1.25 hours"}
-      ] do
-    test "#{distance} names its word and states its hours multiplier" do
-      doc = badge(unquote(distance))
+  test "each badge states the hours multiplier the planner applies for its distance" do
+    for distance <- [:close, :medium, :far] do
+      doc = badge(distance)
 
-      assert count(doc, "[data-distance=#{unquote(distance)}]") == 1
-      assert text(doc, "[data-distance] b") == unquote(word)
-      assert text(doc, "[data-effect]") =~ unquote(hours)
+      assert count(doc, "[data-distance=#{distance}]") == 1
+      assert text(doc, "[data-effect]") =~ "x#{Tiers.factor(distance)} hours"
     end
   end
 end

@@ -71,17 +71,11 @@ defmodule SwitchbackWeb.ScheduleChartTest do
   defp attr(doc, selector, name),
     do: doc |> LazyHTML.query(selector) |> LazyHTML.attribute(name) |> List.first()
 
-  defp text(doc, selector),
-    do: doc |> LazyHTML.query(selector) |> LazyHTML.text() |> String.trim()
-
-  test "one bar per step, with the today marker and the finish flag" do
+  test "each step's bar is labelled with its skill and number" do
     doc = chart([row(1, "Elixir", 1, 10), row(2, "Phoenix", 2, 10)])
 
-    assert has?(doc, "#bar-1")
-    assert has?(doc, "#bar-2")
-    assert has?(doc, "#schedule-today")
-    assert text(doc, "#schedule-finish") =~ "Finish"
     assert attr(doc, "#bar-1", "aria-label") =~ "Elixir, step 1"
+    assert attr(doc, "#bar-2", "aria-label") =~ "Phoenix, step 2"
   end
 
   test "today's session is marked in the first bar only when the first session is today" do

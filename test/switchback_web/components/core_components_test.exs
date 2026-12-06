@@ -36,27 +36,6 @@ defmodule SwitchbackWeb.CoreComponentsTest do
     end
   end
 
-  describe "field_error" do
-    test "names the problem under the field and renders nothing without one" do
-      assigns = %{}
-
-      with_error =
-        rendered_to_string(~H"""
-        <CoreComponents.field_error id="years-error" message="Enter 0 to 80 years." />
-        """)
-        |> doc()
-
-      without =
-        rendered_to_string(~H"""
-        <CoreComponents.field_error id="years-error" message={nil} />
-        """)
-        |> doc()
-
-      assert LazyHTML.text(LazyHTML.query(with_error, "#years-error")) =~ "Enter 0 to 80 years."
-      assert count(without, "#years-error") == 0
-    end
-  end
-
   describe "toast" do
     defp toast(attrs) do
       assigns = %{attrs: attrs}

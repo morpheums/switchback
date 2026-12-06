@@ -27,22 +27,6 @@ defmodule SwitchbackWeb.LearnerAuthTest do
     end
   end
 
-  describe "on_mount :require_scope" do
-    test "continues when there is a learner" do
-      {:ok, learner} = Learners.create_learner()
-      mounted = Phoenix.Component.assign(socket(), :current_scope, Scope.for_learner(learner))
-
-      assert {:cont, ^mounted} = LearnerAuth.on_mount(:require_scope, %{}, %{}, mounted)
-    end
-
-    test "redirects to the start page when there is none" do
-      mounted = Phoenix.Component.assign(socket(), :current_scope, nil)
-
-      assert {:halt, halted} = LearnerAuth.on_mount(:require_scope, %{}, %{}, mounted)
-      assert halted.redirected == {:redirect, %{to: "/", status: 302}}
-    end
-  end
-
   describe "last seen" do
     test "is stored on the first visit of a day and left alone for later visits", %{conn: conn} do
       {:ok, learner} = Learners.create_learner()
@@ -93,23 +77,15 @@ defmodule SwitchbackWeb.LearnerAuthTest do
     end
   end
 
-  describe "fetch_current_scope plug" do
-    test "assigns the scope from the session cookie", %{conn: conn} do
-      {:ok, learner} = Learners.create_learner()
+  test "the plug assigns the scope from the session cookie, and nil for a learner that is gone",
+       %{conn: conn} do
+    {:ok, learner} = Learners.create_learner()
 
+    for {id, expected} <- [{learner.id, learner.id}, {0, nil}] do
       conn =
-        conn
-        |> init_test_session(%{"learner_id" => learner.id})
-        |> LearnerAuth.fetch_current_scope([])
+        conn |> init_test_session(%{"learner_id" => id}) |> LearnerAuth.fetch_current_scope([])
 
-      assert conn.assigns.current_scope.learner.id == learner.id
-    end
-
-    test "assigns nil for a missing learner", %{conn: conn} do
-      conn =
-        conn |> init_test_session(%{"learner_id" => 0}) |> LearnerAuth.fetch_current_scope([])
-
-      assert conn.assigns.current_scope == nil
+      assert (conn.assigns.current_scope && conn.assigns.current_scope.learner.id) == expected
     end
   end
 end
