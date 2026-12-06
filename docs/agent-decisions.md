@@ -1091,4 +1091,6 @@ Format: date, the call, why, and how to reverse it if you disagree.
 
 - **The call:** the frame, and the shell contents inside it, sit in one box of `--frame-max: 1600px`, centred. Shell fill and banner fills stay full width; banner contents, the toast and the account menu align to the frame through `--gutter`. The drawer and flash group stay at the window edge.
 - **Why:** on wide windows columns drifted apart, and the coach must stay next to the work it answers. 1600 rather than 1440 so a 1440 window has no gutter and tables keep 160 px more room.
-- **How to reverse:** set `--frame-max` to `none`-equivalent (a very large value such as `100vw`) in `assets/css/app.css`; the rest follows from the token.
+- **How to reverse:** set `--frame-max` to a very large value such as `99999px` in `assets/css/app.css` (not `none`, which would break `--gutter`); the frame then fills the window and `--gutter` falls to `--pad`.
+- **Tab row substitution:** the criterion compares the tab row's left edge with the work column's, but the tabs (`#stages`) follow the brand, so their left edge is never the content edge. The test instead checks that `#shell-inner` matches the frame's box, that the brand's left equals the work column's left (the content edge), and that the tab row sits inside the box after the brand.
+- **Scrollbar:** `--gutter` uses `100%` rather than `100vw`, so a classic scrollbar does not push banner and toast text off the frame edge. It is valid only on full-width or fixed boxes.

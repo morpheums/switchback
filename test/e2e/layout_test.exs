@@ -12,7 +12,9 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
       frame: box('#frame'),
       coach: box('#coach'),
       head: box('#running-head'),
-      brand: box('#brand')
+      brand: box('#brand'),
+      stages: box('#stages'),
+      inner: box('#shell-inner')
     };
   })()
   """
@@ -46,7 +48,11 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
     assert_near(g["frame"]["width"], 1600)
     assert_near(g["frame"]["left"], g["window"] - g["frame"]["right"])
     assert_near(g["coach"]["right"], g["frame"]["right"])
+    assert_near(g["inner"]["left"], g["frame"]["left"])
+    assert_near(g["inner"]["right"], g["frame"]["right"])
     assert_near(g["brand"]["left"], g["head"]["left"])
+    assert g["stages"]["left"] >= g["brand"]["right"]
+    assert g["stages"]["right"] <= g["inner"]["right"] + 1
   end
 
   @tag browser_context_opts: [viewport: %{width: 1920, height: 1080}]
