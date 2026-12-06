@@ -32,5 +32,4 @@ defmodule SwitchbackWeb.DistanceBadgeTest do
       assert text(doc, "[data-effect]") =~ unquote(hours)
     end
   end
-
 end
