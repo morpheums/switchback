@@ -101,15 +101,12 @@ defmodule Switchback.Intake.Signals do
   @doc "Parses an ISO 8601 timestamp or date into a `Date`, or nil."
   @spec parse_date(term()) :: Date.t() | nil
   def parse_date(value) when is_binary(value) and byte_size(value) <= 40 do
-    case DateTime.from_iso8601(value) do
-      {:ok, dt, _} ->
-        DateTime.to_date(dt)
-
-      _ ->
-        case Date.from_iso8601(value) do
-          {:ok, d} -> d
-          _ -> nil
-        end
+    with {:error, _} <- DateTime.from_iso8601(value),
+         {:error, _} <- Date.from_iso8601(value) do
+      nil
+    else
+      {:ok, %Date{} = date} -> date
+      {:ok, %DateTime{} = dt, _offset} -> DateTime.to_date(dt)
     end
   end
 

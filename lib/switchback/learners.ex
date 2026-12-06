@@ -11,13 +11,19 @@ defmodule Switchback.Learners do
   @salt "switchback resume token"
   @max_age 180 * 24 * 60 * 60
 
+  @type learner_result :: {:ok, Learner.t()} | {:error, Ecto.Changeset.t() | :unknown_skill}
+  @type profile_result ::
+          {:ok, ProfileSkill.t()} | {:error, Ecto.Changeset.t() | :unknown_skill | :not_found}
+
   @doc "Creates a learner with the defaults: 20 minutes a day, Monday to Friday."
+  @spec create_learner() :: {:ok, Learner.t()} | {:error, Ecto.Changeset.t()}
   def create_learner, do: Repo.insert(Learner.changeset(%Learner{}, %{}))
 
   @doc """
   Fetches a learner by id, or nil. Auth only: it builds a scope from a cookie or a token, so it
   takes no scope. Everything else reads the learner through `refresh_learner/1`.
   """
+  @spec get_learner(term()) :: Learner.t() | nil
   def get_learner(id) when is_integer(id), do: Repo.get(Learner, id)
   def get_learner(_), do: nil
 
@@ -26,6 +32,8 @@ defmodule Switchback.Learners do
   def refresh_learner(%Scope{learner: %Learner{id: id}}), do: Repo.get!(Learner, id)
 
   @doc "Records a visit at `at`, which defaults to now."
+  @spec touch_last_seen(Scope.t(), DateTime.t()) ::
+          {:ok, Learner.t()} | {:error, Ecto.Changeset.t()}
   def touch_last_seen(%Scope{learner: %Learner{} = learner}, at \\ DateTime.utc_now()) do
     learner
     |> Ecto.Changeset.change(last_seen_at: DateTime.truncate(at, :second))
@@ -33,10 +41,13 @@ defmodule Switchback.Learners do
   end
 
   @doc "Signs a token for the scope's learner. `secret` is an endpoint or secret key base."
+  @spec sign_resume_token(Scope.t(), term()) :: String.t()
   def sign_resume_token(%Scope{learner: %Learner{id: id}}, secret),
     do: Phoenix.Token.sign(secret, @salt, id, max_age: @max_age)
 
   @doc "Verifies a token and returns the learner it names."
+  @spec verify_resume_token(term(), term()) ::
+          {:ok, Learner.t()} | {:error, :not_found | :missing | :invalid | :expired}
   def verify_resume_token(secret, token) when is_binary(token) do
     with {:ok, id} <- Phoenix.Token.verify(secret, @salt, token, max_age: @max_age),
          %Learner{} = learner <- get_learner(id) do
@@ -50,6 +61,7 @@ defmodule Switchback.Learners do
   def verify_resume_token(_secret, _token), do: {:error, :missing}
 
   @doc "The scope's profile rows, in skill order."
+  @spec list_profile(Scope.t()) :: [ProfileSkill.t()]
   def list_profile(%Scope{learner: %Learner{id: id}}) do
     Repo.all(
       from p in ProfileSkill,
@@ -71,11 +83,13 @@ defmodule Switchback.Learners do
   `confirm: true` to store the row already confirmed. The skill must be in the graph or be
   this learner's own custom skill.
   """
+  @spec put_profile_skill(Scope.t(), map(), keyword()) :: profile_result()
   def put_profile_skill(scope, attrs, opts \\ []) when is_map(attrs) do
     upsert_profile_skill(scope, attrs, &ProfileSkill.changeset/2, opts)
   end
 
   @doc "Like `put_profile_skill/3`, for the coach and the GitHub import: also sets source, confidence and evidence."
+  @spec record_profile_skill(Scope.t(), map(), keyword()) :: profile_result()
   def record_profile_skill(scope, attrs, opts \\ []) when is_map(attrs) do
     upsert_profile_skill(scope, attrs, &ProfileSkill.program_changeset/2, opts)
   end
@@ -102,11 +116,13 @@ defmodule Switchback.Learners do
   end
 
   @doc "Deletes the learner's row for `skill_id`."
+  @spec remove_profile_skill(Scope.t(), term()) :: profile_result()
   def remove_profile_skill(%Scope{} = scope, skill_id) do
     with {:ok, row} <- fetch_profile_skill(scope, skill_id), do: Repo.delete(row)
   end
 
   @doc "Marks one row as confirmed by the learner."
+  @spec confirm_profile_skill(Scope.t(), term()) :: profile_result()
   def confirm_profile_skill(%Scope{} = scope, skill_id) do
     with {:ok, row} <- fetch_profile_skill(scope, skill_id) do
       row |> Ecto.Changeset.change(confirmed: true) |> Repo.update()
@@ -114,6 +130,7 @@ defmodule Switchback.Learners do
   end
 
   @doc "Confirms every unconfirmed row and returns how many changed."
+  @spec confirm_all(Scope.t()) :: non_neg_integer()
   def confirm_all(%Scope{learner: %Learner{id: id}}) do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
     query = from p in ProfileSkill, where: p.learner_id == ^id and not p.confirmed
@@ -123,9 +140,11 @@ defmodule Switchback.Learners do
   end
 
   @doc "The scope's goal, or nil."
+  @spec get_goal(Scope.t()) :: Goal.t() | nil
   def get_goal(%Scope{learner: %Learner{id: id}}), do: Repo.get_by(Goal, learner_id: id)
 
   @doc "The goal's skills in skill order. Soft-removed rows are left out unless `include_removed: true`."
+  @spec list_goal_skills(Scope.t(), keyword()) :: [GoalSkill.t()]
   def list_goal_skills(%Scope{} = scope, opts \\ []) do
     case get_goal(scope) do
       nil ->
@@ -150,6 +169,7 @@ defmodule Switchback.Learners do
   optional `:target_stack` and `:skills` (maps of `skill_id` and `target_level`) for a manual goal.
   Nothing changes when any part is rejected.
   """
+  @spec set_goal(Scope.t(), map()) :: {:ok, Goal.t()} | {:error, term()}
   def set_goal(%Scope{learner: %Learner{id: id}}, %{template: slug}) when is_binary(slug) do
     case Skills.get_template(slug) do
       nil ->
@@ -179,6 +199,7 @@ defmodule Switchback.Learners do
   end
 
   @doc "Adds a goal skill, or brings back a removed one at the new level. The goal must exist."
+  @spec add_goal_skill(Scope.t(), map()) :: {:ok, GoalSkill.t()} | {:error, term()}
   def add_goal_skill(%Scope{learner: %Learner{id: id}} = scope, attrs) when is_map(attrs) do
     with %Goal{} = goal <- get_goal(scope) || {:error, :no_goal},
          skill_id = attrs[:skill_id] || attrs["skill_id"],
@@ -201,6 +222,7 @@ defmodule Switchback.Learners do
   end
 
   @doc "Soft-removes a goal skill, so a removed prerequisite is not added again."
+  @spec remove_goal_skill(Scope.t(), term()) :: {:ok, GoalSkill.t()} | {:error, term()}
   def remove_goal_skill(%Scope{} = scope, skill_id) do
     with %Goal{} = goal <- get_goal(scope) || {:error, :no_goal},
          %GoalSkill{} = row <-
@@ -210,16 +232,19 @@ defmodule Switchback.Learners do
   end
 
   @doc "Stores the learner's home stack, at most 80 characters. Returns the updated learner."
+  @spec set_home_stack(Scope.t(), term()) :: learner_result()
   def set_home_stack(%Scope{} = scope, stack) do
     scope |> refresh_learner() |> Learner.changeset(%{home_stack: stack}) |> Repo.update()
   end
 
   @doc "Sets minutes a day and weekdays (1 is Monday). Returns the updated learner."
+  @spec set_time_budget(Scope.t(), map()) :: learner_result()
   def set_time_budget(%Scope{} = scope, attrs) when is_map(attrs) do
     scope |> refresh_learner() |> Learner.budget_changeset(attrs) |> Repo.update()
   end
 
   @doc "Stores the learner's preferred skill order as skill ids. Returns the updated learner."
+  @spec set_order_preferences(Scope.t(), [pos_integer()]) :: learner_result()
   def set_order_preferences(%Scope{learner: %Learner{id: id}} = scope, skill_ids)
       when is_list(skill_ids) do
     if valid_order?(id, skill_ids) do
@@ -237,6 +262,7 @@ defmodule Switchback.Learners do
 
   The only writer of `order_waivers`; the changeset never casts it.
   """
+  @spec set_order(Scope.t(), [pos_integer()], [[pos_integer()]]) :: learner_result()
   def set_order(%Scope{learner: %Learner{id: id}} = scope, skill_ids, waivers)
       when is_list(skill_ids) and is_list(waivers) do
     if valid_order?(id, skill_ids) and Enum.all?(waivers, &waiver_in?(&1, skill_ids)) do

@@ -21,6 +21,8 @@ defmodule Switchback.Learners.ProfileSkill do
     timestamps(type: :utc_datetime)
   end
 
+  @type t :: %__MODULE__{}
+
   @doc "Evidence sources a profile row can carry."
   def sources, do: @sources
 

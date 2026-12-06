@@ -22,6 +22,8 @@ defmodule Switchback.Skills.Skill do
     timestamps(type: :utc_datetime)
   end
 
+  @type t :: %__MODULE__{}
+
   @doc "Skill kinds, in display order."
   def kinds, do: @kinds
 

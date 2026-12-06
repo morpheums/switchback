@@ -760,3 +760,11 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **TASK-058 pass 1: `list_profile` keeps its `:skill` preload.**
   - **The call:** left as is. The API JSON view and the coach `read_overview` tool read `row.skill`; only the planner ignores it.
   - **How to reverse:** drop the preload and load the skill in those two callers.
+- **TASK-058 pass 2: four public functions stay though only tests call them.**
+  - **The call:** `Learners.set_order_preferences/2`, `Paths.session_state/2`, `Paths.store_version/4` and `Signals.table_skills/0` are kept.
+  - **Why:** the first three are the narrow context contracts that many tests set up and assert through; `table_skills/0` backs the test that every signal name resolves to a seeded skill.
+  - **How to reverse:** make them private or move them under `test/support`, and rewrite those tests through `Paths.progress/3` and `Learners.set_order/3`.
+- **TASK-058 pass 2: `previous_visit` stores the full ISO 8601 time.**
+  - **The call:** the cookie holds `DateTime.to_iso8601/1`; a bare date from an older cookie is read as midnight UTC.
+  - **Why:** `since_last_visit` compares path versions against the stored time, so a change made earlier on the visit day is no longer news.
+  - **How to reverse:** store `Date.to_iso8601/1` again in `remember_previous_visit/2`.
