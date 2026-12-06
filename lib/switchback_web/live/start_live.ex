@@ -15,8 +15,6 @@ defmodule SwitchbackWeb.StartLive do
   require Logger
 
   @max_cv_bytes 5_000_000
-  @instruction "Add the skills this CV shows to my profile with the profile tools. " <>
-                 "Search the skill catalogue for each one, then set a level and the years the CV gives."
   @kinds [
     {"Languages", "hero-code-bracket"},
     {"Frameworks", "hero-cube"},
@@ -343,7 +341,7 @@ defmodule SwitchbackWeb.StartLive do
   defp start_read(socket, name, size, document, learner) do
     ref = make_ref()
     scope = Scope.for_learner(learner)
-    message = [document, %{"type" => "text", "text" => @instruction}]
+    message = [document, %{"type" => "text", "text" => CV.instruction()}]
     opts = [ref: ref, caller: self(), source: :cv] ++ Coach.run_opts()
 
     socket

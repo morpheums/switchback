@@ -7,6 +7,7 @@ defmodule SwitchbackWeb.StartLiveTest do
 
   alias Switchback.Fixtures.Anthropic, as: Fixture
   alias Switchback.GitHubFixtures, as: Fx
+  alias Switchback.Intake.CV
   alias Switchback.Learners
   alias Switchback.Learners.{Learner, Scope}
   alias Switchback.Repo
@@ -134,7 +135,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       assert %{"type" => "document", "source" => source} = document
       assert source["media_type"] == "application/pdf"
       assert source["data"] == Base.encode64("%PDF-1.4 sample")
-      assert %{"type" => "text"} = instruction
+      assert instruction == %{"type" => "text", "text" => CV.instruction()}
       render_async(view, @await)
     end
 

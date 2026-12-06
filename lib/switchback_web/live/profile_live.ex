@@ -20,7 +20,9 @@ defmodule SwitchbackWeb.ProfileLive do
     practice: "Practices",
     platform: "Platforms"
   }
-  @level_names ~w(Novice Beginner Working Strong Expert)
+  @rubric Skills.level_rubric()
+  @rubric_note Skills.level_rubric_note()
+  @level_names Enum.map(@rubric, & &1.name)
   @sources %{
     manual: {"By hand", "hero-hand-raised"},
     github: {"GitHub", nil},
@@ -527,7 +529,13 @@ defmodule SwitchbackWeb.ProfileLive do
   @impl true
   def render(assigns) do
     assigns =
-      assign(assigns, kinds: @kinds, family_names: @family_names, level_names: @level_names)
+      assign(assigns,
+        kinds: @kinds,
+        family_names: @family_names,
+        level_names: @level_names,
+        rubric: @rubric,
+        rubric_note: @rubric_note
+      )
 
     ~H"""
     <Layouts.app
@@ -849,13 +857,77 @@ defmodule SwitchbackWeb.ProfileLive do
             </tbody>
           </table>
         </div>
+
+        <div class="px-5 pb-4.5">
+          <.button
+            id="level-rubric-toggle"
+            type="button"
+            variant="quiet"
+            class="group"
+            aria-controls="level-rubric"
+            aria-expanded="false"
+            phx-click={
+              JS.toggle_attribute({"hidden", "hidden"}, to: "#level-rubric")
+              |> JS.toggle_attribute({"aria-expanded", "true", "false"})
+            }
+          >
+            What the levels mean
+            <.icon
+              name="hero-chevron-down-micro"
+              class="size-3.5 transition-transform duration-200 group-aria-expanded:rotate-180"
+            />
+          </.button>
+          <div id="level-rubric" hidden class="mt-2 overflow-x-auto rounded-md bg-sunken px-4 py-3.5">
+            <table class="w-full min-w-160 table-fixed border-collapse text-small">
+              <caption class="sr-only">
+                What each level means: years, what was built, how recent.
+              </caption>
+              <colgroup>
+                <col style="width: 18%" />
+                <col style="width: 20%" />
+                <col />
+                <col style="width: 22%" />
+              </colgroup>
+              <thead>
+                <tr class="text-caption font-label text-muted">
+                  <th scope="col" class={[th(), "text-left"]}>Level</th>
+                  <th scope="col" class={[th(), "text-left"]}>Years</th>
+                  <th scope="col" class={[th(), "text-left"]}>What was built</th>
+                  <th scope="col" class={[th(), "text-left"]}>How recent</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  :for={level <- @rubric}
+                  id={"rubric-#{level.level}"}
+                  class="scroll-mt-24 target:bg-page"
+                >
+                  <th scope="row" class={[rubric_td(), "font-semibold text-ink"]}>
+                    {level.level} · {level.name}
+                  </th>
+                  <td class={rubric_td()}>{level.years}</td>
+                  <td class={rubric_td()}>{level.depth}</td>
+                  <td class={rubric_td()}>{level.recency}</td>
+                </tr>
+              </tbody>
+            </table>
+            <p id="level-rubric-note" class="mt-2.5 text-caption text-muted">{@rubric_note}</p>
+          </div>
+        </div>
       </.card>
     </Layouts.app>
     """
   end
 
+  # The anchor jumps to the line, so the folded rubric opens first.
+  defp open_rubric do
+    JS.remove_attribute("hidden", to: "#level-rubric")
+    |> JS.set_attribute({"aria-expanded", "true"}, to: "#level-rubric-toggle")
+  end
+
   defp th, do: "h-8.5 truncate border-b border-line-strong px-3"
   defp td, do: "h-12 truncate border-b border-line px-3 align-middle whitespace-nowrap"
+  defp rubric_td, do: "border-b border-line px-3 py-2.5 text-left align-top text-ink-2"
 
   defp home_clause(%{learner: %{home_stack: stack}}) when is_binary(stack),
     do: ", with #{stack} as your home stack"
@@ -949,9 +1021,14 @@ defmodule SwitchbackWeb.ProfileLive do
               </label>
             <% end %>
           </div>
-          <span class="text-small text-ink-2" aria-hidden="true">
-            {@entry.level} · {Enum.at(@level_names, @entry.level - 1)}
-          </span>
+          <a
+            id={"level-link-#{@entry.skill_id}"}
+            href={"#rubric-#{@entry.level}"}
+            phx-click={open_rubric()}
+            class="text-small text-ink-2 underline decoration-line-strong underline-offset-3 hover:text-ink"
+          >
+            {@entry.level} · {Enum.at(@level_names, @entry.level - 1)}<span class="sr-only">: what this level means</span>
+          </a>
           <span
             :if={!@entry.confirmed}
             data-inferred

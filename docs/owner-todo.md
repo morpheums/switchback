@@ -15,9 +15,12 @@ Where the build agent leaves things that need the owner. Remove an item once it 
 - **No key and wrong key:** start with no key, then a wrong key. Expect a clear message, no crash, and every page working by hand.
 - **Fault switch:** on `/dev/demo`, timeout, 500, 429 and garbage each give the designed message. Check the scripted reply starts with "Scripted stand-in, not the real coach."
 - **Coach metrics:** after a demo run, open `/dev/dashboard/metrics` and check the call, retry and failure metrics.
+- **Level rubric (TASK-080, D17):** run `mix switchback.live`. "L6 CV" now also checks that each CV-derived row's evidence cites years or job dates. Then, with the coach, answer a level question without years and check it asks for them and names the rubric line before setting the level.
 - **JSON API:** `curl -H "Authorization: Bearer <resume token>" http://localhost:4000/api/profile` (and `/api/gap`, `/api/path`). Never paste a real token into a file.
 
 ## Look in a browser (1440 and 390 px; keyboard and reduced motion too)
+
+- **Skill profile, "What the levels mean" (TASK-080):** open it under the table, then click a row's level label (for example "3 · Working"): the rubric opens and jumps to that line, which is highlighted.
 
 Everything below passes its tests but has not been seen. Judge against `docs/design/learning-path.html` and `docs/design/screens.html`. `docs/design/improvements.md` ends with the status of every UX item.
 

@@ -90,9 +90,11 @@ defmodule Switchback.Intake.Evidence do
   end
 
   defp sentence(repos, since, last, today, private?) do
+    count = "#{repos} #{if repos == 1, do: "repo", else: "repos"}"
+
+    # Repo dates are a hint, never years of use: the coach or a CV settles the years.
     [
-      "#{repos} #{if repos == 1, do: "repo", else: "repos"}",
-      since && "since #{since.year}",
+      if(since, do: "#{count} since #{since.year}", else: count),
       last && "last push #{ago(Date.diff(today, last))}",
       private? && "includes private repos"
     ]

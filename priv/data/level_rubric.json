@@ -1,0 +1,40 @@
+{
+  "note": "Years are one input, never the whole score: what you built and how recently count as much. Pick the line that fits best.",
+  "levels": [
+    {
+      "level": 1,
+      "name": "Novice",
+      "years": "under 1 year",
+      "depth": "tried it in tutorials or small experiments",
+      "recency": "any time"
+    },
+    {
+      "level": 2,
+      "name": "Beginner",
+      "years": "about 1 to 2 years",
+      "depth": "small tasks or a side project, with help",
+      "recency": "used in the last 3 years"
+    },
+    {
+      "level": 3,
+      "name": "Working",
+      "years": "about 2 to 4 years",
+      "depth": "built and shipped real work with it on your own",
+      "recency": "used in the last 2 years"
+    },
+    {
+      "level": 4,
+      "name": "Strong",
+      "years": "about 4 to 7 years",
+      "depth": "owned a system or feature end to end, and review others' work",
+      "recency": "used in the last year"
+    },
+    {
+      "level": 5,
+      "name": "Expert",
+      "years": "7 years or more",
+      "depth": "deep ownership: others rely on you and you set how it is used",
+      "recency": "using it now"
+    }
+  ]
+}
