@@ -799,3 +799,15 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **TASK-059 pass 2a: `Learners.transaction/2` wraps the coach tool transaction.**
   - **The call:** `Coach.Tools` runs each tool through `Learners.transaction/2`, so no `Repo` call is left outside a context. `skills/1` in `start_live.ex` now calls `StartController.skills/1`, and the two `coach_run_opts` reads share `Coach.run_opts/0`. `Skills.graph/1` filters edges with subqueries.
   - **How to reverse:** inline `Repo.transact` in `Tools.transact/4`.
+- **TASK-059 pass 2b: the plan's wording and rules moved out of `PathLive`.**
+  - **The call:** `Diff.describe/2` (was `PlanComponents.change_text/2`), `Paths.history/1`, `Paths.alternative_budget/1`, `Paths.route/2` (the graph and profile assembly PathLive, GapLive and the API shared) and `Layout.move_hints/1` (the adjacency rule). `Map.fetch!` in `PathLive.build_rows` stays: its rows and the route rows both come from `Step.open?` over one plan.
+  - **How to reverse:** inline the functions back into `PathLive`.
+- **TASK-059 pass 2b: a stale Undo or Done with a step says so in a flash.**
+  - **The call:** `undo_session` errors and `complete_step` with no session put "That step has already changed. Nothing changed here." as a flash and reload, because the inline error card only exists while a session is shown.
+  - **How to reverse:** drop `@stale` in `progress_live.ex`.
+- **TASK-059 pass 2b: the coach box is disabled without a learner.**
+  - **The call:** a disabled box with a placeholder beats a Send that silently does nothing. The "Nothing was run" copy now reads differently when ticks are listed above it.
+  - **How to reverse:** remove the `note` attr and the `@current_scope == nil` condition in `coach_live.ex`.
+- **TASK-059 pass 2b: reorder errors and the pushback alternative left as they are.**
+  - **The call:** `PathLive.request_move` already reports `:not_in_path` apart from a save failure, so no change. The pushback alternative is still not stored: the page shows only the reason and "Move it anyway?", so a stored copy would be unused.
+  - **How to reverse:** add `alternative:` to the pushback rule map.

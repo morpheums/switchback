@@ -203,7 +203,7 @@ defmodule Mix.Tasks.Switchback.CommitGate do
     end
   end
 
-  defp report([]), do: :ok
+  defp report([]), do: Mix.shell().info("commit gate: ok")
 
   defp report(violations) do
     for v <- violations do
