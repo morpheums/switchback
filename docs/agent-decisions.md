@@ -768,3 +768,11 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** the cookie holds `DateTime.to_iso8601/1`; a bare date from an older cookie is read as midnight UTC.
   - **Why:** `since_last_visit` compares path versions against the stored time, so a change made earlier on the visit day is no longer news.
   - **How to reverse:** store `Date.to_iso8601/1` again in `remember_previous_visit/2`.
+- **TASK-059 pass 1: the CV hand-off token is not single-use.**
+  - **The call:** a `cv_token` can be replayed inside its max age; it signs in the same learner each time. A token that fails to verify now flashes that nothing was added.
+  - **Why:** the token only carries a learner id the browser just created, and a one-use ledger needs shared state for no gain: replaying it grants nothing the cookie does not. A test pins the behaviour.
+  - **How to reverse:** record spent token ids in ETS or a table and refuse a second use in `StartController.sign_in/2`.
+- **TASK-059 pass 1: failed GitHub and CV starts delete their learner; a bad username creates none.**
+  - **The call:** `Learners.discard_unstarted/1` removes the row when an import or read fails, and refuses a learner with a goal. The username shape is checked before `create_learner`.
+  - **Why:** each failed try left an orphan learner row.
+  - **How to reverse:** drop the `discard` calls in `StartLive` and the early `valid_username?` check.

@@ -49,6 +49,18 @@ defmodule Switchback.Intake.CVTest do
     assert {:error, :unreadable} = CV.prepare("ana-cv.docx", "")
   end
 
+  test "a DOCX whose header understates its size is still refused once unzipped" do
+    zip = docx(:binary.copy("a", 21_000_000))
+    {central, _} = :binary.match(zip, <<0x50, 0x4B, 1, 2>>)
+    skip = central + 24
+    <<head::binary-size(^skip), _declared::little-32, tail::binary>> = zip
+    lying = <<head::binary, 1000::little-32, tail::binary>>
+
+    assert {:ok, [_comment, {:zip_file, _, info, _, _, _}]} = :zip.list_dir(lying)
+    assert elem(info, 1) == 1000
+    assert {:error, :unreadable} = CV.prepare("ana-cv.docx", lying)
+  end
+
   test "a DOCX that inflates past the cap is refused before it is unzipped" do
     assert {:error, :unreadable} = CV.prepare("ana-cv.docx", docx(:binary.copy("a", 21_000_000)))
   end

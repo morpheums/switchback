@@ -65,6 +65,10 @@ defmodule Switchback.GitHub do
     end
   end
 
+  @doc "True when `name` has the shape of a GitHub username; nothing is fetched."
+  @spec valid_username?(term()) :: boolean()
+  def valid_username?(name), do: match?({:ok, _}, validate_username(name))
+
   defp validate_username(name) when is_binary(name) do
     if Regex.match?(@username_format, name),
       do: {:ok, String.downcase(name)},

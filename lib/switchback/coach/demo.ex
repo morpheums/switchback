@@ -20,7 +20,10 @@ if Mix.env() in [:dev, :test] do
     def fault, do: :persistent_term.get(@fault_key, nil)
 
     @spec set_fault(fault() | nil) :: :ok
-    def set_fault(nil), do: :persistent_term.erase(@fault_key) && :ok
+    def set_fault(nil) do
+      _ = :persistent_term.erase(@fault_key)
+      :ok
+    end
 
     def set_fault(fault)
         when fault in [:timeout, :server_error, :rate_limited, :garbage, :bad_key],

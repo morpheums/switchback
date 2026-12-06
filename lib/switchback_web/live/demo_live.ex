@@ -20,7 +20,13 @@ if Mix.env() == :dev do
     def mount(_params, _session, socket) do
       {:ok,
        socket
-       |> assign(page_title: "Demo controls", labels: @labels, outcome: nil, sending?: false)
+       |> assign(
+         page_title: "Demo controls",
+         labels: @labels,
+         outcome: nil,
+         sending?: false,
+         clock_off?: not Clock.enabled?()
+       )
        |> sync(), layout: false}
     end
 
@@ -40,12 +46,13 @@ if Mix.env() == :dev do
     end
 
     def handle_event("clock", %{"days" => days}, socket) do
-      case Integer.parse(days) do
-        {days, ""} when days >= 0 -> Clock.set_offset(days)
-        _ -> :ok
-      end
+      result =
+        case Integer.parse(days) do
+          {days, ""} when days >= 0 -> Clock.set_offset(days)
+          _ -> :ok
+        end
 
-      {:noreply, sync(socket)}
+      {:noreply, socket |> sync() |> assign(clock_off?: result == {:error, :disabled})}
     end
 
     def handle_event("send", _params, socket) do
@@ -54,7 +61,9 @@ if Mix.env() == :dev do
       {:noreply,
        socket
        |> assign(sending?: true, outcome: nil)
-       |> start_async(:send, fn -> send_test(scripted?) end)}
+       |> start_async(:send, fn -> send_test(scripted?) end,
+         supervisor: Switchback.TaskSupervisor
+       )}
     end
 
     @impl true
@@ -141,6 +150,9 @@ if Mix.env() == :dev do
             <p id="clock-today" class="text-sm tabular-nums">
               Today is {Clock.today()}, {@offset} days ahead.
             </p>
+            <p :if={@clock_off?} id="clock-off" role="alert" class="text-sm">
+              The demo clock is switched off in this environment, so the date cannot move.
+            </p>
             <div class="flex flex-wrap gap-2">
               <button
                 :for={days <- [@offset + 1, @offset + 2, 0]}
@@ -166,6 +178,9 @@ if Mix.env() == :dev do
             >
               Send a test message
             </button>
+            <p :if={not @scripted?} id="real-key-note" class="text-sm">
+              Scripted reply is off: this sends a real request with the configured key.
+            </p>
             <p id="outcome" role="status">
               <%= case @outcome do %>
                 <% {:ok, text} -> %>

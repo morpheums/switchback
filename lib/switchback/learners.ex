@@ -20,6 +20,22 @@ defmodule Switchback.Learners do
   def create_learner, do: Repo.insert(Learner.changeset(%Learner{}, %{}))
 
   @doc """
+  Deletes a learner made for an import that failed, with everything it saved. Refuses a learner
+  that has a goal, so a person who has started is never removed.
+  """
+  @spec discard_unstarted(Scope.t()) :: :ok | {:error, :has_goal}
+  def discard_unstarted(%Scope{learner: %Learner{} = learner} = scope) do
+    case get_goal(scope) do
+      nil ->
+        _ = Repo.delete(learner, allow_stale: true)
+        :ok
+
+      %Goal{} ->
+        {:error, :has_goal}
+    end
+  end
+
+  @doc """
   Fetches a learner by id, or nil. Auth only: it builds a scope from a cookie or a token, so it
   takes no scope. Everything else reads the learner through `refresh_learner/1`.
   """

@@ -11,6 +11,8 @@ defmodule SwitchbackWeb.StartLive do
   alias Switchback.Learners.Scope
   alias SwitchbackWeb.StartController
 
+  require Logger
+
   @max_cv_bytes 5_000_000
   @instruction "Add the skills this CV shows to my profile with the profile tools. " <>
                  "Search the skill catalogue for each one, then set a level and the years the CV gives."
@@ -147,8 +149,9 @@ defmodule SwitchbackWeb.StartLive do
     end
   end
 
-  def handle_async(:cv_read, _failed, socket) do
+  def handle_async(:cv_read, failed, socket) do
     file = socket.assigns.read.file
+    Logger.warning("CV read did not finish: #{failure_kind(failed)}")
 
     {:noreply,
      fail_read(
@@ -203,6 +206,8 @@ defmodule SwitchbackWeb.StartLive do
   end
 
   def handle_async(:github_import, {:exit, _reason}, socket) do
+    Logger.warning("GitHub import stopped before it finished")
+
     {:noreply,
      fail_github(
        socket,
@@ -211,13 +216,28 @@ defmodule SwitchbackWeb.StartLive do
      )}
   end
 
-  defp fail_github(socket, message, invalid?),
-    do: assign(socket, github_run: nil, github_error: message, github_invalid: invalid?)
+  # Only the error kind is logged: the failed result can carry the model's reply.
+  defp failure_kind({:ok, {:error, %{kind: kind}, _ran}}), do: kind
+  defp failure_kind({:exit, _reason}), do: :exit
+  defp failure_kind(_other), do: :unknown
+
+  defp fail_github(socket, message, invalid?) do
+    discard(socket.assigns.github_run.learner)
+    assign(socket, github_run: nil, github_error: message, github_invalid: invalid?)
+  end
+
+  defp discard(learner), do: Learners.discard_unstarted(Scope.for_learner(learner))
 
   defp start_github(socket, name) do
-    case Learners.create_learner() do
-      {:ok, learner} ->
-        run_github(socket, name, learner)
+    with true <- Intake.valid_username?(name) || {:invalid, name},
+         {:ok, learner} <- Learners.create_learner() do
+      run_github(socket, name, learner)
+    else
+      {:invalid, name} ->
+        assign(socket,
+          github_error: Intake.failure_message(:invalid_username, name),
+          github_invalid: true
+        )
 
       {:error, _changeset} ->
         assign(socket,
@@ -250,7 +270,10 @@ defmodule SwitchbackWeb.StartLive do
   defp github_line(%{repos: 0}), do: {"Reading public repos…", false}
   defp github_line(%{repos: repos}), do: {"Reading public repos… #{repos} done", false}
 
-  defp fail_read(socket, message), do: assign(socket, read: nil, cv_error: message)
+  defp fail_read(socket, message) do
+    discard(socket.assigns.read.learner)
+    assign(socket, read: nil, cv_error: message)
+  end
 
   defp consume_cv(socket) do
     case uploaded_entries(socket, :cv) do
@@ -269,7 +292,7 @@ defmodule SwitchbackWeb.StartLive do
 
   defp prepare_read(socket, name, bytes) do
     with {:ok, prepared} <- CV.prepare(name, bytes),
-         {:ok, learner} <- Learners.create_learner() do
+         {:ok, learner} <- create_reader() do
       start_read(socket, name, byte_size(bytes), prepared.document, learner)
     else
       {:error, reason} -> assign(socket, cv_error: cv_failure(reason, name))
@@ -302,6 +325,16 @@ defmodule SwitchbackWeb.StartLive do
   end
 
   defp run_opts, do: Application.get_env(:switchback, :coach_run_opts, [])
+
+  defp create_reader do
+    case Learners.create_learner() do
+      {:ok, learner} -> {:ok, learner}
+      {:error, _changeset} -> {:error, :not_started}
+    end
+  end
+
+  defp cv_failure(:not_started, name),
+    do: "#{name} could not be started. Try again, or pick skills by hand."
 
   defp cv_failure(:unreadable, name),
     do: "#{name} could not be read. Export it as PDF and choose it again."

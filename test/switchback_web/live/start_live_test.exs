@@ -395,6 +395,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       assert has_element?(view, "#start-cv-choose:not([aria-busy])")
       refute has_element?(view, "#start-cv-read")
       refute has_element?(view, "#start-cv-handoff[phx-trigger-action]")
+      assert Repo.aggregate(Learner, :count) == 0
     end
 
     test "a read that finds no skills keeps the person on Start", %{conn: conn} do
@@ -406,6 +407,7 @@ defmodule SwitchbackWeb.StartLiveTest do
 
       assert has_element?(view, "#start-cv-error", "No skills found in ana-cv.txt")
       refute has_element?(view, "#start-cv-handoff[phx-trigger-action]")
+      assert Repo.aggregate(Learner, :count) == 0
     end
   end
 
@@ -446,6 +448,27 @@ defmodule SwitchbackWeb.StartLiveTest do
       assert has_element?(view, "#start-github-input[aria-invalid=true]")
       assert has_element?(view, "#start-github-submit", "Read my GitHub")
       refute has_element?(view, "#start-cv-handoff[phx-trigger-action]")
+    end
+
+    test "a malformed username is refused before any learner is created", %{conn: conn} do
+      view = mount_live(conn, ~p"/")
+
+      view |> form("#start-github-form", %{"username" => "not a user!"}) |> render_submit()
+
+      assert has_element?(view, "#start-github-error[role=alert]", "is not a GitHub username")
+      assert has_element?(view, "#start-github-input[aria-invalid=true]")
+      assert Repo.aggregate(Learner, :count) == 0
+    end
+
+    test "a failed read leaves no learner row behind", %{conn: conn} do
+      Fx.stub()
+      view = mount_live(conn, ~p"/")
+
+      view |> form("#start-github-form", %{"username" => "nobody-here"}) |> render_submit()
+      render_async(view)
+
+      assert has_element?(view, "#start-github-error")
+      assert Repo.aggregate(Learner, :count) == 0
     end
 
     test "GitHub failing is not the username's fault: the field stays unmarked", %{conn: conn} do

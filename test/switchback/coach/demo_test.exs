@@ -71,6 +71,17 @@ defmodule Switchback.Coach.DemoTest do
     assert {:error, %Error{kind: :server}} = call()
   end
 
+  test "clearing the fault returns :ok whether or not one was set, and requests go through" do
+    assert :ok = Demo.set_fault(nil)
+    Demo.set_fault(:garbage)
+    assert :ok = Demo.set_fault(nil)
+    assert Demo.fault() == nil
+
+    stub_real_api(self())
+    assert {:ok, _} = call()
+    assert_received :reached_stub
+  end
+
   test "the demo page is not routed, and test and prod config do not attach the fault plugin" do
     assert Phoenix.Router.route_info(SwitchbackWeb.Router, "GET", "/dev/demo", "") == :error
 

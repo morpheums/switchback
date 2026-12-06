@@ -35,6 +35,31 @@ defmodule SwitchbackWeb.StartControllerTest do
     refute Phoenix.Flash.get(conn.assigns.flash, :info)
   end
 
+  test "a token that does not verify says nothing was added, a post with none says nothing", %{
+    conn: conn
+  } do
+    {:ok, learner} = Learners.create_learner()
+    forged = Phoenix.Token.sign(String.duplicate("x", 64), "cv read", read(learner))
+
+    bad = post(conn, ~p"/start", %{"cv_token" => forged})
+    assert Phoenix.Flash.get(bad.assigns.flash, :error) =~ "nothing from it was added"
+
+    plain = post(build_conn(), ~p"/start")
+    refute Phoenix.Flash.get(plain.assigns.flash, :error)
+  end
+
+  test "a CV token is not single-use: replaying it inside its window signs in the same learner" do
+    {:ok, learner} = Learners.create_learner()
+    token = StartController.cv_token(read(learner))
+
+    first = post(build_conn(), ~p"/start", %{"cv_token" => token})
+    second = post(build_conn(), ~p"/start", %{"cv_token" => token})
+
+    assert get_session(first, "learner_id") == learner.id
+    assert get_session(second, "learner_id") == learner.id
+    assert Repo.aggregate(Learner, :count) == 1
+  end
+
   test "a token under another salt is refused", %{conn: conn} do
     {:ok, learner} = Learners.create_learner()
     token = Phoenix.Token.sign(SwitchbackWeb.Endpoint, "resume", read(learner))

@@ -41,6 +41,10 @@ defmodule Switchback.Intake do
     end
   end
 
+  @doc "True when `name` is shaped like a GitHub username, so an import is worth starting."
+  @spec valid_username?(term()) :: boolean()
+  defdelegate valid_username?(name), to: GitHub
+
   @doc "The sentence that tells the person why an import failed and what to do next."
   @spec failure_message(GitHub.error(), String.t()) :: String.t()
   def failure_message(:invalid_username, name),
