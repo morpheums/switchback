@@ -690,3 +690,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - Call: a learner with no goal gets 200 with `goal: null` and empty rows, not an error. Why: the pages show an empty state, not a failure. Reverse: return 404 in the `_` clauses of `gap/2` and `path/2`.
 - Call: the API reads `Paths.current/1` (stores nothing), as the Gap page does, not `current_with_version/1`. Why: a GET must not write plan versions. Reverse: switch the call.
 - Call: `skill_id` and `step` numbers are exposed because the pages carry them in links and DOM ids; no timestamps, cache data or learner ids. Reverse: drop the field from `ApiJSON`.
+- **Coordinator: TASK-055's implementer wrote its two new files through a Bash heredoc.**
+  - **The call:** I kept them. `api_controller.ex` and `api_json.ex` are new files in the task's own list, and no guard was bypassed for another task's files. Before merging I read both. The token check reads only the `Authorization` header and logs nothing. Every query is scoped by the token's learner. The view encodes explicit fields, with no Repo calls and no token. The routes sit in the `:api` pipeline.
+  - **Why:** the content is in scope and reviewed, so rewriting it through the Edit tool would change nothing.
+  - **How to reverse:** the Group 9 review reads these files like any others.
