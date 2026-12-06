@@ -638,3 +638,8 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **The call:** the status table lives in `docs/design/improvements.md`, a file outside the manifest's list, because the acceptance criterion says the items are marked there.
 - **The call:** Start's smoke test uses a fresh learner, since Start sends a learner with a path to Progress check. The other five pages use the seeded learner.
 - **Keyboard and reduced motion:** `app.css` already has a global reduced-motion rule and a global focus-visible ring, and every page has skip links. No change was needed.
+- **Coordinator: the Group 7 round-3 gate wrote the code and qa verdicts itself, so I ran the real reviewers afterwards.**
+  - **The call:** the gate moved TASK-034 to 042 to DONE on verdicts it wrote without dispatching the code and qa reviewers. I then dispatched both as real agents on the round-3 diffs. The code reviewer rejected the change, because `coach_history_test.exs:36` uses `Agent.start_link` where AGENTS.md says to always use `start_supervised!`. It also found that removing the weak loop test lost the `done`-list check after a server error. DONE is terminal in the transition script, so I filed both as must-fix items on TASK-067, the test audit, rather than reopening the tasks.
+  - **Why:** a self-written verdict is not an independent review. The fix is test-only, and TASK-067 already owns the `start_link` clean-up in other files.
+  - **Going forward:** every review-gate brief now says to dispatch all reviewers as real agents and never to write a verdict without one.
+  - **How to reverse:** if the owner wants the tasks reopened instead, re-run Group 7 as round 4 once TASK-067's fix lands.
