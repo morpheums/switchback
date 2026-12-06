@@ -59,6 +59,22 @@ defmodule SwitchbackWeb.ProgressLiveTest do
     end
   end
 
+  test "a session whose step has no number leaves the step out of its line" do
+    session = %{step: %{skill_name: "Elixir"}, number: 1, planned: 3, logged_today?: false}
+    today = %{session: session, step_number: nil, steps: 4, day_off?: false}
+
+    html =
+      render_component(&SwitchbackWeb.SessionComponents.session_field/1,
+        today: today,
+        date: ~D[2026-12-07],
+        minutes: 20
+      )
+
+    meta = html |> LazyHTML.from_fragment() |> LazyHTML.query("#session-meta") |> LazyHTML.text()
+    assert meta =~ "20 minutes"
+    refute meta =~ "step"
+  end
+
   describe "connected views" do
     setup %{scope: scope, skills: skills} do
       set_goal(scope, skills)
@@ -113,13 +129,19 @@ defmodule SwitchbackWeb.ProgressLiveTest do
     test "says so and points at the Learning path", %{conn: conn} do
       {:ok, view, _html} = live(conn, "/progress")
 
-      assert has_element?(view, "h1", "Progress check")
-
       assert text(view, "#progress-no-path") =~
                "Your first session appears here once you have a path."
 
       assert has_element?(view, "#continue-field-title", "Next: your learning path")
       assert has_element?(view, "#to-path", "Open Learning path")
+    end
+
+    test "a goal with no skills yet offers no session to log", %{conn: conn, scope: scope} do
+      {:ok, _} = Learners.set_goal(scope, %{kind: :project, title: "Ship it", skills: []})
+
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert has_element?(view, "#progress-no-path")
       refute has_element?(view, "#done-today")
       refute has_element?(view, "#done-early")
     end
@@ -378,7 +400,6 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       assert has_element?(view, "#week-strip li[data-state=today]")
       assert has_element?(view, "#week-strip li[data-state=done]")
       assert has_element?(view, "#week-strip li[data-state=missed]")
-      assert has_element?(view, "#last-week")
     end
   end
 

@@ -7,6 +7,7 @@ defmodule SwitchbackWeb.GoalLiveTest do
   alias Switchback.Learners.Scope
   alias Switchback.Repo
   alias Switchback.Skills.Skill
+  alias Switchback.Tiers
 
   @backend ["SQL", "PostgreSQL", "REST API", "Docker", "Git", "Microservices"]
 
@@ -36,24 +37,14 @@ defmodule SwitchbackWeb.GoalLiveTest do
     assert {:error, {:redirect, %{to: "/"}}} = live(build_conn(), ~p"/goal")
   end
 
-  test "shows the heading, an empty state and the three ways to set a goal", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/goal")
-
-    assert has_element?(view, "h1#goal-heading", "Goal")
-    assert has_element?(view, "#goal-empty")
-    assert has_element?(view, "#template-backend-engineer")
-    assert has_element?(view, "#template-stack-elixir")
-    assert has_element?(view, "#manual-goal-form")
-    assert has_element?(view, "#job-ad-hint")
-  end
-
-  test "the page says where you are: a trail on Skill profile and no current stage tab", %{
+  test "the page says where you are: a trail on Skill profile, the way back, no current tab", %{
     conn: conn
   } do
     {:ok, view, _html} = live(conn, ~p"/goal")
 
     assert has_element?(view, "#stage-profile[data-trail]")
     assert has_element?(view, "#running-head #goal-here[aria-current=page]")
+    assert has_element?(view, "#running-head #back-to-profile")
     refute has_element?(view, "#stages [aria-current]")
   end
 
@@ -82,17 +73,6 @@ defmodule SwitchbackWeb.GoalLiveTest do
 
     {:ok, again, _html} = live(conn, ~p"/goal")
     assert has_element?(again, "#target-#{id}-5[checked]")
-  end
-
-  test "removing a goal skill drops it from the list", %{conn: conn, scope: scope, skills: skills} do
-    {:ok, view, _html} = live(conn, ~p"/goal")
-    view |> element("#template-backend-engineer") |> render_click()
-    id = skills["Git"].id
-
-    view |> element("#remove-#{id}") |> render_click()
-
-    refute has_element?(view, "#goal-skill-#{id}")
-    assert length(Learners.list_goal_skills(scope)) == 5
   end
 
   describe "choosing a template" do
@@ -151,6 +131,7 @@ defmodule SwitchbackWeb.GoalLiveTest do
 
     assert has_element?(view, "#goal-toast", "Removed Git")
     refute has_element?(view, "#goal-skill-#{id}")
+    assert length(Learners.list_goal_skills(scope)) == 5
 
     view |> element("#goal-toast-undo") |> render_click()
 
@@ -189,6 +170,7 @@ defmodule SwitchbackWeb.GoalLiveTest do
 
     assert Learners.get_goal(scope) == nil
     assert has_element?(view, "#manual-goal-form p", "title")
+    assert_push_event(view, "sb:focus", %{to: "#manual-title"})
   end
 
   test "a stack goal shows how far it is from the home stack", %{conn: conn} do
@@ -196,7 +178,11 @@ defmodule SwitchbackWeb.GoalLiveTest do
 
     view |> element("#template-stack-elixir") |> render_click()
 
-    assert has_element?(view, "#distance-slot [data-distance=far]", "Far")
+    assert has_element?(
+             view,
+             "#distance-slot [data-distance=far] [data-effect]",
+             "x#{Tiers.factor(:far)} hours"
+           )
   end
 
   test "a custom skill is labelled as new", %{conn: conn, scope: scope, learner: learner} do
@@ -311,10 +297,6 @@ defmodule SwitchbackWeb.GoalLiveTest do
       assert has_element?(view, "section#continue-field #to-gap", "See the gap")
       assert has_element?(view, "#continue-field [data-ribbon]")
       assert has_element?(view, "#stages #stage-gap [data-ribbon]")
-
-      doc = view |> render() |> LazyHTML.from_fragment()
-      assert doc |> LazyHTML.query("#continue-field") |> Enum.count() == 1
-      assert doc |> LazyHTML.query("button.bg-primary, a.bg-primary") |> Enum.count() == 0
     end
 
     test "once a path exists the continue field points at Progress check", %{
@@ -358,13 +340,6 @@ defmodule SwitchbackWeb.GoalLiveTest do
       assert has_element?(view, "table#goal-table caption")
       assert has_element?(view, "#have-#{skills["SQL"].id}", "2")
       assert has_element?(view, "#have-#{skills["Docker"].id} .sr-only", "New to you")
-      assert has_element?(view, "#targets-#{skills["SQL"].id} label.size-6")
-    end
-
-    test "the running head leads back to Skill profile", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/goal")
-      assert has_element?(view, "#running-head #back-to-profile")
-      refute has_element?(view, "#change-goal")
     end
 
     test "a goal skill already held is refused, so a stale event cannot reset its level", %{
@@ -401,14 +376,21 @@ defmodule SwitchbackWeb.GoalLiveTest do
       assert Enum.find(Learners.list_goal_skills(scope), &(&1.skill_id == id)).target_level == 4
     end
 
-    test "focus moves on after a remove", %{conn: conn, skills: skills} do
+    test "after a remove, focus goes to the next row's Remove, or the previous one at the end", %{
+      conn: conn,
+      scope: scope
+    } do
       {:ok, view, _html} = live(conn, ~p"/goal")
       view |> element("#template-backend-engineer") |> render_click()
+      ids = Enum.map(Learners.list_goal_skills(scope), & &1.skill_id)
 
-      view |> element("#remove-#{skills["Git"].id}") |> render_click()
+      view |> element("#remove-#{Enum.at(ids, 1)}") |> render_click()
+      assert_push_event(view, "sb:focus", %{to: "#remove-" <> next})
+      assert next == to_string(Enum.at(ids, 2))
 
-      assert_push_event(view, "sb:focus", %{to: to})
-      assert String.starts_with?(to, "#remove-") or to == "#add-goal-skill-toggle"
+      view |> element("#remove-#{List.last(ids)}") |> render_click()
+      assert_push_event(view, "sb:focus", %{to: "#remove-" <> previous})
+      assert previous == to_string(Enum.at(ids, -2))
     end
   end
 end

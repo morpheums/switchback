@@ -76,7 +76,7 @@ defmodule SwitchbackWeb.CoreComponentsTest do
       assert count(toast(id: "toast", on_close: "close_toast"), "#toast-undo") == 0
     end
 
-    test "hands its close event to the timer hook, which holds it at least 8 seconds" do
+    test "hands its close event to the timer hook" do
       doc = toast(id: "toast", on_close: "close_toast")
 
       assert count(doc, "#toast[phx-hook$=Toast]") == 1

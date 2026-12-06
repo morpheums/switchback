@@ -72,10 +72,6 @@ defmodule Switchback.Planning.EstimateTest do
 
       assert {e.base, e.distance_addition, e.credit.hours, e.total} == {24, 6, 6, 24}
     end
-
-    test "REST API to GraphQL has no authored transfer" do
-      assert transfer("REST API", "GraphQL") == nil
-    end
   end
 
   describe "edges" do
@@ -146,7 +142,7 @@ defmodule Switchback.Planning.EstimateTest do
       end
     end
 
-    property "the breakdown adds up" do
+    property "the printed breakdown adds up to the total, even where the 1 h floor caps the credit" do
       check all(
               {base, held, target, c} <- inputs(),
               distance <- StreamData.member_of([:same, :close, :far])

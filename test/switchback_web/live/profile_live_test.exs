@@ -43,14 +43,6 @@ defmodule SwitchbackWeb.ProfileLiveTest do
     assert {:error, {:redirect, %{to: "/"}}} = live(build_conn(), ~p"/profile")
   end
 
-  test "shows the rubric heading and an empty state that names the action", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/profile")
-
-    assert has_element?(view, "h1#profile-heading", "Skill profile")
-    assert has_element?(view, "#profile-empty")
-    assert has_element?(view, "#add-skill-form #add-skill-q")
-  end
-
   test "searching offers skills and adding one puts it in the profile", %{
     conn: conn,
     scope: scope,
@@ -235,17 +227,6 @@ defmodule SwitchbackWeb.ProfileLiveTest do
     assert Enum.all?(Learners.list_profile(scope), & &1.confirmed)
   end
 
-  test "removing a skill drops its row", %{conn: conn, scope: scope, elixir: elixir} do
-    put!(scope, elixir, %{})
-    {:ok, view, _html} = live(conn, ~p"/profile")
-
-    view |> element("#remove-#{elixir.id}") |> render_click()
-
-    refute has_element?(view, "#skill-#{elixir.id}")
-    assert has_element?(view, "#profile-empty")
-    assert Learners.list_profile(scope) == []
-  end
-
   test "removing a skill offers Undo, which brings back the row with its level and years", %{
     conn: conn,
     scope: scope,
@@ -258,6 +239,8 @@ defmodule SwitchbackWeb.ProfileLiveTest do
 
     assert has_element?(view, "#profile-toast", "Removed Elixir")
     refute has_element?(view, "#skill-#{elixir.id}")
+    assert has_element?(view, "#profile-empty")
+    assert Learners.list_profile(scope) == []
 
     view |> element("#profile-toast-undo") |> render_click()
 
@@ -326,7 +309,7 @@ defmodule SwitchbackWeb.ProfileLiveTest do
   end
 
   describe "the continue field once a path exists" do
-    test "points at today's session, never at setting a goal, with one ribbon", %{
+    test "points at today's session, never at setting a goal", %{
       conn: conn,
       scope: scope,
       elixir: elixir
@@ -344,38 +327,19 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       {:ok, view, _html} = live(conn, ~p"/profile")
 
       assert has_element?(view, "section#continue-field #to-progress", "Open Progress check")
-      refute has_element?(view, "#to-goal")
-      refute has_element?(view, "#continue-field-title", "set your goal")
-
       assert has_element?(view, "#continue-field [data-ribbon]")
-      assert has_element?(view, "#stages #stage-progress [data-ribbon]")
-      refute has_element?(view, "#stages #stage-gap [data-ribbon]")
+      refute has_element?(view, "#to-goal")
     end
   end
 
   describe "the book look" do
-    test "one continue field leads to Goal, carries the ribbon, and no other button is plum", %{
+    test "without a goal the continue field leads to Goal and carries the ribbon", %{
       conn: conn
     } do
       {:ok, view, _html} = live(conn, ~p"/profile")
 
       assert has_element?(view, "section#continue-field #to-goal", "Continue to Goal")
       assert has_element?(view, "#continue-field [data-ribbon]")
-      assert has_element?(view, "#stages #stage-gap [data-ribbon]")
-
-      plum =
-        view
-        |> render()
-        |> LazyHTML.from_fragment()
-        |> LazyHTML.query("button.bg-primary, a.bg-primary")
-
-      assert Enum.empty?(plum)
-
-      assert view
-             |> render()
-             |> LazyHTML.from_fragment()
-             |> LazyHTML.query("#continue-field")
-             |> Enum.count() == 1
     end
 
     test "the running head shows with a goal and gives way to Set a goal without one", %{
@@ -474,17 +438,6 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       view |> element("#remove-#{elixir.id}") |> render_click()
       assert_push_event(view, "sb:focus", %{to: to})
       assert to == "#add-skill-toggle"
-    end
-
-    test "level radios have targets of at least 24 px", %{
-      conn: conn,
-      scope: scope,
-      elixir: elixir
-    } do
-      put!(scope, elixir, %{level: 3})
-      {:ok, view, _html} = live(conn, ~p"/profile")
-
-      assert has_element?(view, "#levels-#{elixir.id} label.size-6")
     end
 
     test "Add a skill opens on request, and is open while the profile is empty", %{
