@@ -40,7 +40,8 @@ defmodule SwitchbackWeb.E2E.CoachTest do
     |> press("#coach-input", "Enter")
     |> assert_has("#coach-turn [data-role=coach]", text: "Hello from the coach.")
 
-    assert %{"messages" => [%{"content" => "line one\nline two"}]} = last_request()
+    assert %{"messages" => [%{"content" => "[Page: Skill profile]\nline one\nline two"}]} =
+             last_request()
   end
 
   test "E7: a scripted coach run moves a step, and Learning path redraws in the order", %{

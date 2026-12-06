@@ -1,8 +1,9 @@
 defmodule SwitchbackWeb.CoachComponents do
-  @moduledoc "Pieces of the AI coach panel: status, notices, action list, turns, compose and rail."
+  @moduledoc "Pieces of the AI coach panel: status, notices, action list, turns, page dividers, compose and rail."
   use SwitchbackWeb, :html
 
   alias Switchback.Coach.Error
+  alias SwitchbackWeb.CoachPage
 
   @rows ~w(no_key auth refused retrying unreachable spend_limit timeout malformed unfinished too_long
            crashed stopped)a
@@ -401,6 +402,45 @@ defmodule SwitchbackWeb.CoachComponents do
         done={@turn.lines != []}
         live={@turn.current}
       />
+    </div>
+    """
+  end
+
+  attr :page, :atom, required: true
+  attr :id, :string, default: nil
+
+  attr :starters, :boolean,
+    default: false,
+    doc: "shows the page's starter questions as reply buttons"
+
+  attr :disabled, :boolean, default: false
+
+  @doc "A quiet marker naming the page the person moved to. Never part of the conversation."
+  def page_divider(assigns) do
+    assigns = assign(assigns, :name, CoachPage.name(assigns.page))
+
+    ~H"""
+    <div id={@id} data-role="page" class="flex flex-col gap-2">
+      <p class="text-caption text-muted">
+        Now on <b class="font-semibold text-ink-2">{@name}</b>
+      </p>
+      <div
+        :if={@starters}
+        role="group"
+        aria-label={"Ask about #{@name}"}
+        class="flex flex-wrap gap-1.5"
+      >
+        <.button
+          :for={{starter, n} <- Enum.with_index(CoachPage.starters(@page))}
+          id={"coach-starter-#{n}"}
+          type="button"
+          phx-click="starter"
+          phx-value-text={starter}
+          disabled={@disabled}
+        >
+          {starter}
+        </.button>
+      </div>
     </div>
     """
   end

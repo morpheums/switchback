@@ -6,6 +6,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
   alias Switchback.Fixtures.Anthropic, as: Fixture
   alias Switchback.Learners
+  alias SwitchbackWeb.CoachPage
 
   @moduletag :capture_log
 
@@ -63,6 +64,12 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
   defp send_message(coach, text),
     do: coach |> form("#coach-form", %{"message" => text}) |> render_submit()
+
+  # LiveViewTest has no sticky navigation and its transport_pid/1 is the test, so the test announces the page.
+  defp navigate(coach, page) do
+    CoachPage.announce(self(), page)
+    render(coach)
+  end
 
   describe "mounting" do
     test "the sticky coach gets its learner from the session", %{conn: conn} do
@@ -144,7 +151,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       render_async(coach, @await)
 
       assert_receive {:body, %{"messages" => messages}}
-      assert List.last(messages)["content"] == "A little"
+      assert List.last(messages)["content"] == "[Page: Skill profile]\nA little"
       assert has_element?(coach, "[id^=coach-answered]", "A little")
       refute has_element?(coach, "[id^=coach-replies]")
     end
@@ -236,7 +243,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       send_message(coach, "Again")
       render_async(coach, @await)
       assert_receive {:body, %{"messages" => [only]}}
-      assert only["content"] == "Again"
+      assert only["content"] == "[Page: Skill profile]\nAgain"
     end
 
     test "stale progress messages are ignored", %{conn: conn} do
@@ -480,6 +487,110 @@ defmodule SwitchbackWeb.CoachLiveTest do
     end
   end
 
+  describe "the page" do
+    test "moving to another page puts its name and starters under the last turn", %{conn: conn} do
+      stub_json(Fixture.text("Hello."))
+      coach = mount_coach(conn)
+      send_message(coach, "Hi")
+      render_async(coach, @await)
+
+      navigate(coach, :gap)
+
+      assert has_element?(coach, "#coach-turns ~ #coach-page-divider", "Now on Gap analysis")
+      assert has_element?(coach, "#coach-turns #coach-turn [data-role=coach]", "Hello.")
+
+      for {text, n} <- Enum.with_index(CoachPage.starters(:gap)) do
+        assert has_element?(coach, "#coach-page-divider button#coach-starter-#{n}", text)
+      end
+    end
+
+    test "each message carries its page in a line the panel does not show; earlier ones stay as sent",
+         %{conn: conn} do
+      coach = mount_coach(conn)
+      script([Fixture.text("Hello."), Fixture.text("Because.")])
+
+      send_message(coach, "Hi")
+      render_async(coach, @await)
+      first = last_request()
+
+      navigate(coach, :gap)
+      send_message(coach, "Why this order?")
+      render_async(coach, @await)
+      second = last_request()
+
+      assert [%{"role" => "user", "content" => "[Page: Skill profile]\nHi"}] = first["messages"]
+
+      assert [
+               %{"role" => "user", "content" => "[Page: Skill profile]\nHi"},
+               %{"role" => "assistant"},
+               %{"role" => "user", "content" => "[Page: Gap analysis]\nWhy this order?"}
+             ] = second["messages"]
+
+      assert {second["system"], second["tools"]} == {first["system"], first["tools"]}
+      assert has_element?(coach, "#coach-turn [data-role=you]", "Why this order?")
+      refute has_element?(coach, "#coach-log [data-role=you]", "[Page:")
+    end
+
+    test "a starter is sent like a typed message, with the page line", %{conn: conn} do
+      coach = mount_coach(conn)
+      script([Fixture.text("Start with Docker.")])
+      navigate(coach, :gap)
+      [starter | _] = CoachPage.starters(:gap)
+
+      coach |> element("#coach-starter-0") |> render_click()
+      render_async(coach, @await)
+
+      assert %{"messages" => [%{"content" => content}]} = last_request()
+      assert content == "[Page: Gap analysis]\n" <> starter
+      assert has_element?(coach, "#coach-turn [data-role=you]", starter)
+      refute has_element?(coach, "#coach-starter-0")
+    end
+
+    test "moving page while a run goes leaves it running, and its reply lands above the page name",
+         %{conn: conn} do
+      test = self()
+
+      Req.Test.stub(Switchback.Coach.Anthropic, fn conn ->
+        send(test, {:in_flight, self()})
+        ref = Process.monitor(test)
+
+        receive do
+          :release -> Req.Test.json(conn, Fixture.text("Done."))
+          {:DOWN, ^ref, :process, _, _} -> exit(:shutdown)
+        end
+      end)
+
+      coach = mount_coach(conn)
+      send_message(coach, "Make it 30 minutes a day.")
+      assert_receive {:in_flight, task}
+
+      navigate(coach, :path)
+      assert has_element?(coach, "#coach-status", "Working")
+
+      send(task, :release)
+      render_async(coach, @await)
+
+      assert has_element?(coach, "#coach-turns #coach-turn [data-role=coach]", "Done.")
+      assert has_element?(coach, "#coach-turns ~ #coach-page-divider", "Now on Learning path")
+      assert has_element?(coach, "#coach-status", "AI on")
+    end
+
+    test "a page announces itself only on its own tab's transport, where its coach listens", %{
+      conn: conn
+    } do
+      other_tab = spawn(fn -> :ok end)
+      CoachPage.subscribe(other_tab)
+      {:ok, tab, _html} = live(conn, ~p"/profile")
+
+      render_patch(tab, ~p"/profile?again=1")
+      refute_received {:coach_page, _}
+
+      CoachPage.subscribe(self())
+      render_patch(tab, ~p"/profile?again=2")
+      assert_received {:coach_page, :profile}
+    end
+  end
+
   describe "history" do
     test "failure row 12: a turn cut off after a tool call never reaches later requests", %{
       conn: conn
@@ -503,9 +614,9 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert %{"messages" => messages} = last_request()
 
       assert [
-               %{"role" => "user", "content" => "First"},
+               %{"role" => "user", "content" => "[Page: Skill profile]\nFirst"},
                %{"role" => "assistant"},
-               %{"role" => "user", "content" => "Third"}
+               %{"role" => "user", "content" => "[Page: Skill profile]\nThird"}
              ] = messages
 
       refute inspect(messages) =~ "tool_use"
