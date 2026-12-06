@@ -80,6 +80,17 @@ Browser journeys in `test/e2e/` run in headless Chromium through `phoenix_test_p
 - The coach and GitHub answer from in-VM `Req.Test` stubs, so no key and no network are needed.
 - Artifacts stay under `_build/e2e/`: `PW_SCREENSHOT=true` saves screenshots to `_build/e2e/screenshots/`, `PW_TRACE=true` saves traces to `_build/e2e/traces/`, and the browser's temp profile lives in `_build/e2e/tmp/`.
 
+### Live tests
+
+`mix switchback.live` runs the tests in `test/live/` against the real Anthropic API and GitHub. It uses your own key, so every run costs money. `mix test`, `mix precommit` and CI never run them: they are tagged `:live` and excluded.
+
+- Put `ANTHROPIC_API_KEY` in `.env` (or export it), then run `mix switchback.live`. Without the key it stops with a plain message. `--env-file PATH` reads another file instead of `.env`.
+- A run makes at most 20 model calls; a test that would go past the cap reports UNAVAILABLE. The coach uses `COACH_MODEL` at low effort, as the app does.
+- It covers a smoke turn, a goal from a pasted job ad, an argued reorder (hard prerequisites stay first), an interview answer, a bad key (failure row 2), a GitHub import and a synthetic CV import.
+- Set `E2E_GITHUB_USER` to the GitHub account to import. Without it the GitHub import test is skipped.
+- Each test prints PASS, FAIL or UNAVAILABLE, then a summary line. Rate limits, server errors and timeouts are UNAVAILABLE, never PASS; a rejected key, a rejected request or a broken rule is FAIL.
+- Artifacts (reply text, tools run, the summary) go to `_build/live/`. After the run they are scanned, and the run fails if any file holds key-shaped text.
+
 ## Where to look
 
 | Path | What is there |
@@ -109,7 +120,7 @@ Each row of the failure table in the design (section 5.7) has tests. Names are a
 | # | Failure | Behaviour | Tests |
 |---|---|---|---|
 | 1 | No API key | Coach says it is off. No request is made | `failure row 1: no key` (`coach_live_test.exs`); `failure row 1: Coach.run with no key makes no request` (`loop_test.exs`); `failure row 1: no key attempts no request` (`anthropic_test.exs`); `failure row 1: no API key is never retried` (`retry_test.exs`) |
-| 2 | Key rejected (401, 403) | No retry. Coach stays off until "Try again" | `failure row 2: key rejected, then Try again` (`coach_live_test.exs`); `failure row 2: 401 and 403 are auth errors and are not retried` (`anthropic_test.exs`); `failure row 2: a rejected key (401, 403) is never retried` (`retry_test.exs`) |
+| 2 | Key rejected (401, 403) | No retry. Coach stays off until "Try again" | `failure row 2: key rejected, then Try again` (`coach_live_test.exs`); `failure row 2: 401 and 403 are auth errors and are not retried` (`anthropic_test.exs`); `failure row 2: a rejected key (401, 403) is never retried` (`retry_test.exs`); `failure row 2: a bad key gets the 401 rejection and is not retried` (`test/live/coach_test.exs`, live run only) |
 | 3 | Misconfigured request (400, 404, 413) | No retry. A message names the problem | `failure row 3: a refused request names the problem and keeps the box open` (`coach_live_test.exs`); `failure row 3: 400, 404 and 413 are not retried` (`anthropic_test.exs`); `failure row 3: 400, 404 and 413 are never retried` (`retry_test.exs`) |
 | 4 | Rate limit (429) | Retry after `retry-after`, capped, with a notice. No retry at the spend limit | `failure row 4: a busy API shows the retry notice with Stop`, `failure row 4: the spend limit stops at once and says so` (`coach_live_test.exs`); `failure row 4: 429 honours a capped retry-after and notifies, then gives up`, `failure row 4: a spend limit is not retried` (`anthropic_test.exs`); `failure row 4: 429 honours retry-after`, `failure row 4: a long retry-after is capped`, `failure row 4: 429 without retry-after backs off`, `failure row 4: 429 stops after three retries`, `failure row 4: spend limit is not retried` (`retry_test.exs`) |
 | 5 | Server error (500, 503, 504, 529) | Two retries with backoff and a notice, then stop | `failure row 5: a server error after 3 tries offers Try again` (`coach_live_test.exs`); `failure row 5: a server error after a tool ran still reports that tool as done` (`loop_test.exs`); `failure row 5: 5xx retries twice with backoff, then stops`, `failure row 5: a retry that succeeds returns the message` (`anthropic_test.exs`); `failure row 5: server errors get two retries with backoff` (`retry_test.exs`) |
