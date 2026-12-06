@@ -683,3 +683,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - Call: `to_ics/3` takes the learner's minutes and the DTSTAMP time as arguments. Why: the plan does not hold minutes, and the module stays pure with no clock.
 - Call: a visitor with no learner goes to `/`, a learner with no goal to `/goal`. Why: the same places the live pages send them. Reverse: change the two redirects in `CalendarController`.
 - Call: the link sits in the budget drawer (UX-27 and UX-42 say so), as `#calendar-export` in `path_live.ex`.
+
+## TASK-055: JSON API
+
+- Call: the token comes only from `Authorization: Bearer`, never a query string or the session. Why: a query token lands in logs, and a session fallback would make the API browser-authorised. The resume token is a bearer secret: anyone holding it is that learner for 180 days. Reverse: change `authorize/2` in `ApiController`.
+- Call: a learner with no goal gets 200 with `goal: null` and empty rows, not an error. Why: the pages show an empty state, not a failure. Reverse: return 404 in the `_` clauses of `gap/2` and `path/2`.
+- Call: the API reads `Paths.current/1` (stores nothing), as the Gap page does, not `current_with_version/1`. Why: a GET must not write plan versions. Reverse: switch the call.
+- Call: `skill_id` and `step` numbers are exposed because the pages carry them in links and DOM ids; no timestamps, cache data or learner ids. Reverse: drop the field from `ApiJSON`.

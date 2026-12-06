@@ -17,6 +17,14 @@ defmodule SwitchbackWeb.Router do
     plug :accepts, ["json"]
   end
 
+  scope "/api", SwitchbackWeb do
+    pipe_through :api
+
+    get "/profile", ApiController, :profile
+    get "/gap", ApiController, :gap
+    get "/path", ApiController, :path
+  end
+
   scope "/", SwitchbackWeb do
     pipe_through :browser
 
