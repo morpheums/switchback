@@ -75,6 +75,14 @@ defmodule Switchback.Planning.ScheduleViewTest do
       assert v.finish_end == b.span.stop
     end
 
+    test "a bar label names the years only when its dates cross a year" do
+      [short, long] = view([row(1, 1), row(2, 40)]).bars
+
+      assert short.label == "7 Dec → 9 Dec"
+      assert long.label =~ ~r/^10 Dec 2026 → \d+ \w+ 2027$/
+      assert long.sentence =~ "2027"
+    end
+
     test "a saved credit extends the bar's right edge past its stop" do
       credit = %{skill_name: "Express.js", hours: 2}
       [bar] = view([row(1, 4, credit)]).bars

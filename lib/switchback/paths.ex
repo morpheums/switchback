@@ -18,6 +18,11 @@ defmodule Switchback.Paths do
     end
   end
 
+  @doc "The schedule slots still to learn: steps already at target are left out."
+  @spec path_steps(Planning.Plan.t()) :: [struct()]
+  def path_steps(plan),
+    do: Enum.filter(plan.schedule.steps, &(&1.step.held_level < &1.step.target_level))
+
   @doc """
   The current plan with its stored version and the diff to the version before it.
 
@@ -28,12 +33,14 @@ defmodule Switchback.Paths do
   @spec current_with_version(Scope.t()) ::
           {:ok, %{plan: Plan.t(), version: PlanVersion.t(), diff: Diff.t()}}
           | {:error, :no_goal}
-  def current_with_version(%Scope{} = scope) do
+  def current_with_version(%Scope{} = scope), do: sync(scope, "plan changed")
+
+  defp sync(scope, cause) do
     with {:ok, inputs} <- inputs(scope) do
       plan = build(inputs, logged_minutes(scope))
       prune_waivers(scope, inputs, plan)
       baseline = build(inputs, %{})
-      {version, previous} = store_if_changed(scope, baseline, "plan changed", 3)
+      {version, previous} = store_if_changed(scope, baseline, cause, 3)
 
       {:ok,
        %{
@@ -195,7 +202,9 @@ defmodule Switchback.Paths do
       end)
 
     with {:ok, version} <- result do
-      Phoenix.PubSub.broadcast(Switchback.PubSub, topic(scope), {:plan_changed, version})
+      unless Repo.in_transaction?(),
+        do: Phoenix.PubSub.broadcast(Switchback.PubSub, topic(scope), {:plan_changed, version})
+
       {:ok, version}
     end
   end
@@ -206,6 +215,89 @@ defmodule Switchback.Paths do
     from(v in PlanVersion, where: v.learner_id == ^id, order_by: [desc: v.number])
     |> Repo.all()
     |> Enum.map(&PlanVersion.restore/1)
+  end
+
+  @default_history 20
+
+  @doc """
+  The learner's stored versions, newest first, each with the diff to the version before it.
+
+  Entries are `%{version:, diff:, current?:}`; `diff` is nil for the first version. `:limit`
+  (default #{@default_history}) bounds how many are shown; one more is read so the oldest shown
+  still has its diff.
+  """
+  @spec list_versions(Scope.t(), keyword()) :: [
+          %{version: PlanVersion.t(), diff: Diff.t() | nil, current?: boolean()}
+        ]
+  def list_versions(%Scope{} = scope, opts \\ []) do
+    limit = Keyword.get(opts, :limit, @default_history)
+    versions = recent_versions(scope, limit + 1)
+
+    versions
+    |> Enum.chunk_every(2, 1, [nil])
+    |> Enum.take(limit)
+    |> Enum.with_index()
+    |> Enum.map(fn {[version, previous], index} ->
+      %{
+        version: version,
+        diff: previous && Diff.between(previous.snapshot, version.snapshot),
+        current?: index == 0
+      }
+    end)
+  end
+
+  @doc """
+  Puts an older version's step order back and stores the result as a new version.
+
+  The new version's cause is `"Restored v<number>"`. `{:error, :no_change}` when the path
+  already matches, `{:error, :not_found}` when the learner has no such version. Steps no
+  longer in the goal are dropped from the order. The learner's current insisted waivers are
+  kept for the edges the restored order still breaks.
+  """
+  @spec restore_version(Scope.t(), pos_integer()) ::
+          {:ok, PlanVersion.t()} | {:error, :not_found | :no_change | :no_goal | term()}
+  def restore_version(%Scope{learner: %{id: id}} = scope, number) do
+    with %PlanVersion{} = old <- Repo.get_by(PlanVersion, learner_id: id, number: number),
+         {:ok, current} <- current(scope) do
+      live = MapSet.new(current.steps, & &1.skill_id)
+      order = old |> PlanVersion.restore() |> Map.fetch!(:snapshot) |> Map.fetch!(:steps)
+      ids = for step <- order, step.skill_id in live, do: step.skill_id
+
+      apply_restore(scope, ids, ids == Enum.map(current.steps, & &1.skill_id), number)
+    else
+      nil -> {:error, :not_found}
+      {:error, _} = error -> error
+    end
+  end
+
+  defp apply_restore(_scope, _ids, true, _number), do: {:error, :no_change}
+
+  defp apply_restore(scope, ids, false, number) do
+    result =
+      Repo.transaction(fn ->
+        with {:ok, inputs} <- inputs(scope),
+             waivers = restored_waivers(inputs, ids),
+             {:ok, _learner} <-
+               Learners.set_order(scope, ids, Enum.map(waivers, &Tuple.to_list/1)),
+             {:ok, %{version: version}} <- sync(scope, "Restored v#{number}") do
+          version
+        else
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
+
+    with {:ok, version} <- result do
+      Phoenix.PubSub.broadcast(Switchback.PubSub, topic(scope), {:plan_changed, version})
+      {:ok, version}
+    end
+  end
+
+  defp restored_waivers(inputs, ids) do
+    live =
+      Planner.live_waivers(inputs.prefs.order_waivers, ids, inputs.graph)
+
+    broken = Planner.broken_edges(ids, inputs.graph)
+    Enum.filter(live, &(&1 in broken))
   end
 
   @doc "Subscribes the caller to `{:plan_changed, version}` for this learner."
@@ -308,7 +400,7 @@ defmodule Switchback.Paths do
   end
 
   defp progress_rows(plan, session, minutes, graph) do
-    slots = Enum.filter(plan.schedule.steps, &(&1.step.held_level < &1.step.target_level))
+    slots = path_steps(plan)
 
     for {slot, number} <- Enum.with_index(slots, 1) do
       step = slot.step
@@ -467,7 +559,7 @@ defmodule Switchback.Paths do
   defp topic(%Scope{learner: %{id: id}}), do: "learner:#{id}:plan"
 
   defp store_if_changed(scope, plan, cause, attempts) do
-    [latest, previous] = recent_versions(scope)
+    [latest, previous] = scope |> recent_versions(2) |> Enum.chunk_every(2, 1, [nil]) |> pair()
 
     if latest && PlanVersion.comparable(plan) == PlanVersion.comparable(latest.snapshot) do
       {latest, previous}
@@ -491,13 +583,18 @@ defmodule Switchback.Paths do
     end
   end
 
-  defp recent_versions(scope) do
-    case scope |> versions() |> Enum.take(2) do
-      [latest, previous] -> [latest, previous]
-      [latest] -> [latest, nil]
-      [] -> [nil, nil]
-    end
+  defp recent_versions(%Scope{learner: %{id: id}}, limit) do
+    from(v in PlanVersion,
+      where: v.learner_id == ^id,
+      order_by: [desc: v.number],
+      limit: ^limit
+    )
+    |> Repo.all()
+    |> Enum.map(&PlanVersion.restore/1)
   end
+
+  defp pair([]), do: [nil, nil]
+  defp pair([first | _]), do: first
 
   defp current_step(plan), do: Enum.find(plan.steps, &(&1.held_level < &1.target_level))
 

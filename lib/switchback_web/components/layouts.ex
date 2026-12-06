@@ -27,6 +27,40 @@ defmodule SwitchbackWeb.Layouts do
   defp stage_path(_key, path),
     do: Phoenix.VerifiedRoutes.unverified_path(SwitchbackWeb.Endpoint, SwitchbackWeb.Router, path)
 
+  @doc "Whether the learner has a profile and a stored path. Queries, so call it from a LiveView, never a component."
+  @spec stage_facts(Switchback.Learners.Scope.t()) :: %{profile?: boolean(), path?: boolean()}
+  def stage_facts(scope) do
+    path? =
+      Switchback.Learners.get_goal(scope) != nil and
+        Switchback.Paths.list_versions(scope, limit: 1) != []
+
+    %{profile?: Switchback.Learners.list_profile(scope) != [], path?: path?}
+  end
+
+  @doc """
+  The done ticks and the ribbon tab for the `active` page, from the learner's facts (DESIGN 3.2).
+
+  Once a path exists, Gap analysis and Learning path are done and the ribbon is on Progress
+  check. Before one it is on the next stage to open: Learning path from Gap analysis, else Gap analysis.
+  """
+  @spec stage_marks(%{profile?: boolean(), path?: boolean()}, atom() | nil) ::
+          %{done: [atom()], ribbon: atom()}
+  def stage_marks(facts, active \\ nil) do
+    done =
+      for {stage, done?} <- [profile: facts.profile?, gap: facts.path?, path: facts.path?],
+          done?,
+          do: stage
+
+    ribbon =
+      cond do
+        facts.path? -> :progress
+        active == :gap -> :path
+        true -> :gap
+      end
+
+    %{done: done, ribbon: ribbon}
+  end
+
   @doc """
   Renders the app shell: skip links, the plum band with the four stage tabs (UX-2, UX-37),
   the running head (UX-38), the reading column and the coach column (UX-46).
@@ -136,7 +170,10 @@ defmodule SwitchbackWeb.Layouts do
             <.icon :if={key in @done and @active != key} name="hero-check-micro" class="size-3" />
             <span :if={key not in @done or @active == key}>{index}</span>
           </span>
-          {label}<span :if={key in @done} class="sr-only">, done</span><span
+          <span class={@active != key && "max-[760px]:sr-only"}>{label}</span><span
+            :if={key in @done}
+            class="sr-only"
+          >, done</span><span
             :if={@ribbon == key}
             class="sr-only"
           >, continue here</span>
@@ -436,7 +473,7 @@ defmodule SwitchbackWeb.Layouts do
     >
       <span>
         <strong class="font-semibold text-ink">{@who}</strong><span :if={@learner.home_stack}>, from <strong class="font-semibold text-ink">{@learner.home_stack}</strong></span>, to
-        <strong class="font-semibold text-ink">{@goal.title}</strong>
+        <strong class="font-semibold text-ink">{String.replace_prefix(@goal.title, "Learn ", "")}</strong>
       </span>
       <DistanceBadge.badge :if={@distance} distance={@distance} />
       <.link id="change-goal" navigate={~p"/goal"} class={quiet_link()}>Change goal</.link>

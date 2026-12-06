@@ -45,7 +45,7 @@ defmodule SwitchbackWeb.Charts do
 
   def progress_chart(assigns) do
     ~H"""
-    <div class="overflow-x-auto px-5 pb-3">
+    <div class="relative overflow-x-auto px-5 pb-3">
       <table id="progress-table" class="w-full min-w-160 table-fixed border-collapse text-small">
         <caption class="sr-only">{progress_caption(@rows, @behind)}</caption>
         <colgroup>
@@ -58,7 +58,7 @@ defmodule SwitchbackWeb.Charts do
         <thead>
           <tr class="text-caption font-label text-muted">
             <th scope="col" class={[th(), "text-left"]}>Step</th>
-            <th scope="col" class={[th(), "text-left"]}>Sessions, on one scale</th>
+            <th scope="col" class={[th(), "text-left"]}>Sessions</th>
             <th scope="col" class={[th(), "text-right"]}>Done</th>
             <th scope="col" class={[th(), "text-right"]}>Planned</th>
             <th scope="col" class={[th(), "text-right"]}>Behind</th>
@@ -70,7 +70,7 @@ defmodule SwitchbackWeb.Charts do
               <span class="flex items-center gap-2.5">
                 <span
                   aria-hidden="true"
-                  class="grid size-5 shrink-0 place-items-center rounded-full bg-primary-soft text-tick font-heavy text-ink-2"
+                  class="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-tick font-heavy text-white"
                 >
                   {row.number}
                 </span>

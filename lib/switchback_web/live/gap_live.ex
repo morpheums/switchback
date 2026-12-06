@@ -291,6 +291,7 @@ defmodule SwitchbackWeb.GapLive do
 
     assign(socket,
       goal: goal,
+      marks: Layouts.stage_marks(Layouts.stage_facts(scope), :gap),
       plan: plan,
       route: layout,
       order: order,
@@ -341,8 +342,8 @@ defmodule SwitchbackWeb.GapLive do
       current_scope={@current_scope}
       socket={@socket}
       active={:gap}
-      done={[:profile]}
-      ribbon={:path}
+      done={@marks.done}
+      ribbon={@marks.ribbon}
       goal={@goal}
       hero="your route"
     >
@@ -452,13 +453,54 @@ defmodule SwitchbackWeb.GapLive do
     </h1>
     <p id="gap-lede" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
       The {@goal_noun} needs <b class="font-semibold text-ink">{@counts.total} {skills(@counts.total)}</b>.
-      You already have <b class="font-semibold text-ink">{@counts.held}</b>,
-      <b class="font-semibold text-ink">{@counts.partial}</b>
-      {if @counts.partial == 1, do: "is", else: "are"} part-way, and <b class="font-semibold text-ink">{@counts.new} {if @counts.new == 1, do: "is", else: "are"} new</b>.
+      <.standing counts={@counts} />
       <span :if={@saved > 0}>
         What you know trims <b class="font-semibold text-target-ink">{@saved} h</b> from the path.
       </span>
     </p>
+    """
+  end
+
+  attr :counts, :map, required: true
+
+  @doc false
+  def standing(%{counts: %{total: total, new: total}} = assigns) when total > 0 do
+    ~H"""
+    {if @counts.total == 1, do: "It is", else: "All #{@counts.total} are"} new to you.
+    """
+  end
+
+  def standing(%{counts: %{total: total, held: total}} = assigns) when total > 0 do
+    ~H"""
+    You already have all of them.
+    """
+  end
+
+  def standing(assigns) do
+    c = assigns.counts
+
+    clauses =
+      [{"You already have", c.held, nil}, {nil, c.partial, "part-way"}, {nil, c.new, "new"}]
+      |> Enum.reject(fn {_, n, _} -> n == 0 end)
+
+    last = length(clauses) - 1
+
+    clauses =
+      for {{lead, n, state}, i} <- Enum.with_index(clauses) do
+        %{
+          lead: if(i > 0 and i == last, do: "and #{lead}", else: lead),
+          n: n,
+          state: state && " #{if n == 1, do: "is", else: "are"} #{state}",
+          stop: if(i == last, do: ".", else: ",")
+        }
+      end
+
+    assigns = assign(assigns, clauses: clauses)
+
+    ~H"""
+    <%= for c <- @clauses do %>
+      {c.lead} <b class="font-semibold text-ink">{c.n}</b>{c.state}{c.stop}
+    <% end %>
     """
   end
 

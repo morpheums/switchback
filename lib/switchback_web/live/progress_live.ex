@@ -89,6 +89,12 @@ defmodule SwitchbackWeb.ProgressLive do
   def handle_info({:plan_changed, _version}, socket), do: {:noreply, load(socket)}
 
   defp load(socket) do
+    socket = load_plan(socket)
+    marks = Layouts.stage_marks(Layouts.stage_facts(socket.assigns.current_scope), :progress)
+    assign(socket, marks: marks)
+  end
+
+  defp load_plan(socket) do
     scope = socket.assigns.current_scope
     goal = Learners.get_goal(scope)
 
@@ -135,6 +141,8 @@ defmodule SwitchbackWeb.ProgressLive do
     )
   end
 
+  defp current_number(rows), do: Enum.find_value(rows, 1, &(&1.current? && &1.number))
+
   defp short_date(date), do: Calendar.strftime(date, "%a %-d %b")
   defp day_name(date), do: Calendar.strftime(date, "%A")
 
@@ -158,8 +166,8 @@ defmodule SwitchbackWeb.ProgressLive do
       current_scope={@current_scope}
       socket={@socket}
       active={:progress}
-      done={[:profile, :gap, :path]}
-      ribbon={if(@plan == nil, do: :path, else: if(@finished, do: nil, else: :progress))}
+      done={@marks.done}
+      ribbon={if(@plan == nil, do: :path, else: if(@finished, do: nil, else: @marks.ribbon))}
       goal={@goal}
       hero="your progress"
     >
@@ -222,9 +230,9 @@ defmodule SwitchbackWeb.ProgressLive do
             title={"Today: #{@session.step.skill_name}, session #{@session.number} of #{@session.planned}"}
           >
             <p id="session-meta" class="-mt-3 basis-full text-small text-on-primary-muted">
-              {short_date(@today)} · {@current_scope.learner.minutes_per_day} minutes · step 1 of {length(
+              {short_date(@today)} · {@current_scope.learner.minutes_per_day} minutes · step {current_number(
                 @rows
-              )}
+              )} of {length(@rows)}
             </p>
             <%= cond do %>
               <% @error? -> %>
@@ -416,7 +424,7 @@ defmodule SwitchbackWeb.ProgressLive do
 
     ~H"""
     <div class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
-      <ol id="week-strip" aria-label="Last week" class="flex gap-1">
+      <ol id="week-strip" aria-label="Last 7 days" class="flex gap-1">
         <li
           :for={day <- @strip}
           data-state={day.state}
@@ -430,8 +438,7 @@ defmodule SwitchbackWeb.ProgressLive do
               day.state == :today && "bg-page text-ink shadow-[inset_0_0_0_2px_var(--color-ink)]",
               day.state == :missed &&
                 [@hatch, "bg-page text-ink-2 shadow-[inset_0_0_0_1.5px_var(--color-line-graph)]"],
-              day.state == :off &&
-                "bg-[repeating-linear-gradient(135deg,var(--color-page)_0_3px,var(--color-line)_3px_4px)] font-medium text-muted"
+              day.state == :off && "font-medium text-muted"
             ]}
           >
             <.icon :if={day.state == :done} name="hero-check-micro" class="size-3" />
@@ -444,12 +451,27 @@ defmodule SwitchbackWeb.ProgressLive do
         </li>
       </ol>
       <p :if={elem(@sum, 1) > 0} id="last-week" class="text-small leading-snug text-muted">
-        Last week<br /><b class="font-semibold text-ink">{elem(@sum, 0)} of {elem(@sum, 1)}</b>
+        Last 7 days<br /><b class="font-semibold text-ink">{elem(@sum, 0)} of {elem(@sum, 1)}</b>
         sessions
       </p>
       <p :if={@milestone} id="milestone" class="text-small leading-snug text-muted">
         Next milestone<br /><b class="font-semibold text-ink">{@milestone}</b>
       </p>
+      <ul
+        id="week-key"
+        class="flex basis-full flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted"
+      >
+        <li class="flex items-center gap-1.5">
+          <i class="inline-block size-2.5 rounded-full bg-target"></i>Session done
+        </li>
+        <li class="flex items-center gap-1.5">
+          <i class={[
+            "inline-block size-2.5 rounded-full shadow-[inset_0_0_0_1px_var(--color-line-graph)]",
+            @hatch
+          ]}>
+          </i>Missed
+        </li>
+      </ul>
     </div>
     """
   end

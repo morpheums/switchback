@@ -251,6 +251,7 @@ defmodule SwitchbackWeb.CoachLive do
           <CoachComponents.notice :if={@status == :off} id="coach-off" row={:no_key} />
           <div id="coach-turns" phx-update="stream" class="flex flex-col gap-4">
             <p
+              :if={@status != :off}
               id="coach-empty"
               class="hidden max-w-[40ch] text-[13.5px] leading-normal only:block"
             >

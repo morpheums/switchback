@@ -4,7 +4,7 @@ defmodule SwitchbackWeb.PathLive do
 
   alias Switchback.{Clock, Learners, Paths, Skills}
   alias Switchback.Learners.Scope
-  alias Switchback.Planning.{Diff, Layout}
+  alias Switchback.Planning.Layout
   alias SwitchbackWeb.Params
 
   import SwitchbackWeb.PlanComponents
@@ -144,6 +144,22 @@ defmodule SwitchbackWeb.PathLive do
     {:noreply, assign(socket, history_open?: !socket.assigns.history_open?)}
   end
 
+  def handle_event("restore_version", %{"number" => number}, socket) do
+    with {number, ""} <- Integer.parse(number),
+         {:ok, _version} <- Paths.restore_version(socket.assigns.current_scope, number) do
+      {:noreply, load(socket)}
+    else
+      {:error, :no_change} ->
+        {:noreply, put_flash(socket, :info, "That is already your path. Nothing changed.")}
+
+      _ ->
+        {:noreply, put_flash(socket, :error, "Could not restore that version. Nothing changed.")}
+    end
+  end
+
+  def handle_event("restore_version", _params, socket),
+    do: {:noreply, put_flash(socket, :error, "Could not restore that version. Nothing changed.")}
+
   def handle_event("toggle_budget", _params, socket) do
     {:noreply, assign(socket, budget_open?: !socket.assigns.budget_open?)}
   end
@@ -275,6 +291,12 @@ defmodule SwitchbackWeb.PathLive do
   def handle_info({:plan_changed, _version}, socket), do: {:noreply, load(socket)}
 
   defp load(socket) do
+    socket = load_plan(socket)
+    marks = Layouts.stage_marks(Layouts.stage_facts(socket.assigns.current_scope), :path)
+    assign(socket, marks: marks)
+  end
+
+  defp load_plan(socket) do
     scope = socket.assigns.current_scope
 
     case socket.assigns.goal && Paths.current_with_version(scope) do
@@ -310,23 +332,18 @@ defmodule SwitchbackWeb.PathLive do
     end
   end
 
-  # Each stored version with what it changed from the one before.
   defp history(scope) do
-    versions = Paths.versions(scope)
-
-    versions
-    |> Enum.with_index()
-    |> Enum.map(fn {version, index} ->
-      previous = Enum.at(versions, index + 1)
-
-      note =
-        if previous,
-          do: change_text(Diff.between(previous.snapshot, version.snapshot), %{}),
-          else: "First path from the gap analysis."
-
-      %{number: version.number, note: note, current?: index == 0}
-    end)
+    for %{version: version, diff: diff, current?: current?} <- Paths.list_versions(scope) do
+      %{number: version.number, note: history_note(version, diff), current?: current?}
+    end
   end
+
+  defp history_note(_version, nil), do: "First path from the gap analysis."
+
+  defp history_note(%{cause: "Restored " <> _ = cause}, diff),
+    do: "#{cause}. #{change_text(diff, %{})} By you."
+
+  defp history_note(_version, diff), do: "#{change_text(diff, %{})} By you."
 
   # The finish date at another daily budget, for the note in the drawer.
   defp alternative(scope) do
@@ -340,7 +357,25 @@ defmodule SwitchbackWeb.PathLive do
 
   # Steps already at target stay in the plan with no hours; the table lists only what is left to learn.
   defp rows(plan, route) do
-    slots = Enum.filter(plan.schedule.steps, &(&1.step.held_level < &1.step.target_level))
+    rows = build_rows(plan, route)
+
+    for {row, index} <- Enum.with_index(rows) do
+      previous = if index > 0, do: Enum.at(rows, index - 1)
+      following = Enum.at(rows, index + 1)
+
+      Map.merge(row, %{
+        up_hint:
+          previous && Enum.any?(row.needs, &(&1.number == previous.number)) &&
+            previous.step.skill_name,
+        down_hint:
+          following && Enum.any?(following.needs, &(&1.number == row.number)) &&
+            following.step.skill_name
+      })
+    end
+  end
+
+  defp build_rows(plan, route) do
+    slots = Paths.path_steps(plan)
     routed = Map.new(route.rows, &{&1.skill.skill_id, &1})
 
     for {slot, number} <- Enum.with_index(slots, 1) do
@@ -363,7 +398,8 @@ defmodule SwitchbackWeb.PathLive do
     end
   end
 
-  defp short(date), do: Calendar.strftime(date, "%-d %b")
+  defp short(date, true), do: Calendar.strftime(date, "%-d %b %Y")
+  defp short(date, false), do: Calendar.strftime(date, "%-d %b")
 
   defp days_label(days) do
     names = Enum.map(days, &Enum.at(@weekday_names, &1 - 1))
@@ -394,8 +430,8 @@ defmodule SwitchbackWeb.PathLive do
       current_scope={@current_scope}
       socket={@socket}
       active={:path}
-      done={[:profile, :gap]}
-      ribbon={:progress}
+      done={@marks.done}
+      ribbon={@marks.ribbon}
       goal={@goal}
       hero="your steps"
     >
@@ -553,7 +589,18 @@ defmodule SwitchbackWeb.PathLive do
               class="flex flex-wrap items-baseline gap-x-3 py-2"
             >
               <b class="font-semibold">v{entry.number}<span :if={entry.current?}> · current</span></b>
-              <span class="text-ink-2">{entry.note}</span>
+              <span class="min-w-0 flex-1 text-ink-2">{entry.note}</span>
+              <.button
+                :if={!entry.current?}
+                id={"restore-#{entry.number}"}
+                type="button"
+                variant="small"
+                phx-click="restore_version"
+                phx-value-number={entry.number}
+                aria-label={"Restore version #{entry.number}"}
+              >
+                Restore
+              </.button>
             </li>
           </ol>
           <.budget_drawer
@@ -603,7 +650,7 @@ defmodule SwitchbackWeb.PathLive do
               <.button id="undo-move" type="button" variant="small" phx-click="undo_move">Undo</.button>
             <% end %>
           </div>
-          <div class="overflow-x-auto">
+          <div class="relative overflow-x-auto">
             <table id="steps-table" class="w-full min-w-170 table-fixed border-collapse text-small">
               <caption class="sr-only">
                 The steps in the order you learn them: level, dates and hours. Open a step for what it needs first, the math and the why.
@@ -776,6 +823,13 @@ defmodule SwitchbackWeb.PathLive do
       <p :if={@alternative} id="budget-note" class="self-center text-small text-ink-2">
         At {@alternative.minutes} minutes a day you would finish on <b class="font-semibold text-ink">{date(@alternative.finish)}</b>.
       </p>
+      <.link
+        id="calendar-export"
+        href={~p"/path.ics"}
+        class="col-span-full w-fit text-small font-medium text-ink-2 underline underline-offset-2 transition-colors duration-150 hover:text-ink"
+      >
+        Add the sessions to your calendar (.ics)
+      </.link>
       <p
         id="days-message"
         role="status"
@@ -816,20 +870,36 @@ defmodule SwitchbackWeb.PathLive do
             <span
               aria-hidden="true"
               data-part="badge"
-              class="grid size-5.5 shrink-0 place-items-center rounded-full bg-primary-soft text-tick font-heavy text-ink-2"
+              class={[
+                "grid size-5.5 shrink-0 place-items-center rounded-full text-tick font-heavy",
+                if(@row.status == :partial,
+                  do: "bg-partial text-ink shadow-[inset_0_0_0_1px_var(--color-partial-edge)]",
+                  else: "bg-primary text-white"
+                )
+              ]}
             >
               {@row.number}
             </span>
+            <.skill_icon
+              icon={@row.skill.icon}
+              kind={@row.skill.kind}
+              custom={@row.skill.custom?}
+              size={16}
+            />
             <span data-part="name" class="truncate text-title font-semibold tracking-title text-ink">
-              <span class="sr-only">Step {@row.number}: </span>{@row.step.skill_name}<span
-                :if={@row.current?}
-                class="sr-only"
-              >, continue here</span>
+              <span class="sr-only">Step {@row.number}: </span>{@row.step.skill_name}
+            </span>
+            <span
+              :if={@row.current?}
+              id="today-tag"
+              class="shrink-0 rounded-full bg-primary-soft px-2 py-0.5 text-caption font-label text-primary"
+            >
+              Today<span class="sr-only">, continue here</span>
             </span>
           </span>
         </th>
         <td data-level class={[td(), "text-ink-2 tabular-nums"]}>
-          {@row.step.held_level} → {@row.step.target_level}
+          {@row.step.held_level}<span aria-hidden="true"> → </span><span class="sr-only"> to </span>{@row.step.target_level}
         </td>
         <td data-dates class={[td(), "text-ink-2"]}>
           <.dates slot={@row.slot} />
@@ -871,14 +941,18 @@ defmodule SwitchbackWeb.PathLive do
   end
 
   defp dates(assigns) do
-    assigns = assign(assigns, today?: assigns.slot.start_date == Clock.today())
+    assigns =
+      assign(assigns,
+        today?: assigns.slot.start_date == Clock.today(),
+        years?: assigns.slot.start_date.year != assigns.slot.end_date.year
+      )
 
     ~H"""
     <span class="tabular-nums">
       <b :if={@today?} class="font-semibold text-primary">Today</b>
-      <span :if={!@today?}>{short(@slot.start_date)}</span>
+      <span :if={!@today?}>{short(@slot.start_date, @years?)}</span>
       <span aria-hidden="true" class="px-1 text-muted">→</span><span class="sr-only"> to </span>
-      {short(@slot.end_date)}
+      {short(@slot.end_date, @years?)}
     </span>
     """
   end
@@ -897,7 +971,7 @@ defmodule SwitchbackWeb.PathLive do
           <span :for={dep <- @row.needs} class="inline-flex items-center gap-1.5">
             <span
               aria-hidden="true"
-              class="grid size-4.5 place-items-center rounded-full bg-primary-soft text-tick font-heavy"
+              class="grid size-4.5 place-items-center rounded-full bg-primary text-tick font-heavy text-white"
             >
               {dep.number}
             </span>
@@ -925,8 +999,12 @@ defmodule SwitchbackWeb.PathLive do
           phx-value-id={@row.id}
           phx-value-dir="up"
           disabled={@row.number == 1}
+          title={@row.up_hint && "Needs #{@row.up_hint} first"}
         >
           <.icon name="hero-arrow-up-micro" class="size-3.5" /> Move up
+          <span :if={@row.up_hint} id={"up-hint-#{@row.id}"} class="font-normal text-muted">
+            · Needs {@row.up_hint} first
+          </span>
         </.button>
         <.button
           id={"move-down-#{@row.id}"}
@@ -935,8 +1013,12 @@ defmodule SwitchbackWeb.PathLive do
           phx-value-id={@row.id}
           phx-value-dir="down"
           disabled={@row.last?}
+          title={@row.down_hint && "#{@row.down_hint} needs #{@row.step.skill_name} first"}
         >
           <.icon name="hero-arrow-down-micro" class="size-3.5" /> Move down
+          <span :if={@row.down_hint} id={"down-hint-#{@row.id}"} class="font-normal text-muted">
+            · {@row.down_hint} needs it first
+          </span>
         </.button>
       </div>
       <.rule_check :if={@rule && @rule.id == @row.id} rule={@rule} row={@row} numbers={@numbers} />

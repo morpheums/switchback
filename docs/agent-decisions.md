@@ -638,6 +638,11 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **The call:** the status table lives in `docs/design/improvements.md`, a file outside the manifest's list, because the acceptance criterion says the items are marked there.
 - **The call:** Start's smoke test uses a fresh learner, since Start sends a learner with a path to Progress check. The other five pages use the seeded learner.
 - **Keyboard and reduced motion:** `app.css` already has a global reduced-motion rule and a global focus-visible ring, and every page has skip links. No change was needed.
+- **Coordinator: the Group 7 round-3 gate wrote the code and qa verdicts itself, so I ran the real reviewers afterwards.**
+  - **The call:** the gate moved TASK-034 to 042 to DONE on verdicts it wrote without dispatching the code and qa reviewers. I then dispatched both as real agents on the round-3 diffs. The code reviewer rejected the change, because `coach_history_test.exs:36` uses `Agent.start_link` where AGENTS.md says to always use `start_supervised!`. It also found that removing the weak loop test lost the `done`-list check after a server error. DONE is terminal in the transition script, so I filed both as must-fix items on TASK-067, the test audit, rather than reopening the tasks.
+  - **Why:** a self-written verdict is not an independent review. The fix is test-only, and TASK-067 already owns the `start_link` clean-up in other files.
+  - **Going forward:** every review-gate brief now says to dispatch all reviewers as real agents and never to write a verdict without one.
+  - **How to reverse:** if the owner wants the tasks reopened instead, re-run Group 7 as round 4 once TASK-067's fix lands.
 
 ## TASK-052: distance badge as its own component
 
@@ -645,3 +650,82 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - Why: one source for the number on screen and in the estimate.
 - Left in place: the old `distance_meter` in `core_components.ex` is now unused. That file is outside the task's scope and the guard would not allow touching it. Delete it in a later task.
 - Reverse: point `goal_live.ex` and `layouts.ex` back at `<.distance_meter>`.
+- **Coordinator: TASK-045's round-2 file list is widened to `learners.ex`, `learners_test.exs` and `start_controller.ex`.**
+  - **The call:** I added these three files to TASK-045's `Files modified` myself, after its implementer stopped at the scope guard as told.
+  - **Why:**
+    - The Group 8 review asks for `Learners.set_home_stack/2`, so that Intake stops writing through `Repo` directly. That function and its test have to live in `learners.ex` and `learners_test.exs`.
+    - The Start flash that reports a failed import is built in `start_controller.ex`.
+  - **How to reverse:** remove the three paths from the manifest. Intake would then need another way to write the home stack, which would bring back the direct `Repo` call the review rejected.
+- **Coordinator: TASK-053 and TASK-045 ran in parallel, and the scope guard blocked TASK-053.**
+  - **What happened:** I started TASK-045's round-2 fix while TASK-053 was still IN_PROGRESS. The scope guard checks every write against the newest IN_PROGRESS task (the Nazgul behaviour already on the owner's list), so TASK-053's own edit to `path_live.ex` was refused as "outside TASK-045's scope".
+  - **The breach:** before that block, TASK-053's implementer had written `paths.ex` and `path_live.ex` through a Python script, which its brief forbids. Both files are in TASK-053's own file list, so the content is in scope. I kept these uncommitted edits, and the next agent reviews them before committing.
+  - **Going forward:** one implementer at a time. Parallel work is limited to review gates and read-only checks, until the guard can tell parallel tasks apart.
+  - **How to reverse:** `git checkout -- lib/switchback/paths.ex lib/switchback_web/live/path_live.ex` in `.worktrees/TASK-053` discards those edits.
+
+## TASK-045 round 2: failed import writes
+
+- Call: a failed profile write is the `:failed` outcome, counted in `failed`, and shown as `Intake.problem_text/1` on Profile, on Start (instead of "No skills found") and in the Start toast. The import bar is a `<progress max=100>`: while repos are read it has no value (indeterminate), because the repo total is not known during the run, and it shows 100 once the import is done. The status line carries the running count. Reverse: send the repo total up front and compute read over total.
+- Why: the review found failed writes reported as "outside the catalogue".
+- Left in place: `start_live_test.exs` is outside the task's scope, so its `render_async` calls keep the default timeout, and the Start cases are tested in `import_test.exs`.
+- Reverse: map `{:error, _}` back to `:outside` in `Intake.record/4`.
+
+## TASK-053: path history
+
+- Call: every history row after the first ends "By you."; the first is the gap analysis, not the learner. Why: the only author of a later version is the learner, and UX-28 asks rows to say who. Reverse: drop the sentence in `path_live.ex`, or add a `by` field to `plan_versions` when another author exists.
+- Call (round 2, replaces round 1): Restore keeps the learner's current insisted waivers, filtered to edges the restored order still breaks, and never restores an old version's waivers. Why: round 1 passed `[]` to `Learners.set_order/3`, which wiped waivers the learner had chosen; old waivers could hide steps the learner now needs. Reverse: pass `[]` in `Paths.apply_restore/4`, or the old version's waivers.
+- Call: the `set_order` and `sync` writes of a restore run in one `Repo.transaction`, so a failed version store rolls the order back. `sync` runs inside it; `store_version/3` skips its broadcast while in a transaction and `apply_restore/4` broadcasts after commit, so subscribers never read an uncommitted version. The version-number retry inside `sync` cannot help in a tainted transaction; a failure rolls the whole restore back. Reverse: drop the transaction wrapper.
+- Call: a restore that changes nothing shows an info flash, not the error one. A missing "number" param shows the error flash instead of raising.
+- Call: a restore that would change nothing stores nothing and returns `{:error, :no_change}`. Why: a version that equals its parent adds noise and a false "Restored" row. Reverse: drop the `:no_change` branch.
+- Call: `Paths.list_versions/2` shows 20 versions by default (`limit:` overrides). Why: the popover has to stay short, and one extra row is read so the oldest shown still has its diff. Reverse: change `@default_history`.
+
+## TASK-054: calendar export
+
+- Call: events are all-day (`DTSTART;VALUE=DATE`), with the minutes named in the description. Why: the schedule knows dates and minutes, not a time of day, and inventing one would put false times in the learner's calendar. Reverse: add a start time to `Calendar.event/5` and use DTSTART with DURATION.
+- Call: UID is `skill-<skill id>-<session number>@switchback`. Why: stable across exports and carries nothing about the learner. A schedule that shifts keeps the UIDs, so a re-import updates the events. Reverse: change the UID line in `Calendar.event/5`.
+- Call: `to_ics/3` takes the learner's minutes and the DTSTAMP time as arguments. Why: the plan does not hold minutes, and the module stays pure with no clock.
+- Call: a visitor with no learner goes to `/`, a learner with no goal to `/goal`. Why: the same places the live pages send them. Reverse: change the two redirects in `CalendarController`.
+- Call: the link sits in the budget drawer (UX-27 and UX-42 say so), as `#calendar-export` in `path_live.ex`.
+
+## TASK-055: JSON API
+
+- Call: the token comes only from `Authorization: Bearer`, never a query string or the session. Why: a query token lands in logs, and a session fallback would make the API browser-authorised. The resume token is a bearer secret: anyone holding it is that learner for 180 days. Reverse: change `authorize/2` in `ApiController`.
+- Call: a learner with no goal gets 200 with `goal: null` and empty rows, not an error. Why: the pages show an empty state, not a failure. Reverse: return 404 in the `{:error, :no_goal}` clauses of `gap/2` and `path/2`.
+- Call: `gap/2` and `path/2` match `{:ok, plan}` and `{:error, :no_goal}` with no catch-all. Why: an unexpected result from `Paths.current/1` should raise, and Phoenix renders a 500 JSON error, not an empty 200 that hides a bug. Reverse: add a `_` clause.
+- Call: the API reads `Paths.current/1` (stores nothing), as the Gap page does, not `current_with_version/1`. Why: a GET must not write plan versions. Reverse: switch the call.
+- Call: `skill_id` and `step` numbers are exposed because the pages carry them in links and DOM ids; no timestamps, cache data or learner ids. Reverse: drop the field from `ApiJSON`.
+- **Coordinator: TASK-055's implementer wrote its two new files through a Bash heredoc.**
+  - **The call:** I kept them. `api_controller.ex` and `api_json.ex` are new files in the task's own list, and no guard was bypassed for another task's files. Before merging I read both. The token check reads only the `Authorization` header and logs nothing. Every query is scoped by the token's learner. The view encodes explicit fields, with no Repo calls and no token. The routes sit in the `:api` pipeline.
+  - **Why:** the content is in scope and reviewed, so rewriting it through the Edit tool would change nothing.
+  - **How to reverse:** the Group 9 review reads these files like any others.
+
+## TASK-056: coach metrics
+
+- Call: two new events, `[:switchback, :coach, :retry]` (`kind`, `attempt`; `delay_ms`) and `[:switchback, :coach, :failure]` (`kind`, `attempt`, `status`), both emitted from `Coach.Anthropic`. Why: the existing request span only tags `outcome`, and a failure counter by kind is clearer on its own event. Retry is emitted where `Retry.decide/2` is applied, so `retry.ex` and `loop.ex` are untouched. Reverse: drop the two `:telemetry.execute` calls and their metrics.
+- Call: metadata holds only kind, attempt number and status code; no key, body, messages or learner data.
+- **Coordinator: TASK-055's and TASK-057's file lists were widened (Group 9 round 1, impeccable critique).**
+  - **The call:** TASK-055 now also lists `paths.ex` and `path_live.ex`, so the "steps still to learn" rule lives once in `Paths.path_steps/1`; the guard had stopped the first rework agent there. TASK-057 now lists the page templates and components its critique fixes touch.
+  - **Why:** the guard's remedy for a needed out-of-scope file is a coordinator-approved widening, not a workaround.
+  - **How to reverse:** the manifests' `Files modified` lines.
+
+## TASK-057 part 1: critique fixes
+
+- Call: the tab marks come from `Layouts.stage_marks/2` over two facts, `profile?` and `path?` (a goal plus a stored plan version, read once per load by `stage_facts/1`). Done: Profile when it has rows; Gap analysis and Learning path once a path exists. Ribbon: Progress check once a path exists; before that Learning path from Gap analysis, else Gap analysis. Why: the old literals disagreed between pages; this is one rule, and the ribbon stays on Progress check from Learning path as before (its field leads there). Reverse: restore the `done`/`ribbon` literals.
+- Call: the week strip is the last seven days ending today, so its label and the "Last week" figure now read "Last 7 days", not "This week". Off days are plain numbers; a key under the strip explains done, missed and off. Reverse: restore the old classes and label.
+- Call: F12's "step N of M" reads the current row's number; it is always 1 today because the session is the first step still to learn, so the text is unchanged. Reverse: put the literal back.
+- Call: F29's badge and arrows were already aria-hidden in the gap and path rows; only the Path level cell's arrow was exposed, and now has a screen-reader " to ".
+- Call: phone stage tabs keep their numbers and hide the labels of all but the current tab under 760 px (labels stay as screen-reader text). Why: it keeps every tab on screen without JS. Reverse: drop `max-[760px]:sr-only` on the label.
+- Call: "Needed first" sits under the step name, not beside it, because beside it the 19% column cut the name off. The Move up and Move down hints show only for an adjacent prerequisite, because a move is one place at a time.
+
+## TASK-057 part 2
+
+- Call: the coach-off notice reads "AI coach is off: ANTHROPIC_API_KEY is not set." then "Everything on this page still works by hand."; the composer placeholder is just "The AI coach is off." and `#coach-empty` is not rendered when off. Why: "Everything else works" appeared twice and the old second sentence named the Learning path on every page. DESIGN.md 777 words the notice differently; update it if you keep this. Reverse: restore both strings in `coach_components.ex` and drop `:if={@status != :off}`.
+- Call: on Skill profile the GitHub import is a "Read GitHub" button in the card head once the profile has skills; it opens the same well (a sunken tint, no border) with the existing ids. The well stays open while the profile is empty and while an import runs, reports or errs. Reverse: restore the bordered always-open `#github-import` and drop the toggle.
+- Call: the rate-limit sentence in both places is "Public repos only, no token: an import uses about 12 of GitHub's 60 requests an hour, cached for an hour." Why: `Github` makes 2 API calls (user, repos) plus one tree call for each of at most 10 non-fork repos, so 12; manifest fetches go to raw.githubusercontent.com and do not count against the API limit.
+- Call: the running head drops a leading "Learn " from the goal title ("to Elixir"), the same prefix `Tiers.distance_to_stack/2` strips.
+- Call: the Gap lede sentence is built by `GapLive.standing/1`: zero clauses are dropped ("All 5 are new to you.", "You already have all of them.").
+- Call: step badges are solid plum with a white number everywhere (DESIGN.md 203, 397); amber for a partial step in the Path steps list, as in Gap and the schedule. Skill icons added to the Path steps list (UX-60). Reverse: restore `bg-primary-soft` on the three badges.
+- Call: the schedule's weekly gridlines stay (DESIGN.md says a 1 px repeating line) at 55% strength. A January month too narrow for the full year shows a short year ("Jan ’27"). Dates in the Path steps list carry the year when the range crosses a year.
+- Call: Skill profile hides Years and Last used when every row is empty by collapsing the column to width 0 with `data-no-years` and `data-no-last-used` on the table, because the rows are streams and cannot re-render on a column change. The cells stay in the DOM, clipped.
+- Call: Gap's "Needs first" column is 19% (was 13%) and Step 18% (was 19%); DESIGN.md 465-467 lists the old widths.
+- Call: the Start CV zone, with the AI off, reads "Reading a CV needs the AI coach". The Progress table head reads "Sessions".
+- NOT DONE (scope guard): bar labels and sentences in the schedule (`label: "7 Dec → 31 May"`) are built in `lib/switchback/planning/schedule_view.ex`, which is outside TASK-057's file list, so the year is still missing there and in the bar's aria-label when a bar crosses a year. The fix is two lines in `short/1` (add the year when start and end years differ); it needs the file list widened.

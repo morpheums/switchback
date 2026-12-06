@@ -152,4 +152,27 @@ The screen pass checked the code, not the pixels. Please open each screen at 144
 - With the AI off (no key), each of these still works by hand and the coach rail says why it is off.
 The status of every UX-n item is at the end of `docs/design/improvements.md`.
 
+## Rule question: placeholder key in tests
+CLAUDE.md says never to set an API key. To reach the coach's "ready" state, the coach tests put the placeholder `"test-key-not-real"` into the app environment, and they restore the old value on exit. No real key is read or stored, and all HTTP is stubbed. I've treated a placeholder as allowed. If you want the rule kept literally, the tests need a different seam, such as a key-present check that can be injected. Say which you prefer.
+
+## Look at the distance badge (TASK-052)
 - Look at the distance badge (Goal page and running head) in a browser at 1440 and 390 px (TASK-052).
+
+## Look at the history popover (TASK-053)
+- Look at the history popover (rows, "By you.", Restore buttons) on Learning path in a browser at 1440 and 390 px (TASK-053).
+
+## Look at the import bar (TASK-045)
+- Look at the thin progress bar on Skill profile's GitHub import (running, done, and a failed write) in a browser at 1440 and 390 px (TASK-045).
+
+## Check the calendar export (TASK-054)
+- Download the .ics from the budget drawer on Learning path, import it into a calendar app, and check the events (dates, titles, one per session).
+
+## Try the JSON API (TASK-055)
+- With the server running, run `curl -H "Authorization: Bearer <resume token>" http://localhost:4000/api/profile` (and `/api/gap`, `/api/path`). Use the token from your resume link; never paste a real one into a file.
+
+## Check the coach metrics (TASK-056)
+- After a demo run, open /dev/dashboard/metrics and check the coach call, retry and failure metrics.
+
+## Cast the recorded sample learner (impeccable critique, TASK-057)
+- Gap analysis only shows "what you can skip" when the learner holds a skill with a transfer into the goal. A TypeScript developer with only Node.js, SQL and PostgreSQL shows no saving for the Elixir goal, because the overlay has no transfer from those skills. For the recording, use a learner with Express.js and React.js: the overlay has Express.js to Phoenix and React.js to LiveView.
+- Rule question: should `priv/data/skill_overlay.json` gain an SQL/PostgreSQL to Ecto transfer, with a note? That adds a claim, so it is your call.
