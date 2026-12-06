@@ -236,17 +236,26 @@ defmodule SwitchbackWeb.RouteRows do
               size={18}
             />
           </span>
-          <span
-            data-part="name"
-            class="truncate text-title font-semibold tracking-title text-ink"
-            title={@row.skill.name}
-          >
-            <span class="sr-only">Step {@row.number}: </span>{@row.skill.name}<span class="sr-only">{if @row.status ==
-                                                                                                          :partial,
-                                                                                                        do:
-                                                                                                          ", part-way",
-                                                                                                        else:
-                                                                                                          ", new"}</span>
+          <span class="flex min-w-0 flex-col items-start">
+            <span
+              data-part="name"
+              class="max-w-full truncate text-title font-semibold tracking-title text-ink"
+              title={@row.skill.name}
+            >
+              <span class="sr-only">Step {@row.number}: </span>{@row.skill.name}<span class="sr-only">{if @row.status ==
+                                                                                                            :partial,
+                                                                                                          do:
+                                                                                                            ", part-way",
+                                                                                                          else:
+                                                                                                            ", new"}</span>
+            </span>
+            <span
+              :if={@prerequisite?}
+              id={"needed-first-#{@row.skill.skill_id}"}
+              class="text-caption font-label text-ink-2"
+            >
+              Needed first
+            </span>
           </span>
           <span
             :if={@row.skill.custom?}

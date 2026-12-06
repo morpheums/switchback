@@ -183,6 +183,7 @@ defmodule SwitchbackWeb.GoalLive do
     socket
     |> assign(
       goal: goal,
+      marks: Layouts.stage_marks(Layouts.stage_facts(scope)),
       distance: goal && Tiers.distance_to_stack(scope.learner.home_stack, goal.target_stack),
       total: length(rows),
       order: Enum.map(rows, & &1.skill_id)
@@ -220,8 +221,8 @@ defmodule SwitchbackWeb.GoalLive do
       current_scope={@current_scope}
       socket={@socket}
       active={nil}
-      done={[:profile]}
-      ribbon={:gap}
+      done={@marks.done}
+      ribbon={@marks.ribbon}
       goal={@goal}
       on_goal
       hero="your goal"
@@ -345,7 +346,7 @@ defmodule SwitchbackWeb.GoalLive do
           </ul>
         </div>
 
-        <div class="overflow-x-auto px-5 pb-4.5">
+        <div class="relative overflow-x-auto px-5 pb-4.5">
           <.focus_listener />
           <table id="goal-table" class="w-full min-w-160 table-fixed border-collapse text-small">
             <caption class="sr-only">

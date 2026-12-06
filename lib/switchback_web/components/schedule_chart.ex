@@ -54,7 +54,7 @@ defmodule SwitchbackWeb.ScheduleChart do
         </li>
       </ul>
 
-      <div class="grid grid-cols-[112px_540px] overflow-x-auto min-[761px]:grid-cols-[150px_minmax(0,1fr)]">
+      <div class="relative grid grid-cols-[112px_540px] overflow-x-auto min-[761px]:grid-cols-[150px_minmax(0,1fr)]">
         <div class="sticky left-0 z-2 bg-page" aria-hidden="true">
           <div class="h-13"></div>
           <div

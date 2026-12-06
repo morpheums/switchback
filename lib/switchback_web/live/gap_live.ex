@@ -291,6 +291,7 @@ defmodule SwitchbackWeb.GapLive do
 
     assign(socket,
       goal: goal,
+      marks: Layouts.stage_marks(Layouts.stage_facts(scope), :gap),
       plan: plan,
       route: layout,
       order: order,
@@ -341,8 +342,8 @@ defmodule SwitchbackWeb.GapLive do
       current_scope={@current_scope}
       socket={@socket}
       active={:gap}
-      done={[:profile]}
-      ribbon={:path}
+      done={@marks.done}
+      ribbon={@marks.ribbon}
       goal={@goal}
       hero="your route"
     >

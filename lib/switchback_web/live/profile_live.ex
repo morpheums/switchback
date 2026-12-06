@@ -385,6 +385,7 @@ defmodule SwitchbackWeb.ProfileLive do
     socket =
       assign(socket,
         counts: counts,
+        marks: Layouts.stage_marks(Layouts.stage_facts(scope), :profile),
         total: length(rows),
         unconfirmed: Enum.count(rows, &(not &1.confirmed)),
         order: for(kind <- @kinds, row <- rows, row.kind == kind, do: row.skill_id)
@@ -456,7 +457,8 @@ defmodule SwitchbackWeb.ProfileLive do
       current_scope={@current_scope}
       socket={@socket}
       active={:profile}
-      ribbon={:gap}
+      done={@marks.done}
+      ribbon={@marks.ribbon}
       goal={@goal}
       hero="your skills"
     >
@@ -669,7 +671,7 @@ defmodule SwitchbackWeb.ProfileLive do
           Nothing here yet. Search for a skill above and press Enter to add your first one.
         </p>
 
-        <div class="overflow-x-auto px-5 pb-4.5">
+        <div class="relative overflow-x-auto px-5 pb-4.5">
           <.focus_listener />
           <table
             id="skills-table"

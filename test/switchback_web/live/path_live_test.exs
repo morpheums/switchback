@@ -105,7 +105,7 @@ defmodule SwitchbackWeb.PathLiveTest do
 
       [first | _] = plan.steps
       assert has_element?(view, "#step-#{first.skill_id}[data-current]")
-      assert has_element?(view, "#step-#{first.skill_id} [data-level]", "0 → 3")
+      assert has_element?(view, "#step-#{first.skill_id} [data-level] [aria-hidden]", "→")
 
       assert has_element?(
                view,
@@ -115,6 +115,28 @@ defmodule SwitchbackWeb.PathLiveTest do
 
       assert has_element?(view, "#path-lede #finish-date")
       assert has_element?(view, "#schedule-chart-slot")
+    end
+
+    test "only the current step says Today, and the ribbon waits on Progress check", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, plan} = Paths.current(scope)
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      [first | _] = plan.steps
+      assert has_element?(view, "#step-#{first.skill_id} #today-tag", "Today")
+
+      assert view
+             |> render()
+             |> LazyHTML.from_fragment()
+             |> LazyHTML.query("#today-tag")
+             |> Enum.count() == 1
+
+      assert has_element?(view, "#stages #stage-progress [data-ribbon]")
+      assert has_element?(view, "#stage-gap", "done")
     end
 
     test "the continue field leads to the progress check", %{
@@ -354,6 +376,31 @@ defmodule SwitchbackWeb.PathLiveTest do
 
       assert List.last(step_ids(view)) == docker
       assert Learners.get_learner(scope.learner.id).order_preferences == []
+    end
+
+    test "a move that would break a prerequisite says so before it is made", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+
+      %{elixir: elixir, phoenix: phoenix} = %{
+        elixir: skills["Elixir"].id,
+        phoenix: skills["Phoenix"].id
+      }
+
+      {:ok, view, _html} = live(conn, ~p"/path")
+      order = step_ids(view)
+      assert Enum.at(order, Enum.find_index(order, &(&1 == elixir)) + 1) == phoenix
+
+      view |> element("#open-#{phoenix}") |> render_click()
+      assert has_element?(view, "#up-hint-#{phoenix}", "Needs Elixir first")
+      refute has_element?(view, "#down-hint-#{phoenix}")
+
+      view |> element("#open-#{elixir}") |> render_click()
+      assert has_element?(view, "#down-hint-#{elixir}", "Phoenix needs it first")
+      refute has_element?(view, "#up-hint-#{elixir}")
     end
 
     test "a hard-prerequisite move is refused with its chain and nothing moves", %{

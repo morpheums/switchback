@@ -706,3 +706,12 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** TASK-055 now also lists `paths.ex` and `path_live.ex`, so the "steps still to learn" rule lives once in `Paths.path_steps/1`; the guard had stopped the first rework agent there. TASK-057 now lists the page templates and components its critique fixes touch.
   - **Why:** the guard's remedy for a needed out-of-scope file is a coordinator-approved widening, not a workaround.
   - **How to reverse:** the manifests' `Files modified` lines.
+
+## TASK-057 part 1: critique fixes
+
+- Call: the tab marks come from `Layouts.stage_marks/2` over two facts, `profile?` and `path?` (a goal plus a stored plan version, read once per load by `stage_facts/1`). Done: Profile when it has rows; Gap analysis and Learning path once a path exists. Ribbon: Progress check once a path exists; before that Learning path from Gap analysis, else Gap analysis. Why: the old literals disagreed between pages; this is one rule, and the ribbon stays on Progress check from Learning path as before (its field leads there). Reverse: restore the `done`/`ribbon` literals.
+- Call: the week strip is the last seven days ending today, so its label and the "Last week" figure now read "Last 7 days", not "This week". Off days are plain numbers; a key under the strip explains done, missed and off. Reverse: restore the old classes and label.
+- Call: F12's "step N of M" reads the current row's number; it is always 1 today because the session is the first step still to learn, so the text is unchanged. Reverse: put the literal back.
+- Call: F29's badge and arrows were already aria-hidden in the gap and path rows; only the Path level cell's arrow was exposed, and now has a screen-reader " to ".
+- Call: phone stage tabs keep their numbers and hide the labels of all but the current tab under 760 px (labels stay as screen-reader text). Why: it keeps every tab on screen without JS. Reverse: drop `max-[760px]:sr-only` on the label.
+- Call: "Needed first" sits under the step name, not beside it, because beside it the 19% column cut the name off. The Move up and Move down hints show only for an adjacent prerequisite, because a move is one place at a time.

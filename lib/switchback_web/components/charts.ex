@@ -45,7 +45,7 @@ defmodule SwitchbackWeb.Charts do
 
   def progress_chart(assigns) do
     ~H"""
-    <div class="overflow-x-auto px-5 pb-3">
+    <div class="relative overflow-x-auto px-5 pb-3">
       <table id="progress-table" class="w-full min-w-160 table-fixed border-collapse text-small">
         <caption class="sr-only">{progress_caption(@rows, @behind)}</caption>
         <colgroup>

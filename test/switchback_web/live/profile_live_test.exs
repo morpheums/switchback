@@ -276,6 +276,34 @@ defmodule SwitchbackWeb.ProfileLiveTest do
     assert has_element?(view, "#stage-profile[aria-current=page]")
   end
 
+  describe "the stage marks" do
+    test "once a path exists the ribbon moves to Progress check and Gap and Path show done", %{
+      conn: conn,
+      scope: scope,
+      elixir: elixir
+    } do
+      put!(scope, elixir, %{})
+
+      {:ok, _} =
+        Learners.set_goal(scope, %{
+          kind: :role,
+          title: "Backend developer",
+          skills: [%{skill_id: elixir.id, target_level: 3}]
+        })
+
+      {:ok, view, _html} = live(conn, ~p"/profile")
+      assert has_element?(view, "#stages #stage-gap [data-ribbon]")
+      refute has_element?(view, "#stage-gap", "done")
+
+      {:ok, _} = Switchback.Paths.current_with_version(scope)
+      {:ok, view, _html} = live(conn, ~p"/profile")
+
+      assert has_element?(view, "#stages #stage-progress [data-ribbon]")
+      assert has_element?(view, "#stage-gap", "done")
+      assert has_element?(view, "#stage-path", "done")
+    end
+  end
+
   describe "the book look" do
     test "one continue field leads to Goal, carries the ribbon, and no other button is plum", %{
       conn: conn

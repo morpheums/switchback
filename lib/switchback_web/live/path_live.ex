@@ -291,6 +291,12 @@ defmodule SwitchbackWeb.PathLive do
   def handle_info({:plan_changed, _version}, socket), do: {:noreply, load(socket)}
 
   defp load(socket) do
+    socket = load_plan(socket)
+    marks = Layouts.stage_marks(Layouts.stage_facts(socket.assigns.current_scope), :path)
+    assign(socket, marks: marks)
+  end
+
+  defp load_plan(socket) do
     scope = socket.assigns.current_scope
 
     case socket.assigns.goal && Paths.current_with_version(scope) do
@@ -351,6 +357,24 @@ defmodule SwitchbackWeb.PathLive do
 
   # Steps already at target stay in the plan with no hours; the table lists only what is left to learn.
   defp rows(plan, route) do
+    rows = build_rows(plan, route)
+
+    for {row, index} <- Enum.with_index(rows) do
+      previous = if index > 0, do: Enum.at(rows, index - 1)
+      following = Enum.at(rows, index + 1)
+
+      Map.merge(row, %{
+        up_hint:
+          previous && Enum.any?(row.needs, &(&1.number == previous.number)) &&
+            previous.step.skill_name,
+        down_hint:
+          following && Enum.any?(following.needs, &(&1.number == row.number)) &&
+            following.step.skill_name
+      })
+    end
+  end
+
+  defp build_rows(plan, route) do
     slots = Paths.path_steps(plan)
     routed = Map.new(route.rows, &{&1.skill.skill_id, &1})
 
@@ -405,8 +429,8 @@ defmodule SwitchbackWeb.PathLive do
       current_scope={@current_scope}
       socket={@socket}
       active={:path}
-      done={[:profile, :gap]}
-      ribbon={:progress}
+      done={@marks.done}
+      ribbon={@marks.ribbon}
       goal={@goal}
       hero="your steps"
     >
@@ -625,7 +649,7 @@ defmodule SwitchbackWeb.PathLive do
               <.button id="undo-move" type="button" variant="small" phx-click="undo_move">Undo</.button>
             <% end %>
           </div>
-          <div class="overflow-x-auto">
+          <div class="relative overflow-x-auto">
             <table id="steps-table" class="w-full min-w-170 table-fixed border-collapse text-small">
               <caption class="sr-only">
                 The steps in the order you learn them: level, dates and hours. Open a step for what it needs first, the math and the why.
@@ -850,15 +874,19 @@ defmodule SwitchbackWeb.PathLive do
               {@row.number}
             </span>
             <span data-part="name" class="truncate text-title font-semibold tracking-title text-ink">
-              <span class="sr-only">Step {@row.number}: </span>{@row.step.skill_name}<span
-                :if={@row.current?}
-                class="sr-only"
-              >, continue here</span>
+              <span class="sr-only">Step {@row.number}: </span>{@row.step.skill_name}
+            </span>
+            <span
+              :if={@row.current?}
+              id="today-tag"
+              class="shrink-0 rounded-full bg-primary-soft px-2 py-0.5 text-caption font-label text-primary"
+            >
+              Today<span class="sr-only">, continue here</span>
             </span>
           </span>
         </th>
         <td data-level class={[td(), "text-ink-2 tabular-nums"]}>
-          {@row.step.held_level} → {@row.step.target_level}
+          {@row.step.held_level}<span aria-hidden="true"> → </span><span class="sr-only"> to </span>{@row.step.target_level}
         </td>
         <td data-dates class={[td(), "text-ink-2"]}>
           <.dates slot={@row.slot} />
@@ -954,8 +982,12 @@ defmodule SwitchbackWeb.PathLive do
           phx-value-id={@row.id}
           phx-value-dir="up"
           disabled={@row.number == 1}
+          title={@row.up_hint && "Needs #{@row.up_hint} first"}
         >
           <.icon name="hero-arrow-up-micro" class="size-3.5" /> Move up
+          <span :if={@row.up_hint} id={"up-hint-#{@row.id}"} class="font-normal text-muted">
+            · Needs {@row.up_hint} first
+          </span>
         </.button>
         <.button
           id={"move-down-#{@row.id}"}
@@ -964,8 +996,12 @@ defmodule SwitchbackWeb.PathLive do
           phx-value-id={@row.id}
           phx-value-dir="down"
           disabled={@row.last?}
+          title={@row.down_hint && "#{@row.down_hint} needs #{@row.step.skill_name} first"}
         >
           <.icon name="hero-arrow-down-micro" class="size-3.5" /> Move down
+          <span :if={@row.down_hint} id={"down-hint-#{@row.id}"} class="font-normal text-muted">
+            · {@row.down_hint} needs it first
+          </span>
         </.button>
       </div>
       <.rule_check :if={@rule && @rule.id == @row.id} rule={@rule} row={@row} numbers={@numbers} />
