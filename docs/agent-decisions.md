@@ -643,3 +643,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Why:** a self-written verdict is not an independent review. The fix is test-only, and TASK-067 already owns the `start_link` clean-up in other files.
   - **Going forward:** every review-gate brief now says to dispatch all reviewers as real agents and never to write a verdict without one.
   - **How to reverse:** if the owner wants the tasks reopened instead, re-run Group 7 as round 4 once TASK-067's fix lands.
+
+## TASK-052: distance badge as its own component
+
+- Call: the meter from TASK-015 moved into `SwitchbackWeb.DistanceBadge.badge/1`, which states the effect as "x1.25 hours" read from `Tiers.factor/1`, the same source `Estimate` uses. The design text says "x1.4"; the real far factor is 1.25, so the badge shows 1.25.
+- Why: one source for the number on screen and in the estimate.
+- Left in place: the old `distance_meter` in `core_components.ex` is now unused. That file is outside the task's scope and the guard would not allow touching it. Delete it in a later task.
+- Reverse: point `goal_live.ex` and `layouts.ex` back at `<.distance_meter>`.

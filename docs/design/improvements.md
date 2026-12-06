@@ -106,7 +106,7 @@ Checked by reading the code and each task's notes on 2026-12-05. Nothing here wa
 | UX-6 to UX-8, UX-32, UX-43 | Built | TASK-031 |
 | UX-9, UX-26 | Built | TASK-033. Wiring the Progress charts to the pinned step is deferred to TASK-059 (`path_live.ex` and the charts are under review) |
 | UX-10, UX-15, UX-58, UX-59 | Built | TASK-013, TASK-045 |
-| UX-11, UX-52 | Built, except the distance meter | TASK-015. The meter is deferred to TASK-052 (extension 1, PLANNED) |
+| UX-11, UX-52 | Built | TASK-015; the distance meter is built (TASK-052) |
 | UX-12, UX-13, UX-48, UX-55 | Superseded | By route rows (UX-55, UX-56): TASK-030, TASK-022 |
 | UX-14, UX-53 | Built | TASK-022 |
 | UX-16, UX-17, UX-51 | Built | TASK-014, TASK-045 |
@@ -119,7 +119,7 @@ Checked by reading the code and each task's notes on 2026-12-05. Nothing here wa
 | UX-28 | Deferred to TASK-053 | History rows and Restore are that task |
 | UX-31, UX-34, UX-35, UX-36, UX-37 | Built | TASK-008, TASK-014, TASK-045, TASK-046 |
 | UX-33 | Built | Each stage has a one-sentence empty state with its action: Gap analysis, Learning path and Progress check ("Set a goal", "Back to Goal", "Open Progress check") |
-| UX-38, UX-39, UX-47 | Built, except the distance meter | TASK-008, TASK-013 to TASK-027. The meter is deferred to TASK-052 |
+| UX-38, UX-39, UX-47 | Built | TASK-008, TASK-013 to TASK-027; the distance meter is built (TASK-052) |
 | UX-40, UX-41 | Built | The tokens are in `assets/css/app.css`; the shell, Start, Skill profile and Goal follow them (TASK-008, TASK-013 to TASK-015, TASK-045) |
 | UX-44, UX-49, UX-54 | Built | TASK-023, TASK-027, TASK-028, TASK-030 |
 | UX-50, UX-56, UX-57 | Built | TASK-013, TASK-014, TASK-015, TASK-022, TASK-023, TASK-027, TASK-032 |
