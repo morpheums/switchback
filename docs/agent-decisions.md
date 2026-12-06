@@ -923,14 +923,30 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Why:** private-mode stubs are found only through `$callers` and allowances, which a browser-driven LiveView does not have. Shared mode reaches every process and suits `async: false`; no new seam in product code.
   - **How to reverse:** drop `share_stubs/1` and allow each LiveView pid with `Req.Test.allow/3` instead.
 - **TASK-072: coach tools that change plan inputs broadcast the new plan.**
-  - **The call:** after a committed `update_profile`, `set_goal`, `adjust_goal`, `add_custom_skill`, `reorder` or `set_time_budget`, `Coach.Tools` calls `Paths.current_with_version/1`, which stores and broadcasts a version only when the plan changed. Found by journey E7: a coach reorder never reached the open Learning path, against design 4 ("the page updates live while the coach works") and 8. Goal and Skill profile do not subscribe yet, so they still show a coach change on the next visit.
+  - **The call:** after a committed `update_profile`, `set_goal`, `adjust_goal`, `add_custom_skill`, `reorder` or `set_time_budget`, `Coach.Tools` calls `Paths.current_with_version/1`, which stores and broadcasts a version only when the plan changed. Journey E7 asserts this; the unit case fails at base 7775e17: a coach reorder never reached the open Learning path, against design 4 ("the page updates live while the coach works") and 8. Goal and Skill profile do not subscribe yet, so they still show a coach change on the next visit.
   - **Why:** one call after the commit reuses the pages' own sync; no new message type.
   - **How to reverse:** drop `@plan_inputs` and the `if` in `transact/4` of `lib/switchback/coach/tools.ex`.
 - **TASK-072: Learning path refreshes the learner on `:plan_changed`.**
-  - **The call:** the handler reloads the learner into `current_scope` and rebuilds the budget form. Found by journey E4: a second tab redrew the plan but kept the old "minutes a day".
+  - **The call:** the handler reloads the learner into `current_scope` and rebuilds the budget form. Journey E4 asserts this; the unit case fails at base 7775e17: a second tab redrew the plan but kept the old "minutes a day".
   - **Why:** the page states the budget from the scope, which only its own saves refreshed.
   - **How to reverse:** restore the one-line `handle_info/2` in `path_live.ex`.
 - **TASK-072: E8 asserts the look stays light under a dark preference.**
   - **The call:** the design has no dark theme; the generator's root script still tags `html[data-theme=dark]`. E8 asserts that tag and that the page background stays the light ground token, and that reduced motion stops the schedule bars' draw-in (with a control test that they animate otherwise).
   - **Why:** assert what the CSS and JS implement, not a theme the design never asked for.
   - **How to reverse:** if a dark theme is added, change the background assertion to the dark token.
+- **TASK-074: Learning path reseeds the budget form only when the saved budget changed.**
+  - **The call:** the page keeps `budget_seed`, the minutes the form was last built from; `:plan_changed` rebuilds the form (and clears its error) only when the refreshed learner's minutes differ. A plan change from this tab's own move no longer wipes an unsaved "Other" entry or its error.
+  - **Why:** the form must follow a budget saved elsewhere (E4) without discarding what the learner is typing.
+  - **How to reverse:** call `assign_budget_form(%{})` unconditionally in `handle_info/2` and drop `reseed_budget_form/2`.
+- **TASK-074: a coach tool keeps its result when the plan-version write after it fails.**
+  - **The call:** `Coach.Tools` stores the plan version after the tool's transaction commits; any exception there is logged as a warning and the tool result is returned. `reorder` stays in `@plan_inputs`: `Paths.reorder/4` saves the order but stores and broadcasts no version.
+  - **Why:** the tool's change is already committed; crashing the coach turn would report a failure for a change that happened. The next page load stores the version.
+  - **How to reverse:** call `Paths.current_with_version/1` directly in `transact/4` again.
+- **TASK-074: E4's second tab is a second browser context from `PhoenixTest.Playwright.Case.do_setup/1`.**
+  - **The call:** the test no longer builds a page with `PlaywrightEx` and the undocumented `PhoenixTest.Playwright.build/1`; it takes a second session from the library's documented public setup and signs it in through the same resume link.
+  - **Why:** phoenix_test_playwright 0.19 has no public "new page in this context"; a second context is a separate cookie jar, but the server sees the same learner and the same PubSub topic, which is what E4 checks.
+  - **How to reverse:** restore `new_tab/1` from TASK-072 in `test/e2e/two_tabs_test.exs`.
+- **TASK-074: E8 compares the page background as painted rgb pixels.**
+  - **The call:** the test paints the body's computed background and the `--color-ground` token on a 1-pixel canvas, asserts the two pixels match and that the page is light (every channel above 200).
+  - **Why:** Chromium may serialise a computed oklch colour differently from the token text; pixels compare the colour itself.
+  - **How to reverse:** compare the computed `backgroundColor` string with the token string again.

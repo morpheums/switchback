@@ -113,7 +113,11 @@ defmodule Switchback.MixProject do
       ~w(install --no-save --no-audit --no-fund --no-update-notifier --prefix) ++
         [dir, "playwright@1.64.1"]
 
-    run_e2e_step!("npm", npm_args, env)
+    npm =
+      System.find_executable("npm") ||
+        Mix.raise("e2e.setup needs Node.js and npm on PATH. Install Node.js, then run it again.")
+
+    run_e2e_step!(npm, npm_args, env)
 
     run_e2e_step!(
       Path.join(dir, "node_modules/.bin/playwright"),
