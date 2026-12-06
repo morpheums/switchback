@@ -107,116 +107,121 @@ defmodule SwitchbackWeb.Layouts do
       <a :if={@coach} id="skip-coach" href="#coach" class={skip_class()}>Skip to AI coach</a>
     </div>
 
-    <header class="sticky top-0 z-(--z-shell) flex h-(--shell-h) items-center gap-7 bg-shell px-(--pad) text-on-shell max-[760px]:static max-[760px]:h-auto max-[760px]:flex-wrap max-[760px]:gap-x-3 max-[760px]:pt-2">
-      <.link
-        navigate={~p"/"}
-        id="brand"
-        aria-label="Switchback, home"
-        class="flex items-center gap-2.5 text-title font-heavy tracking-title text-on-shell focus-visible:outline-on-shell"
-      >
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 26 26"
-          fill="none"
-          aria-hidden="true"
-          class="text-ribbon"
-        >
-          <path
-            d="M3 21h14a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h14"
-            stroke="currentColor"
-            stroke-width="2.4"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-          <path
-            d="M19.5 1.8 23.2 5l-3.7 3.2"
-            stroke="currentColor"
-            stroke-width="2.4"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-        Switchback
-      </.link>
-      <nav
-        id="stages"
-        aria-label="Stages"
-        class="flex h-full overflow-x-auto [scrollbar-width:none] max-[760px]:order-3 max-[760px]:-mx-(--pad) max-[760px]:h-11.5 max-[760px]:w-[calc(100%+var(--pad)*2)]"
+    <header class="sticky top-0 z-(--z-shell) bg-shell text-on-shell max-[760px]:static">
+      <div
+        id="shell-inner"
+        class="mx-auto flex h-(--shell-h) max-w-(--frame-max) items-center gap-7 px-(--pad) max-[760px]:h-auto max-[760px]:flex-wrap max-[760px]:gap-x-3 max-[760px]:pt-2"
       >
         <.link
-          :for={{{key, label}, index} <- @stages}
-          id={"stage-#{key}"}
-          navigate={stage_path(key)}
-          aria-current={@active == key && "page"}
-          data-trail={(@on_goal and key == :profile) && ""}
-          class={[
-            "relative flex h-full items-center gap-2 px-3.5 font-medium whitespace-nowrap transition-colors duration-150 ease-out hover:bg-shell-hover hover:text-on-shell focus-visible:-outline-offset-4 focus-visible:outline-on-shell",
-            if(@active == key, do: "font-semibold text-on-shell", else: "text-on-shell-muted")
-          ]}
+          navigate={~p"/"}
+          id="brand"
+          aria-label="Switchback, home"
+          class="flex items-center gap-2.5 text-title font-heavy tracking-title text-on-shell focus-visible:outline-on-shell"
         >
-          <span
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 26 26"
+            fill="none"
             aria-hidden="true"
+            class="text-ribbon"
+          >
+            <path
+              d="M3 21h14a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h14"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M19.5 1.8 23.2 5l-3.7 3.2"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          Switchback
+        </.link>
+        <nav
+          id="stages"
+          aria-label="Stages"
+          class="flex h-full overflow-x-auto [scrollbar-width:none] max-[760px]:order-3 max-[760px]:-mx-(--pad) max-[760px]:h-11.5 max-[760px]:w-[calc(100%+var(--pad)*2)]"
+        >
+          <.link
+            :for={{{key, label}, index} <- @stages}
+            id={"stage-#{key}"}
+            navigate={stage_path(key)}
+            aria-current={@active == key && "page"}
+            data-trail={(@on_goal and key == :profile) && ""}
             class={[
-              "grid size-5 place-items-center rounded-full text-tick font-heavy",
-              cond do
-                @active == key -> "bg-on-shell text-shell"
-                key in @done -> "bg-on-shell/14 text-on-shell"
-                true -> "shadow-[inset_0_0_0_1px_var(--color-on-shell-muted)]"
-              end
+              "relative flex h-full items-center gap-2 px-3.5 font-medium whitespace-nowrap transition-colors duration-150 ease-out hover:bg-shell-hover hover:text-on-shell focus-visible:-outline-offset-4 focus-visible:outline-on-shell",
+              if(@active == key, do: "font-semibold text-on-shell", else: "text-on-shell-muted")
             ]}
           >
-            <.icon :if={key in @done and @active != key} name="hero-check-micro" class="size-3" />
-            <span :if={key not in @done or @active == key}>{index}</span>
-          </span>
-          <span class={@active != key && "max-[760px]:sr-only"}>{label}</span><span
-            :if={key in @done}
-            class="sr-only"
-          >, done</span><span
-            :if={@ribbon == key}
-            class="sr-only"
-          >, continue here</span><span
-            :if={@on_goal and key == :profile}
-            class="sr-only"
-          >, you are on Goal</span>
-          <.ribbon :if={@ribbon == key} class="absolute top-0 left-4.5" />
-          <span
-            :if={@active == key}
-            aria-hidden="true"
-            class="absolute inset-x-3.5 bottom-0 h-0.75 rounded-t-[3px] bg-on-shell"
-          />
-          <span
-            :if={@on_goal and key == :profile}
-            aria-hidden="true"
-            class="absolute inset-x-3.5 bottom-0 h-0.5 rounded-t-[2px] bg-on-shell/55"
-          />
-        </.link>
-      </nav>
-      <div class="ml-auto flex items-center gap-2">
-        <button
-          :if={@coach}
-          id="coach-toggle"
-          type="button"
-          aria-controls="coach"
-          aria-expanded="false"
-          data-coach-action="drawer-open"
-          class="hidden h-8.5 items-center gap-2 rounded-md border border-on-shell/28 px-3 text-small font-label text-on-shell hover:bg-shell-hover focus-visible:outline-on-shell max-[1179px]:inline-flex"
-        >
-          AI coach
-        </button>
-        <.account :if={@current_scope} scope={@current_scope} />
+            <span
+              aria-hidden="true"
+              class={[
+                "grid size-5 place-items-center rounded-full text-tick font-heavy",
+                cond do
+                  @active == key -> "bg-on-shell text-shell"
+                  key in @done -> "bg-on-shell/14 text-on-shell"
+                  true -> "shadow-[inset_0_0_0_1px_var(--color-on-shell-muted)]"
+                end
+              ]}
+            >
+              <.icon :if={key in @done and @active != key} name="hero-check-micro" class="size-3" />
+              <span :if={key not in @done or @active == key}>{index}</span>
+            </span>
+            <span class={@active != key && "max-[760px]:sr-only"}>{label}</span><span
+              :if={key in @done}
+              class="sr-only"
+            >, done</span><span
+              :if={@ribbon == key}
+              class="sr-only"
+            >, continue here</span><span
+              :if={@on_goal and key == :profile}
+              class="sr-only"
+            >, you are on Goal</span>
+            <.ribbon :if={@ribbon == key} class="absolute top-0 left-4.5" />
+            <span
+              :if={@active == key}
+              aria-hidden="true"
+              class="absolute inset-x-3.5 bottom-0 h-0.75 rounded-t-[3px] bg-on-shell"
+            />
+            <span
+              :if={@on_goal and key == :profile}
+              aria-hidden="true"
+              class="absolute inset-x-3.5 bottom-0 h-0.5 rounded-t-[2px] bg-on-shell/55"
+            />
+          </.link>
+        </nav>
+        <div class="ml-auto flex items-center gap-2">
+          <button
+            :if={@coach}
+            id="coach-toggle"
+            type="button"
+            aria-controls="coach"
+            aria-expanded="false"
+            data-coach-action="drawer-open"
+            class="hidden h-8.5 items-center gap-2 rounded-md border border-on-shell/28 px-3 text-small font-label text-on-shell hover:bg-shell-hover focus-visible:outline-on-shell max-[1179px]:inline-flex"
+          >
+            AI coach
+          </button>
+          <.account :if={@current_scope} scope={@current_scope} />
+        </div>
       </div>
     </header>
 
     <.connection_bar />
-    {render_slot(@bar)}
+    <div id="app-bars">{render_slot(@bar)}</div>
 
     <div
       id="frame"
       phx-hook=".CoachFold"
       data-coach-default={if Switchback.Coach.status() == :ready, do: "open", else: "folded"}
       class={[
-        "group/frame grid grid-cols-[minmax(0,1fr)] items-start transition-[grid-template-columns] duration-240 ease-out",
+        "group/frame mx-auto grid max-w-(--frame-max) grid-cols-[minmax(0,1fr)] items-start transition-[grid-template-columns] duration-240 ease-out",
         @coach &&
           "min-[1180px]:grid-cols-[minmax(0,1fr)_var(--coach-w)] in-data-[coach=folded]:min-[1180px]:grid-cols-[minmax(0,1fr)_var(--rail-w)]"
       ]}
@@ -333,7 +338,7 @@ defmodule SwitchbackWeb.Layouts do
       <div
         id="account-menu"
         popover
-        class="fixed inset-auto top-14 right-(--pad) m-0 w-70 rounded-[10px] border border-line-strong bg-page p-1.5 text-ink shadow-pop"
+        class="fixed inset-auto top-14 right-(--gutter) m-0 w-70 rounded-[10px] border border-line-strong bg-page p-1.5 text-ink shadow-pop"
       >
         <button id="copy-resume-link" type="button" data-url={@resume_url} class={menu_item()}>
           Copy resume link
@@ -395,7 +400,7 @@ defmodule SwitchbackWeb.Layouts do
         id="toast"
         role="status"
         hidden
-        class="fixed bottom-4 left-4 z-(--z-pop) flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-[10px] border border-line-strong bg-page py-2 pr-2 pl-3 text-small shadow-pop"
+        class="fixed bottom-4 left-[max(var(--pad),calc((100vw-var(--frame-max))/2+var(--pad)))] z-(--z-pop) flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-[10px] border border-line-strong bg-page py-2 pr-2 pl-3 text-small shadow-pop"
       >
         <.icon name="hero-check-circle" class="size-4 shrink-0 text-target" />
         <p>Resume link copied. Open it in another browser to pick up here.</p>

@@ -24,6 +24,7 @@ Where the build agent leaves things that need the owner. Remove an item once it 
 
 Everything below passes its tests but has not been seen. Judge against `docs/design/learning-path.html` and `docs/design/screens.html`. `docs/design/improvements.md` ends with the status of every UX item.
 
+- **Centred 1600 px frame (TASK-085):** at 1440, 1920 and 2560 with the coach open and folded, and on Start. 1440 has no gutter; wider windows show ground gutters either side, the shell fill still runs edge to edge, the brand lines up with the page's first line, the folded rail and open coach end at the frame's right edge, and the coach still sticks while the page scrolls. Check the toast (bottom-left of the frame) and the account menu. A banner (reconnecting, resume link) should fill the width with its text on the frame's edge. Headless shots looked right; I have not seen a real window.
 - **Every screen:** Start, Skill profile, Goal, Gap analysis, Learning path, Progress check. Tab reaches every control with a visible ring. With no key, each page works by hand and the coach rail says why it is off. Start has three equal ways in.
 - **Icons:** a mark or glyph before every skill name, names on one edge, the GitHub mark on the Start card and the GitHub chip, nothing coloured.
 - **Gap analysis route rows:** every row 52 px, columns on one edge, the table scrolls sideways inside its card at 390; Tab is one stop, Up, Down, Home, End move between steps, a click pins (`?step=`), Esc clears. Should other rows dim when one is pinned? (Left out, see `docs/agent-decisions.md`.)
