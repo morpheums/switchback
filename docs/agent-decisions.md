@@ -729,3 +729,11 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - Call: Gap's "Needs first" column is 19% (was 13%) and Step 18% (was 19%); DESIGN.md 465-467 lists the old widths.
 - Call: the Start CV zone, with the AI off, reads "Reading a CV needs the AI coach". The Progress table head reads "Sessions".
 - NOT DONE (scope guard): bar labels and sentences in the schedule (`label: "7 Dec → 31 May"`) are built in `lib/switchback/planning/schedule_view.ex`, which is outside TASK-057's file list, so the year is still missing there and in the bar's aria-label when a bar crosses a year. The fix is two lines in `short/1` (add the year when start and end years differ); it needs the file list widened.
+- **Coordinator: Group 9 round 2 closed on a code-review verdict the gate rewrote.**
+  - **The call:** the code reviewer returned CHANGES_REQUESTED with one blocker: `count/2` in `distance_badge_test.exs:20` is dead. The gate checked it and recorded APPROVE, and `code-reviewer.md` states the original verdict and why. I checked it again myself: line 30 calls `count/2`, so the finding is false. I accepted the APPROVE, and all seven Group 9 tasks are DONE.
+  - **Why:** the only blocker was false on the evidence, and every other reviewer approved.
+  - **How to reverse:** set the canonical `nazgul/reviews/GROUP-9/code-reviewer.md` back to the returned verdict and rerun the gate.
+- **Coordinator: TASK-057 part 2 removed the week key's day-off item.**
+  - **The call:** the key showed a sample digit "12" for "Day off, or before you started". Off days are plain numbers, so the key keeps only Session done and Missed.
+  - **Why:** a fake number in a legend reads as data, and plain days need no key.
+  - **How to reverse:** put the third `#week-key` item back in `progress_live.ex`, with a glyph that is not a number.

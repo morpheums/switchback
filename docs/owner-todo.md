@@ -180,3 +180,6 @@ CLAUDE.md says never to set an API key. To reach the coach's "ready" state, the 
 ## Distance badge decisions (TASK-052)
 - Effect wording: the badge reads "x1.25 hours" (from `Tiers.factor/1`). UX-38 in docs/design/improvements.md says only "the distance meter" and states no wording, and the review remembered it as "about 25% more time". Which wording do you want: "x1.25 hours" or a plain percentage?
 - Restore placement: UX-45 says "The path-changed banner is one line; "What changed" opens the diff, the why and Restore." The build (TASK-053) shows an inline history list with Restore buttons, not Restore in the banner and not a popover. Is that acceptable?
+
+## AI-off coach wording (TASK-057)
+- With no key, the coach notice now reads "AI coach is off: ANTHROPIC_API_KEY is not set." then "Everything on this page still works by hand." The placeholder reads "The AI coach is off." Design 5.7 and DESIGN.md still carry the earlier wording. Keep the new text, or go back?
