@@ -183,6 +183,21 @@ defmodule Switchback.Coach.ToolsTest do
     assert Switchback.Learners.get_learner(scope.learner.id).order_preferences != []
   end
 
+  test "a tool that changes the plan tells the open pages", %{
+    scope: scope,
+    elixir: elixir,
+    ecto: ecto
+  } do
+    other_free = skill("Rust", "rust")
+    goal(scope, [elixir, ecto, other_free])
+    {:ok, _} = Switchback.Paths.current_with_version(scope)
+    :ok = Switchback.Paths.subscribe(scope)
+
+    input = %{"skill_id" => other_free.id, "position" => 1, "insist" => false}
+    assert {:ok, %{status: "moved"}} = Tools.dispatch(scope, "reorder", input)
+    assert_receive {:plan_changed, _version}
+  end
+
   test "reorder refuses against a hard prerequisite with the chain", %{
     scope: scope,
     elixir: elixir,

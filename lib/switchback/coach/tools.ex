@@ -10,6 +10,9 @@ defmodule Switchback.Coach.Tools do
   @names ~w(read_overview search_skills update_profile set_goal adjust_goal add_custom_skill
             reorder set_time_budget record_progress offer_replies import_from_github)
 
+  # After the commit, a new plan version is stored and broadcast so open pages redraw.
+  @plan_inputs ~w(update_profile set_goal adjust_goal add_custom_skill reorder set_time_budget)
+
   @max_query 80
   @max_title 160
   @max_goal_skills 40
@@ -136,8 +139,12 @@ defmodule Switchback.Coach.Tools do
 
   defp transact(scope, name, input, opts) do
     case Learners.transaction(scope, fn -> run(name, scope, input, opts) end) do
-      {:ok, value} -> {:ok, value}
-      {:error, reason} -> {:error, message(reason)}
+      {:ok, value} ->
+        if name in @plan_inputs, do: Paths.current_with_version(scope)
+        {:ok, value}
+
+      {:error, reason} ->
+        {:error, message(reason)}
     end
   end
 
