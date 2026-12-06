@@ -132,3 +132,11 @@ The done-against-planned chart on Progress check now shows a skill icon before e
 
 ## Look at the skipped line on Gap analysis (TASK-047)
 The route rows' skipped line now reads "Skipped, you know it:", and the "Helped by" column can now name a parent, child, sibling or nearby-language skill, not only an authored transfer. Tested, not seen. Please check it at 1440 and 390 px.
+## Look at the connected views on Learning path and Gap analysis (TASK-033)
+Learning path now lights one step everywhere, tested by attribute and not seen. Please check at 1440 and 390 px, against `docs/design/learning-path.html`: point at a schedule bar, a step row and a Gap row (the bar, label and row light, the rest drops to soft tints with a grey ring, the known skill's saving label shows); click a bar to pin (the step opens, "Pinned: ... Clear" shows, the URL reads `?step=`); Esc clears. Tab into the schedule: one stop, then arrows, Home and End move between bars. Reload the page and watch the bars draw in (620 ms, 110 ms stagger); with reduced motion on they should simply appear. Pointing at a Gap row without a pin dims the others by CSS alone, so check that too.
+
+## Try the demo clock (TASK-048)
+On `/dev/demo` the new Demo clock section moves today forward by days. Click "2 ahead", then open Progress check: the notice should name the missed days and say how far the finish moved. Tested, not seen. Please check it at 1440 and 390 px.
+
+## Try arguing about the order on Learning path (TASK-049)
+Move a step ahead of its hard prerequisite on Learning path. The page should refuse with the same text the coach gives, and offer two buttons: "I already know X" and "Drop Y from my goal". Click each in turn and check the path updates. Then ask the coach for a move against the recommended order: it should push back once, and make the move when you insist. Tested in LiveView, not seen in a browser.

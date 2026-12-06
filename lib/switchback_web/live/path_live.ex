@@ -27,7 +27,7 @@ defmodule SwitchbackWeb.PathLive do
       |> assign(
         page_title: "Learning path",
         goal: Learners.get_goal(socket.assigns.current_scope),
-        open_id: nil,
+        pinned: nil,
         rule: nil,
         status: nil,
         dismissed: nil,
@@ -44,18 +44,33 @@ defmodule SwitchbackWeb.PathLive do
   end
 
   @impl true
-  def handle_event("toggle", %{"id" => id}, socket) do
+  def handle_params(params, _uri, socket) do
+    pinned =
+      with step when is_binary(step) <- params["step"],
+           {:ok, id} <- Params.parse_id(step),
+           true <- Map.has_key?(socket.assigns.numbers, id) do
+        id
+      else
+        _ -> nil
+      end
+
+    rule = if pinned == socket.assigns.pinned, do: socket.assigns.rule
+    {:noreply, assign(socket, pinned: pinned, rule: rule)}
+  end
+
+  @impl true
+  def handle_event(event, %{"id" => id}, socket) when event in ~w(toggle pin) do
+    pinned = socket.assigns.pinned
+
     case Params.parse_id(id) do
-      {:ok, id} when id == socket.assigns.open_id ->
-        {:noreply, assign(socket, open_id: nil, rule: nil)}
-
-      {:ok, id} ->
-        {:noreply, assign(socket, open_id: id, rule: nil)}
-
-      :error ->
-        {:noreply, socket}
+      {:ok, ^pinned} -> {:noreply, push_patch(socket, to: ~p"/path")}
+      {:ok, id} -> {:noreply, push_patch(socket, to: ~p"/path?step=#{id}")}
+      :error -> {:noreply, socket}
     end
   end
+
+  def handle_event("clear_pin", _params, socket),
+    do: {:noreply, push_patch(socket, to: ~p"/path")}
 
   def handle_event("move", %{"id" => id, "dir" => dir}, socket) when dir in ~w(up down) do
     with {:ok, id} <- Params.parse_id(id),
@@ -75,6 +90,23 @@ defmodule SwitchbackWeb.PathLive do
   end
 
   def handle_event("move_anyway", _params, socket), do: {:noreply, socket}
+
+  def handle_event(
+        "take_route",
+        %{"index" => index},
+        %{assigns: %{rule: %{kind: :refused, routes: routes}}} = socket
+      ) do
+    with {index, ""} <- Integer.parse(index),
+         true <- index >= 0,
+         %{} = route <- Enum.at(routes, index),
+         :ok <- Paths.take_route(socket.assigns.current_scope, route) do
+      {:noreply, socket |> assign(rule: nil, status: nil) |> load()}
+    else
+      _ -> {:noreply, put_flash(socket, :error, "Could not do that. Nothing changed.")}
+    end
+  end
+
+  def handle_event("take_route", _params, socket), do: {:noreply, socket}
 
   def handle_event("dismiss_rule", _params, %{assigns: %{rule: %{id: id, dir: dir}}} = socket) do
     {:noreply, socket |> assign(rule: nil) |> push_event("sb:focus", %{to: "#move-#{dir}-#{id}"})}
@@ -183,8 +215,8 @@ defmodule SwitchbackWeb.PathLive do
         |> assign(status: %{text: "Moved #{name} to step #{number}.", undo: previous})
         |> push_event("sb:focus", %{to: "#open-#{id}"})
 
-      {:refused, chain, _routes} ->
-        rule = %{kind: :refused, id: id, dir: dir, chain: chain}
+      {:refused, chain, routes} ->
+        rule = %{kind: :refused, id: id, dir: dir, chain: chain, routes: routes}
         socket |> assign(rule: rule, status: nil) |> push_event("sb:focus", %{to: "#rule-ok"})
 
       {:pushback, reason, _alternative} ->
@@ -429,128 +461,194 @@ defmodule SwitchbackWeb.PathLive do
         open?={@banner_open?}
       />
 
-      <.card :if={@plan && !@nothing?} id="schedule-card" aria-labelledby="schedule-title">
-        <.card_head id="schedule-title" title="Schedule">
-          <:tools>
-            <.button
-              id="budget-toggle"
-              type="button"
-              phx-click="toggle_budget"
-              aria-expanded={to_string(@budget_open?)}
-              aria-controls="budget-drawer"
-            >
-              {@current_scope.learner.minutes_per_day} min a day · {days_label(
-                @current_scope.learner.weekdays
-              )}
-              <.icon
-                name="hero-chevron-down-micro"
-                class={["size-3 transition-transform duration-200", @budget_open? && "rotate-180"]}
-              />
-            </.button>
-            <.button
-              id="history-toggle"
-              type="button"
-              phx-click="toggle_history"
-              aria-expanded={to_string(@history_open?)}
-              aria-controls="history-list"
-              aria-label={"Path version #{@version.number}. #{if @history_open?, do: "Close", else: "Open"} history"}
-            >
-              <b class="font-semibold">v{@version.number}</b> History
-            </.button>
-          </:tools>
-        </.card_head>
-        <ol
-          :if={@history_open?}
-          id="history-list"
-          aria-label="Path history"
-          class="mx-5 mb-4 rounded-md bg-sunken px-4 py-1.5 text-small"
-        >
-          <li
-            :for={entry <- @history}
-            id={"version-#{entry.number}"}
-            class="flex flex-wrap items-baseline gap-x-3 py-2"
+      <div id="path-views" class="contents" phx-hook=".ConnectedViews" data-pinned={@pinned}>
+        <script :type={Phoenix.LiveView.ColocatedHook} name=".ConnectedViews">
+          export default {
+            mounted() {
+              const step = (e) => e.target.closest?.("[data-step]")
+              const set = (key, show) => (e) => {
+                const el = step(e)
+                if (!el || el.contains(e.relatedTarget)) return
+                this[key] = show ? el.dataset.step : null
+                this.paint()
+              }
+              this.el.addEventListener("pointerover", set("hover", true))
+              this.el.addEventListener("pointerout", set("hover", false))
+              this.el.addEventListener("focusin", set("focus", true))
+              this.el.addEventListener("focusout", set("focus", false))
+              this.el.addEventListener("keydown", (e) => {
+                if (e.key === "Escape" && this.el.dataset.pinned) {
+                  this.focus = null
+                  return this.pushEvent("clear_pin", {})
+                }
+                this.roam(e)
+              })
+              // Server patches strip the attributes painted here, so repaint after each one.
+              this.watch = new MutationObserver(() => this.paint())
+              this.watch.observe(this.el, {subtree: true, childList: true, attributes: true, attributeFilter: ["data-lit", "data-pinned"]})
+              this.paint()
+            },
+            destroyed() { this.watch.disconnect() },
+            paint() {
+              const id = this.hover || this.focus || this.el.dataset.pinned || null
+              const steps = [...this.el.querySelectorAll("[data-step]")]
+              const card = steps.find((el) => el.tagName === "TBODY" && el.dataset.step === id)
+              const needs = (card?.dataset.needs || "").split(" ")
+              for (const el of steps) {
+                const lit = !id ? null : el.dataset.step === id ? "on" : needs.includes(el.dataset.step) ? "need" : "off"
+                if (el.getAttribute("data-lit") !== lit) lit ? el.setAttribute("data-lit", lit) : el.removeAttribute("data-lit")
+              }
+            },
+            roam(e) {
+              const bars = [...this.el.querySelectorAll("#schedule-plot button[data-step]")]
+              const at = bars.indexOf(document.activeElement)
+              const to = {ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: bars.length - 1}[e.key]
+              if (at < 0 || to === undefined) return
+              e.preventDefault()
+              const next = bars[Math.max(0, Math.min(to, bars.length - 1))]
+              bars.forEach((bar) => bar.tabIndex = bar === next ? 0 : -1)
+              next.focus()
+            }
+          }
+        </script>
+        <.card :if={@plan && !@nothing?} id="schedule-card" aria-labelledby="schedule-title">
+          <.card_head id="schedule-title" title="Schedule">
+            <:tools>
+              <.button
+                id="budget-toggle"
+                type="button"
+                phx-click="toggle_budget"
+                aria-expanded={to_string(@budget_open?)}
+                aria-controls="budget-drawer"
+              >
+                {@current_scope.learner.minutes_per_day} min a day · {days_label(
+                  @current_scope.learner.weekdays
+                )}
+                <.icon
+                  name="hero-chevron-down-micro"
+                  class={["size-3 transition-transform duration-200", @budget_open? && "rotate-180"]}
+                />
+              </.button>
+              <.button
+                id="history-toggle"
+                type="button"
+                phx-click="toggle_history"
+                aria-expanded={to_string(@history_open?)}
+                aria-controls="history-list"
+                aria-label={"Path version #{@version.number}. #{if @history_open?, do: "Close", else: "Open"} history"}
+              >
+                <b class="font-semibold">v{@version.number}</b> History
+              </.button>
+            </:tools>
+          </.card_head>
+          <ol
+            :if={@history_open?}
+            id="history-list"
+            aria-label="Path history"
+            class="mx-5 mb-4 rounded-md bg-sunken px-4 py-1.5 text-small"
           >
-            <b class="font-semibold">v{entry.number}<span :if={entry.current?}> · current</span></b>
-            <span class="text-ink-2">{entry.note}</span>
-          </li>
-        </ol>
-        <.budget_drawer
-          :if={@budget_open?}
-          form={@budget_form}
-          learner={@current_scope.learner}
-          error={@minutes_error}
-          message={@days_message}
-          alternative={@alternative}
-        />
-        <div id="schedule-chart-slot" class="px-5 pb-4.5">
-          <.schedule_chart
-            rows={@rows}
-            today={Clock.today()}
-            finish={@plan.finish_date}
-            minutes={@current_scope.learner.minutes_per_day}
-            weekdays={@current_scope.learner.weekdays}
-            ghost={if(@budget_open?, do: @alternative)}
+            <li
+              :for={entry <- @history}
+              id={"version-#{entry.number}"}
+              class="flex flex-wrap items-baseline gap-x-3 py-2"
+            >
+              <b class="font-semibold">v{entry.number}<span :if={entry.current?}> · current</span></b>
+              <span class="text-ink-2">{entry.note}</span>
+            </li>
+          </ol>
+          <.budget_drawer
+            :if={@budget_open?}
+            form={@budget_form}
+            learner={@current_scope.learner}
+            error={@minutes_error}
+            message={@days_message}
+            alternative={@alternative}
           />
-        </div>
-      </.card>
-
-      <section :if={@plan && !@nothing?} id="steps-section" aria-labelledby="steps-heading">
-        <h2 id="steps-heading" class="px-1 pb-3 text-title font-semibold tracking-title">
-          Steps<span class="ml-1.5 font-normal text-muted">{length(@rows)}</span>
-        </h2>
-        <div
-          id="steps-status"
-          role="status"
-          class="mb-2 flex min-h-0 flex-wrap items-center gap-x-3 text-small text-ink-2 empty:hidden"
-        >
-          <%= if @status do %>
-            <span>{@status.text}</span>
-            <.button id="undo-move" type="button" variant="small" phx-click="undo_move">Undo</.button>
-          <% end %>
-        </div>
-        <div class="overflow-x-auto">
-          <table id="steps-table" class="w-full min-w-170 table-fixed border-collapse text-small">
-            <caption class="sr-only">
-              The steps in the order you learn them: level, dates and hours. Open a step for what it needs first, the math and the why.
-            </caption>
-            <colgroup>
-              <col />
-              <col style="width: 88px" />
-              <col style="width: 176px" />
-              <col style="width: 72px" />
-              <col style="width: 48px" />
-            </colgroup>
-            <thead>
-              <tr class="text-caption font-label text-muted">
-                <th scope="col" class={[th(), "text-left"]}>Step</th>
-                <th scope="col" class={[th(), "text-left"]}>Level</th>
-                <th scope="col" class={[th(), "text-left"]}>Dates</th>
-                <th scope="col" class={[th(), "text-right"]}>Time</th>
-                <th scope="col" class={th()}><span class="sr-only">Details</span></th>
-              </tr>
-            </thead>
-            <.step_group
-              :for={row <- @rows}
-              row={row}
-              open?={row.id == @open_id}
-              rule={@rule}
-              numbers={@numbers}
+          <div id="schedule-chart-slot" class="px-5 pb-4.5">
+            <.schedule_chart
+              rows={@rows}
+              today={Clock.today()}
+              finish={@plan.finish_date}
+              minutes={@current_scope.learner.minutes_per_day}
+              weekdays={@current_scope.learner.weekdays}
+              ghost={if(@budget_open?, do: @alternative)}
+              pinned={@pinned}
             />
-            <tfoot>
-              <tr>
-                <th scope="row" colspan="3" class="px-3 pt-3 text-left font-semibold">In all</th>
-                <td id="steps-total" class="px-3 pt-3 text-right font-semibold tabular-nums">
-                  <span class="sr-only">In all </span>{@plan.total_hours} h
-                </td>
-                <td></td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </section>
+          </div>
+        </.card>
+
+        <section :if={@plan && !@nothing?} id="steps-section" aria-labelledby="steps-heading">
+          <div class="flex flex-wrap items-baseline gap-x-3 px-1 pb-3">
+            <h2 id="steps-heading" class="text-title font-semibold tracking-title">
+              Steps<span class="ml-1.5 font-normal text-muted">{length(@rows)}</span>
+            </h2>
+            <p :if={@pinned} id="pin-line" class="text-small text-ink-2">
+              Pinned: <b class="font-semibold text-ink">{pinned_name(@rows, @pinned)}</b>
+              ·
+              <button
+                id="clear-pin"
+                type="button"
+                phx-click="clear_pin"
+                class="cursor-pointer underline underline-offset-2 hover:text-ink"
+              >Clear</button>
+            </p>
+          </div>
+          <div
+            id="steps-status"
+            role="status"
+            class="mb-2 flex min-h-0 flex-wrap items-center gap-x-3 text-small text-ink-2 empty:hidden"
+          >
+            <%= if @status do %>
+              <span>{@status.text}</span>
+              <.button id="undo-move" type="button" variant="small" phx-click="undo_move">Undo</.button>
+            <% end %>
+          </div>
+          <div class="overflow-x-auto">
+            <table id="steps-table" class="w-full min-w-170 table-fixed border-collapse text-small">
+              <caption class="sr-only">
+                The steps in the order you learn them: level, dates and hours. Open a step for what it needs first, the math and the why.
+              </caption>
+              <colgroup>
+                <col />
+                <col style="width: 88px" />
+                <col style="width: 176px" />
+                <col style="width: 72px" />
+                <col style="width: 48px" />
+              </colgroup>
+              <thead>
+                <tr class="text-caption font-label text-muted">
+                  <th scope="col" class={[th(), "text-left"]}>Step</th>
+                  <th scope="col" class={[th(), "text-left"]}>Level</th>
+                  <th scope="col" class={[th(), "text-left"]}>Dates</th>
+                  <th scope="col" class={[th(), "text-right"]}>Time</th>
+                  <th scope="col" class={th()}><span class="sr-only">Details</span></th>
+                </tr>
+              </thead>
+              <.step_group
+                :for={row <- @rows}
+                row={row}
+                open?={row.id == @pinned}
+                rule={@rule}
+                numbers={@numbers}
+              />
+              <tfoot>
+                <tr>
+                  <th scope="row" colspan="3" class="px-3 pt-3 text-left font-semibold">In all</th>
+                  <td id="steps-total" class="px-3 pt-3 text-right font-semibold tabular-nums">
+                    <span class="sr-only">In all </span>{@plan.total_hours} h
+                  </td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+      </div>
     </Layouts.app>
     """
   end
+
+  defp pinned_name(rows, id), do: Enum.find_value(rows, &(&1.id == id && &1.step.skill_name))
 
   defp th, do: "h-8.5 truncate border-b border-line-strong px-3"
   defp td, do: "h-12 border-b border-line px-3 align-middle whitespace-nowrap"
@@ -700,18 +798,29 @@ defmodule SwitchbackWeb.PathLive do
 
   defp step_group(assigns) do
     ~H"""
-    <tbody id={"step-#{@row.id}"} data-current={@row.current?}>
-      <tr class={[@open? && "bg-page shadow-card"]}>
+    <tbody
+      id={"step-#{@row.id}"}
+      data-current={@row.current?}
+      data-step={@row.id}
+      data-needs={Enum.map_join(@row.needs, " ", & &1.skill_id)}
+    >
+      <tr
+        phx-click="toggle"
+        phx-value-id={@row.id}
+        data-open={@open? && ""}
+        class={["cursor-pointer", @open? && "bg-page shadow-card"]}
+      >
         <th scope="row" class={[td(), "relative text-left font-normal"]}>
           <.ribbon :if={@row.current?} class="absolute top-0 -left-0.5" />
           <span class="flex items-center gap-2.5">
             <span
               aria-hidden="true"
+              data-part="badge"
               class="grid size-5.5 shrink-0 place-items-center rounded-full bg-primary-soft text-tick font-heavy text-ink-2"
             >
               {@row.number}
             </span>
-            <span class="truncate text-title font-semibold tracking-title text-ink">
+            <span data-part="name" class="truncate text-title font-semibold tracking-title text-ink">
               <span class="sr-only">Step {@row.number}: </span>{@row.step.skill_name}<span
                 :if={@row.current?}
                 class="sr-only"
@@ -848,7 +957,7 @@ defmodule SwitchbackWeb.PathLive do
       class="max-w-[62ch] rounded-md border border-coach-line bg-coach px-3.5 py-3 text-small"
     >
       <h4 class="text-caption font-label text-muted">Same rule as the AI coach</h4>
-      <p class="mt-1 text-ink">{rule_text(@rule, @row)}</p>
+      <p id="rule-text" class="mt-1 text-ink">{rule_text(@rule, @row)}</p>
       <p :if={@rule.kind == :refused} id="rule-chain" class="mt-2 flex flex-wrap items-center gap-2">
         <span class="text-caption font-label text-muted">Chain</span>
         <span
@@ -869,6 +978,16 @@ defmodule SwitchbackWeb.PathLive do
         </span>
       </p>
       <div class="mt-3 flex flex-wrap gap-2">
+        <.button
+          :for={{route, index} <- Enum.with_index(Map.get(@rule, :routes, []))}
+          id={"route-#{index}"}
+          type="button"
+          variant="small"
+          phx-click="take_route"
+          phx-value-index={index}
+        >
+          {Paths.route_label(route)}
+        </.button>
         <.button
           :if={@rule.kind == :refused}
           id="rule-ok"
@@ -903,14 +1022,6 @@ defmodule SwitchbackWeb.PathLive do
 
   defp rule_text(%{kind: :pushback, reason: reason}, _row), do: "#{reason}. Move it anyway?"
 
-  defp rule_text(%{kind: :refused, chain: chain}, row) do
-    dependent = hd(chain).name
-    prerequisite = List.last(chain).name
-
-    if row.step.skill_name == dependent do
-      "#{dependent} needs #{prerequisite} first. That is a hard prerequisite, so #{dependent} can't move ahead of #{prerequisite}. To start #{dependent} sooner, move other steps after it."
-    else
-      "#{prerequisite} has to come before #{dependent}. That is a hard prerequisite, so #{prerequisite} can't move behind #{dependent}. To move #{prerequisite} later, move #{dependent} after it first."
-    end
-  end
+  defp rule_text(%{kind: :refused, chain: chain}, row),
+    do: Paths.refusal_text(chain, row.id)
 end

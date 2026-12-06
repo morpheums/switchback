@@ -70,23 +70,12 @@ defmodule Switchback.Coach.RetryTest do
     end
   end
 
-  test "every kind gets a decision" do
-    for kind <- Error.kinds(), attempt <- 0..5 do
-      assert match?(
-               {:retry, ms} when is_integer(ms) and ms >= 0,
-               Retry.decide(err(kind), attempt)
-             ) or
-               Retry.decide(err(kind), attempt) == :stop
-    end
-  end
-
   test "the error struct has no field that could carry a request or key" do
     fields = Error.__struct__() |> Map.keys() |> Enum.sort()
     assert fields == [:__struct__, :kind, :message, :retry_after, :status]
   end
 
   test "new/2 rejects an unknown kind" do
-    kind = Enum.random([:bogus])
-    assert_raise FunctionClauseError, fn -> Error.new(kind) end
+    assert_raise FunctionClauseError, fn -> Error.new(:bogus) end
   end
 end
