@@ -307,7 +307,7 @@ defmodule SwitchbackWeb.PathLive do
         true -> %{"minutes" => "other", "other" => to_string(minutes)}
       end
 
-    assign(socket, budget_form: budget_form(params))
+    assign(socket, budget_form: budget_form(params), budget_seed: minutes)
   end
 
   defp budget_form(params), do: to_form(params, as: :budget)
@@ -319,9 +319,14 @@ defmodule SwitchbackWeb.PathLive do
     {:noreply,
      socket
      |> assign(rule: nil, current_scope: Scope.for_learner(learner))
-     |> assign_budget_form(%{})
+     |> reseed_budget_form(learner.minutes_per_day)
      |> load()}
   end
+
+  defp reseed_budget_form(%{assigns: %{budget_seed: minutes}} = socket, minutes), do: socket
+
+  defp reseed_budget_form(socket, _minutes),
+    do: socket |> assign(minutes_error: nil) |> assign_budget_form(%{})
 
   defp load(socket) do
     socket = load_plan(socket)
