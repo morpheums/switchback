@@ -1004,3 +1004,14 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **How to reverse:** show `turn.sent` in `CoachComponents.turn/1`, or pass `turn.user` to `Coach.run/4`.
 - **No starters for Start.** Start has no coach panel (UX-59), so its starters could never show; `CoachPage` lists the five pages that render the coach.
 - **Starter clicks are checked against the page's list.** The `starter` event takes the button's text and sends it only if it is one of the live divider's starters, so a hand-built event cannot pose as a starter (it could still be typed).
+
+## TASK-079: private repos become an operator opt-in, off by default (D16)
+
+- **`GITHUB_READ_OWN_PRIVATE` is true only for "true", in any case.**
+  - **The call:** `config/runtime.exs` sets `read_own_private` to `String.downcase(value) == "true"` in every environment, next to the token; "1", "yes" or a typo mean off. `Switchback.GitHub` treats a missing key as off too, so a config without the line stays public-only.
+  - **Why:** the owner's rule (2026-12-06): a published app must not leak private-repo skills to anyone who types the owner's name, and the app has no sign-in to tell them apart. A strict, fail-closed parse cannot switch it on by accident.
+  - **How to reverse:** drop `read_own_private` from runtime.exs and the `config[:read_own_private] == true and` guard in `GitHub.own_account?/1`; D14's behaviour returns.
+- **The UI does not mention the opt-in.**
+  - **The call:** the Profile and Start help lines now say "Reads public repos."; they keep "public imports are cached for an hour", which stays true with the opt-in on. The Start lead never mentioned repos, so it is unchanged. The Start test checks the help line no longer says "private", since a visitor must not be promised private reading.
+  - **Why:** the owner asked for the opt-in in the README only; a visitor of a published server cannot set it.
+  - **How to reverse:** restore the TASK-075 help lines in `start_live.ex` and `profile_live.ex`.
