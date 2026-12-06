@@ -166,3 +166,6 @@ CLAUDE.md says never to set an API key. To reach the coach's "ready" state, the 
 
 ## Check the calendar export (TASK-054)
 - Download the .ics from the budget drawer on Learning path, import it into a calendar app, and check the events (dates, titles, one per session).
+
+## Try the JSON API (TASK-055)
+- With the server running, run `curl -H "Authorization: Bearer <resume token>" http://localhost:4000/api/profile` (and `/api/gap`, `/api/path`). Use the token from your resume link; never paste a real one into a file.
