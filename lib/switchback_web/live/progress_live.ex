@@ -7,6 +7,7 @@ defmodule SwitchbackWeb.ProgressLive do
   import SwitchbackWeb.SessionComponents
 
   alias Switchback.{Clock, Learners, Paths}
+  alias SwitchbackWeb.Params
 
   @hatch "bg-[repeating-linear-gradient(135deg,transparent_0_3px,oklch(0.36_0.147_340/0.35)_3px_4px)]"
 
@@ -29,7 +30,9 @@ defmodule SwitchbackWeb.ProgressLive do
         more_dismissed?: false,
         confirm?: false,
         error?: false,
-        completed: nil
+        completed: nil,
+        pinned: nil,
+        missing_step: nil
       )
       |> load()
 
@@ -37,6 +40,25 @@ defmodule SwitchbackWeb.ProgressLive do
   end
 
   @impl true
+  def handle_params(params, _uri, socket) do
+    numbers = Map.new(socket.assigns.rows, &{&1.id, &1.number})
+    {pinned, missing} = Params.step_from_number(params["step"], numbers)
+    {:noreply, assign(socket, pinned: pinned, missing_step: missing)}
+  end
+
+  @impl true
+  def handle_event("pin", %{"id" => id}, socket) do
+    numbers = Map.new(socket.assigns.rows, &{&1.id, &1.number})
+
+    with {:ok, id} <- Params.parse_id(id),
+         number when is_integer(number) <- numbers[id] do
+      to = if id == socket.assigns.pinned, do: ~p"/progress", else: ~p"/progress?step=#{number}"
+      {:noreply, push_patch(socket, to: to)}
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
   def handle_event("log_session", _params, socket) do
     scope = socket.assigns.current_scope
 
@@ -291,7 +313,10 @@ defmodule SwitchbackWeb.ProgressLive do
         <.card_head id="progress-title" title="Done against planned">
           <.progress_key />
         </.card_head>
-        <.progress_chart rows={@rows} scale={@scale} behind={@behind} />
+        <p :if={@missing_step} id="step-missing" role="status" class="px-5 pb-2 text-small text-ink-2">
+          No step {@missing_step}
+        </p>
+        <.progress_chart rows={@rows} scale={@scale} behind={@behind} pinned={@pinned} />
       </.card>
 
       <p

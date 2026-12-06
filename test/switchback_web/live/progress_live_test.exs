@@ -59,6 +59,56 @@ defmodule SwitchbackWeb.ProgressLiveTest do
     end
   end
 
+  describe "connected views" do
+    setup %{scope: scope, skills: skills} do
+      set_goal(scope, skills)
+      {:ok, _} = Paths.record_session(scope, Clock.today())
+      :ok
+    end
+
+    defp row_ids(view) do
+      view
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#progress-table tbody tr")
+      |> LazyHTML.attribute("data-skill")
+    end
+
+    test "?step= takes the badge number and marks that step's bars and no others", %{conn: conn} do
+      {:ok, plain, _html} = live(conn, ~p"/progress")
+      [first, second | _] = row_ids(plain)
+      assert has_element?(plain, "#done-bar-#{first}")
+      refute has_element?(plain, "#progress-table [data-pinned]")
+
+      {:ok, view, _html} = live(conn, ~p"/progress?step=1")
+      assert has_element?(view, "#planned-bar-#{first}[data-pinned]")
+      assert has_element?(view, "#done-bar-#{first}[data-pinned]")
+      refute has_element?(view, "#planned-bar-#{second}[data-pinned]")
+      assert has_element?(view, "#pin-#{first}[aria-pressed=true]")
+      assert has_element?(view, "#pin-#{second}[aria-pressed=false]")
+    end
+
+    test "clicking a step pins it in the URL and a second click clears it", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/progress")
+      [first, second | _] = row_ids(view)
+
+      view |> element("#pin-#{second}") |> render_click()
+      assert_patch(view, ~p"/progress?step=2")
+      assert has_element?(view, "#planned-bar-#{second}[data-pinned]")
+      refute has_element?(view, "#planned-bar-#{first}[data-pinned]")
+
+      view |> element("#pin-#{second}") |> render_click()
+      assert_patch(view, ~p"/progress")
+      refute has_element?(view, "#progress-table [data-pinned]")
+    end
+
+    test "a step number that is not on the path says so and marks nothing", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/progress?step=99")
+      assert has_element?(view, "#step-missing", "No step 99")
+      refute has_element?(view, "#progress-table [data-pinned]")
+    end
+  end
+
   describe "before a path exists" do
     test "says so and points at the Learning path", %{conn: conn} do
       {:ok, view, _html} = live(conn, "/progress")

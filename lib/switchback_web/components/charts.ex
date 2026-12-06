@@ -42,6 +42,7 @@ defmodule SwitchbackWeb.Charts do
   attr :rows, :list, required: true
   attr :scale, :integer, required: true, doc: "the largest planned count, so bar lengths compare"
   attr :behind, :integer, required: true
+  attr :pinned, :integer, default: nil, doc: "the pinned step's skill id; its bars are marked"
 
   def progress_chart(assigns) do
     ~H"""
@@ -65,11 +66,25 @@ defmodule SwitchbackWeb.Charts do
           </tr>
         </thead>
         <tbody>
-          <tr :for={row <- @rows} id={"progress-row-#{row.id}"} data-skill={row.id}>
+          <tr
+            :for={row <- @rows}
+            id={"progress-row-#{row.id}"}
+            data-skill={row.id}
+            data-lit={@pinned && if(row.id == @pinned, do: "on", else: "off")}
+            class="data-[lit=off]:opacity-55"
+          >
             <th scope="row" class={[td(), "text-left font-normal"]}>
-              <span class="flex items-center gap-2.5">
+              <button
+                id={"pin-#{row.id}"}
+                type="button"
+                phx-click="pin"
+                phx-value-id={row.id}
+                aria-pressed={to_string(row.id == @pinned)}
+                class="flex w-full min-w-0 cursor-pointer items-center gap-2.5 text-left"
+              >
                 <span
                   aria-hidden="true"
+                  data-part="badge"
                   class="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-tick font-heavy text-white"
                 >
                   {row.number}
@@ -81,10 +96,15 @@ defmodule SwitchbackWeb.Charts do
                   size={16}
                 />
                 <span class="truncate font-medium text-ink">{row.name}</span>
-              </span>
+              </button>
             </th>
             <td class={[td(), "pr-5"]}>
-              <.track row={row} scale={@scale} behind={if(row.current?, do: @behind, else: 0)} />
+              <.track
+                row={row}
+                scale={@scale}
+                behind={if(row.current?, do: @behind, else: 0)}
+                pinned?={row.id == @pinned}
+              />
             </td>
             <td class={[td(), "text-right font-semibold tabular-nums"]}>{row.done}</td>
             <td class={[td(), "text-right tabular-nums"]}>{row.planned}</td>
@@ -105,6 +125,7 @@ defmodule SwitchbackWeb.Charts do
   attr :row, :map, required: true
   attr :scale, :integer, required: true
   attr :behind, :integer, required: true
+  attr :pinned?, :boolean, default: false
 
   defp track(assigns) do
     assigns =
@@ -117,18 +138,21 @@ defmodule SwitchbackWeb.Charts do
     <span aria-hidden="true" class="relative block h-3.5">
       <span
         id={"planned-bar-#{@row.id}"}
+        data-pinned={@pinned? && ""}
         class="absolute inset-y-0 left-0 rounded-[5px] shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
         style={"width: #{percent(@row.planned, @scale)}"}
       ></span>
       <span
         :if={@row.done > 0}
         id={"done-bar-#{@row.id}"}
+        data-pinned={@pinned? && ""}
         class="absolute inset-y-0 left-0 rounded-l-[5px] bg-primary"
         style={"width: #{percent(@row.done, @scale)}"}
       ></span>
       <span
         :if={@late > 0}
         id={"missed-bar-#{@row.id}"}
+        data-pinned={@pinned? && ""}
         class={["absolute inset-y-0", @hatch]}
         style={"left: #{percent(@row.done, @scale)}; width: #{percent(@late, @scale)}"}
       ></span>
