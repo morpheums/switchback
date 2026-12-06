@@ -66,8 +66,7 @@ The first command should list the commits for that decision. The second should s
 ### D3. Tidewave for current library docs, refused on a keyed server
 
 - **When:** day 1 · **Area:** agent setup
-- **Context:** Phoenix 1.8, LiveView 1.2 and Req 0.7 are newer than the agent's training data, so calls written from memory would be wrong. The tool that fixes this can also evaluate code in the running app, and so could read the API key.
-- **Options considered:** let the agent read hexdocs pages by hand; Tidewave in dev on every server; Tidewave in dev, switched off wherever a key is configured.
+- **Context:** Phoenix 1.8, LiveView 1.2 and Req 0.7 are newer than the agent's training data, so calls written from memory would be wrong. The tool that fixes this can also evaluate code in the running app, and so could read the API key. Options: hexdocs pages by hand; Tidewave in dev on every server; Tidewave in dev, off wherever a key is configured.
 - **Choice:** Tidewave 0.9 in dev only, behind a plug that answers 403 when `ANTHROPIC_API_KEY` is set.
 - **Why:** docs for the exact installed versions cost one tool call, and the agent's server never has a key. The refusal keeps that true by construction on the owner's keyed server instead of by habit. Trade-off: no agent tooling on the keyed server, which is the point.
 - **Agent's role:** the agent installed it and wrote the refusal test first. I required the refusal in the design after a review pointed out that the evaluation tool could read a real key.
@@ -99,8 +98,7 @@ The first command should list the commits for that decision. The second should s
 - **Context:** the app must remember a person between visits and let them continue on another device, with nothing to sign up for and no password or email to store.
 - **Options considered:** accounts with email and password; the browser cookie only; a cookie plus a private resume link.
 - **Choice:** a learner row whose id sits in the signed session cookie, and a resume link carrying a `Phoenix.Token` with its own salt, valid 180 days. "Start over" drops the cookie's tie to the learner. Every context function takes a `%Scope{}` first.
-- **Why:** it keeps personal data out of the database and needs no mail server. Trade-off: anyone holding the link is the learner, so it is shown as private and expires.
-- **Bearer link:** GET `/resume?token=...` signs in whoever opens it, so it is a bearer link: it can leak through browser history or a shared screen, and it stays valid for its 180 days.
+- **Why:** it keeps personal data out of the database and needs no mail server. Trade-off: GET `/resume?token=...` signs in whoever opens it, a bearer link that can leak through browser history or a shared screen for its 180 days, so it is shown as private and expires.
 - **Agent's role:** the agent chose the token shape and wrote the expiry and tamper tests first. SQLite cannot add a foreign key to a column, so `skills.learner_id` was swapped for a referenced one while the table held no learner data.
 - **Commits:** 80e5b26 · **Looking back:**
 
@@ -162,8 +160,7 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** the book. A dark plum cover band holds the stage tabs. Each screen opens with its conclusion in one sentence and one plum continue field holding the only primary button. A bookmark ribbon marks where to continue. Detail opens one item at a time. The coach sits in its own colour and folds to a rail.
 - **Why:** each complaint gets a visible rule: disclosure for the data, a surface per job for the colour, one continue field for the next step, and a two-column chapter head with a full-height coach for the width. The product, screens, graphs and coach states stay as approved. After the owner's review of this look, the skill map was replaced by route rows: one table of steps with what each needs first, what you know that shortens it and the hours saved. The owner called that "clean and readable" and asked for it everywhere, so DESIGN.md now opens with those rules and every screen follows them.
 - **Agent's role:** the agent ran impeccable by hand, built the reference page and a board per screen, checked them in headless Chrome at 1440 and 390, and rewrote DESIGN.md and the UX items. A restyle item (UX-41) carries the look to the shell, Start, Profile and Goal, which were already built.
-- **Commits:**
-- **Looking back:**
+- **Commits:** · **Looking back:**
 
 ### D13. Role goals pick a stack
 
@@ -188,6 +185,14 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** each page announces itself from a `:handle_params` hook on a PubSub topic named after its tab's socket (`transport_pid/1`), where the sticky coach listens. A page change adds a quiet "Now on Gap analysis" line with 2-3 starter questions, kept in the panel and never sent. Every message goes to the API as `[Page: Gap analysis]` plus your text; the panel shows only your text.
 - **Why:** a page line inside the message keeps design 6.3's fixed system prompt, fixed tools and append-only history. A per-tab topic keeps two tabs, even of one learner, apart.
 - **Commits:** `git log --grep="Decision: D15"`
+
+### D16. Private repos are an operator opt-in, off by default
+
+- **When:** day 2 · **Area:** intake
+- **Context:** D14 read the token owner's private repos whenever that account was imported. On a published server, anyone typing the owner's name would get skills drawn from private repos.
+- **Choice:** `GITHUB_READ_OWN_PRIVATE=true` (any case) turns D14 on; anything else or unset is off. Off, no `GET /user` call is made and the token only raises the rate limit. The UI says public repos; only the README mentions the opt-in.
+- **Why:** the app has no sign-in, so it cannot tell the owner from a visitor. Off by default is safe for a published app, which should offer a GitHub sign-in instead; the opt-in keeps D14 for running Switchback for yourself.
+- **Commits:** `git log --grep="Decision: D16"`
 
 ## Anything else
 

@@ -1,8 +1,9 @@
 defmodule Switchback.GitHub do
   @moduledoc """
   The GitHub boundary for intake: reads an account over Req and returns repo maps that
-  `Switchback.Intake.Signals` takes as they are. Public repos only, unless the configured token
-  belongs to the account being imported: then its own private repos are read too.
+  `Switchback.Intake.Signals` takes as they are. Public repos only, unless the operator sets
+  `read_own_private` and the configured token belongs to the account being imported: then its
+  own private repos are read too.
 
   Everything GitHub sends is untrusted: sizes are capped, names are validated before they reach
   a URL, and nothing becomes an atom. Per-repo reads run under `Switchback.TaskSupervisor`, so
@@ -48,7 +49,8 @@ defmodule Switchback.GitHub do
         }
 
   @doc """
-  Imports an account: its public repos, or all the repos it owns when the token is its own.
+  Imports an account: its public repos, or all the repos it owns when `read_own_private` is set
+  and the token is its own.
 
   Each repo map is the trimmed GitHub JSON; the ones scanned also carry `"files"` and
   `"manifests"`. A skipped repo keeps its metadata and is listed in `:skipped`.
@@ -71,9 +73,14 @@ defmodule Switchback.GitHub do
   end
 
   defp own_account?(name) do
-    case config()[:token] do
-      token when is_binary(token) and token != "" -> token_owner?(name)
-      _ -> false
+    config = config()
+
+    case config[:token] do
+      token when is_binary(token) and token != "" ->
+        config[:read_own_private] == true and token_owner?(name)
+
+      _ ->
+        false
     end
   end
 

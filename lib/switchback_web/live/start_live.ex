@@ -552,7 +552,7 @@ defmodule SwitchbackWeb.StartLive do
                 </ul>
               </div>
               <p id="start-github-help" class="way__help">
-                Reads public repos, and your private ones too if GITHUB_TOKEN is your own. An import uses about 12 GitHub requests (60 an hour without a token); public imports are cached for an hour. Only the skills are kept.
+                Reads public repos. An import uses about 12 GitHub requests (60 an hour without a token); public imports are cached for an hour. Only the skills are kept.
               </p>
             </.form>
           </section>

@@ -11,10 +11,15 @@ defmodule Switchback.GitHubTest do
   @user Fx.username()
   @token "test-token-not-real"
 
-  defp put_token(token) do
+  defp put_config(changes) do
     config = Application.get_env(:switchback, GitHub)
     on_exit(fn -> Application.put_env(:switchback, GitHub, config) end)
-    Application.put_env(:switchback, GitHub, Keyword.put(config, :token, token))
+
+    Application.put_env(
+      :switchback,
+      GitHub,
+      config |> Keyword.delete(:read_own_private) |> Keyword.merge(changes)
+    )
   end
 
   defp own_repos, do: [Fx.repo("alpha-api"), Fx.repo("hidden-svc", %{"private" => true})]
@@ -83,7 +88,7 @@ defmodule Switchback.GitHubTest do
     end
 
     test "sends the optional token to the API host only" do
-      put_token(@token)
+      put_config(token: @token)
       parent = self()
 
       Req.Test.stub(Switchback.GitHub, fn conn ->
@@ -128,8 +133,23 @@ defmodule Switchback.GitHubTest do
   end
 
   describe "private repos" do
+    test "with the opt-in off, the token owner's own import stays public and never asks who it is" do
+      put_config(token: @token)
+      Fx.stub(viewer: %{"login" => @user}, own_repos: own_repos())
+
+      assert {:ok, result} = GitHub.fetch(@user)
+      hits = drain_hits()
+      assert {"api.github.com", "/users/#{@user}/repos"} in hits
+      refute {"api.github.com", "/user"} in hits
+      refute {"api.github.com", "/user/repos"} in hits
+      refute by_name(result, "hidden-svc")
+
+      assert_received {:headers, "api.github.com", "/users/#{@user}/repos", ["Bearer " <> @token],
+                       _}
+    end
+
     test "a token for the imported account lists its own repos, and a private one is evidence" do
-      put_token(@token)
+      put_config(token: @token, read_own_private: true)
       Fx.stub(viewer: %{"login" => String.upcase(@user)}, own_repos: own_repos())
 
       assert {:ok, result} = GitHub.fetch(@user)
@@ -161,7 +181,7 @@ defmodule Switchback.GitHubTest do
     end
 
     test "a token for another account keeps the public listing" do
-      put_token(@token)
+      put_config(token: @token, read_own_private: true)
       Fx.stub(viewer: %{"login" => "someone-else"}, own_repos: own_repos())
 
       assert {:ok, result} = GitHub.fetch(@user)
@@ -172,7 +192,7 @@ defmodule Switchback.GitHubTest do
     end
 
     test "a token GitHub refuses falls back to the public listing and says so without the token" do
-      put_token(@token)
+      put_config(token: @token, read_own_private: true)
       Fx.stub(own_repos: own_repos())
 
       {{:ok, result}, log} = with_log(fn -> GitHub.fetch(@user) end)
@@ -200,7 +220,7 @@ defmodule Switchback.GitHubTest do
       Fx.stub(viewer: %{"login" => @user}, own_repos: own_repos())
       assert {:ok, _public} = GitHub.fetch(@user)
 
-      put_token(@token)
+      put_config(token: @token, read_own_private: true)
       assert {:ok, own} = GitHub.fetch(@user)
       assert own.cached? == false
       assert by_name(own, "hidden-svc")
