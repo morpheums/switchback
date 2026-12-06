@@ -858,3 +858,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** keep "step N of all steps" in the session field, which `Paths.today/3` returns as `step_number`.
   - **Why:** counting open steps always gives "step 1". The other fix, renumbering the badges, would change Gap, Path, Progress and `?step=`, so it went to the owner as a question (see docs/owner-todo.md). A task cannot go from IMPLEMENTED back to IN_PROGRESS, so a change now would cost a review round.
   - **How to reverse:** in `Paths.today/3`, set `step_number` to 1 and `steps` to `length(path_steps(plan))`.
+- **TASK-059 rework 2: card-level action errors stay at the top of their card.**
+  - **The call:** `<.action_error>` on Goal, Gap, Path, Profile and Progress stays at the top of its card, not between an input and a button.
+  - **Why:** DESIGN §3.29.2 places a failure between the input and its button only when reading GitHub or a CV, and Start already does this. The other errors report row and card actions, which have no input and button pair.
+  - **How to reverse:** move each `<.action_error>` next to the control that triggered it.
