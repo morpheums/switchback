@@ -104,15 +104,16 @@
   --coach-w: 360px;
   --rail-w: 52px;
   --frame-max: 1600px;
-  --gutter: max(var(--pad), calc((100vw - var(--frame-max)) / 2 + var(--pad)));
+  --gutter: max(var(--pad), calc((100% - var(--frame-max)) / 2 + var(--pad)));
   --z-sticky: 10; --z-shell: 20; --z-tip: 30; --z-drawer: 35; --z-pop: 40;
 }
 
 @media (max-width: 1366px) { :root { --coach-w: 336px; } }
 
-/* Banner fills run full width; their contents align to the frame. */
-#connection-bar [role], #app-bars [role] { padding-inline: var(--gutter); }
 @media (max-width: 760px) { :root { --pad: 18px; } }
+
+/* --gutter uses 100%, so it holds only on full-width or fixed boxes; banner fills run full width. */
+#connection-bar [role], #app-bars [role] { padding-inline: var(--gutter); }
 
 @custom-variant phx-click-loading (.phx-click-loading&, .phx-click-loading &);
 @custom-variant phx-submit-loading (.phx-submit-loading&, .phx-submit-loading &);

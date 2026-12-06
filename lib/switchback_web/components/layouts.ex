@@ -400,7 +400,7 @@ defmodule SwitchbackWeb.Layouts do
         id="toast"
         role="status"
         hidden
-        class="fixed bottom-4 left-[max(var(--pad),calc((100vw-var(--frame-max))/2+var(--pad)))] z-(--z-pop) flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-[10px] border border-line-strong bg-page py-2 pr-2 pl-3 text-small shadow-pop"
+        class="fixed bottom-4 left-(--gutter) z-(--z-pop) flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-[10px] border border-line-strong bg-page py-2 pr-2 pl-3 text-small shadow-pop"
       >
         <.icon name="hero-check-circle" class="size-4 shrink-0 text-target" />
         <p>Resume link copied. Open it in another browser to pick up here.</p>

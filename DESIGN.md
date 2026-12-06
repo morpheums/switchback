@@ -253,8 +253,8 @@ Recheck the shipped pages with a real contrast tool (see owner-todo).
 
 ## 2. Layout
 
-- **Body.** On `ground`. The shell is sticky at the top. Its fill and bottom rule run the full window width. Its contents sit in the frame box.
-- **Frame.** One box, `max-width: var(--frame-max)` (1600 px), centred with `margin-inline: auto`, holding the shell contents, the work area and the coach. Grid `minmax(0,1fr) var(--coach-w)`; folded, `minmax(0,1fr) var(--rail-w)`. The cap sits on the container, so the fold animation is unaffected. The coach column stretches the full page height in `coach`, with its left rule. Its inner box is sticky under the shell, at viewport height. No ancestor of the frame may set `overflow`. Wider than the cap, the gutters stay `ground`. The toast anchors at the frame's bottom-left. The drawer stays at the window's right edge. On Start the frame is one column in the same box: no coach, no rail, no drawer toggle.
+- **Body.** On `ground`. The shell is sticky at the top. Its fill and bottom rule run the full window width. Its contents sit in a capped inner box (`#shell-inner`), the same width and position as the frame.
+- **Frame.** One box, `max-width: var(--frame-max)` (1600 px), centred with `margin-inline: auto`, holding the work area and the coach. Grid `minmax(0,1fr) var(--coach-w)`; folded, `minmax(0,1fr) var(--rail-w)`. The cap sits on the container, so the fold animation is unaffected. The coach column stretches the full page height in `coach`, with its left rule. Its inner box is sticky under the shell, at viewport height. No ancestor of the frame may set `overflow`. Wider than the cap, the gutters stay `ground`. The toast anchors at the frame's bottom-left. The drawer stays at the window's right edge. On Start the frame is one column in the same box: no coach, no rail, no drawer toggle.
 - **Main.**
   - Padding `18px var(--pad) 56px`; a flex column with a 20 px gap.
   - Order: running head, optional banner, chapter head, hero card, secondary cards.
