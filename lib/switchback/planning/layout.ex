@@ -7,7 +7,7 @@ defmodule Switchback.Planning.Layout do
   target are `skipped`; known skills that help no step are `unused`. Pure: no Repo, HTTP or clock.
   """
 
-  alias Switchback.Planning.{Estimate, Plan}
+  alias Switchback.Planning.{Estimate, Plan, Step}
   alias Switchback.Skills.Graph
 
   @enforce_keys [:rows, :skipped, :unused, :saves, :hours]
@@ -60,7 +60,7 @@ defmodule Switchback.Planning.Layout do
     learn =
       plan.steps
       |> Enum.sort_by(&{&1.position, &1.skill_id})
-      |> Enum.filter(&((&1.held_level || 0) < &1.target_level))
+      |> Enum.filter(&Step.open?/1)
 
     numbers = learn |> Enum.with_index(1) |> Map.new(fn {s, n} -> {s.skill_id, n} end)
 

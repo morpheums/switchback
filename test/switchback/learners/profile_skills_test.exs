@@ -67,6 +67,14 @@ defmodule Switchback.Learners.ProfileSkillsTest do
     assert changeset.errors[:learner_id] || changeset.errors[:skill_id]
   end
 
+  test "has_profile? is true only for a learner with a row", %{a: a, b: b, skill: skill} do
+    refute Learners.has_profile?(a)
+    {:ok, _} = Learners.put_profile_skill(a, %{skill_id: skill.id, level: 2})
+
+    assert Learners.has_profile?(a)
+    refute Learners.has_profile?(b)
+  end
+
   test "list_profile preloads the skill", %{a: a, skill: skill} do
     {:ok, _} = Learners.put_profile_skill(a, %{skill_id: skill.id, level: 2})
     assert [%ProfileSkill{skill: %Skill{name: "Elixir"}}] = Learners.list_profile(a)

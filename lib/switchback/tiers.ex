@@ -32,6 +32,13 @@ defmodule Switchback.Tiers do
            {norm.(home), targets}
          end)
 
+  # "TypeScript" reads as the row "TypeScript (Node.js)".
+  @aliases for [home | _] <- rows,
+               bare = home |> String.split(" (") |> hd(),
+               bare != home,
+               into: %{},
+               do: {norm.(bare), norm.(home)}
+
   @factors %{same: 1.0, close: 1.05, medium: 1.1, far: 1.25, unknown: 1.0}
 
   @typedoc "Distance between two stacks."
@@ -41,6 +48,8 @@ defmodule Switchback.Tiers do
   Distance from a home stack to a target stack.
 
       iex> Switchback.Tiers.distance("TypeScript (Node.js)", "Elixir")
+      :far
+      iex> Switchback.Tiers.distance("TypeScript", "Elixir")
       :far
       iex> Switchback.Tiers.distance("Elixir", "Clojure")
       :close
@@ -76,13 +85,24 @@ defmodule Switchback.Tiers do
   """
   @spec distance_to_stack(term(), term()) :: :close | :medium | :far | nil
   def distance_to_stack(home, target) when is_binary(home) and is_binary(target) do
-    case distance(home, String.replace_prefix(target, "Learn ", "")) do
+    case distance(home, target_name(target)) do
       d when d in [:close, :medium, :far] -> d
       _ -> nil
     end
   end
 
   def distance_to_stack(_home, _target), do: nil
+
+  @doc """
+  A goal title or target stack without its "Learn " prefix.
+
+      iex> Switchback.Tiers.target_name("Learn Elixir")
+      "Elixir"
+      iex> Switchback.Tiers.target_name("Ship the API")
+      "Ship the API"
+  """
+  @spec target_name(String.t()) :: String.t()
+  def target_name(title), do: String.replace_prefix(title, "Learn ", "")
 
   @doc """
   Time multiplier for a distance. Unknown distances cost nothing extra.
@@ -99,5 +119,8 @@ defmodule Switchback.Tiers do
   @spec stacks() :: [String.t()]
   def stacks, do: @stacks
 
-  defp key(name), do: name |> String.trim() |> String.downcase()
+  defp key(name) do
+    key = name |> String.trim() |> String.downcase()
+    Map.get(@aliases, key, key)
+  end
 end

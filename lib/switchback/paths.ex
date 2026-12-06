@@ -6,7 +6,7 @@ defmodule Switchback.Paths do
   alias Switchback.{Clock, Learners, Planning, Repo, Skills}
   alias Switchback.Learners.Scope
   alias Switchback.Paths.{PlanVersion, SessionLog, StudyDays}
-  alias Switchback.Planning.{Diff, Plan, Planner}
+  alias Switchback.Planning.{Diff, Plan, Planner, Step}
 
   @known_level 3
 
@@ -20,8 +20,7 @@ defmodule Switchback.Paths do
 
   @doc "The schedule slots still to learn: steps already at target are left out."
   @spec path_steps(Planning.Plan.t()) :: [struct()]
-  def path_steps(plan),
-    do: Enum.filter(plan.schedule.steps, &(&1.step.held_level < &1.step.target_level))
+  def path_steps(plan), do: Enum.filter(plan.schedule.steps, &Step.open?(&1.step))
 
   @doc """
   The current plan with its stored version and the diff to the version before it.
@@ -33,14 +32,16 @@ defmodule Switchback.Paths do
   @spec current_with_version(Scope.t()) ::
           {:ok, %{plan: Plan.t(), version: PlanVersion.t(), diff: Diff.t()}}
           | {:error, :no_goal}
-  def current_with_version(%Scope{} = scope), do: sync(scope, "plan changed")
+  def current_with_version(%Scope{} = scope), do: sync(scope, "plan changed", true)
 
-  defp sync(scope, cause) do
+  defp sync(scope, cause, broadcast?) do
     with {:ok, inputs} <- inputs(scope) do
-      plan = build(inputs, logged_minutes(scope))
+      logged = logged_minutes(scope)
+      plan = build(inputs, logged)
       prune_waivers(scope, inputs, plan)
-      baseline = build(inputs, %{})
-      {version, previous} = store_if_changed(scope, baseline, cause, 3)
+      baseline = if logged == %{}, do: plan, else: build(inputs, %{})
+      {version, previous, stored?} = store_if_changed(scope, baseline, cause)
+      if stored? and broadcast?, do: broadcast(scope, version)
 
       {:ok,
        %{
@@ -51,13 +52,13 @@ defmodule Switchback.Paths do
     end
   end
 
-  defp inputs(%Scope{learner: learner} = scope) do
+  defp inputs(%Scope{} = scope) do
     case Learners.get_goal(scope) do
       nil ->
         {:error, :no_goal}
 
       goal ->
-        learner = Learners.get_learner(learner.id)
+        learner = Learners.refresh_learner(scope)
 
         {:ok,
          %{
@@ -180,44 +181,64 @@ defmodule Switchback.Paths do
   @spec preview(Scope.t(), map()) :: {:ok, Plan.t()} | {:error, :no_goal}
   def preview(%Scope{} = scope, attrs) when is_map(attrs) do
     with {:ok, inputs} <- inputs(scope) do
-      prefs = Map.merge(inputs.prefs, Map.take(attrs, [:minutes_per_day, :weekdays]))
+      changes =
+        attrs |> Map.take([:minutes_per_day, :weekdays]) |> Map.reject(&(&1 == {:weekdays, []}))
+
+      prefs = Map.merge(inputs.prefs, changes)
       {:ok, build(%{inputs | prefs: prefs}, logged_minutes(scope))}
     end
   end
 
-  @doc "Stores `plan` as the learner's next version and broadcasts it."
-  @spec store_version(Scope.t(), Plan.t(), String.t()) ::
-          {:ok, PlanVersion.t()} | {:error, Ecto.Changeset.t()}
-  def store_version(%Scope{learner: %{id: id}} = scope, %Plan{} = plan, cause) do
-    result =
-      Repo.transaction(fn ->
-        next =
-          (Repo.one(from v in PlanVersion, where: v.learner_id == ^id, select: max(v.number)) || 0) +
-            1
+  @doc """
+  Stores `plan` as the learner's next version and broadcasts it.
 
-        case Repo.insert(PlanVersion.build(id, next, plan, cause)) do
-          {:ok, version} -> version
-          {:error, changeset} -> Repo.rollback(changeset)
-        end
-      end)
+  Pass `broadcast: false` when the caller is inside its own transaction and broadcasts after it commits.
+  """
+  @spec store_version(Scope.t(), Plan.t(), String.t(), keyword()) ::
+          {:ok, PlanVersion.t()} | {:error, Ecto.Changeset.t()}
+  def store_version(%Scope{} = scope, %Plan{} = plan, cause, opts \\ []) do
+    result =
+      Repo.transaction(
+        fn ->
+          case insert_next(scope, plan, cause) do
+            {:ok, version} -> version
+            {:error, changeset} -> Repo.rollback(changeset)
+          end
+        end,
+        mode: :immediate
+      )
 
     with {:ok, version} <- result do
-      unless Repo.in_transaction?(),
-        do: Phoenix.PubSub.broadcast(Switchback.PubSub, topic(scope), {:plan_changed, version})
-
+      if Keyword.get(opts, :broadcast, true), do: broadcast(scope, version)
       {:ok, version}
     end
   end
 
-  @doc "The learner's stored versions, newest first."
-  @spec versions(Scope.t()) :: [PlanVersion.t()]
-  def versions(%Scope{learner: %{id: id}}) do
-    from(v in PlanVersion, where: v.learner_id == ^id, order_by: [desc: v.number])
-    |> Repo.all()
-    |> Enum.map(&PlanVersion.restore/1)
+  defp insert_next(%Scope{learner: %{id: id}}, plan, cause) do
+    next =
+      (Repo.one(from v in PlanVersion, where: v.learner_id == ^id, select: max(v.number)) || 0) +
+        1
+
+    Repo.insert(PlanVersion.build(id, next, plan, cause))
   end
 
+  defp broadcast(scope, version),
+    do: Phoenix.PubSub.broadcast(Switchback.PubSub, topic(scope), {:plan_changed, version})
+
+  @history_cap 100
   @default_history 20
+
+  @doc "The learner's newest stored versions, newest first; `:limit` defaults to #{@history_cap}."
+  @spec versions(Scope.t(), keyword()) :: [PlanVersion.t()]
+  def versions(%Scope{} = scope, opts \\ []),
+    do: recent_versions(scope, Keyword.get(opts, :limit, @history_cap))
+
+  @doc "Whether the learner has a goal and a stored path."
+  @spec has_path?(Scope.t()) :: boolean()
+  def has_path?(%Scope{learner: %{id: id}} = scope) do
+    Learners.get_goal(scope) != nil and
+      Repo.exists?(from v in PlanVersion, where: v.learner_id == ^id)
+  end
 
   @doc """
   The learner's stored versions, newest first, each with the diff to the version before it.
@@ -274,20 +295,23 @@ defmodule Switchback.Paths do
 
   defp apply_restore(scope, ids, false, number) do
     result =
-      Repo.transaction(fn ->
-        with {:ok, inputs} <- inputs(scope),
-             waivers = restored_waivers(inputs, ids),
-             {:ok, _learner} <-
-               Learners.set_order(scope, ids, Enum.map(waivers, &Tuple.to_list/1)),
-             {:ok, %{version: version}} <- sync(scope, "Restored v#{number}") do
-          version
-        else
-          {:error, reason} -> Repo.rollback(reason)
-        end
-      end)
+      Repo.transaction(
+        fn ->
+          with {:ok, inputs} <- inputs(scope),
+               waivers = restored_waivers(inputs, ids),
+               {:ok, _learner} <-
+                 Learners.set_order(scope, ids, Enum.map(waivers, &Tuple.to_list/1)),
+               {:ok, %{version: version}} <- sync(scope, "Restored v#{number}", false) do
+            version
+          else
+            {:error, reason} -> Repo.rollback(reason)
+          end
+        end,
+        mode: :immediate
+      )
 
     with {:ok, version} <- result do
-      Phoenix.PubSub.broadcast(Switchback.PubSub, topic(scope), {:plan_changed, version})
+      broadcast(scope, version)
       {:ok, version}
     end
   end
@@ -304,20 +328,25 @@ defmodule Switchback.Paths do
   @spec subscribe(Scope.t()) :: :ok | {:error, term()}
   def subscribe(%Scope{} = scope), do: Phoenix.PubSub.subscribe(Switchback.PubSub, topic(scope))
 
-  @doc "Logs one session of the learner's daily minutes against the current step."
+  @doc """
+  Logs one session of the learner's daily minutes against the current step.
+
+  One per skill per day: a second call the same day returns the session already logged.
+  """
   @spec record_session(Scope.t(), Date.t()) ::
-          {:ok, SessionLog.t()} | {:error, :no_goal | :no_step}
+          {:ok, SessionLog.t()} | {:error, :no_goal | :no_step | Ecto.Changeset.t()}
   def record_session(%Scope{learner: learner} = scope, %Date{} = today) do
     with {:ok, plan} <- current(scope),
          %{skill_id: skill_id} <- current_step(plan) do
-      minutes = Learners.get_learner(learner.id).minutes_per_day
+      key = [learner_id: learner.id, skill_id: skill_id, on: today]
+      minutes = Learners.refresh_learner(scope).minutes_per_day
 
-      Repo.insert(%SessionLog{
-        learner_id: learner.id,
-        skill_id: skill_id,
-        on: today,
-        minutes: minutes
-      })
+      with {:ok, _row} <-
+             %SessionLog{learner_id: learner.id, skill_id: skill_id}
+             |> SessionLog.changeset(%{on: today, minutes: minutes})
+             |> Repo.insert(on_conflict: :nothing, conflict_target: Keyword.keys(key)) do
+        {:ok, Repo.get_by!(SessionLog, key)}
+      end
     else
       nil -> {:error, :no_step}
       {:error, _} = error -> error
@@ -365,7 +394,7 @@ defmodule Switchback.Paths do
     days = session_days(scope)
 
     session =
-      case session_state(scope, today) do
+      case plan_state(scope, today, plan) do
         {:ok, state} -> progress_session(state, minutes)
         {:error, _} -> nil
       end
@@ -391,9 +420,13 @@ defmodule Switchback.Paths do
     planned = div(state.planned_minutes, minutes)
     number = if state.logged_today?, do: done, else: done + 1
 
+    planned = max(planned, number)
+
     Map.merge(state, %{
       done: done,
-      planned: max(planned, number),
+      planned: planned,
+      remaining: max(planned - done, 0),
+      level_after: completion_level(state.step),
       number: number,
       prompt?: state.state == :done_or_more
     })
@@ -456,8 +489,8 @@ defmodule Switchback.Paths do
   stored since that visit.
   """
   @spec since_last_visit(Scope.t(), Date.t()) :: map() | nil
-  def since_last_visit(%Scope{learner: %{id: id, last_seen_at: seen}} = scope, %Date{} = today) do
-    weekdays = Learners.get_learner(id).weekdays
+  def since_last_visit(%Scope{learner: %{last_seen_at: seen}} = scope, %Date{} = today) do
+    weekdays = Learners.refresh_learner(scope).weekdays
     days = session_days(scope)
     visit = visit_date(seen, today)
     missed = missed_days(days, visit, today, weekdays)
@@ -496,17 +529,24 @@ defmodule Switchback.Paths do
   defp path_change_since(_scope, nil), do: nil
 
   defp path_change_since(scope, seen) do
-    versions = versions(scope)
-    before = Enum.find(versions, &(DateTime.compare(&1.inserted_at, seen) != :gt))
-
-    with [latest | _] <- versions,
-         %{number: number} when number < latest.number <- before,
+    with [latest] <- recent_versions(scope, 1),
+         [%{number: number} = before] when number < latest.number <- versions_before(scope, seen),
          diff = Diff.between(before.snapshot, latest.snapshot),
          false <- Diff.empty?(diff) do
       diff
     else
       _ -> nil
     end
+  end
+
+  defp versions_before(%Scope{learner: %{id: id}}, seen) do
+    from(v in PlanVersion,
+      where: v.learner_id == ^id and v.inserted_at <= ^seen,
+      order_by: [desc: v.number],
+      limit: 1
+    )
+    |> Repo.all()
+    |> Enum.map(&PlanVersion.restore/1)
   end
 
   defp finish_date(scope) do
@@ -521,23 +561,27 @@ defmodule Switchback.Paths do
   """
   @spec session_state(Scope.t(), Date.t()) :: {:ok, map()} | {:error, :no_goal | :no_step}
   def session_state(%Scope{} = scope, %Date{} = today) do
-    with {:ok, plan} <- current(scope),
-         %{skill_id: skill_id} = step <- current_step(plan) do
-      estimate = plan.estimates[skill_id]
-      logged = Map.get(logged_minutes(scope), skill_id, 0)
+    with {:ok, plan} <- current(scope), do: plan_state(scope, today, plan)
+  end
 
-      {:ok,
-       %{
-         step: step,
-         state: if(estimate.total == 0, do: :done_or_more, else: :in_progress),
-         planned_minutes: (estimate.total + estimate.logged) * 60,
-         logged_minutes: logged,
-         remaining_hours: estimate.total,
-         logged_today?: logged_on?(scope, skill_id, today)
-       }}
-    else
-      nil -> {:error, :no_step}
-      {:error, _} = error -> error
+  defp plan_state(scope, today, plan) do
+    case current_step(plan) do
+      nil ->
+        {:error, :no_step}
+
+      %{skill_id: skill_id} = step ->
+        estimate = plan.estimates[skill_id]
+        logged = Map.get(logged_minutes(scope), skill_id, 0)
+
+        {:ok,
+         %{
+           step: step,
+           state: if(estimate.total == 0, do: :done_or_more, else: :in_progress),
+           planned_minutes: (estimate.total + estimate.logged) * 60,
+           logged_minutes: logged,
+           remaining_hours: estimate.total,
+           logged_today?: logged_on?(scope, skill_id, today)
+         }}
     end
   end
 
@@ -546,9 +590,8 @@ defmodule Switchback.Paths do
           {:ok, struct()} | {:error, :no_goal | :not_a_step | term()}
   def complete_step(%Scope{} = scope, skill_id) do
     with {:ok, plan} <- current(scope),
-         %{target_level: target, held_level: held} <-
-           Enum.find(plan.steps, &(&1.skill_id == skill_id)) do
-      level = max(target, held)
+         %Step{} = step <- Enum.find(plan.steps, &(&1.skill_id == skill_id)) do
+      level = completion_level(step)
       Learners.put_profile_skill(scope, %{skill_id: skill_id, level: level}, confirm: true)
     else
       nil -> {:error, :not_a_step}
@@ -558,28 +601,32 @@ defmodule Switchback.Paths do
 
   defp topic(%Scope{learner: %{id: id}}), do: "learner:#{id}:plan"
 
-  defp store_if_changed(scope, plan, cause, attempts) do
-    [latest, previous] = scope |> recent_versions(2) |> Enum.chunk_every(2, 1, [nil]) |> pair()
+  defp completion_level(%Step{} = step), do: max(step.target_level, step.held_level || 0)
 
-    if latest && PlanVersion.comparable(plan) == PlanVersion.comparable(latest.snapshot) do
-      {latest, previous}
-    else
-      cause = if(latest, do: cause, else: "first plan")
-      {store_or_retry(scope, plan, cause, attempts), latest}
+  # An immediate transaction takes SQLite's write lock before the read, so no writer can slip in between.
+  defp store_if_changed(scope, plan, cause) do
+    {:ok, outcome} =
+      Repo.transaction(fn -> compare_and_store(scope, plan, cause) end, mode: :immediate)
+
+    outcome
+  end
+
+  defp compare_and_store(scope, plan, cause) do
+    case recent_versions(scope, 2) do
+      [] ->
+        {insert_or_raise(scope, plan, "first plan"), nil, true}
+
+      [latest | rest] ->
+        if PlanVersion.comparable(plan) == PlanVersion.comparable(latest.snapshot),
+          do: {latest, List.first(rest), false},
+          else: {insert_or_raise(scope, plan, cause), latest, true}
     end
   end
 
-  defp store_or_retry(scope, plan, cause, attempts) do
-    case store_version(scope, plan, cause) do
-      {:ok, version} ->
-        version
-
-      {:error, _} when attempts > 1 ->
-        {version, _} = store_if_changed(scope, plan, cause, attempts - 1)
-        version
-
-      {:error, changeset} ->
-        raise "could not store plan version: #{inspect(changeset.errors)}"
+  defp insert_or_raise(scope, plan, cause) do
+    case insert_next(scope, plan, cause) do
+      {:ok, version} -> version
+      {:error, changeset} -> raise "could not store plan version: #{inspect(changeset.errors)}"
     end
   end
 
@@ -593,10 +640,7 @@ defmodule Switchback.Paths do
     |> Enum.map(&PlanVersion.restore/1)
   end
 
-  defp pair([]), do: [nil, nil]
-  defp pair([first | _]), do: first
-
-  defp current_step(plan), do: Enum.find(plan.steps, &(&1.held_level < &1.target_level))
+  defp current_step(plan), do: Enum.find(plan.steps, &Step.open?/1)
 
   defp logged_minutes(%Scope{learner: %{id: id}}) do
     from(s in SessionLog,

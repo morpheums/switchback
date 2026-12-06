@@ -145,7 +145,7 @@ defmodule Switchback.Coach.Tools do
   defp run(name, scope, input, _opts), do: run(name, scope, input)
 
   defp run("read_overview", scope, _input) do
-    learner = Learners.get_learner(scope.learner.id)
+    learner = Learners.refresh_learner(scope)
     goal = Learners.get_goal(scope)
 
     {:ok,

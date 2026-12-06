@@ -55,7 +55,8 @@ defmodule Switchback.Calendar do
   end
 
   # A continuation line starts with one space, which counts toward its 75 octets.
-  defp fold(line), do: line |> chunks(@max_octets, []) |> Enum.join(@crlf <> " ")
+  defp fold(line),
+    do: line |> String.replace_invalid() |> chunks(@max_octets, []) |> Enum.join(@crlf <> " ")
 
   defp chunks("", _room, acc), do: Enum.reverse(acc)
 
@@ -69,5 +70,5 @@ defmodule Switchback.Calendar do
     if size <= room, do: take(rest, room - size, acc <> <<char::utf8>>), else: {acc, text}
   end
 
-  defp take(rest, _room, acc), do: {acc, rest}
+  defp take("", _room, acc), do: {acc, ""}
 end

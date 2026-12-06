@@ -14,9 +14,16 @@ defmodule Switchback.Learners do
   @doc "Creates a learner with the defaults: 20 minutes a day, Monday to Friday."
   def create_learner, do: Repo.insert(Learner.changeset(%Learner{}, %{}))
 
-  @doc "Fetches a learner by id, or nil. Used to build a scope, so it takes no scope."
+  @doc """
+  Fetches a learner by id, or nil. Auth only: it builds a scope from a cookie or a token, so it
+  takes no scope. Everything else reads the learner through `refresh_learner/1`.
+  """
   def get_learner(id) when is_integer(id), do: Repo.get(Learner, id)
   def get_learner(_), do: nil
+
+  @doc "The scope's learner as stored now; the scope's own copy can be stale after a write."
+  @spec refresh_learner(Scope.t()) :: Learner.t()
+  def refresh_learner(%Scope{learner: %Learner{id: id}}), do: Repo.get!(Learner, id)
 
   @doc "Records a visit at `at`, which defaults to now."
   def touch_last_seen(%Scope{learner: %Learner{} = learner}, at \\ DateTime.utc_now()) do
@@ -51,6 +58,11 @@ defmodule Switchback.Learners do
         preload: :skill
     )
   end
+
+  @doc "Whether the scope has any profile row."
+  @spec has_profile?(Scope.t()) :: boolean()
+  def has_profile?(%Scope{learner: %Learner{id: id}}),
+    do: Repo.exists?(from p in ProfileSkill, where: p.learner_id == ^id)
 
   @doc """
   Inserts or updates the learner's row for `attrs.skill_id` from what the learner typed.
@@ -198,21 +210,21 @@ defmodule Switchback.Learners do
   end
 
   @doc "Stores the learner's home stack, at most 80 characters. Returns the updated learner."
-  def set_home_stack(%Scope{learner: %Learner{id: id}}, stack) do
-    Learner |> Repo.get!(id) |> Learner.changeset(%{home_stack: stack}) |> Repo.update()
+  def set_home_stack(%Scope{} = scope, stack) do
+    scope |> refresh_learner() |> Learner.changeset(%{home_stack: stack}) |> Repo.update()
   end
 
   @doc "Sets minutes a day and weekdays (1 is Monday). Returns the updated learner."
-  def set_time_budget(%Scope{learner: %Learner{id: id}}, attrs) when is_map(attrs) do
-    Learner |> Repo.get!(id) |> Learner.budget_changeset(attrs) |> Repo.update()
+  def set_time_budget(%Scope{} = scope, attrs) when is_map(attrs) do
+    scope |> refresh_learner() |> Learner.budget_changeset(attrs) |> Repo.update()
   end
 
   @doc "Stores the learner's preferred skill order as skill ids. Returns the updated learner."
-  def set_order_preferences(%Scope{learner: %Learner{id: id}}, skill_ids)
+  def set_order_preferences(%Scope{learner: %Learner{id: id}} = scope, skill_ids)
       when is_list(skill_ids) do
     if valid_order?(id, skill_ids) do
-      Learner
-      |> Repo.get!(id)
+      scope
+      |> refresh_learner()
       |> Ecto.Changeset.change(order_preferences: skill_ids)
       |> Repo.update()
     else
@@ -225,21 +237,23 @@ defmodule Switchback.Learners do
 
   The only writer of `order_waivers`; the changeset never casts it.
   """
-  def set_order(%Scope{learner: %Learner{id: id}}, skill_ids, waivers)
+  def set_order(%Scope{learner: %Learner{id: id}} = scope, skill_ids, waivers)
       when is_list(skill_ids) and is_list(waivers) do
-    pairs = Enum.flat_map(waivers, & &1)
-
-    if valid_order?(id, skill_ids) and
-         Enum.all?(waivers, &match?([a, b] when is_integer(a) and is_integer(b), &1)) and
-         Enum.all?(pairs, &(&1 in skill_ids)) do
-      Learner
-      |> Repo.get!(id)
+    if valid_order?(id, skill_ids) and Enum.all?(waivers, &waiver_in?(&1, skill_ids)) do
+      scope
+      |> refresh_learner()
       |> Ecto.Changeset.change(order_preferences: skill_ids, order_waivers: waivers)
       |> Repo.update()
     else
       {:error, :unknown_skill}
     end
   end
+
+  defp waiver_in?([dependent, prerequisite], skill_ids)
+       when is_integer(dependent) and is_integer(prerequisite),
+       do: dependent in skill_ids and prerequisite in skill_ids
+
+  defp waiver_in?(_waiver, _skill_ids), do: false
 
   defp valid_order?(id, skill_ids) do
     skill_ids == Enum.uniq(skill_ids) and Enum.all?(skill_ids, &is_integer/1) and
@@ -258,11 +272,13 @@ defmodule Switchback.Learners do
   defp write_goal(changeset, learner_id, resolved) do
     Repo.delete_all(from g in Goal, where: g.learner_id == ^learner_id)
 
-    with {:ok, goal} <- Repo.insert(changeset),
-         :ok <- insert_goal_skills(goal, learner_id, resolved) do
-      goal
-    else
-      {:error, reason} -> Repo.rollback(reason)
+    case Repo.insert(changeset) do
+      {:ok, goal} ->
+        insert_goal_skills(goal, learner_id, resolved)
+        goal
+
+      {:error, reason} ->
+        Repo.rollback(reason)
     end
   end
 
@@ -298,18 +314,35 @@ defmodule Switchback.Learners do
     rows |> Enum.uniq_by(&elem(&1, 0)) |> Enum.map(fn {id, _} -> {id, Map.fetch!(maxima, id)} end)
   end
 
+  # The rows were validated and deduplicated by resolve_rows, so one insert_all is enough.
   defp insert_goal_skills(goal, learner_id, rows) do
-    Enum.reduce_while(rows, :ok, fn {skill_id, level}, :ok ->
-      result =
-        %GoalSkill{goal_id: goal.id, level_at_add: held_level(learner_id, skill_id)}
-        |> GoalSkill.changeset(%{skill_id: skill_id, target_level: level})
-        |> Repo.insert()
+    held = held_levels(learner_id, Enum.map(rows, &elem(&1, 0)))
+    now = DateTime.utc_now() |> DateTime.truncate(:second)
 
-      case result do
-        {:ok, _row} -> {:cont, :ok}
-        {:error, _} = error -> {:halt, error}
+    entries =
+      for {skill_id, level} <- rows do
+        %{
+          goal_id: goal.id,
+          skill_id: skill_id,
+          target_level: level,
+          level_at_add: Map.get(held, skill_id, 0),
+          auto_added: false,
+          removed: false,
+          inserted_at: now,
+          updated_at: now
+        }
       end
-    end)
+
+    Repo.insert_all(GoalSkill, entries)
+  end
+
+  defp held_levels(learner_id, skill_ids) do
+    from(p in ProfileSkill,
+      where: p.learner_id == ^learner_id and p.skill_id in ^skill_ids,
+      select: {p.skill_id, p.level}
+    )
+    |> Repo.all()
+    |> Map.new()
   end
 
   defp visible_count(learner_id, skill_ids) do

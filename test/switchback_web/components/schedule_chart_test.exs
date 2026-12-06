@@ -9,6 +9,18 @@ defmodule SwitchbackWeb.ScheduleChartTest do
   @monday ~D[2026-12-07]
   @saturday ~D[2026-12-12]
 
+  defp estimate(total, credit, base \\ nil) do
+    %Estimate{
+      base: base || total,
+      distance: :same,
+      distance_addition: 0,
+      credit: credit,
+      logged: 0,
+      total: total,
+      reason: ""
+    }
+  end
+
   defp row(id, name, number, hours, extra \\ []) do
     step = %Step{
       skill_id: id,
@@ -26,7 +38,7 @@ defmodule SwitchbackWeb.ScheduleChartTest do
       hours: hours,
       skill: %{skill_id: id, name: name, icon: nil, kind: :tool, custom?: false},
       status: :missing,
-      estimate: %Estimate{total: hours, credit: nil, base: hours, distance_addition: 0, logged: 0}
+      estimate: estimate(hours, nil)
     }
     |> Map.merge(Map.new(extra))
   end
@@ -83,7 +95,7 @@ defmodule SwitchbackWeb.ScheduleChartTest do
 
   test "a step that knowledge shortens shows a saving segment that names the source" do
     credit = %{skill_name: "Express.js", level: 3, percent: 40, hours: 6}
-    est = %Estimate{base: 16, distance_addition: 0, credit: credit, logged: 0, total: 10}
+    est = estimate(10, credit, 16)
     doc = chart([row(1, "Elixir", 1, 10, estimate: est), row(2, "Phoenix", 2, 10)])
 
     assert has?(doc, "#bar-1 [data-part=saved]")

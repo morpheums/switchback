@@ -56,11 +56,15 @@ defmodule SwitchbackWeb.ProgressLive do
   def handle_event("cancel_early", _params, socket),
     do: {:noreply, assign(socket, confirm?: false)}
 
-  def handle_event("complete_step", _params, %{assigns: %{session: %{step: step}}} = socket) do
+  def handle_event(
+        "complete_step",
+        _params,
+        %{assigns: %{session: %{step: step} = session}} = socket
+      ) do
     case Paths.complete_step(socket.assigns.current_scope, step.skill_id) do
       {:ok, _skill} ->
-        level = max(step.target_level, step.held_level)
-        completed = "#{step.skill_name} is now level #{level} in your Skill profile."
+        completed =
+          "#{step.skill_name} is now level #{session.level_after} in your Skill profile."
 
         {:noreply,
          socket
@@ -373,9 +377,9 @@ defmodule SwitchbackWeb.ProgressLive do
   end
 
   defp confirm_text(session, rows) do
-    remaining = max(session.planned - session.done, 0)
+    remaining = session.remaining
     name = session.step.skill_name
-    level = max(session.step.target_level, session.step.held_level)
+    level = session.level_after
 
     after_step =
       case next_row(rows) do

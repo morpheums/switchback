@@ -9,9 +9,6 @@ defmodule Switchback.Skills do
 
   @default_limit 20
 
-  @doc "Fetches a skill by id, raising when it does not exist."
-  def get_skill!(id), do: Repo.get!(Skill, id)
-
   @doc "Fetches a kit or added skill by exact name, or nil."
   def get_by_name(name),
     do: Repo.one(from s in Skill, where: s.name == ^name and is_nil(s.learner_id))

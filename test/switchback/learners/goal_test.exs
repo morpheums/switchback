@@ -252,6 +252,28 @@ defmodule Switchback.Learners.GoalTest do
       assert {:error, :unknown_skill} = Learners.set_order_preferences(a, [x.id, 0])
       assert {:error, :unknown_skill} = Learners.set_order_preferences(a, [x.id, x.id])
     end
+
+    test "set_order stores order and waivers together, and refuses a bad pair", %{
+      a: a,
+      skills: skills
+    } do
+      [x, y | _] = skills
+
+      assert {:ok, %Learner{order_preferences: [yid, xid], order_waivers: [[xid, yid]]}} =
+               Learners.set_order(a, [y.id, x.id], [[x.id, y.id]])
+
+      for bad <- [[[x.id, 0]], [[x.id]], [[x.id, y.id, y.id]], [["a", "b"]]] do
+        assert {:error, :unknown_skill} = Learners.set_order(a, [y.id, x.id], bad)
+      end
+
+      assert {:error, :unknown_skill} = Learners.set_order(a, [x.id, x.id], [])
+      assert Repo.get!(Learner, a.learner.id).order_waivers == [[x.id, y.id]]
+    end
+
+    test "set_order refuses a waiver for a skill outside the order", %{a: a, skills: skills} do
+      [x, y, z | _] = skills
+      assert {:error, :unknown_skill} = Learners.set_order(a, [x.id, y.id], [[x.id, z.id]])
+    end
   end
 
   test "scope isolation: A cannot read or change B's goal", %{a: a, b: b, skills: skills} do

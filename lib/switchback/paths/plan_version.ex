@@ -20,8 +20,18 @@ defmodule Switchback.Paths.PlanVersion do
   @doc "A new version of `plan` for the learner; learner and number are set here, never cast."
   @spec build(pos_integer(), pos_integer(), Plan.t(), String.t()) :: Ecto.Changeset.t()
   def build(learner_id, number, %Plan{} = plan, cause) do
-    %__MODULE__{learner_id: learner_id, number: number, snapshot: content(plan), cause: cause}
-    |> change()
+    %__MODULE__{learner_id: learner_id, snapshot: content(plan)}
+    |> change(number: number)
+    |> changeset(%{cause: cause})
+  end
+
+  @doc "Validates a version; the number and snapshot are set by `build/4`, never cast."
+  @spec changeset(t() | Ecto.Changeset.t(), map()) :: Ecto.Changeset.t()
+  def changeset(version, attrs) do
+    version
+    |> cast(attrs, [:cause])
+    |> validate_required([:cause, :number, :snapshot])
+    |> validate_number(:number, greater_than: 0)
     |> unique_constraint([:learner_id, :number])
   end
 

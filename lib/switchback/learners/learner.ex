@@ -16,6 +16,8 @@ defmodule Switchback.Learners.Learner do
     timestamps(type: :utc_datetime)
   end
 
+  @type t :: %__MODULE__{}
+
   @doc "Profile fields only. The time budget goes through `budget_changeset/2`; waivers are never cast."
   def changeset(learner, attrs) do
     learner

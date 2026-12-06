@@ -218,7 +218,7 @@ defmodule SwitchbackWeb.PathLive do
 
   defp request_move(socket, id, position, dir, insist?) do
     scope = socket.assigns.current_scope
-    learner = Learners.get_learner(scope.learner.id)
+    learner = Learners.refresh_learner(scope)
     previous = {learner.order_preferences, learner.order_waivers}
 
     case Paths.reorder(scope, id, position, insist?) do

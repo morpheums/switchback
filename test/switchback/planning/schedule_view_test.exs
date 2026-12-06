@@ -22,8 +22,10 @@ defmodule Switchback.Planning.ScheduleViewTest do
         total: hours,
         credit: credit,
         base: hours,
+        distance: :same,
         distance_addition: 0,
-        logged: 0
+        logged: 0,
+        reason: ""
       }
     }
   end
@@ -49,7 +51,17 @@ defmodule Switchback.Planning.ScheduleViewTest do
   describe "saved_end/4" do
     setup do
       slot = %Schedule.Slot{step: nil, hours: 4, sessions: 12, dates: [], end_date: @monday}
-      est = %Estimate{total: 4, credit: %{hours: 2}, base: 6, distance_addition: 0, logged: 0}
+
+      est = %Estimate{
+        total: 4,
+        credit: %{hours: 2},
+        base: 6,
+        distance: :same,
+        distance_addition: 0,
+        logged: 0,
+        reason: ""
+      }
+
       %{slot: slot, est: est}
     end
 
