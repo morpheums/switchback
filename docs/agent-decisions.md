@@ -702,3 +702,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
 
 - Call: two new events, `[:switchback, :coach, :retry]` (`kind`, `attempt`; `delay_ms`) and `[:switchback, :coach, :failure]` (`kind`, `attempt`, `status`), both emitted from `Coach.Anthropic`. Why: the existing request span only tags `outcome`, and a failure counter by kind is clearer on its own event. Retry is emitted where `Retry.decide/2` is applied, so `retry.ex` and `loop.ex` are untouched. Reverse: drop the two `:telemetry.execute` calls and their metrics.
 - Call: metadata holds only kind, attempt number and status code; no key, body, messages or learner data.
+- **Coordinator: TASK-055's and TASK-057's file lists were widened (Group 9 round 1, impeccable critique).**
+  - **The call:** TASK-055 now also lists `paths.ex` and `path_live.ex`, so the "steps still to learn" rule lives once in `Paths.path_steps/1`; the guard had stopped the first rework agent there. TASK-057 now lists the page templates and components its critique fixes touch.
+  - **Why:** the guard's remedy for a needed out-of-scope file is a coordinator-approved widening, not a workaround.
+  - **How to reverse:** the manifests' `Files modified` lines.
