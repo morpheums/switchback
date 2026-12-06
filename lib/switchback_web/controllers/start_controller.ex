@@ -55,11 +55,11 @@ defmodule SwitchbackWeb.StartController do
         do: "#{base}. #{skills(skipped)} not added: outside the skill graph.",
         else: base
 
-    case read[:problem] do
-      nil -> base
-      problem -> "#{base}. #{problem}"
-    end
+    with_problem(base, read)
   end
+
+  defp with_problem(base, %{problem: problem}) when is_binary(problem), do: "#{base}. #{problem}"
+  defp with_problem(base, _read), do: base
 
   @doc "The count with its noun, for the hand-off messages."
   @spec skills(non_neg_integer()) :: String.t()

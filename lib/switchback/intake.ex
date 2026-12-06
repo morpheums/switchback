@@ -79,7 +79,7 @@ defmodule Switchback.Intake do
   @spec problem_text(summary()) :: String.t() | nil
   def problem_text(%{failed: failed, home_stack_failed?: home?}) do
     parts = [
-      failed > 0 && "#{failed} #{if failed == 1, do: "skill", else: "skills"} could not be saved.",
+      skills_failed(failed),
       home? && "Your home stack could not be saved."
     ]
 
@@ -88,6 +88,10 @@ defmodule Switchback.Intake do
       found -> Enum.join(found, " ")
     end
   end
+
+  defp skills_failed(0), do: nil
+  defp skills_failed(1), do: "1 skill could not be saved."
+  defp skills_failed(failed), do: "#{failed} skills could not be saved."
 
   @doc "True when the failure is about the username, so the field is marked invalid."
   @spec username_error?(GitHub.error()) :: boolean()

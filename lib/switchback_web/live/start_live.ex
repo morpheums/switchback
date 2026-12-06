@@ -40,6 +40,7 @@ defmodule SwitchbackWeb.StartLive do
     socket
     |> assign(
       page_title: "Start",
+      blank_form: to_form(%{}),
       coach: Coach.status(),
       username: "",
       github_error: nil,
@@ -486,7 +487,7 @@ defmodule SwitchbackWeb.StartLive do
             <p class="way__line">Reads your public repos for languages, frameworks and tools.</p>
             <.form
               id="start-github-form"
-              for={%{}}
+              for={@blank_form}
               class="way__do"
               aria-labelledby="start-github-title"
               phx-change="github_change"
@@ -563,7 +564,7 @@ defmodule SwitchbackWeb.StartLive do
             <p class="way__line">Lists the skills, levels and years your CV shows.</p>
             <.form
               id="start-cv-form"
-              for={%{}}
+              for={@blank_form}
               class="way__do"
               aria-labelledby="start-cv-title"
               phx-change="cv_validate"
@@ -677,7 +678,7 @@ defmodule SwitchbackWeb.StartLive do
             </.form>
             <.form
               id="start-cv-handoff"
-              for={%{}}
+              for={@blank_form}
               action={~p"/start"}
               method="post"
               phx-trigger-action={@handoff != nil}

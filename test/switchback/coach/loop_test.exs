@@ -104,6 +104,36 @@ defmodule Switchback.Coach.LoopTest do
     assert {:ok, %{replies: ["Yes", "No"], text: "Which?"}} = run(scope, ref)
   end
 
+  test "a refused move offers its routes as replies, the same ones the page shows", %{
+    scope: scope,
+    ref: ref
+  } do
+    elixir =
+      Repo.insert!(%Skill{name: "Elixir", slug: "elixir", kind: :language, base_hours: 10.0})
+
+    phoenix =
+      Repo.insert!(%Skill{name: "Phoenix", slug: "phoenix", kind: :tool, base_hours: 10.0})
+
+    Repo.insert!(%Switchback.Skills.Prerequisite{
+      skill_id: phoenix.id,
+      requires_id: elixir.id,
+      strength: :hard
+    })
+
+    rows = for s <- [elixir, phoenix], do: %{skill_id: s.id, target_level: 3}
+    {:ok, _} = Learners.set_goal(scope, %{kind: :project, title: "Ship", skills: rows})
+
+    move = %{"skill_id" => phoenix.id, "position" => 1, "insist" => false}
+
+    script([
+      Fixture.tool_use([{"reorder", move}]),
+      Fixture.text("Phoenix needs Elixir first.")
+    ])
+
+    assert {:ok, %{replies: ["I already know Elixir", "Drop Phoenix from my goal"]}} =
+             run(scope, ref)
+  end
+
   test "the retrying notice reaches the caller tagged with the run", %{scope: scope, ref: ref} do
     test = self()
 

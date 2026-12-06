@@ -48,9 +48,16 @@ defmodule SwitchbackWeb.ProfileLive do
       |> stream(:results, [])
       |> stream_configure(:import_repos, dom_id: &"import-repo-#{&1.name}")
       |> stream(:import_repos, [])
-      |> assign(import: nil, import_error: nil, import_done: nil, import_name: "")
+      |> assign(
+        import: nil,
+        import_error: nil,
+        import_done: nil,
+        import_problem: nil,
+        import_name: ""
+      )
       |> assign(
         page_title: "Skill profile",
+        blank_form: to_form(%{}),
         add_form: add_form("", []),
         add_open?: params["add"] == "1",
         results?: false,
@@ -68,7 +75,7 @@ defmodule SwitchbackWeb.ProfileLive do
 
   @impl true
   def handle_event("import_change", %{"username" => name}, socket),
-    do: {:noreply, assign(socket, import_name: name, import_error: nil)}
+    do: {:noreply, socket |> assign(import_name: name, import_error: nil) |> put_github_open()}
 
   def handle_event("import_submit", _params, %{assigns: %{import: %{}}} = socket),
     do: {:noreply, socket}
@@ -77,9 +84,9 @@ defmodule SwitchbackWeb.ProfileLive do
     case String.trim(name) do
       "" ->
         {:noreply,
-         assign(socket,
-           import_error: %{message: "Type a GitHub username first.", field?: true}
-         )}
+         socket
+         |> assign(import_error: %{message: "Type a GitHub username first.", field?: true})
+         |> put_github_open()}
 
       name ->
         {:noreply, start_import(socket, name)}
@@ -221,6 +228,7 @@ defmodule SwitchbackWeb.ProfileLive do
      |> assign(
        import: nil,
        import_done: Map.put(summary, :skipped_reasons, skipped_reasons(summary.repos)),
+       import_problem: Intake.problem_text(summary),
        current_scope: Scope.for_learner(summary.learner)
      )
      |> load(reset: true)}
@@ -230,24 +238,28 @@ defmodule SwitchbackWeb.ProfileLive do
     name = socket.assigns.import.name
 
     {:noreply,
-     assign(socket,
+     socket
+     |> assign(
        import: nil,
        import_error: %{
          message: Intake.failure_message(reason, name),
          field?: Intake.username_error?(reason)
        }
-     )}
+     )
+     |> put_github_open()}
   end
 
   def handle_async(:import, {:exit, _reason}, socket) do
     {:noreply,
-     assign(socket,
+     socket
+     |> assign(
        import: nil,
        import_error: %{
          message: "The import stopped before it finished. Try again, or add skills by hand.",
          field?: false
        }
-     )}
+     )
+     |> put_github_open()}
   end
 
   defp start_import(socket, name) do
@@ -260,8 +272,10 @@ defmodule SwitchbackWeb.ProfileLive do
       import: %{ref: ref, name: name, read: 0, skipped: 0, total: nil},
       import_error: nil,
       import_done: nil,
+      import_problem: nil,
       import_name: name
     )
+    |> put_github_open()
     |> stream(:import_repos, [], reset: true)
     |> start_async(
       :import,
@@ -295,38 +309,54 @@ defmodule SwitchbackWeb.ProfileLive do
 
   defp skip_text(reason), do: Map.fetch!(@skip_text, reason)
 
-  defp import_line(%{import: %{read: read, skipped: skipped, total: total}}) do
-    "Reading public repos… #{read + skipped}#{if total, do: " of #{total}"} done"
+  attr :run, :map, default: nil, doc: "the import under way"
+  attr :done, :map, default: nil, doc: "the finished import's summary"
+
+  defp import_line(%{run: %{read: read, skipped: skipped, total: total}} = assigns) do
+    assigns = assign(assigns, line: "#{read + skipped}#{if total, do: " of #{total}"}")
+
+    ~H"""
+    Reading public repos… {@line} done
+    """
   end
 
-  defp import_line(%{import_done: %{repos: repos} = done}) do
+  defp import_line(%{done: %{repos: repos} = done} = assigns) do
     read = Enum.count(repos, &(&1.status == :ok))
     skipped = length(repos) - read
 
-    [
-      "Read #{read} of #{length(repos)} repos",
-      if(skipped > 0,
-        do: "#{skipped} skipped: #{Enum.map_join(done.skipped_reasons, ", ", &skip_text/1)}"
-      ),
-      added_text(done)
-    ]
-    |> Enum.reject(&is_nil/1)
-    |> Enum.join(" · ")
+    line =
+      [
+        "Read #{read} of #{length(repos)} repos",
+        if(skipped > 0,
+          do: "#{skipped} skipped: #{Enum.map_join(done.skipped_reasons, ", ", &skip_text/1)}"
+        ),
+        added_text(done)
+      ]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.join(" · ")
+
+    assigns = assign(assigns, :line, line)
+
+    ~H"""
+    {@line}
+    """
   end
 
-  defp import_line(_assigns), do: nil
+  defp import_line(assigns), do: ~H""
 
-  defp import_open?(assigns),
-    do:
-      assigns.total == 0 or assigns.import != nil or assigns.import_done != nil or
-        assigns.import_error != nil
+  defp put_github_open(socket) do
+    a = socket.assigns
+
+    assign(socket,
+      github_open?:
+        a.total == 0 or a.import != nil or a.import_done != nil or a.import_error != nil
+    )
+  end
 
   defp import_bar(%{import: %{read: read, skipped: skipped, total: total}}),
     do: Intake.percent(read + skipped, total)
 
   defp import_bar(%{import_done: %{}}), do: 100
-
-  defp problem(summary), do: Intake.problem_text(summary)
 
   defp added_text(%{added: 0, kept: 0, failed: failed}) when failed > 0, do: "no skills saved"
   defp added_text(%{added: 0, kept: 0}), do: "no skills found"
@@ -421,6 +451,8 @@ defmodule SwitchbackWeb.ProfileLive do
         unconfirmed: Enum.count(rows, &(not &1.confirmed)),
         order: for(kind <- @kinds, row <- rows, row.kind == kind, do: row.skill_id)
       )
+
+    socket = put_github_open(socket)
 
     case opts do
       [reset: true] ->
@@ -554,7 +586,7 @@ defmodule SwitchbackWeb.ProfileLive do
               id="github-import-toggle"
               type="button"
               aria-controls="github-import"
-              aria-expanded={to_string(import_open?(assigns))}
+              aria-expanded={to_string(@github_open?)}
               phx-click={
                 JS.toggle_attribute({"hidden", "hidden"}, to: "#github-import")
                 |> JS.toggle_attribute({"aria-expanded", "true", "false"})
@@ -576,7 +608,7 @@ defmodule SwitchbackWeb.ProfileLive do
 
         <div
           id="github-import"
-          hidden={not import_open?(assigns)}
+          hidden={not @github_open?}
           class={[
             "mx-5 mb-3.5 rounded-md px-4 py-3.5",
             if(@total == 0, do: "border border-line", else: "bg-sunken")
@@ -584,7 +616,7 @@ defmodule SwitchbackWeb.ProfileLive do
         >
           <.form
             id="github-import-form"
-            for={%{}}
+            for={@blank_form}
             phx-change="import_change"
             phx-submit="import_submit"
             autocomplete="off"
@@ -639,19 +671,19 @@ defmodule SwitchbackWeb.ProfileLive do
               class="inline-flex items-center gap-2.5"
             >
               <.skill_icon icon="github" size={16} />
-              {import_line(assigns)}
+              <.import_line run={@import} />
             </span>
             <p id="import-summary" role="status">
               <span :if={@import_done} class="inline-flex items-center gap-2.5">
                 <.skill_icon icon="github" size={16} />
-                {import_line(assigns)}
+                <.import_line done={@import_done} />
               </span>
               <span
-                :if={@import_done && problem(@import_done)}
+                :if={@import_done && @import_problem}
                 id="import-problem"
                 class="block text-danger"
               >
-                {problem(@import_done)}
+                {@import_problem}
               </span>
             </p>
           </div>

@@ -305,10 +305,11 @@ defmodule SwitchbackWeb.Layouts do
     assigns =
       assign(
         assigns,
-        :resume_url,
-        url(
-          ~p"/resume?token=#{Switchback.Learners.sign_resume_token(assigns.scope, SwitchbackWeb.Endpoint)}"
-        )
+        resume_url:
+          url(
+            ~p"/resume?token=#{Switchback.Learners.sign_resume_token(assigns.scope, SwitchbackWeb.Endpoint)}"
+          ),
+        start_over_form: to_form(%{})
       )
 
     ~H"""
@@ -374,7 +375,7 @@ defmodule SwitchbackWeb.Layouts do
         </p>
         <.form
           id="start-over-form"
-          for={%{}}
+          for={@start_over_form}
           action={~p"/start-over"}
           method="delete"
           class="mt-5 flex flex-wrap justify-end gap-2"
