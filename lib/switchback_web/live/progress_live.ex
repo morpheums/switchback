@@ -4,6 +4,7 @@ defmodule SwitchbackWeb.ProgressLive do
 
   import SwitchbackWeb.Charts, only: [progress_chart: 1, progress_key: 1]
   import SwitchbackWeb.PlanComponents
+  import SwitchbackWeb.SessionComponents
 
   alias Switchback.{Clock, Learners, Paths}
 
@@ -128,6 +129,7 @@ defmodule SwitchbackWeb.ProgressLive do
           strip: [],
           week_sum: {0, 0},
           next_session: nil,
+          today_info: nil,
           finished: nil
         )
     end
@@ -146,6 +148,12 @@ defmodule SwitchbackWeb.ProgressLive do
       strip: progress.strip,
       week_sum: progress.week_sum,
       next_session: progress.next_session,
+      today_info: %{
+        session: progress.session,
+        steps: length(progress.rows),
+        day_off?: progress.day_off?,
+        next_session: progress.next_session
+      },
       since: Paths.since_last_visit(scope, today),
       behind: progress.behind,
       finished: progress.finished,
@@ -153,9 +161,6 @@ defmodule SwitchbackWeb.ProgressLive do
     )
   end
 
-  defp current_number(rows), do: Enum.find_value(rows, 1, &(&1.current? && &1.number))
-
-  defp short_date(date), do: Calendar.strftime(date, "%a %-d %b")
   defp day_name(date), do: Calendar.strftime(date, "%A")
 
   defp day_list([one]), do: day_name(one)
@@ -242,79 +247,15 @@ defmodule SwitchbackWeb.ProgressLive do
               Undo
             </.link_button>
           </.continue_field>
-          <.continue_field
+          <.session_field
             :if={@session && !(@session.prompt? && !@more_dismissed?)}
-            title={"Today: #{@session.step.skill_name}, session #{@session.number} of #{@session.planned}"}
-          >
-            <p id="session-meta" class="-mt-3 basis-full text-small text-on-primary-muted">
-              {short_date(@today)} · {@current_scope.learner.minutes_per_day} minutes · step {current_number(
-                @rows
-              )} of {length(@rows)}
-            </p>
-            <%= cond do %>
-              <% @error? -> %>
-                <p
-                  id="session-error"
-                  role="alert"
-                  class="flex items-center gap-2 text-base font-medium"
-                >
-                  <.icon name="hero-exclamation-circle" class="size-4 shrink-0" />
-                  <span>Could not save. Nothing changed.</span>
-                </p>
-                <.button
-                  id="retry-session"
-                  type="button"
-                  variant="go"
-                  phx-click="log_session"
-                  phx-disable-with="Saving…"
-                >
-                  Try again
-                </.button>
-              <% @confirm? -> %>
-                <p id="confirm-early" class="basis-full text-small text-white">
-                  {confirm_text(@session, @rows)}
-                </p>
-                <.button id="confirm-done" type="button" variant="go" phx-click="complete_step">
-                  Mark {@session.step.skill_name} done
-                </.button>
-                <.link_button id="cancel-early" click="cancel_early">Cancel</.link_button>
-              <% @session.logged_today? -> %>
-                <span
-                  id="session-logged"
-                  class="flex flex-wrap items-center gap-x-3 gap-y-1 text-small"
-                >
-                  <span class="inline-flex items-center gap-2 font-semibold">
-                    <.icon name="hero-check-circle" class="size-4" />
-                    Logged: {@session.step.skill_name}, session {@session.number} of {@session.planned}
-                  </span>
-                  <span class="text-on-primary-muted">
-                    Next session {short_date(@next_session)}.
-                  </span>
-                  <.link_button id="undo-session" click="undo_session">Undo</.link_button>
-                </span>
-              <% true -> %>
-                <p
-                  :if={@completed}
-                  id="step-completed"
-                  class="flex items-center gap-2 text-small text-white"
-                >
-                  <.icon name="hero-check-circle" class="size-4 shrink-0" />
-                  {@completed}
-                </p>
-                <.button
-                  id="done-today"
-                  type="button"
-                  variant="go"
-                  phx-click="log_session"
-                  phx-disable-with="Saving…"
-                >
-                  <.icon name="hero-check-circle" class="size-4" /> Done for today
-                </.button>
-                <.link_button id="done-early" click="ask_early">
-                  Done early with {@session.step.skill_name}
-                </.link_button>
-            <% end %>
-          </.continue_field>
+            today={@today_info}
+            date={@today}
+            minutes={@current_scope.learner.minutes_per_day}
+            error?={@error?}
+            confirm={if(@confirm?, do: confirm_text(@session, @rows))}
+            completed={@completed}
+          />
         </:field>
       </.chapter>
 
@@ -426,23 +367,6 @@ defmodule SwitchbackWeb.ProgressLive do
   end
 
   defp lede(%{plan: plan}), do: "The finish is #{date(plan.finish_date)}."
-
-  attr :click, :string, required: true
-  attr :id, :string, required: true
-  slot :inner_block, required: true
-
-  defp link_button(assigns) do
-    ~H"""
-    <button
-      id={@id}
-      type="button"
-      phx-click={@click}
-      class="cursor-pointer text-small text-white underline decoration-white/60 underline-offset-3 hover:decoration-white focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white"
-    >
-      {render_slot(@inner_block)}
-    </button>
-    """
-  end
 
   attr :strip, :list, required: true
   attr :sum, :any, required: true

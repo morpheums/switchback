@@ -242,6 +242,20 @@ defmodule SwitchbackWeb.GoalLiveTest do
       assert doc |> LazyHTML.query("button.bg-primary, a.bg-primary") |> Enum.count() == 0
     end
 
+    test "once a path exists the continue field points at Progress check", %{
+      conn: conn,
+      scope: scope
+    } do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+      view |> element("#template-backend-engineer") |> render_click()
+      {:ok, _} = Switchback.Paths.current_with_version(scope)
+
+      {:ok, view, _html} = live(conn, ~p"/goal")
+
+      assert has_element?(view, "section#continue-field #to-progress")
+      refute has_element?(view, "#to-gap")
+    end
+
     test "Change goal is open as the hero with no goal, and folded once there is one", %{
       conn: conn
     } do

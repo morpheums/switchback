@@ -304,6 +304,34 @@ defmodule SwitchbackWeb.ProfileLiveTest do
     end
   end
 
+  describe "the continue field once a path exists" do
+    test "points at today's session, never at setting a goal, with one ribbon", %{
+      conn: conn,
+      scope: scope,
+      elixir: elixir
+    } do
+      put!(scope, elixir, %{})
+
+      {:ok, _} =
+        Learners.set_goal(scope, %{
+          kind: :role,
+          title: "Backend developer",
+          skills: [%{skill_id: elixir.id, target_level: 3}]
+        })
+
+      {:ok, _} = Switchback.Paths.current_with_version(scope)
+      {:ok, view, _html} = live(conn, ~p"/profile")
+
+      assert has_element?(view, "section#continue-field #to-progress", "Open Progress check")
+      refute has_element?(view, "#to-goal")
+      refute has_element?(view, "#continue-field-title", "set your goal")
+
+      assert has_element?(view, "#continue-field [data-ribbon]")
+      assert has_element?(view, "#stages #stage-progress [data-ribbon]")
+      refute has_element?(view, "#stages #stage-gap [data-ribbon]")
+    end
+  end
+
   describe "the book look" do
     test "one continue field leads to Goal, carries the ribbon, and no other button is plum", %{
       conn: conn

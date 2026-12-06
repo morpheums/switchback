@@ -8,6 +8,8 @@ defmodule SwitchbackWeb.GoalLive do
   alias SwitchbackWeb.DistanceBadge
   alias SwitchbackWeb.Params
 
+  import SwitchbackWeb.SessionComponents, only: [today_for: 2, today_link: 1]
+
   @level_names ~w(Novice Beginner Working Strong Expert)
   @kinds %{"role" => :role, "project" => :project, "stack" => :stack}
   @default_level 3
@@ -180,10 +182,13 @@ defmodule SwitchbackWeb.GoalLive do
     errors = socket.assigns.row_errors
     rows = Enum.map(goal_skills, &build_row(&1, held, errors))
 
+    marks = Layouts.stage_marks(Layouts.stage_facts(scope))
+
     socket
     |> assign(
       goal: goal,
-      marks: Layouts.stage_marks(Layouts.stage_facts(scope)),
+      marks: marks,
+      today_info: today_for(scope, marks),
       distance: goal && Tiers.distance_to_stack(scope.learner.home_stack, goal.target_stack),
       total: length(rows),
       order: Enum.map(rows, & &1.skill_id)
@@ -246,8 +251,14 @@ defmodule SwitchbackWeb.GoalLive do
           <DistanceBadge.badge :if={@distance} distance={@distance} />
         </div>
         <:field>
+          <.today_link
+            :if={@goal && @marks.ribbon == :progress}
+            today={@today_info}
+            date={Switchback.Clock.today()}
+            minutes={@current_scope.learner.minutes_per_day}
+          />
           <.continue_field
-            :if={@goal}
+            :if={@goal && @marks.ribbon != :progress}
             title="Next: see what you can skip"
             meta={"Gap analysis compares these #{@total} skills with your profile."}
           >

@@ -10,6 +10,7 @@ defmodule SwitchbackWeb.GapLive do
 
   import SwitchbackWeb.PlanComponents, only: [load_error: 1, load_failed?: 1]
   import SwitchbackWeb.RouteRows
+  import SwitchbackWeb.SessionComponents, only: [today_for: 2, today_link: 1]
 
   @default_level 3
   @custom_level 2
@@ -298,9 +299,12 @@ defmodule SwitchbackWeb.GapLive do
         do: Paths.route(scope, plan),
         else: %Layout{rows: [], skipped: [], unused: [], saves: 0, hours: 0}
 
+    marks = Layouts.stage_marks(Layouts.stage_facts(scope), :gap)
+
     assign(socket,
       goal: goal,
-      marks: Layouts.stage_marks(Layouts.stage_facts(scope), :gap),
+      marks: marks,
+      today_info: today_for(scope, marks),
       plan: plan,
       route: layout,
       order: order,
@@ -381,8 +385,14 @@ defmodule SwitchbackWeb.GapLive do
               Set a goal <.icon name="hero-arrow-right" class="size-3.5" />
             </.button>
           </.continue_field>
+          <.today_link
+            :if={@goal && @plan && !@nothing? && @marks.ribbon == :progress}
+            today={@today_info}
+            date={Switchback.Clock.today()}
+            minutes={@current_scope.learner.minutes_per_day}
+          />
           <.continue_field
-            :if={@goal && @plan && !@nothing?}
+            :if={@goal && @plan && !@nothing? && @marks.ribbon != :progress}
             title="Next: your learning path"
             meta={finish_line(@plan, @current_scope)}
           >

@@ -451,11 +451,7 @@ defmodule Switchback.Paths do
     weekdays = learner.weekdays
     days = session_days(scope)
 
-    session =
-      case plan_state(scope, today, plan) do
-        {:ok, state} -> progress_session(state, minutes)
-        {:error, _} -> nil
-      end
+    %{session: session, day_off?: day_off?} = today(scope, today, plan)
 
     ids = Enum.map(path_steps(plan), & &1.step.skill_id)
     rows = progress_rows(plan, session, minutes, Skills.icon_refs(scope, ids))
@@ -463,6 +459,7 @@ defmodule Switchback.Paths do
 
     %{
       session: session,
+      day_off?: day_off?,
       rows: rows,
       scale: rows |> Enum.map(& &1.planned) |> Enum.max(fn -> 1 end) |> max(1),
       days: days,
@@ -471,6 +468,43 @@ defmodule Switchback.Paths do
       behind: StudyDays.behind(days, today, weekdays),
       next_session: StudyDays.next_session(today, weekdays),
       finished: if(rows == [], do: finished_summary(scope, days, today))
+    }
+  end
+
+  @doc """
+  Today's session for the learner's plan, or nil when they have no goal.
+
+  `session` is nil once nothing is left to learn. `day_off?` is true on a day that is not a
+  study day, or before the first step starts, and `next_session` is the next study day.
+  """
+  @spec today(Scope.t(), Date.t()) :: map() | nil
+  def today(%Scope{} = scope, %Date{} = today) do
+    case current(scope) do
+      {:ok, plan} -> today(scope, today, plan)
+      {:error, _} -> nil
+    end
+  end
+
+  @spec today(Scope.t(), Date.t(), Plan.t()) :: map()
+  def today(%Scope{learner: learner} = scope, %Date{} = today, %Plan{} = plan) do
+    session =
+      case plan_state(scope, today, plan) do
+        {:ok, state} -> progress_session(state, learner.minutes_per_day)
+        {:error, _} -> nil
+      end
+
+    started? =
+      case path_steps(plan) do
+        [%{start_date: %Date{} = first} | _] -> Date.compare(first, today) != :gt
+        _ -> true
+      end
+
+    %{
+      session: session,
+      steps: length(path_steps(plan)),
+      day_off?:
+        session != nil and not (started? and StudyDays.study_day?(today, learner.weekdays)),
+      next_session: StudyDays.next_session(today, learner.weekdays)
     }
   end
 

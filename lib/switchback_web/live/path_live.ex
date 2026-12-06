@@ -8,6 +8,7 @@ defmodule SwitchbackWeb.PathLive do
   alias SwitchbackWeb.Params
 
   import SwitchbackWeb.PlanComponents
+  import SwitchbackWeb.SessionComponents
   import SwitchbackWeb.ScheduleChart
 
   @weekday_names ~w(Mon Tue Wed Thu Fri Sat Sun)
@@ -35,7 +36,8 @@ defmodule SwitchbackWeb.PathLive do
         history_open?: false,
         budget_open?: false,
         minutes_error: nil,
-        days_message: nil
+        days_message: nil,
+        error?: false
       )
       |> assign_budget_form(%{})
       |> load()
@@ -59,6 +61,26 @@ defmodule SwitchbackWeb.PathLive do
   end
 
   @impl true
+  def handle_event("log_session", _params, socket) do
+    case Paths.record_session(socket.assigns.current_scope, Clock.today()) do
+      {:ok, _log} -> {:noreply, socket |> assign(error?: false) |> load()}
+      {:error, _reason} -> {:noreply, assign(socket, error?: true)}
+    end
+  end
+
+  def handle_event("undo_session", _params, socket) do
+    case Paths.undo_session(socket.assigns.current_scope, Clock.today()) do
+      :ok ->
+        {:noreply, load(socket)}
+
+      {:error, _reason} ->
+        {:noreply,
+         socket
+         |> put_flash(:error, "That step has already changed. Nothing changed here.")
+         |> load()}
+    end
+  end
+
   def handle_event(event, %{"id" => id}, socket) when event in ~w(toggle pin) do
     pinned = socket.assigns.pinned
 
@@ -322,6 +344,7 @@ defmodule SwitchbackWeb.PathLive do
           version: version,
           banner: banner(version, diff, Map.new(rows, &{&1.id, &1.number}), plan),
           history: Paths.history(scope),
+          today_info: Paths.today(scope, Clock.today(), plan),
           load_error?: false
         )
 
@@ -336,6 +359,7 @@ defmodule SwitchbackWeb.PathLive do
           alternative: nil,
           version: nil,
           banner: nil,
+          today_info: nil,
           history: []
         )
     end
@@ -389,15 +413,8 @@ defmodule SwitchbackWeb.PathLive do
     end
   end
 
-  defp finish_line(plan, rows, learner) do
-    [
-      "#{count(length(rows), "step")}, #{plan.total_hours} h.",
-      plan.finish_date &&
-        "Finish #{date(plan.finish_date)} at #{learner.minutes_per_day} minutes a day."
-    ]
-    |> Enum.filter(& &1)
-    |> Enum.join(" ")
-  end
+  defp today_session?(%{session: %{prompt?: false}}), do: true
+  defp today_session?(_today), do: false
 
   @impl true
   def render(assigns) do
@@ -457,15 +474,20 @@ defmodule SwitchbackWeb.PathLive do
               Back to Goal <.icon name="hero-arrow-right" class="size-3.5" />
             </.button>
           </.continue_field>
-          <.continue_field
-            :if={@plan && !@nothing?}
-            title="Next: your progress check"
-            meta={finish_line(@plan, @rows, @current_scope.learner)}
-          >
-            <.button id="to-progress" navigate={~p"/progress"} variant="go">
-              Open Progress check <.icon name="hero-arrow-right" class="size-3.5" />
-            </.button>
-          </.continue_field>
+          <.session_field
+            :if={today_session?(@today_info)}
+            today={@today_info}
+            date={Clock.today()}
+            minutes={@current_scope.learner.minutes_per_day}
+            error?={@error?}
+            early?={false}
+          />
+          <.today_link
+            :if={@plan && !@nothing? && !today_session?(@today_info)}
+            today={@today_info}
+            date={Clock.today()}
+            minutes={@current_scope.learner.minutes_per_day}
+          />
         </:field>
       </.chapter>
 

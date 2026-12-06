@@ -32,6 +32,8 @@ defmodule SwitchbackWeb.ProgressLiveTest do
   end
 
   defp set_goal(scope, skills) do
+    {:ok, _} = Learners.set_time_budget(scope, %{weekdays: [1, 2, 3, 4, 5, 6, 7]})
+
     {:ok, _} =
       Learners.set_goal(scope, %{
         kind: :role,
@@ -86,6 +88,27 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       assert text(view, "#session-meta") =~ "20 minutes · step 1 of"
       assert has_element?(view, "#done-today", "Done for today")
       assert has_element?(view, "#done-early", "Done early with Elixir")
+    end
+
+    test "on a day off it says so, names the next session and offers Study anyway", %{
+      conn: conn,
+      scope: scope
+    } do
+      today = Clock.today()
+      days = Enum.reject(1..7, &(&1 == Date.day_of_week(today)))
+      {:ok, _} = Learners.set_time_budget(scope, %{weekdays: days})
+      next = Calendar.strftime(Date.add(today, 1), "%a %-d %b")
+
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert text(view, "#continue-field-title") =~ "Day off today. Next session #{next}"
+      refute has_element?(view, "#done-today")
+      assert has_element?(view, "#study-anyway", "Study anyway")
+
+      view |> element("#study-anyway") |> render_click()
+
+      assert has_element?(view, "#session-logged")
+      assert {:ok, %{logged_today?: true}} = Paths.session_state(scope, Clock.today())
     end
 
     test "Done for today disables itself while the click is in flight", %{conn: conn} do

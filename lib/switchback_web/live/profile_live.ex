@@ -8,6 +8,8 @@ defmodule SwitchbackWeb.ProfileLive do
   alias Switchback.Skills.Skill
   alias SwitchbackWeb.Params
 
+  import SwitchbackWeb.SessionComponents, only: [today_for: 2, today_link: 1]
+
   @kinds Skill.kinds()
   @family_names %{
     language: "Languages",
@@ -396,10 +398,13 @@ defmodule SwitchbackWeb.ProfileLive do
     rows = scope |> Learners.list_profile() |> Enum.map(&build_row(&1, open_id, errors))
     counts = Map.new(@kinds, fn kind -> {kind, Enum.count(rows, &(&1.kind == kind))} end)
 
+    marks = Layouts.stage_marks(Layouts.stage_facts(scope), :profile)
+
     socket =
       assign(socket,
         counts: counts,
-        marks: Layouts.stage_marks(Layouts.stage_facts(scope), :profile),
+        marks: marks,
+        today_info: today_for(scope, marks),
         total: length(rows),
         no_years?: Enum.all?(rows, &is_nil(&1.years)),
         no_last_used?: Enum.all?(rows, &is_nil(&1.last_used_on)),
@@ -495,7 +500,14 @@ defmodule SwitchbackWeb.ProfileLive do
           Add the skills you know. Anything marked Inferred is a guess until you confirm it.
         </p>
         <:field>
+          <.today_link
+            :if={@marks.ribbon == :progress}
+            today={@today_info}
+            date={Switchback.Clock.today()}
+            minutes={@current_scope.learner.minutes_per_day}
+          />
           <.continue_field
+            :if={@marks.ribbon != :progress}
             title="Next: set your goal"
             meta="Your profile is enough to start. Inferred skills can be confirmed any time."
           >
