@@ -109,9 +109,9 @@ defmodule Switchback.Coach.ToolsTest do
     scope: scope,
     elixir: elixir
   } do
-    base = %{"action" => "set", "skill_id" => elixir.id}
-    Tools.dispatch(scope, "update_profile", Map.merge(base, %{"level" => 2, "basis" => "answer"}))
-    Tools.dispatch(scope, "update_profile", Map.merge(base, %{"level" => 4, "basis" => "coach"}))
+    {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: elixir.id, level: 2}, confirm: true)
+    input = %{"action" => "set", "skill_id" => elixir.id, "level" => 4, "basis" => "coach"}
+    Tools.dispatch(scope, "update_profile", input)
 
     assert [%{level: 4, source: :coach, confirmed: false}] = Learners.list_profile(scope)
   end
