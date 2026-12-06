@@ -296,8 +296,9 @@ defmodule SwitchbackWeb.ProfileLive do
 
   defp import_line(_assigns), do: nil
 
-  defp import_bar(%{import: %{read: read, skipped: skipped}}), do: min(read + skipped, 99)
-  defp import_bar(%{import_done: %{repos: repos}}), do: length(repos)
+  # The repo total is unknown while reading, so the running bar has no value (indeterminate).
+  defp import_bar(%{import: %{}}), do: nil
+  defp import_bar(%{import_done: %{}}), do: 100
 
   defp problem(summary), do: Intake.problem_text(summary)
 
@@ -557,7 +558,7 @@ defmodule SwitchbackWeb.ProfileLive do
           <div :if={@import_error} id="import-error" role="alert">
             <.field_error id="import-error-text" message={@import_error.message} />
           </div>
-          <div id="import-line" class="mt-2.5 text-small text-ink-2 empty:hidden">
+          <div id="import-line" class="mt-2.5 text-small text-ink-2">
             <progress
               :if={@import || @import_done}
               id="import-bar"
@@ -574,7 +575,7 @@ defmodule SwitchbackWeb.ProfileLive do
               <.skill_icon icon="github" size={16} />
               {import_line(assigns)}
             </span>
-            <p id="import-summary" role="status" class="empty:hidden">
+            <p id="import-summary" role="status">
               <span :if={@import_done} class="inline-flex items-center gap-2.5">
                 <.skill_icon icon="github" size={16} />
                 {import_line(assigns)}

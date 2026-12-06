@@ -664,7 +664,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
 
 ## TASK-045 round 2: failed import writes
 
-- Call: a failed profile write is the `:failed` outcome, counted in `failed`, and shown as `Intake.problem_text/1` on Profile, on Start (instead of "No skills found") and in the Start toast. The import bar is a `<progress max=100>` filled by repos read, because the repo total is not known during the run.
+- Call: a failed profile write is the `:failed` outcome, counted in `failed`, and shown as `Intake.problem_text/1` on Profile, on Start (instead of "No skills found") and in the Start toast. The import bar is a `<progress max=100>`: while repos are read it has no value (indeterminate), because the repo total is not known during the run, and it shows 100 once the import is done. The status line carries the running count. Reverse: send the repo total up front and compute read over total.
 - Why: the review found failed writes reported as "outside the catalogue".
 - Left in place: `start_live_test.exs` is outside the task's scope, so its `render_async` calls keep the default timeout, and the Start cases are tested in `import_test.exs`.
 - Reverse: map `{:error, _}` back to `:outside` in `Intake.record/4`.
