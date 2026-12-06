@@ -6,3 +6,5 @@ if SwitchbackWeb.E2ECase.included?() do
   Mix.Task.run("esbuild", ["switchback"])
   SwitchbackWeb.E2ECase.start!()
 end
+
+if Switchback.LiveCase.included?(), do: Switchback.LiveCase.start!()
