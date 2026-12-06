@@ -189,3 +189,6 @@ CLAUDE.md says never to set an API key. To reach the coach's "ready" state, the 
 
 ## TASK-062 now also holds back the test audit (TASK-067)
 - While TASK-062 is IN_PROGRESS, the file-scope guard applies its scope to every write, so TASK-067 (the test audit) cannot change a test file. It is parked as BLOCKED. TASK-058 and 059 run first. Moving TASK-062 (steps above) unblocks it.
+
+## TASK-059 pass 3b: check in a browser
+- Learning path: Tab into the Steps list lands on one step's chevron button; Up, Down, Home and End move focus between steps. Also check that the coach panel starts as the 52 px rail with no key set (and stays open once you unfold it), and that Goal shows the trail under the Skill profile tab. JS behaviour is not covered by the LiveView tests.

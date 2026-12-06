@@ -150,6 +150,25 @@ defmodule SwitchbackWeb.ConnectedViewsTest do
              1
   end
 
+  test "the step list is one tab stop, on the pinned step once there is a pin", %{
+    conn: conn,
+    skills: skills
+  } do
+    %{"Phoenix" => phoenix} = ids(skills)
+    {:ok, view, _html} = live(conn, ~p"/path")
+
+    stops = fn view ->
+      attr(view, "#steps-table [data-step-button]", "tabindex") |> Enum.count(&(&1 == "0"))
+    end
+
+    assert stops.(view) == 1
+    assert attr(view, "#steps-table [data-step-button]", "tabindex") |> length() == 3
+
+    {:ok, view, _html} = live(conn, ~p"/path?step=#{number(view, phoenix)}")
+    assert has_element?(view, "#open-#{phoenix}[tabindex=\"0\"]")
+    assert stops.(view) == 1
+  end
+
   test "a pinned step names its hard prerequisite on its card", %{conn: conn, skills: skills} do
     %{"Phoenix" => phoenix, "Elixir" => elixir} = ids(skills)
     {:ok, view, _html} = live(conn, ~p"/path")

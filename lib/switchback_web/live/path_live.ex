@@ -532,9 +532,12 @@ defmodule SwitchbackWeb.PathLive do
               }
             },
             roam(e) {
-              const bars = [...this.el.querySelectorAll("#schedule-plot button[data-step]")]
+              const sets = ["#schedule-plot button[data-step]", "#steps-table [data-step-button]"]
+              const bars = sets.map((q) => [...this.el.querySelectorAll(q)]).find((set) => set.includes(document.activeElement)) || []
               const at = bars.indexOf(document.activeElement)
-              const to = {ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: bars.length - 1}[e.key]
+              const vertical = bars.length > 0 && bars[0].matches("[data-step-button]")
+              const keys = vertical ? {ArrowDown: at + 1, ArrowUp: at - 1} : {ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1}
+              const to = {...keys, Home: 0, End: bars.length - 1}[e.key]
               if (at < 0 || to === undefined) return
               e.preventDefault()
               const next = bars[Math.max(0, Math.min(to, bars.length - 1))]
@@ -636,7 +639,12 @@ defmodule SwitchbackWeb.PathLive do
               >Clear</button>
             </p>
           </div>
-          <p :if={@missing_step} id="step-missing" role="status" class="px-1 pb-2 text-small text-ink-2">
+          <p
+            :if={@missing_step}
+            id="step-missing"
+            role="status"
+            class="px-1 pb-2 text-small text-ink-2"
+          >
             No step {@missing_step}
           </p>
           <div
@@ -674,6 +682,7 @@ defmodule SwitchbackWeb.PathLive do
                 :for={row <- @rows}
                 row={row}
                 open?={row.id == @pinned}
+                tab_stop?={row.id == (@pinned || @rows |> List.first() |> Map.fetch!(:id))}
                 rule={@rule}
                 numbers={@numbers}
               />
@@ -846,6 +855,7 @@ defmodule SwitchbackWeb.PathLive do
 
   attr :row, :map, required: true
   attr :open?, :boolean, required: true
+  attr :tab_stop?, :boolean, required: true
   attr :rule, :map, default: nil
   attr :numbers, :map, required: true
 
@@ -910,6 +920,8 @@ defmodule SwitchbackWeb.PathLive do
           <.button
             id={"open-#{@row.id}"}
             type="button"
+            data-step-button
+            tabindex={if @tab_stop?, do: "0", else: "-1"}
             variant="icon"
             phx-click="toggle"
             phx-value-id={@row.id}
