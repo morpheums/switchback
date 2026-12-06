@@ -102,12 +102,15 @@ defmodule SwitchbackWeb.ProgressLive do
     scope = socket.assigns.current_scope
     goal = Learners.get_goal(scope)
 
-    case goal && Paths.current_with_version(scope) do
+    result = goal && Paths.current_with_version(scope)
+
+    case result do
       {:ok, %{plan: plan, version: version, diff: diff}} when plan.steps != [] ->
-        load_plan(assign(socket, goal: goal), scope, plan, version, diff)
+        load_plan(assign(socket, goal: goal, load_error?: false), scope, plan, version, diff)
 
       _ ->
         assign(socket,
+          load_error?: load_failed?(result),
           goal: goal,
           plan: nil,
           rows: [],
@@ -176,6 +179,7 @@ defmodule SwitchbackWeb.ProgressLive do
       hero="your progress"
     >
       <.focus_listener />
+      <.load_error :if={@load_error?} />
       <.chapter>
         <h1
           id="progress-heading"
@@ -183,7 +187,11 @@ defmodule SwitchbackWeb.ProgressLive do
         >
           Progress check
         </h1>
-        <p :if={!@plan} id="progress-no-path" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
+        <p
+          :if={!@plan && !@load_error?}
+          id="progress-no-path"
+          class="mt-2.5 max-w-[54ch] text-lead text-ink-2"
+        >
           Your first session appears here once you have a path.
         </p>
         <p
@@ -248,7 +256,13 @@ defmodule SwitchbackWeb.ProgressLive do
                   <.icon name="hero-exclamation-circle" class="size-4 shrink-0" />
                   <span>Could not save. Nothing changed.</span>
                 </p>
-                <.button id="retry-session" type="button" variant="go" phx-click="log_session">
+                <.button
+                  id="retry-session"
+                  type="button"
+                  variant="go"
+                  phx-click="log_session"
+                  phx-disable-with="Saving…"
+                >
                   Try again
                 </.button>
               <% @confirm? -> %>
@@ -282,7 +296,13 @@ defmodule SwitchbackWeb.ProgressLive do
                   <.icon name="hero-check-circle" class="size-4 shrink-0" />
                   {@completed}
                 </p>
-                <.button id="done-today" type="button" variant="go" phx-click="log_session">
+                <.button
+                  id="done-today"
+                  type="button"
+                  variant="go"
+                  phx-click="log_session"
+                  phx-disable-with="Saving…"
+                >
                   <.icon name="hero-check-circle" class="size-4" /> Done for today
                 </.button>
                 <.link_button id="done-early" click="ask_early">

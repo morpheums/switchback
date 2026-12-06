@@ -4,6 +4,22 @@ defmodule SwitchbackWeb.PlanComponents do
 
   alias Switchback.Planning.Diff
 
+  @doc "True when a `Paths` result is a failure other than having no goal, which is a state, not an error."
+  @spec load_failed?(term()) :: boolean()
+  def load_failed?({:error, :no_goal}), do: false
+  def load_failed?({:error, _reason}), do: true
+  def load_failed?(_result), do: false
+
+  @doc "The bar a page shows when its plan could not be loaded (3.29, app-wide problems)."
+  def load_error(assigns) do
+    ~H"""
+    <.app_bar id="load-error" kind={:error}>
+      <:title>Could not load your plan.</:title>
+      Your saved work is safe. Reload the page to try again.
+    </.app_bar>
+    """
+  end
+
   @doc "The banner for a stored version and its diff, or nil on the first version or an empty diff."
   @spec banner(map(), Diff.t(), %{pos_integer() => pos_integer()}, Switchback.Planning.Plan.t()) ::
           map() | nil

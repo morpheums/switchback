@@ -88,6 +88,21 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       assert has_element?(view, "#done-early", "Done early with Elixir")
     end
 
+    test "Done for today disables itself while the click is in flight", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert has_element?(view, "#done-today[phx-disable-with]")
+    end
+
+    test "a second Done for today click leaves one session row", %{conn: conn, scope: scope} do
+      {:ok, view, _html} = live(conn, "/progress")
+      render_click(view, "log_session", %{})
+      render_click(view, "log_session", %{})
+
+      assert Repo.aggregate(Switchback.Paths.SessionLog, :count) == 1
+      assert {:ok, %{logged_today?: true}} = Paths.session_state(scope, Clock.today())
+    end
+
     test "Done for today logs a session, says when the next one is, and Undo takes it back",
          %{conn: conn, scope: scope} do
       {:ok, view, _html} = live(conn, "/progress")

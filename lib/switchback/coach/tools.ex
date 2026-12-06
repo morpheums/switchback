@@ -4,7 +4,7 @@ defmodule Switchback.Coach.Tools do
   as the buttons. The learner always comes from the scope, never from the model's input.
   """
 
-  alias Switchback.{Intake, Learners, Paths, Repo, Skills}
+  alias Switchback.{Clock, Intake, Learners, Paths, Repo, Skills}
   alias Switchback.Learners.{Learner, Scope}
 
   @names ~w(read_overview search_skills update_profile set_goal adjust_goal add_custom_skill
@@ -157,10 +157,11 @@ defmodule Switchback.Coach.Tools do
      }}
   end
 
-  defp run("search_skills", _scope, input) do
+  defp run("search_skills", scope, input) do
     with {:ok, query} <- text(input, "query", @max_query) do
       skills =
-        for s <- Skills.search(query, 10), do: %{skill_id: s.id, name: s.name, kind: s.kind}
+        for s <- Skills.search(scope, query, 10),
+            do: %{skill_id: s.id, name: s.name, kind: s.kind}
 
       {:ok, %{skills: skills}}
     end
@@ -224,8 +225,13 @@ defmodule Switchback.Coach.Tools do
     end
   end
 
-  defp run("record_progress", _scope, _input),
-    do: {:error, "progress tracking is not available yet"}
+  defp run("record_progress", scope, input) do
+    with {:ok, id} <- parse_id(input["skill_id"]),
+         {:ok, minutes} <- minutes(input["minutes"]),
+         {:ok, _row} <- Paths.record_minutes(scope, id, minutes, Clock.today()) do
+      {:ok, %{status: "recorded", skill_id: id, minutes: minutes}}
+    end
+  end
 
   defp run("offer_replies", _scope, input) do
     replies = input["replies"]
@@ -444,6 +450,9 @@ defmodule Switchback.Coach.Tools do
 
   defp position(n) when is_integer(n) and n in 1..1000, do: {:ok, n}
   defp position(_n), do: {:error, "position must be an integer from 1 to 1000"}
+
+  defp minutes(n) when is_integer(n) and n in 1..1440, do: {:ok, n}
+  defp minutes(_n), do: {:error, "minutes must be an integer from 1 to 1440"}
 
   defp text(input, key, max) do
     case input[key] do

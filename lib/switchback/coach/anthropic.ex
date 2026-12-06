@@ -42,7 +42,14 @@ defmodule Switchback.Coach.Anthropic do
     |> Map.put("fallbacks", "default")
   end
 
-  defp model, do: Application.get_env(:switchback, :coach_model) || @default_model
+  @doc "The configured model name; an empty or blank COACH_MODEL counts as unset."
+  @spec model() :: String.t()
+  def model do
+    case Application.get_env(:switchback, :coach_model) do
+      name when is_binary(name) -> if String.trim(name) == "", do: @default_model, else: name
+      _ -> @default_model
+    end
+  end
 
   defp attempt(body, key, opts, n) do
     result = traced(body, key, opts, n)

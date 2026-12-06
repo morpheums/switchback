@@ -115,6 +115,7 @@ defmodule SwitchbackWeb.CoachComponents do
   attr :row, :atom, values: @rows, required: true
   attr :detail, :string, default: nil, doc: "the reason, the retry label, the time or the file"
   attr :done, :boolean, default: false, doc: "true when tools already ran before the failure"
+  attr :live, :boolean, default: true, doc: "false for a settled turn, which has nothing to retry"
 
   @doc "One notice per failure: an icon, a bold line, a plain line and at most one action."
   def notice(assigns) do
@@ -133,7 +134,7 @@ defmodule SwitchbackWeb.CoachComponents do
         <p><b class="font-semibold">{@copy.bold}</b></p>
         <p :if={@copy.plain} class="mt-1 text-ink-2">{@copy.plain}</p>
         <.button
-          :if={@copy.action}
+          :if={@copy.action && @live}
           id={"#{@id}-action"}
           type="button"
           variant="small"
@@ -409,6 +410,7 @@ defmodule SwitchbackWeb.CoachComponents do
         row={@turn.error.row}
         detail={@turn.error.detail}
         done={@turn.lines != []}
+        live={@turn.current}
       />
     </div>
     """

@@ -17,16 +17,16 @@ defmodule Switchback.SkillsTest do
     assert Skills.get_by_name("No Such Skill") == nil
   end
 
-  test "search/2 ignores case and limits results" do
-    assert Enum.any?(Skills.search("postgre"), &(&1.name == "PostgreSQL"))
-    assert Enum.any?(Skills.search("POSTGRE"), &(&1.name == "PostgreSQL"))
-    assert length(Skills.search("a", 3)) == 3
-    assert Skills.search("") == []
-    assert Skills.search("100%_") == []
+  test "search/3 ignores case and limits results" do
+    assert Enum.any?(Skills.search(nil, "postgre"), &(&1.name == "PostgreSQL"))
+    assert Enum.any?(Skills.search(nil, "POSTGRE"), &(&1.name == "PostgreSQL"))
+    assert length(Skills.search(nil, "a", 3)) == 3
+    assert Skills.search(nil, "") == []
+    assert Skills.search(nil, "100%_") == []
   end
 
-  test "search/2 treats LIKE wildcards and backslashes as literal text" do
-    for q <- ["_", "%", "\\", "e_i"], do: assert(Skills.search(q) == [])
+  test "search/3 treats LIKE wildcards and backslashes as literal text" do
+    for q <- ["_", "%", "\\", "e_i"], do: assert(Skills.search(nil, q) == [])
   end
 
   test "graph/1 carries prerequisites and transfers from the seed" do
@@ -93,6 +93,12 @@ defmodule Switchback.SkillsTest do
       assert {:error, :not_found} = Skills.fetch_skill(b, mine.id)
       assert {:error, :not_found} = Skills.fetch_skill(a, 0)
       assert {:error, :not_found} = Skills.fetch_skill(a, "abc")
+    end
+
+    test "search/3 includes the learner's own custom skills and no one else's", %{a: a, b: b} do
+      assert [%{name: "Mine"}] = Skills.search(a, "mine")
+      assert Skills.search(b, "mine") == []
+      assert Skills.search(nil, "mine") == []
     end
 
     test "list_custom_skills/1 returns only the learner's own", %{a: a, b: b, mine: mine} do

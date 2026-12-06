@@ -14,9 +14,13 @@ defmodule Switchback.Skills do
   def get_by_name(name),
     do: Repo.one(from s in Skill, where: s.name == ^name and is_nil(s.learner_id))
 
-  @doc "Case-insensitive substring search over shared skill names, at most `limit` results."
-  @spec search(String.t(), pos_integer()) :: [Skill.t()]
-  def search(term, limit \\ @default_limit) when is_binary(term) and limit > 0 do
+  @doc """
+  Case-insensitive substring search over the skill names the scope can see, at most `limit`
+  results: the shared skills, plus the learner's own custom skills. A nil scope sees only shared.
+  """
+  @spec search(Scope.t() | nil, String.t(), pos_integer()) :: [Skill.t()]
+  def search(scope, term, limit \\ @default_limit)
+      when (is_nil(scope) or is_struct(scope, Scope)) and is_binary(term) and limit > 0 do
     case String.trim(term) do
       "" ->
         []
@@ -25,8 +29,7 @@ defmodule Switchback.Skills do
         pattern = "%" <> escape_like(String.downcase(trimmed)) <> "%"
 
         Repo.all(
-          from s in Skill,
-            where: is_nil(s.learner_id),
+          from s in visible_skills(scope),
             where: fragment("lower(?) LIKE ? ESCAPE '\\'", s.name, ^pattern),
             order_by: [asc: fragment("length(?)", s.name), asc: s.name],
             limit: ^limit

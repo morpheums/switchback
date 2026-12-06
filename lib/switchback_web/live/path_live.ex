@@ -239,17 +239,22 @@ defmodule SwitchbackWeb.PathLive do
         rule = %{kind: :pushback, id: id, dir: dir, position: position, reason: reason}
         socket |> assign(rule: rule, status: nil) |> push_event("sb:focus", %{to: "#move-anyway"})
 
-      {:error, _} ->
+      {:error, reason} when reason in [:not_in_path, :unknown_skill, :no_goal] ->
         put_flash(socket, :error, "That step is not in your path.")
+
+      {:error, _} ->
+        put_flash(socket, :error, "Could not save that move. Nothing changed.")
     end
   end
 
-  defp parse_minutes(text) do
+  defp parse_minutes(text) when is_binary(text) do
     case Integer.parse(text) do
       {minutes, ""} when minutes in 10..240 -> {:ok, minutes}
       _ -> :error
     end
   end
+
+  defp parse_minutes(_text), do: :error
 
   defp save_budget(socket, attrs, params) do
     scope = socket.assigns.current_scope
@@ -288,7 +293,8 @@ defmodule SwitchbackWeb.PathLive do
   defp budget_form(params), do: to_form(params, as: :budget)
 
   @impl true
-  def handle_info({:plan_changed, _version}, socket), do: {:noreply, load(socket)}
+  def handle_info({:plan_changed, _version}, socket),
+    do: {:noreply, socket |> assign(rule: nil) |> load()}
 
   defp load(socket) do
     socket = load_plan(socket)
@@ -299,7 +305,9 @@ defmodule SwitchbackWeb.PathLive do
   defp load_plan(socket) do
     scope = socket.assigns.current_scope
 
-    case socket.assigns.goal && Paths.current_with_version(scope) do
+    result = socket.assigns.goal && Paths.current_with_version(scope)
+
+    case result do
       {:ok, %{plan: plan, version: version, diff: diff}} ->
         graph = Skills.graph(scope)
         route = Layout.build(plan, graph, Learners.list_profile(scope))
@@ -314,11 +322,13 @@ defmodule SwitchbackWeb.PathLive do
           alternative: alternative(scope),
           version: version,
           banner: banner(version, diff, Map.new(rows, &{&1.id, &1.number}), plan),
-          history: history(scope)
+          history: history(scope),
+          load_error?: false
         )
 
       _ ->
         assign(socket,
+          load_error?: load_failed?(result),
           plan: nil,
           rows: [],
           numbers: %{},
@@ -436,6 +446,7 @@ defmodule SwitchbackWeb.PathLive do
       hero="your steps"
     >
       <.focus_listener />
+      <.load_error :if={@load_error?} />
       <.chapter>
         <h1
           id="path-heading"
@@ -807,7 +818,7 @@ defmodule SwitchbackWeb.PathLive do
             phx-value-day={day}
             aria-pressed={to_string(day in @learner.weekdays)}
             aria-label={name}
-            tabindex={if(day == hd(@learner.weekdays), do: "0", else: "-1")}
+            tabindex={if(day == (List.first(@learner.weekdays) || 1), do: "0", else: "-1")}
             class={[
               "h-7 w-8 cursor-pointer rounded-sm text-caption transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
               if(day in @learner.weekdays,

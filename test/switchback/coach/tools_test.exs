@@ -220,14 +220,59 @@ defmodule Switchback.Coach.ToolsTest do
     assert Switchback.Learners.get_learner(scope.learner.id).minutes_per_day == 45
   end
 
-  test "record_progress says progress tracking is not available yet", %{
+  test "record_progress logs today's minutes on a skill and a repeat replaces them", %{
     scope: scope,
     elixir: elixir
   } do
+    today = Switchback.Clock.today()
     input = %{"skill_id" => elixir.id, "minutes" => 20}
 
-    assert {:error, "progress tracking is not available yet"} =
+    assert {:ok, %{status: "recorded", minutes: 20}} =
              Tools.dispatch(scope, "record_progress", input)
+
+    assert {:ok, _} = Tools.dispatch(scope, "record_progress", %{input | "minutes" => 35})
+
+    assert [%{minutes: 35}] =
+             Repo.all(
+               from s in Switchback.Paths.SessionLog,
+                 where: s.learner_id == ^scope.learner.id and s.on == ^today
+             )
+  end
+
+  test "record_progress refuses bad minutes and skills the learner cannot see", %{
+    scope: scope,
+    other: other,
+    elixir: elixir
+  } do
+    assert {:error, message} =
+             Tools.dispatch(scope, "record_progress", %{"skill_id" => elixir.id, "minutes" => 0})
+
+    assert message =~ "minutes"
+
+    mine =
+      Repo.insert!(%Skill{
+        name: "Mine",
+        slug: "mine",
+        kind: :tool,
+        base_hours: 2.0,
+        learner_id: other.learner.id
+      })
+
+    assert {:error, _} =
+             Tools.dispatch(scope, "record_progress", %{"skill_id" => mine.id, "minutes" => 10})
+  end
+
+  test "search_skills finds the learner's own custom skills and not another's", %{
+    scope: scope,
+    other: other
+  } do
+    {:ok, _} =
+      Switchback.Skills.create_custom_skill(scope, %{name: "Zigzag", kind: :tool, base_hours: 3})
+
+    assert {:ok, %{skills: [%{name: "Zigzag"}]}} =
+             Tools.dispatch(scope, "search_skills", %{"query" => "zigzag"})
+
+    assert {:ok, %{skills: []}} = Tools.dispatch(other, "search_skills", %{"query" => "zigzag"})
   end
 
   test "offer_replies returns bounded reply buttons", %{scope: scope} do

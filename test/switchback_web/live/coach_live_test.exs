@@ -345,6 +345,23 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert has_element?(coach, "#coach-status", "AI on")
     end
 
+    test "a failed turn that is no longer the newest keeps its notice but loses Try again", %{
+      conn: conn
+    } do
+      stub_json(Fixture.error("api_error", "oops"), 500)
+      coach = mount_coach(conn)
+      send_message(coach, "First")
+      render_async(coach, @await)
+      assert has_element?(coach, "#coach-notice-action", "Try again")
+
+      stub_json(Fixture.text("Fine."))
+      send_message(coach, "Second")
+      render_async(coach, @await)
+
+      assert has_element?(coach, "#coach-log [id^=coach-notice-]", "did not answer after 3 tries")
+      refute has_element?(coach, "#coach-log [id^=coach-notice-][id$=-action]")
+    end
+
     test "failure row 7: an unreadable reply", %{conn: conn} do
       stub_json(%{"content" => "nope", "stop_reason" => "end_turn"})
       coach = mount_coach(conn)

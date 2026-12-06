@@ -63,6 +63,20 @@ defmodule Switchback.Coach.AnthropicTest do
     refute Map.has_key?(body, "temperature")
   end
 
+  test "an empty COACH_MODEL falls back to the default model, a set one is sent" do
+    reply(200, Fixture.message())
+    previous = Application.get_env(:switchback, :coach_model)
+    on_exit(fn -> Application.put_env(:switchback, :coach_model, previous) end)
+
+    for {configured, sent} <- [{"", "claude-opus-5-5"}, {"  ", "claude-opus-5-5"}, {"m-x", "m-x"}] do
+      Application.put_env(:switchback, :coach_model, configured)
+      assert {:ok, _} = call()
+      assert_received {:request, conn}
+      {:ok, raw, _} = Plug.Conn.read_body(conn)
+      assert Jason.decode!(raw)["model"] == sent
+    end
+  end
+
   test "failure row 1: no key attempts no request" do
     reply(200, Fixture.message())
 

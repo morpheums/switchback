@@ -323,6 +323,21 @@ defmodule SwitchbackWeb.PathLiveTest do
       assert has_element?(view, "#budget-minutes-error", "Enter 10 to 240 minutes.")
     end
 
+    test "a budget event with no minutes changes nothing and does not crash", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, view, _html} = live(conn, ~p"/path")
+      before = finish_text(view)
+
+      render_hook(view, "budget_change", %{"budget" => %{"other" => "45"}})
+
+      assert Learners.get_learner(scope.learner.id).minutes_per_day == 20
+      assert finish_text(view) == before
+    end
+
     test "study days toggle and the schedule follows", %{conn: conn, scope: scope, skills: skills} do
       set_goal(scope, skills)
       {:ok, view, _html} = live(conn, ~p"/path")
@@ -473,6 +488,26 @@ defmodule SwitchbackWeb.PathLiveTest do
       refute has_element?(view, "#rule-check")
       assert step_ids(view) == before
       assert Learners.get_learner(scope.learner.id).order_preferences == []
+    end
+
+    test "a path change from elsewhere clears an open pushback", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      rabbit = skills["RabbitMQ"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      view |> element("#open-#{rabbit}") |> render_click()
+      view |> element("#move-up-#{rabbit}") |> render_click()
+      assert has_element?(view, "#rule-check")
+
+      send(view.pid, {:plan_changed, 99})
+      _ = :sys.get_state(view.pid)
+
+      refute has_element?(view, "#rule-check")
+      refute has_element?(view, "#move-anyway")
     end
 
     test "Move anyway saves the learner's order as their preference", %{

@@ -353,6 +353,32 @@ defmodule Switchback.Paths do
     end
   end
 
+  @doc """
+  Sets the minutes spent on a skill on `day`, replacing any logged for that day so a repeat
+  does not double-count. The skill must be one the learner can see.
+  """
+  @spec record_minutes(Scope.t(), term(), term(), Date.t()) ::
+          {:ok, SessionLog.t()} | {:error, :unknown_skill | Ecto.Changeset.t()}
+  def record_minutes(%Scope{learner: learner} = scope, skill_id, minutes, %Date{} = day) do
+    with {:ok, skill} <- visible_skill(scope, skill_id),
+         {:ok, _row} <-
+           %SessionLog{learner_id: learner.id, skill_id: skill.id}
+           |> SessionLog.changeset(%{on: day, minutes: minutes})
+           |> Repo.insert(
+             on_conflict: [set: [minutes: minutes]],
+             conflict_target: [:learner_id, :skill_id, :on]
+           ) do
+      {:ok, Repo.get_by!(SessionLog, learner_id: learner.id, skill_id: skill.id, on: day)}
+    end
+  end
+
+  defp visible_skill(scope, skill_id) do
+    case Skills.fetch_skill(scope, skill_id) do
+      {:ok, skill} -> {:ok, skill}
+      {:error, :not_found} -> {:error, :unknown_skill}
+    end
+  end
+
   @doc "Takes back the sessions logged for the current step on `day`; nothing logged is still `:ok`."
   @spec undo_session(Scope.t(), Date.t()) :: :ok | {:error, :no_goal | :no_step}
   def undo_session(%Scope{learner: %{id: id}} = scope, %Date{} = day) do

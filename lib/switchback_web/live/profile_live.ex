@@ -375,7 +375,7 @@ defmodule SwitchbackWeb.ProfileLive do
 
   defp search(socket, q) do
     held = socket.assigns.current_scope |> held_ids() |> MapSet.new()
-    q |> Skills.search() |> Enum.reject(&MapSet.member?(held, &1.id))
+    socket.assigns.current_scope |> Skills.search(q) |> Enum.reject(&MapSet.member?(held, &1.id))
   end
 
   defp add_form(q, errors), do: to_form(%{"q" => q}, as: :add, errors: errors)

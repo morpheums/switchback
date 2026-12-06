@@ -166,7 +166,7 @@ defmodule SwitchbackWeb.GoalLive do
 
   defp search(socket, q) do
     held = MapSet.new(socket.assigns.order)
-    q |> Skills.search() |> Enum.reject(&MapSet.member?(held, &1.id))
+    socket.assigns.current_scope |> Skills.search(q) |> Enum.reject(&MapSet.member?(held, &1.id))
   end
 
   defp manual_form(params, errors), do: to_form(params, as: :manual, errors: errors)

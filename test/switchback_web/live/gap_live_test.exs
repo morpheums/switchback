@@ -124,6 +124,8 @@ defmodule SwitchbackWeb.GapLiveTest do
       assert standing(0, 0, 5) == "All 5 are new to you."
       assert standing(0, 0, 1) == "It is new to you."
       assert standing(4, 0, 0) == "You already have all of them."
+      assert standing(0, 3, 0) == "All 3 are part-way."
+      assert standing(0, 1, 0) == "It is part-way."
       assert standing(2, 0, 3) == "You already have 2, and 3 are new."
       assert standing(0, 1, 4) == "1 is part-way, and 4 are new."
       assert standing(2, 1, 3) == "You already have 2, 1 is part-way, and 3 are new."
@@ -264,6 +266,7 @@ defmodule SwitchbackWeb.GapLiveTest do
     view |> element("#add-custom-option") |> render_click()
 
     assert has_element?(view, "#custom-name[value=Gleam]")
+    assert has_element?(view, "#custom-submit[phx-disable-with]")
 
     view
     |> form("#custom-skill-form", %{"custom" => %{"name" => "Gleam", "kind" => "language"}})

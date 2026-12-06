@@ -8,12 +8,14 @@ defmodule SwitchbackWeb.GapLive do
   alias Switchback.Skills
   alias SwitchbackWeb.Params
 
+  import SwitchbackWeb.PlanComponents, only: [load_error: 1, load_failed?: 1]
   import SwitchbackWeb.RouteRows
 
   @level_names ~w(Novice Beginner Working Strong Expert)
   @default_level 3
   @custom_level 2
   @unavailable "That skill is not available."
+  @not_saved "Could not save that. Nothing changed."
   @kind_options [
     {"Language", "language"},
     {"Framework", "framework"},
@@ -76,7 +78,11 @@ defmodule SwitchbackWeb.GapLive do
   @impl true
   def handle_event("search", %{"add" => %{"q" => q}}, socket) do
     held = MapSet.new(socket.assigns.order)
-    results = q |> Skills.search() |> Enum.reject(&MapSet.member?(held, &1.id))
+
+    results =
+      socket.assigns.current_scope
+      |> Skills.search(q)
+      |> Enum.reject(&MapSet.member?(held, &1.id))
 
     {:noreply,
      socket
@@ -100,6 +106,7 @@ defmodule SwitchbackWeb.GapLive do
       {:noreply, socket |> reset_search() |> load()}
     else
       true -> {:noreply, put_flash(socket, :info, "That skill is already in your goal.")}
+      {:error, %Ecto.Changeset{}} -> {:noreply, put_flash(socket, :error, @not_saved)}
       _ -> {:noreply, put_flash(socket, :error, @unavailable)}
     end
   end
@@ -176,6 +183,7 @@ defmodule SwitchbackWeb.GapLive do
        |> assign(toast: %{text: text, undo: {:restore, skill_id, level}})
        |> push_event("sb:focus", %{to: focus})}
     else
+      {:error, %Ecto.Changeset{}} -> {:noreply, put_flash(socket, :error, @not_saved)}
       _ -> {:noreply, put_flash(socket, :error, "That skill is not in your goal.")}
     end
   end
@@ -278,8 +286,10 @@ defmodule SwitchbackWeb.GapLive do
     order = scope |> Learners.list_goal_skills() |> Enum.map(& &1.skill_id)
     profile = Learners.list_profile(scope)
 
+    result = goal && Paths.current(scope)
+
     {plan, items} =
-      case goal && Paths.current(scope) do
+      case result do
         {:ok, plan} -> {plan, plan.gap_items}
         _ -> {nil, []}
       end
@@ -299,7 +309,8 @@ defmodule SwitchbackWeb.GapLive do
       counts: counts(items),
       saved_hours: layout.saves,
       total_hours: plan && plan.total_hours,
-      nothing?: goal != nil and layout.rows == []
+      load_error?: load_failed?(result),
+      nothing?: goal != nil and not load_failed?(result) and layout.rows == []
     )
   end
 
@@ -348,6 +359,7 @@ defmodule SwitchbackWeb.GapLive do
       hero="your route"
     >
       <.focus_listener />
+      <.load_error :if={@load_error?} />
       <.chapter>
         <.page_head :if={@goal} goal_noun={@goal_noun} counts={@counts} saved={@saved_hours} />
         <div :if={!@goal}>
@@ -372,7 +384,7 @@ defmodule SwitchbackWeb.GapLive do
             </.button>
           </.continue_field>
           <.continue_field
-            :if={@goal && !@nothing?}
+            :if={@goal && @plan && !@nothing?}
             title="Next: your learning path"
             meta={finish_line(@plan, @current_scope)}
           >
@@ -467,6 +479,12 @@ defmodule SwitchbackWeb.GapLive do
   def standing(%{counts: %{total: total, new: total}} = assigns) when total > 0 do
     ~H"""
     {if @counts.total == 1, do: "It is", else: "All #{@counts.total} are"} new to you.
+    """
+  end
+
+  def standing(%{counts: %{total: total, partial: total}} = assigns) when total > 0 do
+    ~H"""
+    {if @counts.total == 1, do: "It is", else: "All #{@counts.total} are"} part-way.
     """
   end
 
@@ -654,7 +672,7 @@ defmodule SwitchbackWeb.GapLive do
         </.custom_field>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <.button id="custom-submit" type="submit" variant="default">
+        <.button id="custom-submit" type="submit" variant="default" phx-disable-with="Adding…">
           Add {@form[:name].value |> to_string() |> String.trim() |> name_or("skill")}
         </.button>
         <.button id="custom-cancel" type="button" variant="quiet" phx-click="cancel_custom">
