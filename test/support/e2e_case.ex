@@ -74,13 +74,15 @@ defmodule SwitchbackWeb.E2ECase do
     Application.put_env(:switchback, :coach_run_opts, sleep: fn _ -> :ok end)
 
     on_exit(fn ->
-      for name <- [:anthropic_api_key, :coach_run_opts] do
-        case Keyword.fetch(previous, name) do
-          {:ok, value} -> Application.put_env(:switchback, name, value)
-          :error -> Application.delete_env(:switchback, name)
-        end
-      end
+      Enum.each([:anthropic_api_key, :coach_run_opts], &restore_env(previous, &1))
     end)
+  end
+
+  defp restore_env(previous, name) do
+    case Keyword.fetch(previous, name) do
+      {:ok, value} -> Application.put_env(:switchback, name, value)
+      :error -> Application.delete_env(:switchback, name)
+    end
   end
 
   @doc "Shares `Req.Test` stubs with every process for this test."
