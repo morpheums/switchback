@@ -186,6 +186,14 @@ The first command should list the commits for that decision. The second should s
 - **Why:** a role says what you do and the stack says where. The goal stores the stack as its target, so the distance badge and the gap work unchanged.
 - **Commits:** 376e03d
 
+### D14. GitHub import reads your own private repos
+
+- **When:** day 2 · **Area:** intake
+- **Context:** my real import found 5 public repos and put every skill at level 1. My work is in private repos.
+- **Choice:** when `GITHUB_TOKEN` belongs to the imported account (`GET /user`, any case), the listing is `GET /user/repos?affiliation=owner&visibility=all`; private manifests come through the contents API, never the raw host. That import skips the cache both ways, so no other import sees a private repo. Evidence says "includes private repos"; a thin import (under 5 repos scanned, or every skill at level 1) shows a one-line notice with Edit levels.
+- **Why:** levels from five public repos misread a working engineer. Reading only the token owner's own repos keeps every other account public-only.
+- **Commits:** 5e485d5
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.

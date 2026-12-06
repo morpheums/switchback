@@ -1,7 +1,7 @@
 defmodule Switchback.Intake.EvidenceTest do
   use ExUnit.Case, async: true
 
-  alias Switchback.Intake.Evidence
+  alias Switchback.Intake.{Evidence, Signals}
   alias Switchback.Tiers
 
   @today ~D[2025-01-20]
@@ -40,6 +40,26 @@ defmodule Switchback.Intake.EvidenceTest do
 
     assert one(sig(2, ~D[2022-03-01], ~D[2024-09-20])).evidence =~ "last push 4 months ago"
     assert one(sig(2, ~D[2018-03-01], ~D[2022-09-20])).evidence =~ "last push 2 years ago"
+  end
+
+  test "the sentence says it includes private repos only for skills a private repo gave" do
+    repo = fn language, private ->
+      %{
+        "language" => language,
+        "private" => private,
+        "created_at" => "2024-03-01T00:00:00Z",
+        "pushed_at" => "2025-01-20T00:00:00Z"
+      }
+    end
+
+    rows =
+      [repo.("Elixir", false), repo.("Go", true), repo.("Go", false)]
+      |> Signals.collect()
+      |> Evidence.build(@today)
+      |> Map.new(&{&1.skill, &1.evidence})
+
+    assert rows["Golang"] == "2 repos, since 2024, last push today, includes private repos"
+    refute rows["Elixir"] =~ "private"
   end
 
   test "missing dates are handled in the sentence and level" do

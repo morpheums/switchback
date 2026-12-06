@@ -2,7 +2,10 @@ defmodule SwitchbackWeb.ProfileLiveTest do
   use SwitchbackWeb.ConnCase, async: false
 
   import Phoenix.LiveViewTest
+  import SwitchbackWeb.ImportHelpers, only: [mount_live: 2]
 
+  alias Switchback.GitHub.CacheEntry
+  alias Switchback.GitHubFixtures, as: Fx
   alias Switchback.Learners
   alias Switchback.Learners.Scope
   alias Switchback.Repo
@@ -37,6 +40,45 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       Learners.record_profile_skill(scope, Map.merge(%{skill_id: skill.id, level: 2}, attrs))
 
     row
+  end
+
+  defp read_github(view) do
+    Repo.delete_all(CacheEntry)
+    view |> form("#github-import-form", %{"username" => Fx.username()}) |> render_submit()
+    render_async(view, 2_000)
+  end
+
+  @tag :capture_log
+  test "a thin GitHub import shows a notice that opens an inferred row; a rich one hides it", %{
+    conn: conn
+  } do
+    js =
+      Repo.insert!(%Skill{
+        name: "JavaScript",
+        slug: "javascript",
+        kind: :language,
+        base_hours: 10.0
+      })
+
+    view = mount_live(conn, ~p"/profile")
+
+    Fx.stub()
+    read_github(view)
+    assert has_element?(view, "#thin-import-notice")
+    view |> element("#thin-import-edit") |> render_click()
+    assert has_element?(view, "#toggle-#{js.id}[aria-expanded=true]")
+
+    one_each =
+      for lang <- ~w(Elixir Rust Ruby Python Shell),
+          do: Fx.repo(lang, %{"language" => lang, "created_at" => "2026-06-01T00:00:00Z"})
+
+    Fx.stub(repos: one_each, tree: fn conn, _name -> Req.Test.json(conn, Fx.tree([])) end)
+    read_github(view)
+    assert has_element?(view, "#thin-import-notice")
+
+    Fx.stub(repos: for(n <- 1..6, do: Fx.repo("app-#{n}")))
+    read_github(view)
+    refute has_element?(view, "#thin-import-notice")
   end
 
   test "without a learner it goes back to the start page calmly" do

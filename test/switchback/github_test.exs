@@ -9,6 +9,15 @@ defmodule Switchback.GitHubTest do
   alias Switchback.Intake.Signals
 
   @user Fx.username()
+  @token "test-token-not-real"
+
+  defp put_token(token) do
+    config = Application.get_env(:switchback, GitHub)
+    on_exit(fn -> Application.put_env(:switchback, GitHub, config) end)
+    Application.put_env(:switchback, GitHub, Keyword.put(config, :token, token))
+  end
+
+  defp own_repos, do: [Fx.repo("alpha-api"), Fx.repo("hidden-svc", %{"private" => true})]
 
   defp drain_hits(acc \\ []) do
     receive do
@@ -66,20 +75,7 @@ defmodule Switchback.GitHubTest do
     end
 
     test "sends the optional token to the API host only" do
-      Application.put_env(
-        :switchback,
-        GitHub,
-        Application.get_env(:switchback, GitHub) |> Keyword.put(:token, "test-token-not-real")
-      )
-
-      on_exit(fn ->
-        Application.put_env(
-          :switchback,
-          GitHub,
-          Application.get_env(:switchback, GitHub) |> Keyword.delete(:token)
-        )
-      end)
-
+      put_token(@token)
       parent = self()
 
       Req.Test.stub(Switchback.GitHub, fn conn ->
@@ -95,7 +91,7 @@ defmodule Switchback.GitHubTest do
       end)
 
       assert {:ok, _} = GitHub.fetch(@user)
-      assert_received {:auth, "api.github.com", ["Bearer test-token-not-real"]}
+      assert_received {:auth, "api.github.com", ["Bearer " <> @token]}
       assert_received {:auth, "raw.githubusercontent.com", []}
       assert_received {:agent, [agent]}
       assert agent != ""
@@ -123,7 +119,79 @@ defmodule Switchback.GitHubTest do
     end
   end
 
+  describe "private repos" do
+    test "a token for the imported account lists its own repos, and a private one is evidence" do
+      put_token(@token)
+      Fx.stub(viewer: %{"login" => String.upcase(@user)}, own_repos: own_repos())
+
+      assert {:ok, result} = GitHub.fetch(@user)
+      hits = drain_hits()
+      assert {"api.github.com", "/user/repos"} in hits
+      refute {"api.github.com", "/users/#{@user}/repos"} in hits
+
+      refute Enum.any?(hits, fn {host, path} ->
+               host == "raw.githubusercontent.com" and path =~ "hidden-svc"
+             end)
+
+      assert_received {:query, "/user/repos", query}
+
+      assert %{"affiliation" => "owner", "visibility" => "all", "per_page" => "100"} =
+               URI.decode_query(query)
+
+      hidden = by_name(result, "hidden-svc")
+      assert hidden["private"] == true
+      assert %{"package.json" => _} = hidden["manifests"]
+      assert Signals.collect(result.repos)["React.js"].repos == 2
+    end
+
+    test "a token for another account keeps the public listing" do
+      put_token(@token)
+      Fx.stub(viewer: %{"login" => "someone-else"}, own_repos: own_repos())
+
+      assert {:ok, result} = GitHub.fetch(@user)
+      hits = drain_hits()
+      assert {"api.github.com", "/users/#{@user}/repos"} in hits
+      refute {"api.github.com", "/user/repos"} in hits
+      refute by_name(result, "hidden-svc")
+    end
+
+    test "without a token the import keeps the public listing and never asks who it is" do
+      Fx.stub(viewer: %{"login" => @user}, own_repos: own_repos())
+
+      assert {:ok, result} = GitHub.fetch(@user)
+      hits = drain_hits()
+      assert {"api.github.com", "/users/#{@user}/repos"} in hits
+      refute {"api.github.com", "/user"} in hits
+      refute {"api.github.com", "/user/repos"} in hits
+      refute by_name(result, "hidden-svc")
+    end
+  end
+
   describe "cache" do
+    test "an own import skips the cache both ways, so no public import sees a private repo" do
+      Fx.stub(viewer: %{"login" => @user}, own_repos: own_repos())
+      assert {:ok, _public} = GitHub.fetch(@user)
+
+      put_token(@token)
+      assert {:ok, own} = GitHub.fetch(@user)
+      assert own.cached? == false
+      assert by_name(own, "hidden-svc")
+
+      Application.put_env(
+        :switchback,
+        GitHub,
+        Keyword.delete(Application.get_env(:switchback, GitHub), :token)
+      )
+
+      assert {:ok, public} = GitHub.fetch(@user)
+      assert public.cached? == true
+      refute by_name(public, "hidden-svc")
+
+      stored = Repo.all(CacheEntry) |> Enum.map(& &1.payload) |> Jason.encode!()
+      refute stored =~ "hidden-svc"
+      refute stored =~ @token
+    end
+
     test "a second import of the same username within an hour makes no HTTP call" do
       Fx.stub()
 

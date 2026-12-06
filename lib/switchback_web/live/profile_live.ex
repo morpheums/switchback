@@ -139,6 +139,19 @@ defmodule SwitchbackWeb.ProfileLive do
     end
   end
 
+  def handle_event("edit_levels", _params, %{assigns: %{first_inferred: id}} = socket)
+      when is_integer(id) do
+    previous = socket.assigns.open_id
+
+    {:noreply,
+     socket
+     |> assign(open_id: id)
+     |> load(only: Enum.reject([previous, id], &is_nil/1))
+     |> push_event("sb:focus", %{to: "#levels-#{id}"})}
+  end
+
+  def handle_event("edit_levels", _params, socket), do: {:noreply, socket}
+
   def handle_event("update_row", %{"row" => params}, socket) do
     scope = socket.assigns.current_scope
 
@@ -449,7 +462,14 @@ defmodule SwitchbackWeb.ProfileLive do
         no_years?: Enum.all?(rows, &is_nil(&1.years)),
         no_last_used?: Enum.all?(rows, &is_nil(&1.last_used_on)),
         unconfirmed: Enum.count(rows, &(not &1.confirmed)),
-        order: for(kind <- @kinds, row <- rows, row.kind == kind, do: row.skill_id)
+        order: for(kind <- @kinds, row <- rows, row.kind == kind, do: row.skill_id),
+        first_inferred:
+          List.first(
+            for kind <- @kinds,
+                row <- rows,
+                row.kind == kind and not row.confirmed,
+                do: row.skill_id
+          )
       )
 
     socket = put_github_open(socket)
@@ -685,6 +705,22 @@ defmodule SwitchbackWeb.ProfileLive do
               >
                 {@import_problem}
               </span>
+            </p>
+            <p
+              :if={@import_done && @import_done.thin?}
+              id="thin-import-notice"
+              class="mt-1 flex flex-wrap items-center gap-x-1.5 text-small text-ink-2"
+            >
+              These levels come from little GitHub code and may read low.
+              <.button
+                :if={@first_inferred}
+                id="thin-import-edit"
+                type="button"
+                variant="quiet"
+                phx-click="edit_levels"
+              >
+                Edit levels
+              </.button>
             </p>
           </div>
           <ul
