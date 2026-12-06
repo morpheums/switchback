@@ -650,3 +650,9 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - Why: one source for the number on screen and in the estimate.
 - Left in place: the old `distance_meter` in `core_components.ex` is now unused. That file is outside the task's scope and the guard would not allow touching it. Delete it in a later task.
 - Reverse: point `goal_live.ex` and `layouts.ex` back at `<.distance_meter>`.
+- **Coordinator: TASK-045's round-2 file list is widened to `learners.ex`, `learners_test.exs` and `start_controller.ex`.**
+  - **The call:** I added these three files to TASK-045's `Files modified` myself, after its implementer stopped at the scope guard as told.
+  - **Why:**
+    - The Group 8 review asks for `Learners.set_home_stack/2`, so that Intake stops writing through `Repo` directly. That function and its test have to live in `learners.ex` and `learners_test.exs`.
+    - The Start flash that reports a failed import is built in `start_controller.ex`.
+  - **How to reverse:** remove the three paths from the manifest. Intake would then need another way to write the home stack, which would bring back the direct `Repo` call the review rejected.
