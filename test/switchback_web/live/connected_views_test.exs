@@ -44,6 +44,15 @@ defmodule SwitchbackWeb.ConnectedViewsTest do
     |> LazyHTML.attribute(name)
   end
 
+  defp number(view, id) do
+    view
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query("#step-#{id} [data-part=badge]")
+    |> LazyHTML.text()
+    |> String.trim()
+  end
+
   test "a step's card, bar, label and route row carry one data-step value", %{
     conn: conn,
     skills: skills
@@ -69,8 +78,9 @@ defmodule SwitchbackWeb.ConnectedViewsTest do
     {:ok, view, _html} = live(conn, ~p"/path")
     refute has_element?(view, "#path-views[data-pinned]")
 
+    number = number(view, phoenix)
     view |> element("#bar-#{phoenix}") |> render_click()
-    assert_patch(view, ~p"/path?step=#{phoenix}")
+    assert_patch(view, ~p"/path?step=#{number}")
 
     assert has_element?(view, "#path-views[data-pinned=\"#{phoenix}\"]")
     assert has_element?(view, "#bar-#{phoenix}[aria-pressed=true]")
@@ -86,7 +96,9 @@ defmodule SwitchbackWeb.ConnectedViewsTest do
 
   test "pinning another step moves the pin, and Esc clears it", %{conn: conn, skills: skills} do
     %{"Phoenix" => phoenix, "Docker" => docker} = ids(skills)
-    {:ok, view, _html} = live(conn, ~p"/path?step=#{phoenix}")
+    {:ok, plain, _html} = live(conn, ~p"/path")
+    number = number(plain, phoenix)
+    {:ok, view, _html} = live(conn, ~p"/path?step=#{number}")
     assert has_element?(view, "#path-views[data-pinned=\"#{phoenix}\"]")
 
     view |> element("#open-#{docker}") |> render_click()
@@ -98,12 +110,27 @@ defmodule SwitchbackWeb.ConnectedViewsTest do
     refute has_element?(view, "#path-views[data-pinned]")
   end
 
-  test "a step in the URL that is not on the path is ignored", %{conn: conn} do
+  test "a step number that is not on the path says so and pins nothing", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/path?step=999999")
     refute has_element?(view, "#path-views[data-pinned]")
+    assert has_element?(view, "#step-missing", "No step 999999")
 
     {:ok, view, _html} = live(conn, ~p"/path?step=abc")
     refute has_element?(view, "#path-views[data-pinned]")
+    refute has_element?(view, "#step-missing")
+  end
+
+  test "the step in the URL is the number on the badge, not the skill id", %{
+    conn: conn,
+    skills: skills
+  } do
+    %{"Phoenix" => phoenix} = ids(skills)
+    {:ok, plain, _html} = live(conn, ~p"/path")
+    number = number(plain, phoenix)
+
+    {:ok, view, _html} = live(conn, ~p"/path?step=#{number}")
+    assert has_element?(view, "#path-views[data-pinned=\"#{phoenix}\"]")
+    assert has_element?(view, "#pin-line", "Phoenix")
   end
 
   test "the plot is one tab stop, on the pinned bar once there is a pin", %{
@@ -116,7 +143,7 @@ defmodule SwitchbackWeb.ConnectedViewsTest do
     assert attr(view, "#schedule-plot button[data-step]", "tabindex") |> Enum.count(&(&1 == "0")) ==
              1
 
-    {:ok, view, _html} = live(conn, ~p"/path?step=#{phoenix}")
+    {:ok, view, _html} = live(conn, ~p"/path?step=#{number(view, phoenix)}")
     assert has_element?(view, "#bar-#{phoenix}[tabindex=\"0\"]")
 
     assert attr(view, "#schedule-plot button[data-step]", "tabindex") |> Enum.count(&(&1 == "0")) ==
@@ -140,7 +167,8 @@ defmodule SwitchbackWeb.ConnectedViewsTest do
     {:ok, view, _html} = live(conn, ~p"/gap")
     refute has_element?(view, "#gap-rows [data-lit]")
 
-    {:ok, view, _html} = live(conn, ~p"/gap?step=#{phoenix}")
+    {:ok, path, _html} = live(conn, ~p"/path")
+    {:ok, view, _html} = live(conn, ~p"/gap?step=#{number(path, phoenix)}")
     assert has_element?(view, "#gap-row-#{phoenix}[data-lit=on]")
     assert has_element?(view, "#gap-row-#{elixir}[data-lit=need]")
     assert has_element?(view, "#gap-row-#{docker}[data-lit=off]")

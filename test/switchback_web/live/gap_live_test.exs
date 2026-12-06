@@ -141,15 +141,23 @@ defmodule SwitchbackWeb.GapLiveTest do
     id = skills["Phoenix"].id
     {:ok, view, _html} = live(conn, ~p"/gap")
 
+    number =
+      view
+      |> element("#pin-#{id} [data-part=badge]")
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.text()
+      |> String.trim()
+
     view |> element("#gap-row-#{id}") |> render_click()
-    assert_patch(view, ~p"/gap?step=#{id}")
+    assert_patch(view, ~p"/gap?step=#{number}")
     assert has_element?(view, "#pin-#{id}[aria-pressed=true]")
 
     view |> element("#gap-row-#{id}") |> render_click()
     assert_patch(view, ~p"/gap")
     assert has_element?(view, "#pin-#{id}[aria-pressed=false]")
 
-    {:ok, view, _html} = live(conn, ~p"/gap?step=#{id}")
+    {:ok, view, _html} = live(conn, ~p"/gap?step=#{number}")
     assert has_element?(view, "#pin-#{id}[aria-pressed=true]")
     render_hook(view, "clear_pin", %{})
     assert_patch(view, ~p"/gap")
@@ -157,6 +165,7 @@ defmodule SwitchbackWeb.GapLiveTest do
 
     {:ok, view, _html} = live(conn, ~p"/gap?step=999999")
     refute has_element?(view, "[aria-pressed=true]")
+    assert has_element?(view, "#step-missing", "No step 999999")
   end
 
   test "known skills that help no step stay folded until Show them", %{

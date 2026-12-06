@@ -53,6 +53,7 @@ defmodule SwitchbackWeb.GapLive do
         toast: nil,
         order: [],
         pinned: nil,
+        missing_step: nil,
         show_unused?: false
       )
       |> load()
@@ -62,18 +63,8 @@ defmodule SwitchbackWeb.GapLive do
 
   @impl true
   def handle_params(params, _uri, socket) do
-    ids = Enum.map(socket.assigns.route.rows, & &1.skill.skill_id)
-
-    pinned =
-      with step when is_binary(step) <- params["step"],
-           {:ok, id} <- Params.parse_id(step),
-           true <- id in ids do
-        id
-      else
-        _ -> nil
-      end
-
-    {:noreply, assign(socket, pinned: pinned)}
+    {pinned, missing} = Params.step_from_number(params["step"], numbers(socket.assigns.route))
+    {:noreply, assign(socket, pinned: pinned, missing_step: missing)}
   end
 
   @impl true
@@ -115,10 +106,12 @@ defmodule SwitchbackWeb.GapLive do
   def handle_event("pin", %{"id" => id}, socket) do
     pinned = socket.assigns.pinned
 
-    case Params.parse_id(id) do
-      {:ok, ^pinned} -> {:noreply, push_patch(socket, to: ~p"/gap")}
-      {:ok, id} -> {:noreply, push_patch(socket, to: ~p"/gap?step=#{id}")}
-      :error -> {:noreply, socket}
+    with {:ok, id} <- Params.parse_id(id),
+         number when is_integer(number) <- numbers(socket.assigns.route)[id] do
+      to = if id == pinned, do: ~p"/gap", else: ~p"/gap?step=#{number}"
+      {:noreply, push_patch(socket, to: to)}
+    else
+      _ -> {:noreply, socket}
     end
   end
 
@@ -192,6 +185,8 @@ defmodule SwitchbackWeb.GapLive do
   def handle_event("undo", _params, socket), do: Undo.undo(socket, &load/1)
 
   def handle_event("close_toast", _params, socket), do: {:noreply, assign(socket, toast: nil)}
+
+  defp numbers(route), do: Map.new(route.rows, &{&1.skill.skill_id, &1.number})
 
   defp add_custom_to_goal(socket, skill) do
     scope = socket.assigns.current_scope
@@ -430,6 +425,15 @@ defmodule SwitchbackWeb.GapLive do
 
           <p :if={@nothing?} id="gap-nothing" class="px-5 pb-4 text-ink-2">
             You already meet the goal: nothing to learn.
+          </p>
+
+          <p
+            :if={@missing_step}
+            id="step-missing"
+            role="status"
+            class="px-5 pb-3 text-small text-ink-2"
+          >
+            No step {@missing_step}
           </p>
 
           <.route_rows layout={@route} pinned={@pinned} show_unused?={@show_unused?} />

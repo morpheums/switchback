@@ -29,6 +29,7 @@ defmodule SwitchbackWeb.PathLive do
         page_title: "Learning path",
         goal: Learners.get_goal(socket.assigns.current_scope),
         pinned: nil,
+        missing_step: nil,
         rule: nil,
         status: nil,
         dismissed: nil,
@@ -47,17 +48,10 @@ defmodule SwitchbackWeb.PathLive do
 
   @impl true
   def handle_params(params, _uri, socket) do
-    pinned =
-      with step when is_binary(step) <- params["step"],
-           {:ok, id} <- Params.parse_id(step),
-           true <- Map.has_key?(socket.assigns.numbers, id) do
-        id
-      else
-        _ -> nil
-      end
+    {pinned, missing} = Params.step_from_number(params["step"], socket.assigns.numbers)
 
     rule = if pinned == socket.assigns.pinned, do: socket.assigns.rule
-    {:noreply, assign(socket, pinned: pinned, rule: rule)}
+    {:noreply, assign(socket, pinned: pinned, missing_step: missing, rule: rule)}
   end
 
   @impl true
@@ -84,10 +78,12 @@ defmodule SwitchbackWeb.PathLive do
   def handle_event(event, %{"id" => id}, socket) when event in ~w(toggle pin) do
     pinned = socket.assigns.pinned
 
-    case Params.parse_id(id) do
-      {:ok, ^pinned} -> {:noreply, push_patch(socket, to: ~p"/path")}
-      {:ok, id} -> {:noreply, push_patch(socket, to: ~p"/path?step=#{id}")}
-      :error -> {:noreply, socket}
+    with {:ok, id} <- Params.parse_id(id),
+         number when is_integer(number) <- socket.assigns.numbers[id] do
+      to = if id == pinned, do: ~p"/path", else: ~p"/path?step=#{number}"
+      {:noreply, push_patch(socket, to: to)}
+    else
+      _ -> {:noreply, socket}
     end
   end
 
@@ -640,6 +636,9 @@ defmodule SwitchbackWeb.PathLive do
               >Clear</button>
             </p>
           </div>
+          <p :if={@missing_step} id="step-missing" role="status" class="px-1 pb-2 text-small text-ink-2">
+            No step {@missing_step}
+          </p>
           <div
             id="steps-status"
             role="status"
