@@ -61,7 +61,8 @@ defmodule SwitchbackWeb.SessionComponents do
     ~H"""
     <.continue_field title={@title}>
       <p id="session-meta" class="-mt-3 basis-full text-small text-on-primary-muted">
-        {@meta} · {@minutes} minutes · step {@today.step_number} of {@today.steps}
+        {@meta} · {@minutes} minutes{if @today.step_number,
+          do: " · step #{@today.step_number} of #{@today.steps}"}
       </p>
       <%= cond do %>
         <% @error? -> %>
