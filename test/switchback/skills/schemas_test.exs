@@ -54,7 +54,6 @@ defmodule Switchback.Skills.SchemasTest do
       for f <- [:learner_id, :kit_id, :added_by_us, :parent_id, :icon],
           do: refute(Map.has_key?(cs.changes, f))
     end
-
   end
 
   describe "Prerequisite.changeset/2" do

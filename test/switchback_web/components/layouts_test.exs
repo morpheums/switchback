@@ -140,7 +140,9 @@ defmodule SwitchbackWeb.LayoutsTest do
 
     test "an error links the field by aria-describedby and sets aria-invalid, and only then" do
       field = %{id: "email", name: "email", label: "Email", value: ""}
-      doc = %{a: Map.put(field, :errors, ["is blank"])} |> input_html() |> LazyHTML.from_fragment()
+
+      doc =
+        %{a: Map.put(field, :errors, ["is blank"])} |> input_html() |> LazyHTML.from_fragment()
 
       assert attribute(doc, "#email", "aria-invalid") == ["true"]
       assert attribute(doc, "#email", "aria-describedby") == ["email-error"]
