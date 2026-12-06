@@ -1129,3 +1129,14 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **How to reverse:** set `--frame-max` to a very large value such as `99999px` in `assets/css/app.css` (not `none`, which would break `--gutter`); the frame then fills the window and `--gutter` falls to `--pad`.
 - **Tab row substitution:** the criterion compares the tab row's left edge with the work column's, but the tabs (`#stages`) follow the brand, so their left edge is never the content edge. The test instead checks that `#shell-inner` matches the frame's box, that the brand's left equals the work column's left (the content edge), and that the tab row sits inside the box after the brand.
 - **Scrollbar:** `--gutter` uses `100%` rather than `100vw`, so a classic scrollbar does not push banner and toast text off the frame edge. It is valid only on full-width or fixed boxes.
+
+## TASK-078: live suite hardening
+
+- **The call cap is a budget per case (8) under a run-wide ceiling (64), replacing the flat 20.**
+  - **Why:** eight cases no longer fit 20 calls and L7, which runs last, was starved. The design is silent on the number. 8 equals the coach's turn limit, so any one turn fits its budget; 64 is 8 cases times 8, so a clean run never meets the ceiling, which stays as a hard stop. Usual use is a few calls per case.
+  - **How to reverse:** set `@case_budget` and `@run_ceiling` in `lib/mix/tasks/switchback.live.ex` (one cap: pass the same number for both).
+- **A refused request reports `call_cap`.** `LiveGate` counts refusals per case; a `:connection` coach error in a case with a refusal is UNAVAILABLE with reason `call_cap`, any other connection error keeps its own reason.
+- **The task decides its exit from `_build/live/summary.txt`** (`check_summary!/1`), so FAIL and UNAVAILABLE exit non-zero whatever `mix test` does, and a missing summary is a failure. The unit test uses synthetic summaries.
+- **The scan runs in an `after`, and also matches the literal `ANTHROPIC_API_KEY` and `GITHUB_TOKEN` values** in memory; a hit names only the file. Console output is not captured by the task, so it is not scanned; the formatter prints only test names and reasons, and both go to `summary.txt`, which is scanned.
+- **L4 now says "This is my answer to your question" and asserts source `answer`.** The app's `basis answer` rule is written for the post-import interview; the test states the answer outright. If the model still labels it `coach`, the live run shows FAIL, which is the finding. Reverse: allow `:coach` again.
+- **Tightened tests (tightened-tests rule):** `test/live/coach_test.exs` and `test/live/intake_test.exs` (live files, evidence is the owner's live run). The three new unit tests in `test/mix/tasks/switchback_live_test.exs` and `test/switchback/live_harness_test.exs` are new behaviour, not tightening.

@@ -60,6 +60,9 @@ defmodule Switchback.Live.IntakeTest do
     assert profile != [], "the coach added no CV skill"
     assert Enum.all?(profile, &(&1.skill.name in @cv_skills)), "a CV skill is not in the CV"
 
+    assert Enum.all?(profile, &(is_binary(&1.evidence) and String.trim(&1.evidence) != "")),
+           "a CV skill has no evidence"
+
     assert Enum.all?(profile, &cites_dates?(&1.evidence)),
            "a CV skill's evidence cites no years or job dates"
   end

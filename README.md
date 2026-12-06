@@ -89,11 +89,12 @@ Browser journeys in `test/e2e/` run in headless Chromium through `phoenix_test_p
 `mix switchback.live` runs the tests in `test/live/` against the real Anthropic API and GitHub. It uses your own key, so every run costs money. `mix test`, `mix precommit` and CI never run them: they are tagged `:live` and excluded.
 
 - Put `ANTHROPIC_API_KEY` in `.env` (or export it), then run `mix switchback.live`. Without the key it stops with a plain message. `--env-file PATH` reads another file instead of `.env`.
-- A run makes at most 20 model calls; a test that would go past the cap reports UNAVAILABLE. The coach uses `COACH_MODEL` at low effort, as the app does.
+- Each case may make 8 model calls and a run at most 64, so no case starves another; a case that would go past either limit reports UNAVAILABLE (reason `call_cap`). `mix switchback.live test/live/coach_test.exs:105` runs one case. The coach uses `COACH_MODEL` at low effort, as the app does.
 - It covers a smoke turn, a goal from a pasted job ad, an argued reorder (hard prerequisites stay first), an interview answer, a bad key (failure row 2), a GitHub import and a synthetic CV import.
 - Set `E2E_GITHUB_USER` to the GitHub account to import. Without it the GitHub import test is skipped.
 - Each test prints PASS, FAIL or UNAVAILABLE, then a summary line. Rate limits, server errors and timeouts are UNAVAILABLE, never PASS; a rejected key, a rejected request or a broken rule is FAIL.
-- Artifacts (reply text, tools run, the summary) go to `_build/live/`. After the run they are scanned, and the run fails if any file holds key-shaped text.
+- Artifacts (reply text, tools run, the summary) go to `_build/live/`. After the run, even a failing one, they are scanned, and the run fails if any file holds key-shaped text or the text of `ANTHROPIC_API_KEY` or `GITHUB_TOKEN`. The per-test lines and the summary are also in `_build/live/summary.txt`.
+- The exit is non-zero on any FAIL or UNAVAILABLE. Do not run it alongside another `mix test`: both use the same SQLite database and fail each other.
 
 ## Where to look
 

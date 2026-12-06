@@ -2,7 +2,7 @@ import Config
 
 # Runtime config: runs for every environment, including releases.
 
-# Dev only, so tests can never pick up a real key from .env.
+# Dev only: tests never read .env; mix switchback.live loads it itself for the live run.
 if config_env() == :dev do
   env_file = Path.expand("../.env", __DIR__)
 
