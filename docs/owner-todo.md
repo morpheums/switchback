@@ -169,3 +169,6 @@ CLAUDE.md says never to set an API key. To reach the coach's "ready" state, the 
 
 ## Try the JSON API (TASK-055)
 - With the server running, run `curl -H "Authorization: Bearer <resume token>" http://localhost:4000/api/profile` (and `/api/gap`, `/api/path`). Use the token from your resume link; never paste a real one into a file.
+
+## Check the coach metrics (TASK-056)
+- After a demo run, open /dev/dashboard/metrics and check the coach call, retry and failure metrics.
