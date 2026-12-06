@@ -14,6 +14,13 @@ defmodule Switchback.Skills do
   def get_by_name(name),
     do: Repo.one(from s in Skill, where: s.name == ^name and is_nil(s.learner_id))
 
+  @doc "Shared skills by exact name, as a map from name to skill."
+  @spec by_names([String.t()]) :: %{String.t() => Skill.t()}
+  def by_names(names) do
+    Repo.all(from s in Skill, where: s.name in ^names and is_nil(s.learner_id))
+    |> Map.new(&{&1.name, &1})
+  end
+
   @doc """
   Case-insensitive substring search over the skill names the scope can see, at most `limit`
   results: the shared skills, plus the learner's own custom skills. A nil scope sees only shared.

@@ -9,15 +9,14 @@ defmodule Switchback.GitHub do
   username for an hour (design 5.2, 6.2).
   """
 
-  import Ecto.Query
+  require Logger
 
-  alias Switchback.GitHub.CacheEntry
-  alias Switchback.Repo
+  alias Switchback.GitHubCache
+  alias Switchback.Intake.Signals
 
   @api "https://api.github.com"
   @raw "https://raw.githubusercontent.com"
   @user_agent "switchback-intake"
-  @cache_ttl_seconds 3_600
   @max_repos 100
   @scan_repos 10
   @max_tree_entries 5_000
@@ -58,7 +57,7 @@ defmodule Switchback.GitHub do
   @spec fetch(term(), keyword()) :: {:ok, result()} | {:error, error()}
   def fetch(username, opts \\ []) do
     with {:ok, name} <- validate_username(username) do
-      case cached(name) do
+      case GitHubCache.get(name) do
         nil -> import_live(name, opts)
         payload -> {:ok, build(payload, [], true)}
       end
@@ -77,28 +76,28 @@ defmodule Switchback.GitHub do
 
   defp validate_username(_), do: {:error, :invalid_username}
 
-  defp cached(name) do
-    cutoff = DateTime.add(DateTime.utc_now(), -@cache_ttl_seconds, :second)
+  defp cache(name, repos, user) do
+    stored = Enum.map(repos, &reduce/1)
 
-    Repo.one(
-      from c in CacheEntry,
-        where: c.username == ^name and c.fetched_at > ^cutoff,
-        select: c.payload
-    )
+    case GitHubCache.put(name, %{"account" => Map.take(user, ["created_at"]), "repos" => stored}) do
+      :ok -> :ok
+      {:error, reason} -> Logger.warning("GitHub cache write failed: #{inspect(reason)}")
+    end
   end
 
-  defp store(name, payload) do
-    entry = %CacheEntry{
-      username: name,
-      payload: payload,
-      fetched_at: DateTime.truncate(DateTime.utc_now(), :second)
-    }
-
-    Repo.insert(entry,
-      on_conflict: {:replace, [:payload, :fetched_at]},
-      conflict_target: :username
-    )
+  defp reduce(%{"files" => _} = repo) do
+    repo |> Map.drop(["files", "manifests"]) |> Map.put("skills", skills(repo))
   end
+
+  defp reduce(repo), do: repo
+
+  defp skills(repo), do: repo |> Signals.for_repo() |> Enum.map(& &1.skill)
+
+  @doc "True when the repo was scanned, whether it is fresh or read back from the cache."
+  @spec scanned?(term()) :: boolean()
+  def scanned?(%{"files" => _}), do: true
+  def scanned?(%{"skills" => skills}) when is_list(skills), do: true
+  def scanned?(_), do: false
 
   defp build(payload, skipped, cached?) do
     %{
@@ -113,13 +112,25 @@ defmodule Switchback.GitHub do
     with {:ok, user} <- get_json(:user, @api <> "/users/#{name}", :api),
          {:ok, listed} <-
            get_json(:repos, @api <> "/users/#{name}/repos?per_page=100&sort=pushed", :api),
-         true <- (is_map(user) and is_list(listed)) || {:error, :unreachable} do
+         :ok <- shapes(user, listed) do
       repos = listed |> Enum.take(@max_repos) |> Enum.filter(&is_map/1) |> Enum.map(&trim/1)
+      notify = Keyword.get(opts, :on_total, fn _ -> :ok end)
+      notify.(length(scan_targets(repos)))
       {repos, skipped} = scan(name, repos, opts)
+      if skipped == [], do: cache(name, repos, user)
+
       payload = %{"account" => Map.take(user, ["created_at"]), "repos" => repos}
-      if skipped == [], do: store(name, payload)
       {:ok, build(payload, skipped, false)}
     end
+  end
+
+  defp shapes(user, listed) when is_map(user) and is_list(listed), do: :ok
+  defp shapes(_user, _listed), do: {:error, :unreachable}
+
+  defp scan_targets(repos) do
+    repos
+    |> Enum.filter(&(&1["fork"] != true and valid_repo_name?(&1["name"])))
+    |> Enum.take(@scan_repos)
   end
 
   defp trim(repo) do
@@ -132,11 +143,7 @@ defmodule Switchback.GitHub do
   defp truncate(_), do: nil
 
   defp scan(name, repos, opts) do
-    targets =
-      repos
-      |> Enum.filter(&(&1["fork"] != true and valid_repo_name?(&1["name"])))
-      |> Enum.take(@scan_repos)
-
+    targets = scan_targets(repos)
     on_repo = Keyword.get(opts, :on_repo, fn _ -> :ok end)
 
     results =

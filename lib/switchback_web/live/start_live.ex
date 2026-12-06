@@ -117,8 +117,19 @@ defmodule SwitchbackWeb.StartLive do
         {:github_repo, ref, report},
         %{assigns: %{github_run: %{ref: ref} = run}} = socket
       ) do
-    {:noreply, assign(socket, github_run: %{run | repos: run.repos + 1, last: report.name})}
+    read = if report.status == :ok, do: run.repos + 1, else: run.repos
+
+    {:noreply,
+     assign(socket, github_run: %{run | repos: read, seen: run.seen + 1, last: report.name})}
   end
+
+  def handle_info(
+        {:github_total, ref, total},
+        %{assigns: %{github_run: %{ref: ref} = run}} = socket
+      ),
+      do: {:noreply, assign(socket, github_run: %{run | total: total})}
+
+  def handle_info({:github_total, _ref, _total}, socket), do: {:noreply, socket}
 
   def handle_info({:github_repo, _ref, _report}, socket), do: {:noreply, socket}
 
@@ -256,7 +267,16 @@ defmodule SwitchbackWeb.StartLive do
     |> assign(
       github_error: nil,
       github_invalid: false,
-      github_run: %{ref: ref, name: name, learner: learner, repos: 0, last: nil, done?: false}
+      github_run: %{
+        ref: ref,
+        name: name,
+        learner: learner,
+        repos: 0,
+        seen: 0,
+        total: nil,
+        last: nil,
+        done?: false
+      }
     )
     |> start_async(:github_import, fn -> Intake.import(scope, name, notify) end,
       supervisor: Switchback.TaskSupervisor
@@ -264,11 +284,16 @@ defmodule SwitchbackWeb.StartLive do
   end
 
   defp github_notifier(lv, ref),
-    do: fn {:repo, report} -> send(lv, {:github_repo, ref, report}) end
+    do: fn
+      {:repo, report} -> send(lv, {:github_repo, ref, report})
+      {:total, total} -> send(lv, {:github_total, ref, total})
+    end
 
   defp github_line(%{done?: true, repos: repos}), do: {"Read #{repos} repos", true}
-  defp github_line(%{repos: 0}), do: {"Reading public repos…", false}
-  defp github_line(%{repos: repos}), do: {"Reading public repos… #{repos} done", false}
+  defp github_line(%{seen: 0}), do: {"Reading public repos…", false}
+
+  defp github_line(%{seen: seen, total: total}),
+    do: {"Reading public repos… #{seen}#{if total, do: " of #{total}"} done", false}
 
   defp fail_read(socket, message) do
     discard(socket.assigns.read.learner)

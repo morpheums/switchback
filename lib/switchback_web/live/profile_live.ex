@@ -195,6 +195,11 @@ defmodule SwitchbackWeb.ProfileLive do
     {:noreply, socket |> assign(import: run) |> stream_insert(:import_repos, report)}
   end
 
+  def handle_info({:import_total, ref, total}, %{assigns: %{import: %{ref: ref} = run}} = socket),
+    do: {:noreply, assign(socket, import: %{run | total: total})}
+
+  def handle_info({:import_total, _ref, _total}, socket), do: {:noreply, socket}
+
   def handle_info({:import_repo, _ref, _report}, socket), do: {:noreply, socket}
 
   @impl true
@@ -240,7 +245,7 @@ defmodule SwitchbackWeb.ProfileLive do
 
     socket
     |> assign(
-      import: %{ref: ref, name: name, read: 0, skipped: 0},
+      import: %{ref: ref, name: name, read: 0, skipped: 0, total: nil},
       import_error: nil,
       import_done: nil,
       import_name: name
@@ -249,7 +254,10 @@ defmodule SwitchbackWeb.ProfileLive do
     |> start_async(
       :import,
       fn ->
-        Intake.import(scope, name, fn {:repo, report} -> send(lv, {:import_repo, ref, report}) end)
+        Intake.import(scope, name, fn
+          {:repo, report} -> send(lv, {:import_repo, ref, report})
+          {:total, total} -> send(lv, {:import_total, ref, total})
+        end)
       end,
       supervisor: Switchback.TaskSupervisor
     )
@@ -275,8 +283,8 @@ defmodule SwitchbackWeb.ProfileLive do
 
   defp skip_text(reason), do: Map.fetch!(@skip_text, reason)
 
-  defp import_line(%{import: %{read: read, skipped: skipped}}) do
-    "Reading public repos… #{read + skipped} done"
+  defp import_line(%{import: %{read: read, skipped: skipped, total: total}}) do
+    "Reading public repos… #{read + skipped}#{if total, do: " of #{total}"} done"
   end
 
   defp import_line(%{import_done: %{repos: repos} = done}) do
@@ -301,8 +309,9 @@ defmodule SwitchbackWeb.ProfileLive do
       assigns.total == 0 or assigns.import != nil or assigns.import_done != nil or
         assigns.import_error != nil
 
-  # The repo total is unknown while reading, so the running bar has no value (indeterminate).
-  defp import_bar(%{import: %{}}), do: nil
+  defp import_bar(%{import: %{read: read, skipped: skipped, total: total}}),
+    do: Intake.percent(read + skipped, total)
+
   defp import_bar(%{import_done: %{}}), do: 100
 
   defp problem(summary), do: Intake.problem_text(summary)

@@ -124,4 +124,90 @@ defmodule Switchback.LearnersTest do
       |> Repo.insert()
     end
   end
+
+  describe "import_profile_skills/2" do
+    setup do
+      skills =
+        for n <- 1..12 do
+          Repo.insert!(%Skill{
+            name: "Skill #{n}",
+            slug: "skill-#{n}",
+            kind: :tool,
+            base_hours: 5.0
+          })
+        end
+
+      %{skills: skills}
+    end
+
+    defp row(skill, extra \\ %{}) do
+      Map.merge(
+        %{
+          skill_id: skill.id,
+          level: 2,
+          years: 1.0,
+          source: :github,
+          confidence: 40,
+          evidence: "e"
+        },
+        extra
+      )
+    end
+
+    defp count_queries(fun) do
+      parent = self()
+      id = {:queries, make_ref()}
+
+      :telemetry.attach(
+        id,
+        [:switchback, :repo, :query],
+        fn _, _, _, _ -> send(parent, :query) end,
+        nil
+      )
+
+      result = fun.()
+      :telemetry.detach(id)
+      {result, drain(0)}
+    end
+
+    defp drain(n) do
+      receive do
+        :query -> drain(n + 1)
+      after
+        0 -> n
+      end
+    end
+
+    test "writes any number of rows in a fixed number of queries and keeps confirmed rows",
+         %{scope: scope, skills: [first | _] = skills} do
+      {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: first.id, level: 5}, confirm: true)
+
+      {summary, queries} =
+        count_queries(fn -> Learners.import_profile_skills(scope, Enum.map(skills, &row/1)) end)
+
+      assert summary == %{saved: 11, kept: 1, failed: 0}
+      assert queries <= 8
+      assert length(Learners.list_profile(scope)) == 12
+      assert Enum.find(Learners.list_profile(scope), &(&1.skill_id == first.id)).level == 5
+    end
+
+    test "a row that fails validation is counted and the valid rows are still saved",
+         %{scope: scope, skills: [bad, good | _]} do
+      rows = [row(bad, %{years: 500.0}), row(good)]
+
+      assert %{saved: 1, kept: 0, failed: 1} = Learners.import_profile_skills(scope, rows)
+      assert [%{skill_id: id}] = Learners.list_profile(scope)
+      assert id == good.id
+    end
+
+    test "re-importing replaces the rows a previous import wrote", %{
+      scope: scope,
+      skills: [skill | _]
+    } do
+      Learners.import_profile_skills(scope, [row(skill)])
+      Learners.import_profile_skills(scope, [row(skill, %{level: 4})])
+
+      assert [%{level: 4, source: :github}] = Learners.list_profile(scope)
+    end
+  end
 end

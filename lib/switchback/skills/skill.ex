@@ -41,6 +41,7 @@ defmodule Switchback.Skills.Skill do
     |> validate_number(:base_hours, greater_than: 0, less_than_or_equal_to: 500)
     |> unique_constraint(:slug)
     |> unique_constraint(:kit_id)
+    |> unique_constraint(:name, name: :skills_shared_name_index)
   end
 
   @doc "Changeset for the seed: also sets kit_id, added_by_us, parent_id and icon from trusted attrs."

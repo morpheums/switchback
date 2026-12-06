@@ -664,7 +664,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
 
 ## TASK-045 round 2: failed import writes
 
-- Call: a failed profile write is the `:failed` outcome, counted in `failed`, and shown as `Intake.problem_text/1` on Profile, on Start (instead of "No skills found") and in the Start toast. The import bar is a `<progress max=100>`: while repos are read it has no value (indeterminate), because the repo total is not known during the run, and it shows 100 once the import is done. The status line carries the running count. Reverse: send the repo total up front and compute read over total.
+- Call: a failed profile write is the `:failed` outcome, counted in `failed`, and shown as `Intake.problem_text/1` on Profile, on Start (instead of "No skills found") and in the Start toast. The import bar is a `<progress max=100>`: while repos are read it shows repos finished over the total, capped at 99 (TASK-059 pass 2a: `Intake.import` sends `{:total, n}` first; it was indeterminate before), and 100 once the import is done. The status line carries the running count.
 - Why: the review found failed writes reported as "outside the catalogue".
 - Left in place: `start_live_test.exs` is outside the task's scope, so its `render_async` calls keep the default timeout, and the Start cases are tested in `import_test.exs`.
 - Reverse: map `{:error, _}` back to `:outside` in `Intake.record/4`.
@@ -776,3 +776,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** `Learners.discard_unstarted/1` removes the row when an import or read fails, and refuses a learner with a goal. The username shape is checked before `create_learner`.
   - **Why:** each failed try left an orphan learner row.
   - **How to reverse:** drop the `discard` calls in `StartLive` and the early `valid_username?` check.
+- **TASK-059 pass 2a: the GitHub cache stores skill names, and `Intake.import` writes in one transaction.**
+  - **The call:** the cache row keeps each scanned repo's metadata plus `"skills"` (names from `Signals.for_repo/1`), not file lists or manifests; `Switchback.GitHubCache` owns the table, purges rows past the hour on every write and returns `{:error, _}` that the caller logs. `Learners.import_profile_skills/2` validates every row, then writes the valid ones with one `insert_all`; an invalid row is counted as failed and does not stop the rest. Home stack stays a separate write with its own failure flag.
+  - **Why:** a 14 MB payload per row was never needed, because the cache is only read back through `Signals.collect/1`. One statement removes the N+1 and the half-written import.
+  - **How to reverse:** store `files` and `manifests` again in `GitHub.cache/3`, and call `Learners.record_profile_skill/3` per row in `Intake.save/3`.
+- **TASK-059 pass 2a: kit skill names are unique among shared skills only.**
+  - **The call:** a partial unique index on `skills(name) WHERE learner_id IS NULL`; a custom skill may reuse a kit name. The seed has no duplicate names.
+  - **How to reverse:** roll back migration `UniqueSharedSkillName`.

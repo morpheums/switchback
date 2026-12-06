@@ -17,6 +17,17 @@ defmodule Switchback.SkillsTest do
     assert Skills.get_by_name("No Such Skill") == nil
   end
 
+  test "two shared skills cannot carry the same name, but a custom skill may reuse one" do
+    dup = %Skill{name: "Elixir", slug: "elixir-two", kind: :language, base_hours: 5.0}
+    assert_raise Ecto.ConstraintError, fn -> Repo.insert!(dup) end
+
+    {:ok, learner} = Learners.create_learner()
+    scope = Scope.for_learner(learner)
+
+    assert {:ok, _} =
+             Skills.create_custom_skill(scope, %{name: "Elixir", kind: :language, base_hours: 5})
+  end
+
   test "search/3 ignores case and limits results" do
     assert Enum.any?(Skills.search(nil, "postgre"), &(&1.name == "PostgreSQL"))
     assert Enum.any?(Skills.search(nil, "POSTGRE"), &(&1.name == "PostgreSQL"))
