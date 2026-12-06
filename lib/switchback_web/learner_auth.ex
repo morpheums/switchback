@@ -53,7 +53,7 @@ defmodule SwitchbackWeb.LearnerAuth do
 
       Date.compare(DateTime.to_date(seen), Clock.today()) == :lt ->
         Learners.touch_last_seen(scope)
-        put_session(conn, @visit_key, seen |> DateTime.to_date() |> Date.to_iso8601())
+        put_session(conn, @visit_key, DateTime.to_iso8601(seen))
 
       true ->
         conn
@@ -63,17 +63,24 @@ defmodule SwitchbackWeb.LearnerAuth do
   defp remember_previous_visit(conn, nil), do: conn
 
   defp with_previous_visit(%Scope{} = scope, iso) when is_binary(iso) do
-    case Date.from_iso8601(iso) do
-      {:ok, date} ->
-        seen = DateTime.new!(date, ~T[00:00:00], "Etc/UTC")
-        %{scope | learner: %{scope.learner | last_seen_at: seen}}
-
-      {:error, _} ->
-        scope
+    case parse_visit(iso) do
+      {:ok, seen} -> %{scope | learner: %{scope.learner | last_seen_at: seen}}
+      :error -> scope
     end
   end
 
   defp with_previous_visit(scope, _iso), do: scope
+
+  # Cookies written before the time was kept hold a bare date.
+  defp parse_visit(iso) do
+    with {:error, _} <- DateTime.from_iso8601(iso),
+         {:ok, date} <- Date.from_iso8601(iso) do
+      {:ok, DateTime.new!(date, ~T[00:00:00], "Etc/UTC")}
+    else
+      {:ok, seen, _offset} -> {:ok, seen}
+      {:error, _} -> :error
+    end
+  end
 
   defp scope_from(id) when is_integer(id), do: id |> Learners.get_learner() |> Scope.for_learner()
   defp scope_from(_), do: nil

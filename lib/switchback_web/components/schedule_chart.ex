@@ -269,7 +269,7 @@ defmodule SwitchbackWeb.ScheduleChart do
       any_partial?: Enum.any?(bars, & &1.partial?),
       summary: v.summary,
       ghost: ghost && ghost_marker(ghost, v.ghost_end, total, day_px),
-      freed: v.freed && freed(v.freed, v.finish_end, v.ghost_end, total, day_px)
+      freed: v.freed && freed_marker(v.freed, v.finish_end, v.ghost_end, total, day_px)
     }
   end
 
@@ -321,7 +321,7 @@ defmodule SwitchbackWeb.ScheduleChart do
     %{left: pct(end_off, total), text: text, flip?: end_off * day_px + flag_px > @plot_px}
   end
 
-  defp freed(freed, finish_end, ghost_end, total, day_px) do
+  defp freed_marker(freed, finish_end, ghost_end, total, day_px) do
     count = "#{freed.weeks} #{if freed.weeks == 1, do: "week", else: "weeks"}"
 
     caption =
@@ -349,7 +349,8 @@ defmodule SwitchbackWeb.ScheduleChart do
     }
   end
 
-  defp year_mark(%{year_start?: true} = m, width_px) when width_px >= 64, do: m.date.year
+  defp year_mark(%{year_start?: true} = m, width_px) when width_px >= 64,
+    do: Integer.to_string(m.date.year)
 
   # A narrow January still carries the year, short, so a plan past a year reads.
   defp year_mark(%{year_start?: true, date: %Date{month: 1} = date}, width_px)

@@ -10,7 +10,30 @@ defmodule Switchback.Planning.ScheduleView do
 
   alias Switchback.Planning.{Estimate, Schedule.Slot}
 
-  @type span :: %{left: integer(), stop: integer(), right: integer()}
+  @enforce_keys [
+    :bars,
+    :weeks,
+    :total,
+    :finish_end,
+    :ghost_end,
+    :freed,
+    :months,
+    :tab_stop,
+    :summary
+  ]
+  defstruct @enforce_keys
+
+  @type t :: %__MODULE__{
+          bars: [map()],
+          weeks: pos_integer(),
+          total: pos_integer(),
+          finish_end: integer() | nil,
+          ghost_end: integer() | nil,
+          freed: map() | nil,
+          months: [map()],
+          tab_stop: term(),
+          summary: String.t()
+        }
 
   @doc """
   Sessions a step's saved credit would have added, and the date the last one would fall on.
@@ -19,7 +42,7 @@ defmodule Switchback.Planning.ScheduleView do
   to walk.
 
       iex> slot = %Switchback.Planning.Schedule.Slot{step: nil, hours: 4, sessions: 12, dates: [], end_date: ~D[2026-12-07]}
-      iex> est = %Switchback.Planning.Estimate{total: 4, credit: %{hours: 2}, base: 6, distance_addition: 0, logged: 0}
+      iex> est = %Switchback.Planning.Estimate{total: 4, credit: %{hours: 2}, base: 6, distance: :same, distance_addition: 0, logged: 0, reason: ""}
       iex> Switchback.Planning.ScheduleView.saved_end(slot, est, 20, [1, 2, 3, 4, 5])
       {6, ~D[2026-12-15]}
   """
@@ -52,7 +75,7 @@ defmodule Switchback.Planning.ScheduleView do
   `nil`) and `:pinned` (a skill id). Offsets are days from `today`; `stop` is where the study
   time ends and `right` where saved credit ends (equal when nothing is saved).
   """
-  @spec build([map()], map()) :: map()
+  @spec build([map()], map()) :: t()
   def build(rows, %{today: today, finish: finish, ghost: ghost} = opts) do
     bars = Enum.map(rows, &bar(&1, opts))
     finish_end = finish && off(finish, today) + 1
@@ -61,7 +84,7 @@ defmodule Switchback.Planning.ScheduleView do
     weeks = max(ceil(max_end / 7), 1)
     total = weeks * 7
 
-    %{
+    %__MODULE__{
       bars: bars,
       weeks: weeks,
       total: total,

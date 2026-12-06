@@ -18,6 +18,8 @@ defmodule Switchback.Learners.Goal do
     timestamps(type: :utc_datetime)
   end
 
+  @type t :: %__MODULE__{}
+
   @doc "Goal kinds."
   def kinds, do: @kinds
 

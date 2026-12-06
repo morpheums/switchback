@@ -27,6 +27,13 @@ defmodule Switchback.LearnersTest do
     assert Scope.for_learner(nil) == nil
   end
 
+  test "refresh_learner/1 reads the learner's current row, not the scope's copy", %{scope: scope} do
+    {:ok, _} = Learners.set_time_budget(scope, %{minutes_per_day: 45, weekdays: [2]})
+
+    assert scope.learner.minutes_per_day == 20
+    assert %Learner{minutes_per_day: 45, weekdays: [2]} = Learners.refresh_learner(scope)
+  end
+
   test "set_home_stack/2 stores the stack and refuses one over 80 characters", %{
     scope: scope,
     learner: learner

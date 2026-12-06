@@ -13,7 +13,8 @@ defmodule Switchback.Planning.Estimate do
   @full_credit_level 3
   @minimum_hours 1
 
-  defstruct [:base, :distance, :distance_addition, :credit, :logged, :total, :reason]
+  @enforce_keys [:base, :distance, :distance_addition, :credit, :logged, :total, :reason]
+  defstruct @enforce_keys
 
   @type credit :: %{
           optional(:skill_id) => pos_integer(),
@@ -63,7 +64,7 @@ defmodule Switchback.Planning.Estimate do
       credit_hours = if credit, do: credit.hours, else: 0
       net = max(adjusted - credit_hours, @minimum_hours)
 
-      build(%__MODULE__{
+      build(%{
         base: base,
         distance: distance,
         distance_addition: adjusted - base,
@@ -75,14 +76,7 @@ defmodule Switchback.Planning.Estimate do
   end
 
   defp done(distance) do
-    build(%__MODULE__{
-      base: 0,
-      distance: distance,
-      distance_addition: 0,
-      credit: nil,
-      logged: 0,
-      total: 0
-    })
+    build(%{base: 0, distance: distance, distance_addition: 0, credit: nil, logged: 0, total: 0})
   end
 
   defp credit(nil, _adjusted), do: nil
@@ -96,7 +90,7 @@ defmodule Switchback.Planning.Estimate do
     if hours > 0, do: Map.put(source, :hours, hours)
   end
 
-  defp build(%__MODULE__{} = e), do: %{e | reason: reason(e)}
+  defp build(fields), do: struct!(__MODULE__, Map.put(fields, :reason, reason(fields)))
 
   defp reason(%{total: 0, base: 0}), do: "Already at the target level."
 

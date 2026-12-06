@@ -16,6 +16,14 @@ defmodule Switchback.TiersTest do
     assert Tiers.distance("Go", "go ") == :same
   end
 
+  test "a bare language name measures like its table row, as home or as target" do
+    assert Tiers.distance("TypeScript", "Elixir") == :far
+    assert Tiers.distance("Python", "typescript") == :close
+    assert Tiers.distance("C#", "Java") == :close
+    assert Tiers.distance_to_stack("JavaScript", "Learn Go") == :medium
+    assert Tiers.distance("TypeScript", "TypeScript (Node.js)") == :same
+  end
+
   test "unknown stacks never crash" do
     assert Tiers.distance("Cobol", "Go") == :unknown
     assert Tiers.distance("Go", "Cobol") == :unknown

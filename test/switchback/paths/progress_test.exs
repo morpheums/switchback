@@ -3,6 +3,7 @@ defmodule Switchback.Paths.ProgressTest do
 
   alias Switchback.{Learners, Paths}
   alias Switchback.Learners.Scope
+  alias Switchback.Paths.SessionLog
   alias Switchback.Skills.Skill
 
   @today ~D[2026-12-07]
@@ -163,6 +164,24 @@ defmodule Switchback.Paths.ProgressTest do
     assert {:error, :no_step} = Paths.undo_session(scope, @today)
   end
 
+  test "recording twice on one day logs one session, as a double click would", %{
+    scope: scope,
+    big: big
+  } do
+    set_goal(scope, [big])
+    {:ok, first} = Paths.record_session(scope, @today)
+    {:ok, second} = Paths.record_session(scope, @today)
+
+    assert second.id == first.id
+    assert {:ok, %{logged_minutes: 60}} = Paths.session_state(scope, @today)
+  end
+
+  test "a session log needs a day and positive minutes" do
+    assert SessionLog.changeset(%SessionLog{}, %{on: @today, minutes: 20}).valid?
+    refute SessionLog.changeset(%SessionLog{}, %{on: @today, minutes: 0}).valid?
+    refute SessionLog.changeset(%SessionLog{}, %{minutes: 20}).valid?
+  end
+
   test "session_days lists each logged day once, oldest first, for this learner only", %{
     scope: scope,
     other: other,
@@ -170,7 +189,6 @@ defmodule Switchback.Paths.ProgressTest do
   } do
     set_goal(scope, [big])
     set_goal(other, [big])
-    {:ok, _} = Paths.record_session(scope, @today)
     {:ok, _} = Paths.record_session(scope, @today)
     {:ok, _} = Paths.record_session(scope, Date.add(@today, -3))
     {:ok, _} = Paths.record_session(other, Date.add(@today, -1))
@@ -199,6 +217,17 @@ defmodule Switchback.Paths.ProgressTest do
 
       assert %{since: ~D[2026-12-03], missed: [~D[2026-12-04]], moved: 1} =
                Paths.since_last_visit(seen, @today)
+    end
+
+    test "is nil when no study day was missed and the path did not change", %{
+      scope: scope,
+      big: big
+    } do
+      set_goal(scope, [big])
+      {:ok, _} = Paths.record_session(scope, Date.add(@today, -1))
+
+      assert Paths.since_last_visit(scope, @today) == nil
+      assert Paths.since_last_visit(visited(scope, ~U[2026-12-04 09:00:00Z]), @today) == nil
     end
 
     test "carries the diff when the path changed after the last visit", %{
@@ -238,6 +267,12 @@ defmodule Switchback.Paths.ProgressTest do
       assert StudyDays.next_session(~D[2026-12-07], [1, 2, 3, 4, 5]) == ~D[2026-12-08]
     end
 
+    @tag timeout: 2_000
+    test "next_session refuses an empty weekdays list instead of looping" do
+      none = List.delete([1], 1)
+      assert_raise FunctionClauseError, fn -> StudyDays.next_session(@today, none) end
+    end
+
     test "the strip marks logged, today, missed and off days over the last week" do
       strip = StudyDays.strip([~D[2026-12-03]], @today, [1, 2, 3, 4, 5])
       states = Map.new(strip, &{&1.date, &1.state})
@@ -270,6 +305,8 @@ defmodule Switchback.Paths.ProgressTest do
       assert progress.behind == 1
       assert progress.next_session == ~D[2026-12-08]
       assert progress.session.number == 2
+      assert progress.session.remaining == 11
+      assert progress.session.level_after == 3
     end
   end
 

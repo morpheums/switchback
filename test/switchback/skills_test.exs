@@ -11,12 +11,10 @@ defmodule Switchback.SkillsTest do
     Seed.run!()
   end
 
-  test "get_skill!/1 and get_by_name/1 find a seeded skill" do
+  test "get_by_name/1 finds a seeded skill" do
     skill = Skills.get_by_name("Elixir")
     assert skill.added_by_us
-    assert Skills.get_skill!(skill.id).name == "Elixir"
     assert Skills.get_by_name("No Such Skill") == nil
-    assert_raise Ecto.NoResultsError, fn -> Skills.get_skill!(0) end
   end
 
   test "search/2 ignores case and limits results" do

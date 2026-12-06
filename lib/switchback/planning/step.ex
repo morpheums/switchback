@@ -24,4 +24,8 @@ defmodule Switchback.Planning.Step do
           auto_added: boolean(),
           reason: String.t()
         }
+
+  @doc "Whether the step still has something to learn: the held level is below the target."
+  @spec open?(t()) :: boolean()
+  def open?(%__MODULE__{held_level: held, target_level: target}), do: (held || 0) < target
 end

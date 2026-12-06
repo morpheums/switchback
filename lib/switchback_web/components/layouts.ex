@@ -30,11 +30,10 @@ defmodule SwitchbackWeb.Layouts do
   @doc "Whether the learner has a profile and a stored path. Queries, so call it from a LiveView, never a component."
   @spec stage_facts(Switchback.Learners.Scope.t()) :: %{profile?: boolean(), path?: boolean()}
   def stage_facts(scope) do
-    path? =
-      Switchback.Learners.get_goal(scope) != nil and
-        Switchback.Paths.list_versions(scope, limit: 1) != []
-
-    %{profile?: Switchback.Learners.list_profile(scope) != [], path?: path?}
+    %{
+      profile?: Switchback.Learners.has_profile?(scope),
+      path?: Switchback.Paths.has_path?(scope)
+    }
   end
 
   @doc """
@@ -473,7 +472,7 @@ defmodule SwitchbackWeb.Layouts do
     >
       <span>
         <strong class="font-semibold text-ink">{@who}</strong><span :if={@learner.home_stack}>, from <strong class="font-semibold text-ink">{@learner.home_stack}</strong></span>, to
-        <strong class="font-semibold text-ink">{String.replace_prefix(@goal.title, "Learn ", "")}</strong>
+        <strong class="font-semibold text-ink">{Switchback.Tiers.target_name(@goal.title)}</strong>
       </span>
       <DistanceBadge.badge :if={@distance} distance={@distance} />
       <.link id="change-goal" navigate={~p"/goal"} class={quiet_link()}>Change goal</.link>

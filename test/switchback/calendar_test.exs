@@ -56,6 +56,14 @@ defmodule Switchback.CalendarTest do
     assert unfold(ics) =~ "SUMMARY:Study #{name}\r\n"
   end
 
+  @tag timeout: 2_000
+  test "a skill name with invalid UTF-8 still exports, with the bad byte replaced" do
+    ics = Calendar.to_ics(plan([{"Bad" <> <<255>> <> "name", 1}]), 60, @now)
+
+    assert String.valid?(ics)
+    assert unfold(ics) =~ "SUMMARY:Study Bad�name\r\n"
+  end
+
   test "a plan with no sessions is an empty calendar" do
     ics = Calendar.to_ics(plan([{"Elixir", 0}]), 20, @now)
 

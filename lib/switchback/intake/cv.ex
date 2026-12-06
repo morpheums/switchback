@@ -21,6 +21,7 @@ defmodule Switchback.Intake.CV do
     end
   end
 
+  @doc "Whether the file name has an extension the CV import accepts."
   @spec supported?(String.t()) :: boolean()
   def supported?(name), do: kind(name) != nil
 

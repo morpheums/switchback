@@ -9,14 +9,13 @@ defmodule Switchback.Skills do
 
   @default_limit 20
 
-  @doc "Fetches a skill by id, raising when it does not exist."
-  def get_skill!(id), do: Repo.get!(Skill, id)
-
   @doc "Fetches a kit or added skill by exact name, or nil."
+  @spec get_by_name(String.t()) :: Skill.t() | nil
   def get_by_name(name),
     do: Repo.one(from s in Skill, where: s.name == ^name and is_nil(s.learner_id))
 
   @doc "Case-insensitive substring search over shared skill names, at most `limit` results."
+  @spec search(String.t(), pos_integer()) :: [Skill.t()]
   def search(term, limit \\ @default_limit) when is_binary(term) and limit > 0 do
     case String.trim(term) do
       "" ->
@@ -119,9 +118,11 @@ defmodule Switchback.Skills do
   defp visible_skills(nil), do: from(s in Skill, where: is_nil(s.learner_id))
 
   @doc "All goal templates: roles first, then one per stack."
+  @spec list_templates() :: [map()]
   def list_templates, do: Seed.goal_templates!()
 
   @doc "A goal template by slug, or nil."
+  @spec get_template(String.t()) :: map() | nil
   def get_template(slug), do: Enum.find(list_templates(), &(&1.slug == slug))
 
   defp requires_by_skill(prerequisites, strength) do

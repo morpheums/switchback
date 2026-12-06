@@ -44,7 +44,7 @@ defmodule Switchback.Paths.StudyDays do
           MapSet.member?(logged, date) -> :done
           date == today -> :today
           not study_day?(date, weekdays) -> :off
-          first && Date.compare(date, first) != :lt -> :missed
+          since_first?(date, first) -> :missed
           true -> :off
         end
 
@@ -57,17 +57,17 @@ defmodule Switchback.Paths.StudyDays do
   def week_sum(strip, days, weekdays) do
     first = List.first(days)
 
-    planned =
-      Enum.count(strip, fn d ->
-        first != nil and Date.compare(d.date, first) != :lt and study_day?(d.date, weekdays)
-      end)
+    planned = Enum.count(strip, &(since_first?(&1.date, first) and study_day?(&1.date, weekdays)))
 
     {Enum.count(strip, &(&1.state == :done)), planned}
   end
 
-  @doc "The first study day after `today`."
-  @spec next_session(Date.t(), [1..7]) :: Date.t()
-  def next_session(today, weekdays) do
+  defp since_first?(_date, nil), do: false
+  defp since_first?(date, first), do: Date.compare(date, first) != :lt
+
+  @doc "The first study day after `today`; `weekdays` must not be empty."
+  @spec next_session(Date.t(), [1..7, ...]) :: Date.t()
+  def next_session(today, [_ | _] = weekdays) do
     today
     |> Date.add(1)
     |> Stream.iterate(&Date.add(&1, 1))

@@ -81,6 +81,45 @@ defmodule Switchback.Paths.VersionsTest do
     assert second.id != first.id
   end
 
+  test "store_version broadcasts by default and stays quiet with broadcast: false", %{
+    scope: scope
+  } do
+    {:ok, %{plan: plan}} = Paths.current_with_version(scope)
+    :ok = Paths.subscribe(scope)
+
+    assert {:ok, %{number: 2}} = Paths.store_version(scope, plan, "quiet", broadcast: false)
+    refute_receive {:plan_changed, _}
+
+    assert {:ok, %{number: 3} = loud} = Paths.store_version(scope, plan, "loud")
+    assert_receive {:plan_changed, ^loud}
+  end
+
+  test "a version needs a positive number and a cause", %{scope: scope} do
+    {:ok, %{plan: plan}} = Paths.current_with_version(scope)
+    id = scope.learner.id
+
+    assert PlanVersion.build(id, 1, plan, "plan changed").valid?
+    refute PlanVersion.build(id, 0, plan, "plan changed").valid?
+    refute PlanVersion.build(id, 1, plan, "").valid?
+  end
+
+  test "versions returns only the newest up to the limit", %{scope: scope, elixir: elixir} do
+    {:ok, _} = Paths.current_with_version(scope)
+    {:ok, _} = set_goal(scope, elixir, 5)
+    {:ok, _} = Paths.current_with_version(scope)
+
+    assert [%{number: 2}] = Paths.versions(scope, limit: 1)
+  end
+
+  test "has_path? is true once a path is stored and never for another learner", %{scope: scope} do
+    {:ok, other} = Learners.create_learner()
+    refute Paths.has_path?(scope)
+
+    {:ok, _} = Paths.current_with_version(scope)
+    assert Paths.has_path?(scope)
+    refute Paths.has_path?(Scope.for_learner(other))
+  end
+
   test "a change to one learner's plan is not broadcast to another learner", %{
     scope: scope,
     elixir: elixir
