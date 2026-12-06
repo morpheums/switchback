@@ -1079,3 +1079,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** with `data-no-years` (or `data-no-last-used`) on the table, the column's `col`, header and cells get `display: none` instead of width 0 and no padding. Last used got the same fix as Years because it folds the same way. Empty cells read "no years given" and "not known" behind an `aria-hidden` dash.
   - **Why:** a 0-width column still announced "Years" and a dash in every row. Checked in headless Chromium: with the `col` hidden as well, the Last used header and cell line up at 104 px and Years is absent from the accessibility snapshot. Firefox and WebKit builds for this Playwright version were not installed, so they were not checked.
   - **How to reverse:** put back `group-data-no-years/skills:w-0` on the `col` and `:px-0` on the header and cells (same for last used).
+
+## Tightened test files and the evidence gate (owner standing rule, 2026-12-06)
+
+- **The call:** when a changed test file only tightens assertions on behaviour that already works, its evidence is its full pass on the base commit plus what the tightening guards. `guards.red_run_evidence` is switched off for that one IMPLEMENTED move, then straight back on, and each use is logged here and in the task's notes. Any new behaviour test in the same file still needs a real failing run.
+- **Why:** a stricter check on working behaviour cannot fail at base; demanding a red would mean inventing one. The owner chose a standing rule over asking per task.
+- **First use, TASK-084:** `test/switchback_web/live/import_test.exs` passed 11/11 at 9bb20e7. The tightening pins the full "3 skills could not be saved." wording and the count, and gives the outside-catalogue test a real outside-catalogue repo.
+- **How to reverse:** require a red for every changed test file again, and split pure tightening into its own task with no gate.
