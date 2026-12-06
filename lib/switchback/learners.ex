@@ -98,9 +98,10 @@ defmodule Switchback.Learners do
   @doc """
   Inserts or updates the learner's row for `attrs.skill_id` from what the learner typed.
 
-  New rows are `:manual`; source, confidence and evidence in `attrs` are ignored. Pass
-  `confirm: true` to store the row already confirmed. The skill must be in the graph or be
-  this learner's own custom skill.
+  New rows are `:manual` estimates; source, confidence and evidence in `attrs` are ignored.
+  `confirm: true` stores the row confirmed and `confirm: false` makes a confirmed row an
+  estimate again; without the option an existing row keeps its state. The skill must be in
+  the graph or be this learner's own custom skill.
   """
   @spec put_profile_skill(Scope.t(), map(), keyword()) :: profile_result()
   def put_profile_skill(scope, attrs, opts \\ []) when is_map(attrs) do
@@ -124,9 +125,10 @@ defmodule Switchback.Learners do
       changeset = changeset_fun.(row, attrs)
 
       changeset =
-        if opts[:confirm],
-          do: Ecto.Changeset.put_change(changeset, :confirmed, true),
-          else: changeset
+        case Keyword.fetch(opts, :confirm) do
+          {:ok, confirmed} -> Ecto.Changeset.put_change(changeset, :confirmed, confirmed)
+          :error -> changeset
+        end
 
       Repo.insert_or_update(changeset)
     else

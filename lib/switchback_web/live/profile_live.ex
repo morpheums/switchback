@@ -2,7 +2,8 @@ defmodule SwitchbackWeb.ProfileLive do
   @moduledoc "Skill profile: one table of what you know, by family, with evidence and Confirm on request (UX-51, UX-16, UX-17, UX-31)."
   use SwitchbackWeb, :live_view
 
-  alias Switchback.{Intake, Learners}
+  alias Switchback.{Coach, Intake, Learners}
+  alias Switchback.Coach.Walkthrough
   alias Switchback.Learners.Scope
   alias Switchback.Skills
   alias Switchback.Skills.Skill
@@ -39,6 +40,8 @@ defmodule SwitchbackWeb.ProfileLive do
 
   @impl true
   def mount(params, _session, socket) do
+    if connected?(socket), do: Walkthrough.subscribe(transport_pid(socket))
+
     socket =
       Enum.reduce(@kinds, socket, fn kind, acc ->
         stream_configure(acc, kind, dom_id: & &1.dom)
@@ -59,6 +62,7 @@ defmodule SwitchbackWeb.ProfileLive do
       )
       |> assign(
         page_title: "Skill profile",
+        coach?: Coach.status() == :ready,
         blank_form: to_form(%{}),
         add_form: add_form("", []),
         add_open?: params["add"] == "1",
@@ -192,6 +196,13 @@ defmodule SwitchbackWeb.ProfileLive do
     end
   end
 
+  def handle_event("check_levels", _params, socket) do
+    if socket.assigns.coach? and socket.assigns.unconfirmed > 0 and connected?(socket),
+      do: Walkthrough.request(transport_pid(socket))
+
+    {:noreply, socket}
+  end
+
   def handle_event("confirm_all", _params, socket) do
     Learners.confirm_all(socket.assigns.current_scope)
     {:noreply, load(socket, reset: true)}
@@ -233,6 +244,10 @@ defmodule SwitchbackWeb.ProfileLive do
     do: {:noreply, assign(socket, import: %{run | total: total})}
 
   def handle_info({:import_total, _ref, _total}, socket), do: {:noreply, socket}
+
+  def handle_info(:coach_run_ended, socket), do: {:noreply, load(socket, reset: true)}
+
+  def handle_info(:check_levels, socket), do: {:noreply, socket}
 
   def handle_info({:import_repo, _ref, _report}, socket), do: {:noreply, socket}
 
@@ -393,7 +408,7 @@ defmodule SwitchbackWeb.ProfileLive do
   end
 
   defp write_row(scope, skill_id, attrs) do
-    case Learners.put_profile_skill(scope, attrs, confirm: true) do
+    case Learners.put_profile_skill(scope, attrs) do
       {:ok, row} -> {:ok, row}
       {:error, %Ecto.Changeset{errors: errors}} -> {:invalid, skill_id, errors}
       other -> other
@@ -422,7 +437,7 @@ defmodule SwitchbackWeb.ProfileLive do
     if held?(scope, skill.id) do
       put_flash(socket, :info, "#{skill.name} is already in your profile.")
     else
-      case Learners.put_profile_skill(scope, %{skill_id: skill.id, level: 1}, confirm: true) do
+      case Learners.put_profile_skill(scope, %{skill_id: skill.id, level: 1}) do
         {:ok, _row} ->
           socket
           |> assign(add_form: add_form("", []), results?: false, searched?: false)
@@ -557,12 +572,16 @@ defmodule SwitchbackWeb.ProfileLive do
         </h1>
         <p :if={@total > 0} class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
           <b class="font-semibold text-ink">{@total} skills</b>{home_clause(@current_scope)}.
-          <b :if={@unconfirmed > 0} class="font-semibold text-ink">{@unconfirmed} inferred</b><span :if={
+          <b :if={@unconfirmed > 0} class="font-semibold text-ink">{@unconfirmed} {if @unconfirmed ==
+                                                                                        1,
+                                                                                      do: "estimate",
+                                                                                      else:
+                                                                                        "estimates"}</b><span :if={
             @unconfirmed > 0
           }>: confirm them or change the level.</span>
         </p>
         <p :if={@total == 0} class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
-          Add the skills you know. Anything marked Inferred is a guess until you confirm it.
+          Add the skills you know. Anything marked Estimate is a guess until you confirm it.
         </p>
         <:field>
           <.today_link
@@ -572,9 +591,33 @@ defmodule SwitchbackWeb.ProfileLive do
             minutes={@current_scope.learner.minutes_per_day}
           />
           <.continue_field
-            :if={@marks.ribbon != :progress}
+            :if={@marks.ribbon != :progress and @coach? and @unconfirmed > 0}
+            id="check-levels-field"
+            title="Next: check your levels"
+            meta="The coach asks a few questions and sets a level only when you confirm it."
+          >
+            <.button
+              id="check-levels"
+              type="button"
+              variant="go"
+              phx-click="check_levels"
+              data-coach-action="unfold"
+              data-coach-drawer
+            >
+              Check my levels with the coach <.icon name="hero-sparkles" class="size-3.5" />
+            </.button>
+            <.link
+              id="to-goal"
+              navigate={~p"/goal"}
+              class="text-small text-on-primary-muted underline underline-offset-3 hover:text-white"
+            >
+              Continue to Goal
+            </.link>
+          </.continue_field>
+          <.continue_field
+            :if={@marks.ribbon != :progress and not (@coach? and @unconfirmed > 0)}
             title="Next: set your goal"
-            meta="Your profile is enough to start. Inferred skills can be confirmed any time."
+            meta="Your profile is enough to start. Estimates can be confirmed any time."
           >
             <.button id="to-goal" navigate={~p"/goal"} variant="go">
               Continue to Goal <.icon name="hero-arrow-right" class="size-3.5" />
@@ -624,7 +667,7 @@ defmodule SwitchbackWeb.ProfileLive do
               type="button"
               phx-click="confirm_all"
             >
-              Confirm all {@unconfirmed} inferred
+              Confirm all {@unconfirmed} estimates
             </.button>
           </:tools>
         </.card_head>
@@ -853,6 +896,7 @@ defmodule SwitchbackWeb.ProfileLive do
                 entry={entry}
                 family_names={@family_names}
                 level_names={@level_names}
+                coach?={@coach?}
               />
             </tbody>
           </table>
@@ -938,6 +982,7 @@ defmodule SwitchbackWeb.ProfileLive do
   attr :entry, :map, required: true
   attr :family_names, :map, required: true
   attr :level_names, :list, required: true
+  attr :coach?, :boolean, default: true
 
   defp entry(%{entry: %{type: :head}} = assigns) do
     ~H"""
@@ -1034,8 +1079,19 @@ defmodule SwitchbackWeb.ProfileLive do
             data-inferred
             class="inline-flex h-5 items-center rounded-full border border-dashed border-ink-2 px-1.75 text-tick font-semibold text-ink-2"
           >
-            Inferred
+            Estimate
           </span>
+          <.button
+            :if={!@entry.confirmed and !@coach?}
+            id={"confirm-row-#{@entry.skill_id}"}
+            type="button"
+            variant="small"
+            phx-click="confirm"
+            phx-value-id={@entry.skill_id}
+            aria-label={"Confirm #{@entry.name}"}
+          >
+            Confirm
+          </.button>
         </.form>
       </td>
       <td

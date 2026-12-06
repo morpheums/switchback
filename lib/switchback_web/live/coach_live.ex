@@ -10,6 +10,7 @@ defmodule SwitchbackWeb.CoachLive do
   alias Switchback.Coach
   alias Switchback.Coach.Error
   alias Switchback.Coach.Retry
+  alias Switchback.Coach.Walkthrough
   alias SwitchbackWeb.CoachComponents
   alias SwitchbackWeb.CoachPage
   alias SwitchbackWeb.LearnerAuth
@@ -18,7 +19,11 @@ defmodule SwitchbackWeb.CoachLive do
   def mount(_params, session, socket) do
     # The sticky child mounts outside the page's on_mount, so it reads the scope itself.
     {:cont, socket} = LearnerAuth.on_mount(:mount_scope, %{}, session, socket)
-    if connected?(socket), do: CoachPage.subscribe(transport_pid(socket))
+
+    if connected?(socket) do
+      CoachPage.subscribe(transport_pid(socket))
+      Walkthrough.subscribe(transport_pid(socket))
+    end
 
     socket =
       socket
@@ -106,6 +111,17 @@ defmodule SwitchbackWeb.CoachLive do
 
   def handle_info({:coach_progress, _stale, _event}, socket), do: {:noreply, socket}
 
+  def handle_info(:check_levels, socket) do
+    with true <- can_send?(socket),
+         {:ok, text} <- Walkthrough.starter(socket.assigns.current_scope) do
+      {:noreply, begin_turn(socket, text, Walkthrough.shown())}
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
+  def handle_info(:coach_run_ended, socket), do: {:noreply, socket}
+
   def handle_info({:coach_page, page}, socket) do
     if page != socket.assigns.page and CoachPage.known?(page) do
       {:noreply, assign(socket, page: page, divider: page)}
@@ -129,7 +145,8 @@ defmodule SwitchbackWeb.CoachLive do
     {:noreply,
      socket
      |> assign(history: result.history, run_ref: nil, status: :ready, failed: nil)
-     |> put_turn(turn)}
+     |> put_turn(turn)
+     |> run_ended()}
   end
 
   def handle_async(:run, {:ok, {:error, %Error{} = error, _done}}, socket),
@@ -138,12 +155,17 @@ defmodule SwitchbackWeb.CoachLive do
   def handle_async(:run, {:exit, _reason}, socket),
     do: {:noreply, finish_failed(socket, Error.new(:crashed))}
 
+  defp run_ended(socket) do
+    Walkthrough.run_ended(transport_pid(socket))
+    socket
+  end
+
   defp can_send?(socket) do
     socket.assigns.run_ref == nil and socket.assigns.status == :ready and
       socket.assigns.current_scope != nil
   end
 
-  defp begin_turn(socket, text) do
+  defp begin_turn(socket, text, shown \\ nil) do
     count = socket.assigns.turn_count + 1
 
     socket =
@@ -157,7 +179,7 @@ defmodule SwitchbackWeb.CoachLive do
     turn = %{
       id: "t#{count}",
       current: true,
-      user: text,
+      user: shown || text,
       sent: CoachPage.line(socket.assigns.page, Clock.today()) <> text,
       lines: [],
       working: true,
@@ -241,6 +263,7 @@ defmodule SwitchbackWeb.CoachLive do
     socket
     |> assign(run_ref: nil, status: status, failed: failed)
     |> put_turn(turn)
+    |> run_ended()
   end
 
   defp fail_turn(turn, row, detail \\ nil),

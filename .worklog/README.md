@@ -161,35 +161,38 @@ The first command should list the commits for that decision. The second should s
 
 ### D14. GitHub import reads your own private repos
 
-- **When:** day 2 · **Area:** intake
-- **Context:** my real import found 5 public repos and put every skill at level 1. My work is in private repos.
+- **When:** day 2 · **Area:** intake · - **Context:** my real import found 5 public repos and put every skill at level 1. My work is in private repos.
 - **Choice:** when `GITHUB_TOKEN` belongs to the imported account (`GET /user`, any case), the listing is `GET /user/repos?affiliation=owner&visibility=all`; private manifests come through the contents API, never the raw host. That import skips the cache both ways, so no other import sees a private repo. Evidence says "includes private repos"; a thin import (under 5 repos scanned, or every skill at level 1) shows a one-line notice with Edit levels.
 - **Why:** levels from five public repos misread a working engineer. Reading only the token owner's own repos keeps every other account public-only.
 - **Commits:** 5e485d5
 
 ### D15. The coach knows which page you are on
 
-- **When:** day 2 · **Area:** coach
-- **Context:** the coach panel is one sticky conversation. On my second page it still showed "Updated your profile" from the first, and it did not know where I was.
+- **When:** day 2 · **Area:** coach · - **Context:** the coach panel is one sticky conversation. On my second page it still showed "Updated your profile" from the first, and it did not know where I was.
 - **Choice:** each page announces itself from a `:handle_params` hook on a PubSub topic named after its tab's socket (`transport_pid/1`), where the sticky coach listens. A page change adds a quiet "Now on Gap analysis" line with 2-3 starter questions, kept in the panel and never sent. Every message goes to the API as `[Page: Gap analysis]` plus your text; the panel shows only your text.
 - **Why:** a page line inside the message keeps design 6.3's fixed system prompt, fixed tools and append-only history. A per-tab topic keeps two tabs, even of one learner, apart.
 - **Commits:** `git log --grep="Decision: D15"`
 
 ### D16. Private repos are an operator opt-in, off by default
 
-- **When:** day 2 · **Area:** intake
-- **Context:** D14 read the token owner's private repos whenever that account was imported. On a published server, anyone typing the owner's name would get skills drawn from private repos.
+- **When:** day 2 · **Area:** intake · - **Context:** D14 read the token owner's private repos whenever that account was imported. On a published server, anyone typing the owner's name would get skills drawn from private repos.
 - **Choice:** `GITHUB_READ_OWN_PRIVATE=true` (any case) turns D14 on; anything else or unset is off. Off, no `GET /user` call is made and the token only raises the rate limit. The UI says public repos; only the README mentions the opt-in.
 - **Why:** the app has no sign-in, so it cannot tell the owner from a visitor. Off by default is safe for a published app, which should offer a GitHub sign-in instead; the opt-in keeps D14 for running Switchback for yourself.
 - **Commits:** `git log --grep="Decision: D16"`
 
 ### D17. Levels follow a visible rubric of years, depth and recency
 
-- **When:** day 2 · **Area:** product / profile
-- **Context:** imports only estimate a level, and I asked whether years should count for seniority, not just code. Repo dates are a weak stand-in for years of use.
+- **When:** day 2 · **Area:** product / profile · - **Context:** imports only estimate a level, and I asked whether years should count for seniority, not just code. Repo dates are a weak stand-in for years of use.
 - **Choice:** one 1 to 5 rubric in `priv/data/level_rubric.json`: years, what was built and how recent, per level. Skill profile shows it on request, and each level label links to its line. The coach's fixed prompt carries the rubric text: it names the line an answer meets, asks for years and what was built when missing, and never sets a level from repo data alone. A CV's years come from its job dates, cited in the evidence; GitHub says "repos since 2019", never years.
 - **Why:** years are one input, never the whole score. One file feeds the page and the prompt, so they cannot disagree. The import's level rule stays as the starting estimate.
 - **Commits:** `git log --grep="Decision: D17"`
+
+### D18. Estimate, then confirm
+
+- **When:** day 2 · **Area:** product / profile · **Context:** imports and typed levels were saved as if final, and the coach could change a level without the person ever agreeing to it.
+- **Choice:** every level from an import, a CV or typed by hand is an estimate until the person confirms it (the existing `confirmed` flag; the migration confirms rows saved before). Skill profile marks estimates and offers one primary, "Check my levels with the coach": a fixed starter, built from the estimates and their evidence, makes the coach state each estimate and its rubric line, ask for years and what was built, and call `update_profile` with basis `answer` only after the person confirms, which marks the row confirmed. An inferred coach change to a confirmed level makes it an estimate again. With the coach off, each estimate row has its own Confirm and the level control. Gap and Learning path use every level; Gap adds a quiet note linking to Skill profile.
+- **Why:** an estimate should never pass for something the person said, and nothing changes silently. The instructions ride in the starter, so the system prompt stays fixed (D7, D15). The app still works without the coach.
+- **Commits:** `git log --grep="Decision: D18"`
 
 ## Anything else
 

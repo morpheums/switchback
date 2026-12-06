@@ -45,6 +45,26 @@ defmodule SwitchbackWeb.GapLiveTest do
     assert {:error, {:redirect, %{to: "/"}}} = live(build_conn(), ~p"/gap")
   end
 
+  test "a quiet note links to Skill profile while estimates remain, and the route counts them", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    set_goal(scope, skills, [{"Phoenix", 3}, {"Git", 2}])
+    git = skills["Git"].id
+    {:ok, _} = Learners.record_profile_skill(scope, %{skill_id: git, level: 3, source: :github})
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    assert has_element?(view, "#gap-estimates-note a[href='/profile']")
+    assert has_element?(view, "#gap-lede", "h from the path")
+
+    {:ok, _} = Learners.confirm_profile_skill(scope, git)
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    refute has_element?(view, "#gap-estimates-note")
+    assert has_element?(view, "#gap-lede", "h from the path")
+  end
+
   test "without a goal it says so and leads to Goal", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/gap")
 

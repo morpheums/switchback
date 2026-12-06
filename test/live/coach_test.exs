@@ -1,7 +1,7 @@
 defmodule Switchback.Live.CoachTest do
   use Switchback.LiveCase
 
-  alias Switchback.Coach.{Error, Loop}
+  alias Switchback.Coach.{Error, Loop, Walkthrough}
   alias Switchback.{Learners, LiveGate, Paths, Skills}
   alias Switchback.Learners.Scope
   alias Switchback.Skills.{Prerequisite, Seed, Skill}
@@ -100,6 +100,44 @@ defmodule Switchback.Live.CoachTest do
 
     assert postgres.level in [3, 4],
            "a complete four-year answer is Working or Strong, got level #{postgres.level}"
+  end
+
+  test "L7: a confirming answer to the levels check confirms the estimate as an answer",
+       context do
+    Seed.run!()
+    scope = learner()
+    skill = Repo.get_by!(Skill, name: "PostgreSQL")
+
+    {:ok, _} =
+      Learners.record_profile_skill(scope, %{
+        skill_id: skill.id,
+        level: 2,
+        source: :github,
+        evidence: "2 repos use it"
+      })
+
+    {:ok, starter} = Walkthrough.starter(scope)
+
+    history = [
+      %{"role" => "user", "content" => starter},
+      %{
+        "role" => "assistant",
+        "content" =>
+          "I have PostgreSQL as an estimate of level 2, Beginner, from 2 repos. " <>
+            "How many years have you used it, and what did you build with it?"
+      }
+    ]
+
+    answer =
+      "Four years, every day, up to now. I designed and own our billing database schema, " <>
+        "write the migrations and tune slow queries. So please set it from that."
+
+    result = coach!(scope, history, answer)
+    row = scope |> Learners.list_profile() |> Enum.find(&(&1.skill_id == skill.id))
+    record(context, %{text: result.text, tools: result.tools, row: row && summary([row])})
+
+    assert (row && row.confirmed) and row.source == :answer,
+           "the answered estimate was not confirmed as an answer: #{inspect(row && summary([row]))}"
   end
 
   defp insert_skills(names) do

@@ -331,6 +331,99 @@ defmodule SwitchbackWeb.ProfileLiveTest do
     assert has_element?(view, "#family-framework[hidden]")
   end
 
+  describe "estimate, then confirm" do
+    defp coach_key(key) do
+      previous = Application.fetch_env(:switchback, :anthropic_api_key)
+      Application.put_env(:switchback, :anthropic_api_key, key)
+
+      on_exit(fn ->
+        case previous do
+          {:ok, value} -> Application.put_env(:switchback, :anthropic_api_key, value)
+          :error -> Application.delete_env(:switchback, :anthropic_api_key)
+        end
+      end)
+    end
+
+    test "a skill added by hand starts as an estimate", %{
+      conn: conn,
+      scope: scope,
+      elixir: elixir
+    } do
+      {:ok, view, _html} = live(conn, ~p"/profile")
+
+      render_hook(view, "add_result", %{"id" => to_string(elixir.id)})
+
+      assert has_element?(view, "#skill-#{elixir.id} [data-inferred]")
+      assert [%{source: :manual, confirmed: false}] = Learners.list_profile(scope)
+    end
+
+    test "failure row 1: with the coach off, an estimate row has Confirm and the level control",
+         %{conn: conn, scope: scope, elixir: elixir, docker: docker} do
+      coach_key(nil)
+      record!(scope, elixir, %{source: :github})
+      put!(scope, docker, %{}) |> then(&Learners.confirm_profile_skill(scope, &1.skill_id))
+      {:ok, view, _html} = live(conn, ~p"/profile")
+
+      refute has_element?(view, "#check-levels")
+      assert has_element?(view, "#to-goal")
+      assert has_element?(view, "#levels-#{elixir.id} input[type=radio]")
+      assert has_element?(view, "#skill-#{elixir.id} #confirm-row-#{elixir.id}")
+      refute has_element?(view, "#skill-#{docker.id} button", "Confirm")
+
+      view |> element("#confirm-row-#{elixir.id}") |> render_click()
+
+      refute has_element?(view, "#skill-#{elixir.id} [data-inferred]")
+      assert Enum.all?(Learners.list_profile(scope), & &1.confirmed)
+    end
+
+    test "with the coach on, Check my levels is the one primary until no estimate remains", %{
+      conn: conn,
+      scope: scope,
+      elixir: elixir
+    } do
+      coach_key("test-key-not-real")
+      record!(scope, elixir, %{source: :github})
+      {:ok, view, _html} = live(conn, ~p"/profile")
+
+      assert has_element?(
+               view,
+               "#check-levels-field #check-levels",
+               "Check my levels with the coach"
+             )
+
+      refute has_element?(view, "#confirm-row-#{elixir.id}")
+      assert has_element?(view, "#to-goal")
+
+      view |> element("#confirm-all") |> render_click()
+
+      refute has_element?(view, "#check-levels-field")
+      assert has_element?(view, "#continue-field #to-goal")
+    end
+
+    test "changing an estimate's level by hand leaves it an estimate until Confirm", %{
+      conn: conn,
+      scope: scope,
+      elixir: elixir,
+      docker: docker
+    } do
+      record!(scope, elixir, %{source: :github})
+
+      put!(scope, docker, %{level: 2})
+      |> then(&Learners.confirm_profile_skill(scope, &1.skill_id))
+
+      {:ok, view, _html} = live(conn, ~p"/profile")
+
+      for skill <- [elixir, docker] do
+        render_hook(view, "update_row", %{
+          "row" => %{"skill_id" => to_string(skill.id), "level" => "4", "years" => ""}
+        })
+      end
+
+      assert [%{level: 4, confirmed: false}, %{level: 4, confirmed: true}] =
+               Learners.list_profile(scope)
+    end
+  end
+
   describe "arriving from Start" do
     test "?add=1 opens the add-skill search and focuses it", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/profile?add=1")
