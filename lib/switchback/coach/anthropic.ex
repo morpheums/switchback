@@ -49,6 +49,12 @@ defmodule Switchback.Coach.Anthropic do
 
     with {:error, error} <- result,
          {:retry, delay} <- Retry.decide(error, n) do
+      :telemetry.execute(
+        [:switchback, :coach, :retry],
+        %{count: 1, delay_ms: delay},
+        %{kind: error.kind, attempt: n + 1}
+      )
+
       notify(opts, {:retrying, error, n + 1, delay})
       sleep(opts, delay)
       attempt(body, key, opts, n + 1)
@@ -59,7 +65,7 @@ defmodule Switchback.Coach.Anthropic do
 
   defp traced(body, key, opts, n) do
     :telemetry.span([:switchback, :coach, :request], %{attempt: n}, fn ->
-      result = request(body, key, opts)
+      result = request(body, key, opts, n)
       {result, %{attempt: n, outcome: outcome(result)}}
     end)
   end
@@ -67,7 +73,7 @@ defmodule Switchback.Coach.Anthropic do
   defp outcome({:ok, _}), do: :ok
   defp outcome({:error, %Error{kind: kind}}), do: kind
 
-  defp request(body, key, opts) do
+  defp request(body, key, opts, n) do
     result =
       [
         url: @url,
@@ -87,6 +93,12 @@ defmodule Switchback.Coach.Anthropic do
 
     with {:error, error} <- result do
       Logger.warning("coach request failed: kind=#{error.kind} status=#{inspect(error.status)}")
+
+      :telemetry.execute([:switchback, :coach, :failure], %{count: 1}, %{
+        kind: error.kind,
+        attempt: n,
+        status: error.status
+      })
     end
 
     result

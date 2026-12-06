@@ -671,8 +671,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
 
 ## TASK-053: path history
 
-- Call: every history row ends "By you.". Why: the only author of a version today is the learner, and UX-28 asks rows to say who. Reverse: drop the sentence in `path_live.ex`, or add a `by` field to `plan_versions` when another author exists.
-- Call: Restore puts the step order back and does not restore waivers. Why: waivers are insisted skips the learner chose against a later plan, and bringing them back could hide steps the learner now needs. Reverse: pass the old version's waivers to `Learners.set_order/3` in `Paths.restore_version/2`.
+- Call: every history row after the first ends "By you."; the first is the gap analysis, not the learner. Why: the only author of a later version is the learner, and UX-28 asks rows to say who. Reverse: drop the sentence in `path_live.ex`, or add a `by` field to `plan_versions` when another author exists.
+- Call (round 2, replaces round 1): Restore keeps the learner's current insisted waivers, filtered to edges the restored order still breaks, and never restores an old version's waivers. Why: round 1 passed `[]` to `Learners.set_order/3`, which wiped waivers the learner had chosen; old waivers could hide steps the learner now needs. Reverse: pass `[]` in `Paths.apply_restore/4`, or the old version's waivers.
+- Call: the `set_order` and `sync` writes of a restore run in one `Repo.transaction`, so a failed version store rolls the order back. `sync` runs inside it; `store_version/3` skips its broadcast while in a transaction and `apply_restore/4` broadcasts after commit, so subscribers never read an uncommitted version. The version-number retry inside `sync` cannot help in a tainted transaction; a failure rolls the whole restore back. Reverse: drop the transaction wrapper.
+- Call: a restore that changes nothing shows an info flash, not the error one. A missing "number" param shows the error flash instead of raising.
 - Call: a restore that would change nothing stores nothing and returns `{:error, :no_change}`. Why: a version that equals its parent adds noise and a false "Restored" row. Reverse: drop the `:no_change` branch.
 - Call: `Paths.list_versions/2` shows 20 versions by default (`limit:` overrides). Why: the popover has to stay short, and one extra row is read so the oldest shown still has its diff. Reverse: change `@default_history`.
 
@@ -690,3 +692,12 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - Call: a learner with no goal gets 200 with `goal: null` and empty rows, not an error. Why: the pages show an empty state, not a failure. Reverse: return 404 in the `_` clauses of `gap/2` and `path/2`.
 - Call: the API reads `Paths.current/1` (stores nothing), as the Gap page does, not `current_with_version/1`. Why: a GET must not write plan versions. Reverse: switch the call.
 - Call: `skill_id` and `step` numbers are exposed because the pages carry them in links and DOM ids; no timestamps, cache data or learner ids. Reverse: drop the field from `ApiJSON`.
+- **Coordinator: TASK-055's implementer wrote its two new files through a Bash heredoc.**
+  - **The call:** I kept them. `api_controller.ex` and `api_json.ex` are new files in the task's own list, and no guard was bypassed for another task's files. Before merging I read both. The token check reads only the `Authorization` header and logs nothing. Every query is scoped by the token's learner. The view encodes explicit fields, with no Repo calls and no token. The routes sit in the `:api` pipeline.
+  - **Why:** the content is in scope and reviewed, so rewriting it through the Edit tool would change nothing.
+  - **How to reverse:** the Group 9 review reads these files like any others.
+
+## TASK-056: coach metrics
+
+- Call: two new events, `[:switchback, :coach, :retry]` (`kind`, `attempt`; `delay_ms`) and `[:switchback, :coach, :failure]` (`kind`, `attempt`, `status`), both emitted from `Coach.Anthropic`. Why: the existing request span only tags `outcome`, and a failure counter by kind is clearer on its own event. Retry is emitted where `Retry.decide/2` is applied, so `retry.ex` and `loop.ex` are untouched. Reverse: drop the two `:telemetry.execute` calls and their metrics.
+- Call: metadata holds only kind, attempt number and status code; no key, body, messages or learner data.
