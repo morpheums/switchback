@@ -706,3 +706,26 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** TASK-055 now also lists `paths.ex` and `path_live.ex`, so the "steps still to learn" rule lives once in `Paths.path_steps/1`; the guard had stopped the first rework agent there. TASK-057 now lists the page templates and components its critique fixes touch.
   - **Why:** the guard's remedy for a needed out-of-scope file is a coordinator-approved widening, not a workaround.
   - **How to reverse:** the manifests' `Files modified` lines.
+
+## TASK-057 part 1: critique fixes
+
+- Call: the tab marks come from `Layouts.stage_marks/2` over two facts, `profile?` and `path?` (a goal plus a stored plan version, read once per load by `stage_facts/1`). Done: Profile when it has rows; Gap analysis and Learning path once a path exists. Ribbon: Progress check once a path exists; before that Learning path from Gap analysis, else Gap analysis. Why: the old literals disagreed between pages; this is one rule, and the ribbon stays on Progress check from Learning path as before (its field leads there). Reverse: restore the `done`/`ribbon` literals.
+- Call: the week strip is the last seven days ending today, so its label and the "Last week" figure now read "Last 7 days", not "This week". Off days are plain numbers; a key under the strip explains done, missed and off. Reverse: restore the old classes and label.
+- Call: F12's "step N of M" reads the current row's number; it is always 1 today because the session is the first step still to learn, so the text is unchanged. Reverse: put the literal back.
+- Call: F29's badge and arrows were already aria-hidden in the gap and path rows; only the Path level cell's arrow was exposed, and now has a screen-reader " to ".
+- Call: phone stage tabs keep their numbers and hide the labels of all but the current tab under 760 px (labels stay as screen-reader text). Why: it keeps every tab on screen without JS. Reverse: drop `max-[760px]:sr-only` on the label.
+- Call: "Needed first" sits under the step name, not beside it, because beside it the 19% column cut the name off. The Move up and Move down hints show only for an adjacent prerequisite, because a move is one place at a time.
+
+## TASK-057 part 2
+
+- Call: the coach-off notice reads "AI coach is off: ANTHROPIC_API_KEY is not set." then "Everything on this page still works by hand."; the composer placeholder is just "The AI coach is off." and `#coach-empty` is not rendered when off. Why: "Everything else works" appeared twice and the old second sentence named the Learning path on every page. DESIGN.md 777 words the notice differently; update it if you keep this. Reverse: restore both strings in `coach_components.ex` and drop `:if={@status != :off}`.
+- Call: on Skill profile the GitHub import is a "Read GitHub" button in the card head once the profile has skills; it opens the same well (a sunken tint, no border) with the existing ids. The well stays open while the profile is empty and while an import runs, reports or errs. Reverse: restore the bordered always-open `#github-import` and drop the toggle.
+- Call: the rate-limit sentence in both places is "Public repos only, no token: an import uses about 12 of GitHub's 60 requests an hour, cached for an hour." Why: `Github` makes 2 API calls (user, repos) plus one tree call for each of at most 10 non-fork repos, so 12; manifest fetches go to raw.githubusercontent.com and do not count against the API limit.
+- Call: the running head drops a leading "Learn " from the goal title ("to Elixir"), the same prefix `Tiers.distance_to_stack/2` strips.
+- Call: the Gap lede sentence is built by `GapLive.standing/1`: zero clauses are dropped ("All 5 are new to you.", "You already have all of them.").
+- Call: step badges are solid plum with a white number everywhere (DESIGN.md 203, 397); amber for a partial step in the Path steps list, as in Gap and the schedule. Skill icons added to the Path steps list (UX-60). Reverse: restore `bg-primary-soft` on the three badges.
+- Call: the schedule's weekly gridlines stay (DESIGN.md says a 1 px repeating line) at 55% strength. A January month too narrow for the full year shows a short year ("Jan ’27"). Dates in the Path steps list carry the year when the range crosses a year.
+- Call: Skill profile hides Years and Last used when every row is empty by collapsing the column to width 0 with `data-no-years` and `data-no-last-used` on the table, because the rows are streams and cannot re-render on a column change. The cells stay in the DOM, clipped.
+- Call: Gap's "Needs first" column is 19% (was 13%) and Step 18% (was 19%); DESIGN.md 465-467 lists the old widths.
+- Call: the Start CV zone, with the AI off, reads "Reading a CV needs the AI coach". The Progress table head reads "Sessions".
+- NOT DONE (scope guard): bar labels and sentences in the schedule (`label: "7 Dec → 31 May"`) are built in `lib/switchback/planning/schedule_view.ex`, which is outside TASK-057's file list, so the year is still missing there and in the bar's aria-label when a bar crosses a year. The fix is two lines in `short/1` (add the year when start and end years differ); it needs the file list widened.

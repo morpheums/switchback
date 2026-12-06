@@ -266,8 +266,10 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert has_element?(
                coach,
                "#coach-off",
-               "ANTHROPIC_API_KEY is not set. Everything else works."
+               "ANTHROPIC_API_KEY is not set."
              )
+
+      refute has_element?(coach, "#coach-empty")
 
       assert has_element?(coach, "#coach-input[disabled][aria-describedby=coach-off]")
       refute has_element?(coach, "#coach-notice-action")

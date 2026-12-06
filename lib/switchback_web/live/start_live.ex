@@ -486,7 +486,7 @@ defmodule SwitchbackWeb.StartLive do
                 </ul>
               </div>
               <p id="start-github-help" class="way__help">
-                Public repos only, no token: about 12 of GitHub's 60 requests an hour, cached for an hour. Only the skills are kept.
+                Public repos only, no token: an import uses about 12 of GitHub's 60 requests an hour, cached for an hour. Only the skills are kept.
               </p>
             </.form>
           </section>
@@ -543,7 +543,9 @@ defmodule SwitchbackWeb.StartLive do
                 >
                   <.icon name="hero-arrow-up-tray" class="size-5 shrink-0" />
                   <span>
-                    <b>Drop your CV here</b>
+                    <b>{if @coach == :off,
+                      do: "Reading a CV needs the AI coach",
+                      else: "Drop your CV here"}</b>
                     <small id="start-cv-types">PDF, DOCX or TXT, up to 5 MB</small>
                   </span>
                 </label>
