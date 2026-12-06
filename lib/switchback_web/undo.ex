@@ -1,9 +1,9 @@
 defmodule SwitchbackWeb.Undo do
   @moduledoc "The remove-with-Undo toast shared by Goal, Gap analysis and Skill profile."
   import Phoenix.Component, only: [assign: 2]
-  import Phoenix.LiveView, only: [put_flash: 3]
 
   alias Switchback.Learners
+  alias SwitchbackWeb.ActionError
 
   @type action ::
           {:restore_goal, pos_integer(), pos_integer()}
@@ -24,7 +24,7 @@ defmodule SwitchbackWeb.Undo do
         {:noreply, socket |> assign(toast: nil) |> reload.()}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Could not undo that. Nothing changed.")}
+        {:noreply, ActionError.fail(socket, "Could not undo that. Nothing changed.")}
     end
   end
 

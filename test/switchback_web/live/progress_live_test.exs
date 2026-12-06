@@ -239,7 +239,8 @@ defmodule SwitchbackWeb.ProgressLiveTest do
 
       view |> element("#undo-session") |> render_click()
 
-      assert has_element?(view, "#flash-error", "Nothing changed")
+      assert has_element?(view, "#progress-action-error[role=alert]", "Nothing changed")
+      refute has_element?(view, "#flash-error")
     end
 
     test "Done with a step on a page whose path has finished says so", %{
@@ -253,7 +254,7 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       {:ok, view, _html} = live(conn, "/progress")
       render_click(view, "complete_step", %{})
 
-      assert has_element?(view, "#flash-error", "Nothing changed")
+      assert has_element?(view, "#progress-action-error[role=alert]", "Nothing changed")
     end
   end
 

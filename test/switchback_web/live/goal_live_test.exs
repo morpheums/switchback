@@ -267,7 +267,8 @@ defmodule SwitchbackWeb.GoalLiveTest do
         assert render_hook(view, event, payload) =~ "goal-heading"
       end
 
-      assert has_element?(view, "#flash-error")
+      assert has_element?(view, "#goal-action-error[role=alert]")
+      refute has_element?(view, "#flash-error")
       assert Learners.list_goal_skills(scope) == before
     end
 
@@ -286,16 +287,16 @@ defmodule SwitchbackWeb.GoalLiveTest do
       before = length(Learners.list_goal_skills(scope))
       render_hook(view, "add_result", %{"id" => to_string(foreign.id)})
 
-      assert has_element?(view, "#flash-error")
+      assert has_element?(view, "#goal-action-error[role=alert]")
       assert length(Learners.list_goal_skills(scope)) == before
     end
 
-    test "removing a skill that is not in the goal flashes an error", %{
+    test "removing a skill that is not in the goal fails inline in the card", %{
       view: view,
       skills: skills
     } do
       render_hook(view, "remove", %{"id" => to_string(skills["Elixir"].id)})
-      assert has_element?(view, "#flash-error")
+      assert has_element?(view, "#goal-action-error[role=alert]")
     end
   end
 

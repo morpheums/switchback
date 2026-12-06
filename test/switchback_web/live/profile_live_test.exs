@@ -116,7 +116,8 @@ defmodule SwitchbackWeb.ProfileLiveTest do
         assert render_hook(view, event, payload) =~ "profile-heading"
       end
 
-      assert has_element?(view, "#flash-error")
+      assert has_element?(view, "#profile-action-error[role=alert]")
+      refute has_element?(view, "#flash-error")
       assert [%{level: 3}] = Learners.list_profile(scope)
     end
 
@@ -135,7 +136,7 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       {:ok, view, _html} = live(conn, ~p"/profile")
       render_hook(view, "add_result", %{"id" => to_string(foreign.id)})
 
-      assert has_element?(view, "#flash-error")
+      assert has_element?(view, "#profile-action-error[role=alert]")
       assert Learners.list_profile(scope) == []
     end
 
@@ -146,10 +147,10 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       {:ok, view, _html} = live(conn, ~p"/profile")
 
       render_hook(view, "confirm", %{"id" => to_string(elixir.id)})
-      assert has_element?(view, "#flash-error")
+      assert has_element?(view, "#profile-action-error[role=alert]")
 
       render_hook(view, "remove", %{"id" => to_string(elixir.id)})
-      assert has_element?(view, "#flash-error")
+      assert has_element?(view, "#profile-action-error[role=alert]")
     end
   end
 

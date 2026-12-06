@@ -450,6 +450,26 @@ defmodule SwitchbackWeb.CoreComponents do
     """
   end
 
+  @doc "An action failure inside the card that started it (UX-61, 3.29). Renders nothing without a message."
+  attr :id, :string, required: true
+  attr :message, :string, default: nil
+
+  def action_error(assigns) do
+    ~H"""
+    <div
+      :if={@message}
+      id={@id}
+      role="alert"
+      class="px-5 pb-3 motion-safe:animate-[toast-in_150ms_ease-out]"
+    >
+      <p class="flex items-start gap-2 text-base font-medium text-danger">
+        <.icon name="hero-exclamation-circle" class="mt-0.5 size-4 shrink-0" />
+        <span>{@message}</span>
+      </p>
+    </div>
+    """
+  end
+
   @doc """
   The "N things to fix" box that leads a form when one submit finds two or more problems (UX-61).
   Each problem is `{field_dom_id, message}`; it renders nothing for fewer than two.

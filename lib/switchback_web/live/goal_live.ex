@@ -5,6 +5,7 @@ defmodule SwitchbackWeb.GoalLive do
   alias Switchback.Learners
   alias Switchback.Skills
   alias Switchback.Tiers
+  alias SwitchbackWeb.ActionError
   alias SwitchbackWeb.DistanceBadge
   alias SwitchbackWeb.Params
   alias SwitchbackWeb.Undo
@@ -18,6 +19,7 @@ defmodule SwitchbackWeb.GoalLive do
   @suggested_count 5
 
   on_mount {SwitchbackWeb.LearnerAuth, :require_scope}
+  on_mount SwitchbackWeb.ActionError
 
   @impl true
   def mount(_params, _session, socket) do
@@ -53,7 +55,7 @@ defmodule SwitchbackWeb.GoalLive do
 
     cond do
       template == nil ->
-        {:noreply, put_flash(socket, :error, "That template could not be used.")}
+        {:noreply, ActionError.fail(socket, "That template could not be used.")}
 
       goal.template_key == slug ->
         {:noreply, assign(socket, pending: nil)}
@@ -118,7 +120,7 @@ defmodule SwitchbackWeb.GoalLive do
          {:ok, skill} <- Skills.fetch_skill(scope, skill_id) do
       add_goal_skill(socket, skill)
     else
-      _ -> {:noreply, put_flash(socket, :error, @unavailable)}
+      _ -> {:noreply, ActionError.fail(socket, @unavailable)}
     end
   end
 
@@ -138,7 +140,7 @@ defmodule SwitchbackWeb.GoalLive do
          |> load()}
 
       _ ->
-        {:noreply, put_flash(socket, :error, "That level was not valid.")}
+        {:noreply, ActionError.fail(socket, "That level was not valid.")}
     end
   end
 
@@ -157,7 +159,7 @@ defmodule SwitchbackWeb.GoalLive do
        |> Undo.toast("Removed #{skill.name} from the goal.", {:restore_goal, skill_id, level})
        |> push_event("sb:focus", %{to: target})}
     else
-      _ -> {:noreply, put_flash(socket, :error, "That skill is not in your goal.")}
+      _ -> {:noreply, ActionError.fail(socket, "That skill is not in your goal.")}
     end
   end
 
@@ -168,7 +170,7 @@ defmodule SwitchbackWeb.GoalLive do
   defp use_template(socket, slug) do
     case Learners.set_goal(socket.assigns.current_scope, %{template: slug}) do
       {:ok, _goal} -> {:noreply, socket |> assign(pending: nil) |> load()}
-      {:error, _} -> {:noreply, put_flash(socket, :error, "That template could not be used.")}
+      {:error, _} -> {:noreply, ActionError.fail(socket, "That template could not be used.")}
     end
   end
 
@@ -188,7 +190,7 @@ defmodule SwitchbackWeb.GoalLive do
            |> load()}
 
         _ ->
-          {:noreply, put_flash(socket, :error, @unavailable)}
+          {:noreply, ActionError.fail(socket, @unavailable)}
       end
     end
   end
@@ -336,6 +338,7 @@ defmodule SwitchbackWeb.GoalLive do
       </.toast>
 
       <.card :if={@total > 0 or @goal} aria-labelledby="skills-title">
+        <.action_error id="goal-action-error" message={@action_error} />
         <.card_head id="skills-title" title="Goal skills" count={@total}>
           <:tools>
             <.button

@@ -7,6 +7,7 @@ defmodule SwitchbackWeb.ProgressLive do
   import SwitchbackWeb.SessionComponents
 
   alias Switchback.{Clock, Learners, Paths}
+  alias SwitchbackWeb.ActionError
   alias SwitchbackWeb.Params
 
   @hatch "bg-[repeating-linear-gradient(135deg,transparent_0_3px,oklch(0.36_0.147_340/0.35)_3px_4px)]"
@@ -14,6 +15,7 @@ defmodule SwitchbackWeb.ProgressLive do
   @stale "That step has already changed. Nothing changed here."
 
   on_mount {SwitchbackWeb.LearnerAuth, :require_scope}
+  on_mount SwitchbackWeb.ActionError
 
   @impl true
   def mount(_params, _session, socket) do
@@ -71,7 +73,7 @@ defmodule SwitchbackWeb.ProgressLive do
   def handle_event("undo_session", _params, socket) do
     case Paths.undo_session(socket.assigns.current_scope, Clock.today()) do
       :ok -> {:noreply, load(socket)}
-      {:error, _reason} -> {:noreply, socket |> put_flash(:error, @stale) |> load()}
+      {:error, _reason} -> {:noreply, socket |> ActionError.fail(@stale) |> load()}
     end
   end
 
@@ -104,7 +106,7 @@ defmodule SwitchbackWeb.ProgressLive do
   end
 
   def handle_event("complete_step", _params, socket),
-    do: {:noreply, socket |> put_flash(:error, @stale) |> load()}
+    do: {:noreply, socket |> ActionError.fail(@stale) |> load()}
 
   def handle_event("since_ok", _params, socket),
     do: {:noreply, assign(socket, since_hidden?: true)}
@@ -280,6 +282,8 @@ defmodule SwitchbackWeb.ProgressLive do
           />
         </:field>
       </.chapter>
+
+      <.action_error id="progress-action-error" message={@action_error} />
 
       <div
         :if={@plan && (since_banner?(assigns) || show_banner?(assigns))}

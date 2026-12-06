@@ -6,6 +6,7 @@ defmodule SwitchbackWeb.ProfileLive do
   alias Switchback.Learners.Scope
   alias Switchback.Skills
   alias Switchback.Skills.Skill
+  alias SwitchbackWeb.ActionError
   alias SwitchbackWeb.Params
   alias SwitchbackWeb.Undo
 
@@ -29,6 +30,7 @@ defmodule SwitchbackWeb.ProfileLive do
   }
 
   on_mount {SwitchbackWeb.LearnerAuth, :require_scope}
+  on_mount SwitchbackWeb.ActionError
 
   @unavailable "That skill is not available."
   @not_held "That skill is not in your profile."
@@ -110,7 +112,7 @@ defmodule SwitchbackWeb.ProfileLive do
   def handle_event("add_result", %{"id" => id}, socket) do
     case fetch_skill(socket, id) do
       {:ok, skill} -> {:noreply, add_skill(socket, skill)}
-      _ -> {:noreply, put_flash(socket, :error, @unavailable)}
+      _ -> {:noreply, ActionError.fail(socket, @unavailable)}
     end
   end
 
@@ -126,7 +128,7 @@ defmodule SwitchbackWeb.ProfileLive do
          |> load(only: Enum.reject([previous, skill_id], &is_nil/1))}
 
       :error ->
-        {:noreply, put_flash(socket, :error, @not_held)}
+        {:noreply, ActionError.fail(socket, @not_held)}
     end
   end
 
@@ -152,7 +154,7 @@ defmodule SwitchbackWeb.ProfileLive do
          |> push_event("sb:focus", %{to: first_invalid(skill_id, errors)})}
 
       _ ->
-        {:noreply, put_flash(socket, :error, "That level or number of years was not valid.")}
+        {:noreply, ActionError.fail(socket, "That level or number of years was not valid.")}
     end
   end
 
@@ -164,7 +166,7 @@ defmodule SwitchbackWeb.ProfileLive do
       {:noreply,
        socket |> load(only: [skill_id]) |> push_event("sb:focus", %{to: "#toggle-#{skill_id}"})}
     else
-      _ -> {:noreply, put_flash(socket, :error, @not_held)}
+      _ -> {:noreply, ActionError.fail(socket, @not_held)}
     end
   end
 
@@ -190,7 +192,7 @@ defmodule SwitchbackWeb.ProfileLive do
        |> Undo.toast("Removed #{skill.name} from your profile.", {:restore_profile, row})
        |> push_event("sb:focus", %{to: target})}
     else
-      _ -> {:noreply, put_flash(socket, :error, @not_held)}
+      _ -> {:noreply, ActionError.fail(socket, @not_held)}
     end
   end
 
@@ -383,7 +385,7 @@ defmodule SwitchbackWeb.ProfileLive do
           |> load(reset: true)
 
         {:error, _} ->
-          put_flash(socket, :error, "That skill could not be added.")
+          ActionError.fail(socket, "That skill could not be added.")
       end
     end
   end
@@ -531,6 +533,7 @@ defmodule SwitchbackWeb.ProfileLive do
       </.toast>
 
       <.card aria-labelledby="skills-title">
+        <.action_error id="profile-action-error" message={@action_error} />
         <.card_head id="skills-title" title="Your skills" count={@total}>
           <:tools>
             <.button

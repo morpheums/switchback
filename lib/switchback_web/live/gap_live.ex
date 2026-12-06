@@ -6,6 +6,7 @@ defmodule SwitchbackWeb.GapLive do
   alias Switchback.Paths
   alias Switchback.Planning.Layout
   alias Switchback.Skills
+  alias SwitchbackWeb.ActionError
   alias SwitchbackWeb.Params
   alias SwitchbackWeb.Undo
 
@@ -32,6 +33,7 @@ defmodule SwitchbackWeb.GapLive do
   }
 
   on_mount {SwitchbackWeb.LearnerAuth, :require_scope}
+  on_mount SwitchbackWeb.ActionError
 
   @impl true
   def mount(_params, _session, socket) do
@@ -98,8 +100,8 @@ defmodule SwitchbackWeb.GapLive do
       {:noreply, socket |> reset_search() |> load()}
     else
       true -> {:noreply, put_flash(socket, :info, "That skill is already in your goal.")}
-      {:error, %Ecto.Changeset{}} -> {:noreply, put_flash(socket, :error, @not_saved)}
-      _ -> {:noreply, put_flash(socket, :error, @unavailable)}
+      {:error, %Ecto.Changeset{}} -> {:noreply, ActionError.fail(socket, @not_saved)}
+      _ -> {:noreply, ActionError.fail(socket, @unavailable)}
     end
   end
 
@@ -157,7 +159,7 @@ defmodule SwitchbackWeb.GapLive do
          |> push_event("sb:focus", %{to: first_invalid(custom_errors(changeset))})}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, "That skill could not be saved.")}
+        {:noreply, ActionError.fail(socket, "That skill could not be saved.")}
     end
   end
 
@@ -177,8 +179,8 @@ defmodule SwitchbackWeb.GapLive do
        |> Undo.toast(text, {:restore_goal, skill_id, level})
        |> push_event("sb:focus", %{to: focus})}
     else
-      {:error, %Ecto.Changeset{}} -> {:noreply, put_flash(socket, :error, @not_saved)}
-      _ -> {:noreply, put_flash(socket, :error, "That skill is not in your goal.")}
+      {:error, %Ecto.Changeset{}} -> {:noreply, ActionError.fail(socket, @not_saved)}
+      _ -> {:noreply, ActionError.fail(socket, "That skill is not in your goal.")}
     end
   end
 
@@ -198,7 +200,7 @@ defmodule SwitchbackWeb.GapLive do
         {:noreply, Undo.toast(socket, text, {:drop_goal, skill.id})}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, "That skill could not be added to your goal.")}
+        {:noreply, ActionError.fail(socket, "That skill could not be added to your goal.")}
     end
   end
 
@@ -393,6 +395,7 @@ defmodule SwitchbackWeb.GapLive do
 
       <div :if={@goal} id="route-rows-slot">
         <.card aria-labelledby="route-title">
+          <.action_error id="gap-action-error" message={@action_error} />
           <.card_head id="route-title" title="Your route">
             <:tools>
               <.button

@@ -5,6 +5,7 @@ defmodule SwitchbackWeb.PathLive do
   alias Switchback.{Clock, Learners, Paths}
   alias Switchback.Learners.Scope
   alias Switchback.Planning.Layout
+  alias SwitchbackWeb.ActionError
   alias SwitchbackWeb.Params
 
   import SwitchbackWeb.PlanComponents
@@ -18,6 +19,7 @@ defmodule SwitchbackWeb.PathLive do
   @last_day_message "Keep at least one study day."
 
   on_mount {SwitchbackWeb.LearnerAuth, :require_scope}
+  on_mount SwitchbackWeb.ActionError
 
   @impl true
   def mount(_params, _session, socket) do
@@ -70,7 +72,7 @@ defmodule SwitchbackWeb.PathLive do
       {:error, _reason} ->
         {:noreply,
          socket
-         |> put_flash(:error, "That step has already changed. Nothing changed here.")
+         |> ActionError.fail("That step has already changed. Nothing changed here.")
          |> load()}
     end
   end
@@ -120,7 +122,7 @@ defmodule SwitchbackWeb.PathLive do
          :ok <- Paths.take_route(socket.assigns.current_scope, route) do
       {:noreply, socket |> assign(rule: nil, status: nil) |> load()}
     else
-      _ -> {:noreply, put_flash(socket, :error, "Could not do that. Nothing changed.")}
+      _ -> {:noreply, ActionError.fail(socket, "Could not do that. Nothing changed.")}
     end
   end
 
@@ -142,7 +144,7 @@ defmodule SwitchbackWeb.PathLive do
         {:noreply, socket |> assign(status: nil) |> load()}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Could not undo that move. Nothing changed.")}
+        {:noreply, ActionError.fail(socket, "Could not undo that move. Nothing changed.")}
     end
   end
 
@@ -171,12 +173,12 @@ defmodule SwitchbackWeb.PathLive do
         {:noreply, put_flash(socket, :info, "That is already your path. Nothing changed.")}
 
       _ ->
-        {:noreply, put_flash(socket, :error, "Could not restore that version. Nothing changed.")}
+        {:noreply, ActionError.fail(socket, "Could not restore that version. Nothing changed.")}
     end
   end
 
   def handle_event("restore_version", _params, socket),
-    do: {:noreply, put_flash(socket, :error, "Could not restore that version. Nothing changed.")}
+    do: {:noreply, ActionError.fail(socket, "Could not restore that version. Nothing changed.")}
 
   def handle_event("toggle_budget", _params, socket) do
     {:noreply, assign(socket, budget_open?: !socket.assigns.budget_open?)}
@@ -258,10 +260,10 @@ defmodule SwitchbackWeb.PathLive do
         socket |> assign(rule: rule, status: nil) |> push_event("sb:focus", %{to: "#move-anyway"})
 
       {:error, reason} when reason in [:not_in_path, :unknown_skill, :no_goal] ->
-        put_flash(socket, :error, "That step is not in your path.")
+        ActionError.fail(socket, "That step is not in your path.")
 
       {:error, _} ->
-        put_flash(socket, :error, "Could not save that move. Nothing changed.")
+        ActionError.fail(socket, "Could not save that move. Nothing changed.")
     end
   end
 
@@ -657,6 +659,7 @@ defmodule SwitchbackWeb.PathLive do
               <.button id="undo-move" type="button" variant="small" phx-click="undo_move">Undo</.button>
             <% end %>
           </div>
+          <.action_error id="path-action-error" message={@action_error} />
           <div class="relative overflow-x-auto">
             <table id="steps-table" class="w-full min-w-170 table-fixed border-collapse text-small">
               <caption class="sr-only">

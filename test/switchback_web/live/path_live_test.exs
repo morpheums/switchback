@@ -419,6 +419,32 @@ defmodule SwitchbackWeb.PathLiveTest do
       assert Learners.get_learner(scope.learner.id).order_preferences == []
     end
 
+    test "an Undo that can no longer be applied says so in the steps section", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      docker = skills["Docker"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      view |> element("#open-#{docker}") |> render_click()
+      view |> element("#move-up-#{docker}") |> render_click()
+      view |> element("#move-up-#{docker}") |> render_click()
+
+      {:ok, other} = Learners.create_learner()
+      Repo.update!(Ecto.Changeset.change(skills["Docker"], learner_id: other.id))
+      view |> element("#undo-move") |> render_click()
+
+      assert has_element?(
+               view,
+               "#steps-section #path-action-error[role=alert]",
+               "Nothing changed"
+             )
+
+      refute has_element?(view, "#flash-error")
+    end
+
     test "a move that would break a prerequisite says so before it is made", %{
       conn: conn,
       scope: scope,

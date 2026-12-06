@@ -247,7 +247,8 @@ defmodule SwitchbackWeb.GapLiveTest do
 
     view |> element("#gap-toast-undo") |> render_click()
 
-    assert render(view) =~ "Could not undo that. Nothing changed."
+    assert has_element?(view, "#route-rows-slot #gap-action-error[role=alert]", "Could not undo")
+    refute has_element?(view, "#flash-error")
     assert has_element?(view, "#gap-toast")
     refute has_element?(view, "#gap-row-#{id}")
     refute Enum.any?(Learners.list_goal_skills(scope), &(&1.skill_id == id))
