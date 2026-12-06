@@ -206,6 +206,7 @@ defmodule SwitchbackWeb.Layouts do
     <div
       id="frame"
       phx-hook=".CoachFold"
+      data-coach-default={if Switchback.Coach.status() == :ready, do: "open", else: "folded"}
       class={[
         "group/frame grid grid-cols-[minmax(0,1fr)] items-start transition-[grid-template-columns] duration-240 ease-out",
         @coach &&
@@ -248,7 +249,9 @@ defmodule SwitchbackWeb.Layouts do
         mounted() {
           const root = document.documentElement
           const key = "switchback:coach"
-          if (localStorage.getItem(key) === "folded") root.dataset.coach = "folded"
+          const saved = localStorage.getItem(key)
+          // The learner's own choice wins; with the AI off the panel starts as the rail.
+          if ((saved ?? this.el.dataset.coachDefault) === "folded") root.dataset.coach = "folded"
 
           const closeDrawer = () => {
             if (root.dataset.drawer !== "open") return

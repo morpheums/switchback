@@ -68,6 +68,17 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert has_element?(coach, "#coach-empty")
     end
 
+    test "the panel defaults to its rail while the AI is off, and stays open when it is on", %{
+      conn: conn
+    } do
+      {:ok, on, _html} = live(conn, ~p"/profile")
+      assert has_element?(on, "#frame[data-coach-default=open]")
+
+      Application.put_env(:switchback, :anthropic_api_key, nil)
+      {:ok, off, _html} = live(conn, ~p"/profile")
+      assert has_element?(off, "#frame[data-coach-default=folded]")
+    end
+
     test "a reply from the model shows as an AI coach message", %{conn: conn} do
       stub_json(Fixture.text("Hello, Ana."))
       coach = mount_coach(conn)
