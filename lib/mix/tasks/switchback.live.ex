@@ -4,13 +4,15 @@ defmodule Mix.Tasks.Switchback.Live do
   @moduledoc """
   Runs the `:live` tests in `test/live/` against the real Anthropic API and GitHub.
 
-      mix switchback.live [--env-file PATH]
+      mix switchback.live [--env-file PATH] [TEST_PATH ...]
 
   Reads `.env` (or `PATH`) through `Switchback.DotEnv`, so a variable already set in the shell
   wins, and stops with a plain message when `ANTHROPIC_API_KEY` is empty. Then runs
   `mix test --only live` in the test environment, capped at 20 model calls. Artifacts go to
   `_build/live/`; afterwards they are scanned, and the run fails if any holds key-shaped text.
   The GitHub import test reads the account from `E2E_GITHUB_USER` and is skipped without it.
+  Test paths with a line number (such as `test/live/coach_test.exs:105`) narrow the run to those
+  cases, so one case can have the whole cap.
   """
 
   use Mix.Task
@@ -21,7 +23,8 @@ defmodule Mix.Tasks.Switchback.Live do
 
   @impl Mix.Task
   def run(args) do
-    {opts, _, _} = OptionParser.parse(args, strict: [env_file: :string])
+    {opts, paths, _} = OptionParser.parse(args, strict: [env_file: :string])
+    selection = selection(paths)
     env_file = Keyword.get(opts, :env_file, @default_env_file)
 
     with {:error, reason} <- Switchback.DotEnv.load(env_file) do
@@ -42,18 +45,31 @@ defmodule Mix.Tasks.Switchback.Live do
     File.mkdir_p!(dir)
     Mix.shell().info("Live run: real calls with your key, at most 20 model calls.")
 
-    Mix.Task.run("test", [
-      "--only",
-      "live",
-      "--seed",
-      "0",
-      "--formatter",
-      "ExUnit.CLIFormatter",
-      "--formatter",
-      "Switchback.LiveFormatter"
-    ])
+    Mix.Task.run(
+      "test",
+      selection ++
+        [
+          "--seed",
+          "0",
+          "--formatter",
+          "ExUnit.CLIFormatter",
+          "--formatter",
+          "Switchback.LiveFormatter"
+        ]
+    )
 
     check_artifacts!(dir)
+  end
+
+  defp selection([]), do: ["--only", "live"]
+
+  defp selection(paths) do
+    if Enum.all?(paths, &Regex.match?(~r/:\d+$/, &1)) do
+      # An include no tag matches keeps the live harness on; the line numbers pick the cases.
+      ["--include", "live:selected" | paths]
+    else
+      Mix.raise("Give each test path a line number, such as test/live/coach_test.exs:105.")
+    end
   end
 
   @doc "Where live runs write their artifacts."
