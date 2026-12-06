@@ -120,7 +120,7 @@ defmodule SwitchbackWeb.ScheduleChart do
           </div>
 
           <div
-            class="relative bg-[linear-gradient(to_right,var(--color-line)_1px,transparent_1px)]"
+            class="relative bg-[linear-gradient(to_right,color-mix(in_oklch,var(--color-line)_55%,transparent)_1px,transparent_1px)]"
             style={"background-size: calc(100% / #{@c.weeks}) 100%"}
           >
             <div
@@ -345,9 +345,18 @@ defmodule SwitchbackWeb.ScheduleChart do
       left: pct(m.offset, total),
       width: pct(m.days, total),
       label: if(width_px >= 30, do: Calendar.strftime(m.date, "%b"), else: ""),
-      year: if(width_px >= 64 and m.year_start?, do: m.date.year)
+      year: year_mark(m, width_px)
     }
   end
+
+  defp year_mark(%{year_start?: true} = m, width_px) when width_px >= 64, do: m.date.year
+
+  # A narrow January still carries the year, short, so a plan past a year reads.
+  defp year_mark(%{year_start?: true, date: %Date{month: 1} = date}, width_px)
+       when width_px >= 30,
+       do: "’" <> String.slice("#{date.year}", 2, 2)
+
+  defp year_mark(_month, _width_px), do: nil
 
   defp pct(n, total), do: "#{Float.round(n / total * 100, 3)}%"
 end

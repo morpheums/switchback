@@ -398,7 +398,8 @@ defmodule SwitchbackWeb.PathLive do
     end
   end
 
-  defp short(date), do: Calendar.strftime(date, "%-d %b")
+  defp short(date, true), do: Calendar.strftime(date, "%-d %b %Y")
+  defp short(date, false), do: Calendar.strftime(date, "%-d %b")
 
   defp days_label(days) do
     names = Enum.map(days, &Enum.at(@weekday_names, &1 - 1))
@@ -869,10 +870,22 @@ defmodule SwitchbackWeb.PathLive do
             <span
               aria-hidden="true"
               data-part="badge"
-              class="grid size-5.5 shrink-0 place-items-center rounded-full bg-primary-soft text-tick font-heavy text-ink-2"
+              class={[
+                "grid size-5.5 shrink-0 place-items-center rounded-full text-tick font-heavy",
+                if(@row.status == :partial,
+                  do: "bg-partial text-ink shadow-[inset_0_0_0_1px_var(--color-partial-edge)]",
+                  else: "bg-primary text-white"
+                )
+              ]}
             >
               {@row.number}
             </span>
+            <.skill_icon
+              icon={@row.skill.icon}
+              kind={@row.skill.kind}
+              custom={@row.skill.custom?}
+              size={16}
+            />
             <span data-part="name" class="truncate text-title font-semibold tracking-title text-ink">
               <span class="sr-only">Step {@row.number}: </span>{@row.step.skill_name}
             </span>
@@ -928,14 +941,18 @@ defmodule SwitchbackWeb.PathLive do
   end
 
   defp dates(assigns) do
-    assigns = assign(assigns, today?: assigns.slot.start_date == Clock.today())
+    assigns =
+      assign(assigns,
+        today?: assigns.slot.start_date == Clock.today(),
+        years?: assigns.slot.start_date.year != assigns.slot.end_date.year
+      )
 
     ~H"""
     <span class="tabular-nums">
       <b :if={@today?} class="font-semibold text-primary">Today</b>
-      <span :if={!@today?}>{short(@slot.start_date)}</span>
+      <span :if={!@today?}>{short(@slot.start_date, @years?)}</span>
       <span aria-hidden="true" class="px-1 text-muted">→</span><span class="sr-only"> to </span>
-      {short(@slot.end_date)}
+      {short(@slot.end_date, @years?)}
     </span>
     """
   end
@@ -954,7 +971,7 @@ defmodule SwitchbackWeb.PathLive do
           <span :for={dep <- @row.needs} class="inline-flex items-center gap-1.5">
             <span
               aria-hidden="true"
-              class="grid size-4.5 place-items-center rounded-full bg-primary-soft text-tick font-heavy"
+              class="grid size-4.5 place-items-center rounded-full bg-primary text-tick font-heavy text-white"
             >
               {dep.number}
             </span>

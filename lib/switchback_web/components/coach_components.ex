@@ -151,9 +151,8 @@ defmodule SwitchbackWeb.CoachComponents do
     %{
       icon: "hero-information-circle",
       danger: false,
-      bold: "AI coach is off: ANTHROPIC_API_KEY is not set. Everything else works.",
-      plain:
-        "Open a step to move it under the same rules, and set your minutes and study days from the schedule.",
+      bold: "AI coach is off: ANTHROPIC_API_KEY is not set.",
+      plain: "Everything on this page still works by hand.",
       action: nil
     }
   end
@@ -497,7 +496,7 @@ defmodule SwitchbackWeb.CoachComponents do
   end
 
   defp placeholder(_disabled, true), do: "Wait for the AI coach, or stop it"
-  defp placeholder(true, _busy), do: "The AI coach is off. Everything else on this page works."
+  defp placeholder(true, _busy), do: "The AI coach is off."
 
   defp placeholder(_disabled, _busy),
     do: "Ask for a change, paste a job ad, or argue with the order"

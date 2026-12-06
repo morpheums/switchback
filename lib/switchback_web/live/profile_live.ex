@@ -296,6 +296,11 @@ defmodule SwitchbackWeb.ProfileLive do
 
   defp import_line(_assigns), do: nil
 
+  defp import_open?(assigns),
+    do:
+      assigns.total == 0 or assigns.import != nil or assigns.import_done != nil or
+        assigns.import_error != nil
+
   # The repo total is unknown while reading, so the running bar has no value (indeterminate).
   defp import_bar(%{import: %{}}), do: nil
   defp import_bar(%{import_done: %{}}), do: 100
@@ -387,6 +392,8 @@ defmodule SwitchbackWeb.ProfileLive do
         counts: counts,
         marks: Layouts.stage_marks(Layouts.stage_facts(scope), :profile),
         total: length(rows),
+        no_years?: Enum.all?(rows, &is_nil(&1.years)),
+        no_last_used?: Enum.all?(rows, &is_nil(&1.last_used_on)),
         unconfirmed: Enum.count(rows, &(not &1.confirmed)),
         order: for(kind <- @kinds, row <- rows, row.kind == kind, do: row.skill_id)
       )
@@ -507,6 +514,20 @@ defmodule SwitchbackWeb.ProfileLive do
               <.icon name="hero-plus-micro" class="size-3" /> Add a skill
             </.button>
             <.button
+              :if={@total > 0}
+              id="github-import-toggle"
+              type="button"
+              aria-controls="github-import"
+              aria-expanded={to_string(import_open?(assigns))}
+              phx-click={
+                JS.toggle_attribute({"hidden", "hidden"}, to: "#github-import")
+                |> JS.toggle_attribute({"aria-expanded", "true", "false"})
+                |> JS.focus(to: "#github-import-input")
+              }
+            >
+              <.skill_icon icon="github" size={12} /> Read GitHub
+            </.button>
+            <.button
               :if={@unconfirmed > 0}
               id="confirm-all"
               type="button"
@@ -517,7 +538,14 @@ defmodule SwitchbackWeb.ProfileLive do
           </:tools>
         </.card_head>
 
-        <div id="github-import" class="mx-5 mb-3.5 rounded-md border border-line px-4 py-3.5">
+        <div
+          id="github-import"
+          hidden={not import_open?(assigns)}
+          class={[
+            "mx-5 mb-3.5 rounded-md px-4 py-3.5",
+            if(@total == 0, do: "border border-line", else: "bg-sunken")
+          ]}
+        >
           <.form
             id="github-import-form"
             for={%{}}
@@ -616,7 +644,7 @@ defmodule SwitchbackWeb.ProfileLive do
             </li>
           </ul>
           <p id="import-limits" class="mt-2.5 text-caption text-muted">
-            Public repos only. About 60 GitHub requests an hour without a token, and results are cached for an hour. Imported skills stay marked Inferred until you confirm them.
+            Public repos only, no token: an import uses about 12 of GitHub's 60 requests an hour, cached for an hour. Imported skills stay marked Inferred until you confirm them.
           </p>
         </div>
 
@@ -676,7 +704,9 @@ defmodule SwitchbackWeb.ProfileLive do
           <table
             id="skills-table"
             hidden={@total == 0}
-            class="w-full min-w-190 table-fixed border-collapse text-small"
+            data-no-years={@no_years?}
+            data-no-last-used={@no_last_used?}
+            class="group/skills w-full min-w-190 table-fixed border-collapse text-small"
           >
             <caption class="sr-only">
               Your skills by family: source, level, years and when last used.
@@ -685,8 +715,8 @@ defmodule SwitchbackWeb.ProfileLive do
               <col style="width: 24%" />
               <col style="width: 18%" />
               <col />
-              <col style="width: 72px" />
-              <col style="width: 104px" />
+              <col class="w-18 group-data-no-years/skills:w-0" />
+              <col class="w-26 group-data-no-last-used/skills:w-0" />
               <col style="width: 48px" />
             </colgroup>
             <thead>
@@ -694,8 +724,12 @@ defmodule SwitchbackWeb.ProfileLive do
                 <th scope="col" class={[th(), "text-left"]}>Skill</th>
                 <th scope="col" class={[th(), "text-left"]}>Source</th>
                 <th scope="col" class={[th(), "text-left"]}>Level</th>
-                <th scope="col" class={[th(), "text-right"]}>Years</th>
-                <th scope="col" class={[th(), "text-right"]}>Last used</th>
+                <th scope="col" class={[th(), "text-right group-data-no-years/skills:px-0"]}>
+                  Years
+                </th>
+                <th scope="col" class={[th(), "text-right group-data-no-last-used/skills:px-0"]}>
+                  Last used
+                </th>
                 <th scope="col" class={th()}><span class="sr-only">Details</span></th>
               </tr>
             </thead>
@@ -827,8 +861,10 @@ defmodule SwitchbackWeb.ProfileLive do
           </span>
         </.form>
       </td>
-      <td class={[td(), "text-right font-semibold text-ink"]}>{format_years(@entry.years)}</td>
-      <td class={[td(), "text-right"]}>
+      <td class={[td(), "text-right font-semibold text-ink group-data-no-years/skills:px-0"]}>
+        {format_years(@entry.years)}
+      </td>
+      <td class={[td(), "text-right group-data-no-last-used/skills:px-0"]}>
         {if @entry.last_used_on, do: Calendar.strftime(@entry.last_used_on, "%b %Y"), else: "—"}
       </td>
       <td class={[td(), "pr-1 pl-2 text-right"]}>

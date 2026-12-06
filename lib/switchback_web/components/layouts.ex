@@ -473,7 +473,7 @@ defmodule SwitchbackWeb.Layouts do
     >
       <span>
         <strong class="font-semibold text-ink">{@who}</strong><span :if={@learner.home_stack}>, from <strong class="font-semibold text-ink">{@learner.home_stack}</strong></span>, to
-        <strong class="font-semibold text-ink">{@goal.title}</strong>
+        <strong class="font-semibold text-ink">{String.replace_prefix(@goal.title, "Learn ", "")}</strong>
       </span>
       <DistanceBadge.badge :if={@distance} distance={@distance} />
       <.link id="change-goal" navigate={~p"/goal"} class={quiet_link()}>Change goal</.link>

@@ -108,6 +108,28 @@ defmodule SwitchbackWeb.GapLiveTest do
     assert has_element?(view, "#gap-lede", "#{saved} h")
   end
 
+  describe "the lede's standing sentence drops zero clauses" do
+    defp standing(held, partial, new) do
+      counts = %{total: held + partial + new, held: held, partial: partial, new: new}
+
+      (&SwitchbackWeb.GapLive.standing/1)
+      |> render_component(counts: counts)
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.text()
+      |> String.replace(~r/\s+/, " ")
+      |> String.trim()
+    end
+
+    test "all new, all held, and mixes" do
+      assert standing(0, 0, 5) == "All 5 are new to you."
+      assert standing(0, 0, 1) == "It is new to you."
+      assert standing(4, 0, 0) == "You already have all of them."
+      assert standing(2, 0, 3) == "You already have 2, and 3 are new."
+      assert standing(0, 1, 4) == "1 is part-way, and 4 are new."
+      assert standing(2, 1, 3) == "You already have 2, 1 is part-way, and 3 are new."
+    end
+  end
+
   test "a click pins a step in the URL, a second click and Esc clear it", %{
     conn: conn,
     scope: scope,

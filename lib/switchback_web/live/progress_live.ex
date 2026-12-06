@@ -471,9 +471,6 @@ defmodule SwitchbackWeb.ProgressLive do
           ]}>
           </i>Missed
         </li>
-        <li class="flex items-center gap-1.5">
-          <span aria-hidden="true" class="font-medium">12</span>Day off, or before you started
-        </li>
       </ul>
     </div>
     """

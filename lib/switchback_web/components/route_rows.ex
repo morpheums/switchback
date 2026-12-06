@@ -43,9 +43,9 @@ defmodule SwitchbackWeb.RouteRows do
           Each step to learn in route order: the level you have against the level you need, what it needs first, the known skill that shortens it, the hours that saves and the hours left.
         </caption>
         <colgroup>
-          <col style="width: 19%" />
+          <col style="width: 18%" />
           <col style="width: 140px" />
-          <col style="width: 13%" />
+          <col style="width: 19%" />
           <col />
           <col style="width: 84px" />
           <col style="width: 72px" />
