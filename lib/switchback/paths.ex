@@ -515,8 +515,12 @@ defmodule Switchback.Paths do
 
   defp step_number(_plan, nil), do: nil
 
-  defp step_number(plan, %{step: %{skill_id: id}}),
-    do: 1 + Enum.find_index(plan.schedule.steps, &(&1.step.skill_id == id))
+  defp step_number(plan, %{step: %{skill_id: id}}) do
+    case Enum.find_index(plan.schedule.steps, &(&1.step.skill_id == id)) do
+      nil -> nil
+      index -> index + 1
+    end
+  end
 
   defp progress_session(state, minutes) do
     done = div(state.logged_minutes, minutes)

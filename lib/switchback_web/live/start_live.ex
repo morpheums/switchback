@@ -371,7 +371,10 @@ defmodule SwitchbackWeb.StartLive do
 
   defp cv_failure(:empty, name), do: "#{name} has no text to read. Choose another file."
 
-  defp cv_failure(_unsupported, name),
+  defp cv_failure(%Ecto.Changeset{}, name),
+    do: "#{name} could not be started. Try again, or pick skills by hand."
+
+  defp cv_failure(:unsupported, name),
     do: "#{name} is not a PDF, DOCX or TXT file. Export it as PDF and choose it again."
 
   # The entry that can be read, or the file now being read.

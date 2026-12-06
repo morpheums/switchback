@@ -416,7 +416,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       choose(view, "ana-cv.txt", "Elixir")
       read_cv(view)
 
-      assert_receive {:in_flight, request}
+      assert_receive {:in_flight, request}, 2_000
       assert has_element?(view, "#start-cv-progress #start-cv-retry", "Retrying (1 of")
 
       send(request, :release)

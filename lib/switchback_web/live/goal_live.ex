@@ -87,7 +87,11 @@ defmodule SwitchbackWeb.GoalLive do
 
     if title == "" do
       errors = [title: {"Give the goal a title", []}]
-      {:noreply, assign(socket, manual_form: manual_form(params, errors))}
+
+      {:noreply,
+       socket
+       |> assign(manual_form: manual_form(params, errors))
+       |> push_event("sb:focus", %{to: "#manual-title"})}
     else
       case Learners.set_goal(socket.assigns.current_scope, attrs) do
         {:ok, _goal} ->
@@ -601,7 +605,12 @@ defmodule SwitchbackWeb.GoalLive do
             maxlength="80"
           />
           <div>
-            <.button id="manual-submit" type="submit" variant="default">
+            <.button
+              id="manual-submit"
+              type="submit"
+              variant="default"
+              phx-disable-with="Saving…"
+            >
               {if @goal, do: "Replace my goal", else: "Set this goal"}
             </.button>
           </div>

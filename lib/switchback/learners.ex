@@ -25,13 +25,15 @@ defmodule Switchback.Learners do
   """
   @spec discard_unstarted(Scope.t()) :: :ok | {:error, :has_goal | Ecto.Changeset.t()}
   def discard_unstarted(%Scope{learner: %Learner{} = learner} = scope) do
-    case get_goal(scope) do
-      nil ->
-        with {:ok, _} <- Repo.delete(learner, allow_stale: true), do: :ok
+    result =
+      transaction(scope, fn ->
+        case get_goal(scope) do
+          nil -> Repo.delete(learner, allow_stale: true)
+          %Goal{} -> {:error, :has_goal}
+        end
+      end)
 
-      %Goal{} ->
-        {:error, :has_goal}
-    end
+    with {:ok, _} <- result, do: :ok
   end
 
   @doc """

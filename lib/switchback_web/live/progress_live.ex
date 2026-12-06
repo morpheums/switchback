@@ -258,7 +258,13 @@ defmodule SwitchbackWeb.ProgressLive do
             title="Done, or need more?"
             meta={"You have done the #{@session.planned} sessions planned for #{@session.step.skill_name}."}
           >
-            <.button id="done-with-step" type="button" variant="go" phx-click="complete_step">
+            <.button
+              id="done-with-step"
+              type="button"
+              variant="go"
+              phx-click="complete_step"
+              phx-disable-with="Saving…"
+            >
               <.icon name="hero-check-circle" class="size-4" /> Done with {@session.step.skill_name}
             </.button>
             <.link_button id="need-more" click="need_more">Need more time</.link_button>
