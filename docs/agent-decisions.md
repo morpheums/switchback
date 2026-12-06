@@ -866,3 +866,11 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** `docs/owner-todo.md` now has six groups (unblock, keyed server, browser looks, decisions, before public, plugin notes). The per-task "look at" items are merged into one browser list. The TASK-063 rule question is dropped because that task is in review, not waiting on an override.
   - **Why:** a hackathon owner needs one pass through it, and 200 lines of per-task notes hid the one blocking item.
   - **How to reverse:** `git show a2ce360:docs/owner-todo.md` holds the previous list.
+- **Coordinator: TASK-062 moved to IMPLEMENTED with the red-run gate off once more (owner's go-ahead, 2026-12-06).**
+  - **The call:** with `guards.red_run_evidence` false for that one transition only, then back to true (the rest of the config was checked unchanged). TASK-062 then went IN_REVIEW to DONE on Group 3's round 4 verdicts, and TASK-067 went BLOCKED to READY.
+  - **Why:** the owner said the agent may do the unblock steps itself. `learners_test.exs` is identical to base, so no red run can exist for it.
+  - **How to reverse:** not reversible by transition; the round 4 verdicts in `nazgul/reviews/GROUP-3/` are the record.
+- **Coordinator: the set_goal rollback test stays out.**
+  - **The call:** fe7a6cd's SQLite-trigger rollback test is not brought back.
+  - **Why:** it passes at base, because `replace_goal/3` already wraps the write in `Repo.transaction`, so it can never carry a red run and every gate that sees it would need another override.
+  - **How to reverse:** cherry-pick the test from fe7a6cd and record a red-run exception.

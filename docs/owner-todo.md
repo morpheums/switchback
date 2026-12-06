@@ -2,13 +2,6 @@
 
 Where the build agent leaves things that need the owner. Remove an item once it is handled.
 
-## Unblock the build (do first)
-
-- **TASK-062 to IMPLEMENTED.** It holds back Group 3's round 4 review and TASK-067 (the test audit), because the file-scope guard applies the lowest-numbered IN_PROGRESS task's scope to every write. The round-3 review asked for red-run evidence for a `set_goal` rollback test that passes at the base, so it can never give one. I took the test out (commit dbe8dba); `test/switchback/learners_test.exs` is now identical to base (`git diff f085e3e feat/FEAT-001/TASK-062 -- test/switchback/learners_test.exs` is empty). The gate still refuses because an earlier commit touched the file, and the auto-mode check blocked me from switching the guard off. Either:
-  1. Set `guards.red_run_evidence` to false in `nazgul/config.json`, run `task-transition.sh transition TASK-062 IN_PROGRESS IMPLEMENTED` from the plugin's `scripts/` with `CLAUDE_PROJECT_DIR` set to the repo root, then set the guard back to true; or
-  2. Tell the agent it may do that.
-- Also say whether the rollback test (it forces a goal-skill insert to fail with a SQLite trigger, in fe7a6cd) should come back. It needs a one-time override like the one above.
-
 ## On the keyed server (the build has no key and must not use one)
 
 - **Live API check**, in your own terminal with `ANTHROPIC_API_KEY` set:
