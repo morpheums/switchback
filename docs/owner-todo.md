@@ -184,5 +184,8 @@ CLAUDE.md says never to set an API key. To reach the coach's "ready" state, the 
 ## AI-off coach wording (TASK-057)
 - With no key, the coach notice now reads "AI coach is off: ANTHROPIC_API_KEY is not set." then "Everything on this page still works by hand." The placeholder reads "The AI coach is off." Design 5.7 and DESIGN.md still carry the earlier wording. Keep the new text, or go back?
 
+## TASK-059 pass 3a: look at the changed screens
+- With the keyed server running, look at: the continue field on Skill profile, Goal, Gap analysis and Learning path once a path exists; Progress check on a day off ("Day off today", Study anyway); Goal's template chooser (five suggestions, More templates, the Replace goal / Keep my goal bar); and the Undo toast after removing a skill on Goal and Skill profile.
+
 ## TASK-062 now also holds back the test audit (TASK-067)
 - While TASK-062 is IN_PROGRESS, the file-scope guard applies its scope to every write, so TASK-067 (the test audit) cannot change a test file. It is parked as BLOCKED. TASK-058 and 059 run first. Moving TASK-062 (steps above) unblocks it.

@@ -811,3 +811,16 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **TASK-059 pass 2b: reorder errors and the pushback alternative left as they are.**
   - **The call:** `PathLive.request_move` already reports `:not_in_path` apart from a save failure, so no change. The pushback alternative is still not stored: the page shows only the reason and "Move it anyway?", so a stored copy would be unused.
   - **How to reverse:** add `alternative:` to the pushback rule map.
+- **TASK-059 pass 3a: a stage page's continue field follows the ribbon.**
+  - **The call:** when the ribbon is on Progress check (a path exists), Skill profile, Goal and Gap show a link to today's session; Learning path and Progress check share one session field (`SessionComponents`). Before a path exists the old "Next: ..." fields stay. "Done early" and "Done, or need more?" stay on Progress check; Learning path links there for the prompt. The second ribbon on Skill profile was the field's own ribbon pointing away from the tab's; both now agree.
+  - **Why:** one answer to "where do I continue", as DESIGN 3.2 says.
+  - **How to reverse:** restore the old `continue_field` blocks in the four LiveViews.
+- **TASK-059 pass 3a: day off is computed in `Paths.today/3`.**
+  - **The call:** a day off is a non-study day or a day before the first step's start date. Study anyway logs as Done for today does. A day already logged shows the logged state, not the day off.
+  - **How to reverse:** make `day_off?` always false in `Paths.today/3`.
+- **TASK-059 pass 3a: select-then-confirm for templates, not an Undo toast.**
+  - **The call:** with a saved goal one click selects a template and "Replace goal" / "Keep my goal" confirm it; with no goal one click sets it. Undoing a replaced goal would need the old goal's skills and levels stored, which the confirm step avoids. Templates show five suggested (the first five roles) and the rest, grouped as Roles and New stacks, behind a "More templates" disclosure.
+  - **How to reverse:** make `pick_template` always call `use_template/2` in `goal_live.ex`.
+- **TASK-059 pass 3a: one Undo toast module for three pages.**
+  - **The call:** `SwitchbackWeb.Undo` holds the toast and the undo action for Goal, Gap and Skill profile. Profile's Undo restores the removed row with its years, last-used date, source, evidence and confirmed flag (`Learners.restore_profile_skill/2`). Goal's restore keeps the level but not `level_at_add`, as Gap's does.
+  - **How to reverse:** give each page its own toast handling.
