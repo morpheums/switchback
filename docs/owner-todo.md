@@ -33,7 +33,12 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
 - **Gap analysis route rows:** every row 52 px, columns on one edge, the table scrolls sideways inside its card at 390; Tab is one stop, Up, Down, Home, End move between steps, a click pins (`?step=`), Esc clears. Should other rows dim when one is pinned? (Left out, see `docs/agent-decisions.md`.)
 - **Learning path:** schedule bars under the right weeks, today's disc, flag and month axis not colliding, labels column drops icons under 760 px, the budget drawer's ghost flag and hatch. Point at a bar, a step row and a Gap row (all light together); click a bar to pin; Esc clears; bars draw in (620 ms, 110 ms stagger) and simply appear with reduced motion. Tab into Steps lands on one chevron; arrows, Home, End move between steps. Move RabbitMQ above OTP with Move anyway, then Undo.
 - **Coach panel:** starts as the 52 px rail with no key and stays open once unfolded.
-- **App-wide states:** the 404 page and the 500 page (force an error in dev); the reconnecting bar (stop the dev server with a page open); the toast after removing a skill (8 s, holds on hover or Tab); the "2 things to fix" summary on the custom-skill form.
+- **App-wide states:** the 404 page and the 500 page (force an error in dev); the reconnecting bar (stop the dev server with a page open); the toast after removing a skill (8 s, holds on hover or Tab); the "2 things to fix" summary on the custom-skill form, with focus moving to it; the server-error bar; the dashed outline while a change saves.
+- **Smaller details:**
+  - Start's CV drop zone reacts to a file dragged over it.
+  - Once a path exists, every stage page's continue field shows today's session or links to Progress check.
+  - A failed Undo shows its error inside the card that started it.
+  - On Learning path, the arrow-key position in the step list survives a page update.
 - **GitHub import:** with a real public account, the "Reading public repos... N done" line, skills marked Inferred, repo chips, "Read 9 of 10 repos · 1 skipped", the thin progress bar (running, done, failed write). Try a misspelt username and, if you can, a rate-limited run (the reset time is in UTC; say if you want local time).
 - **Progress check:** the done-against-planned chart with icons, and its bars marked when a step is pinned; "Day off today" with Study anyway; the missed-day notice after `/dev/demo` "2 ahead" in the Demo clock section.
 - **Goal:** the distance badge, the template chooser (five suggestions, More templates, Replace goal / Keep my goal), the Undo toast after removing a skill, and the trail mark under the Skill profile tab ("You are on Goal").
