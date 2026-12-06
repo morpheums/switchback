@@ -23,6 +23,7 @@ defmodule SwitchbackWeb.Router do
     post "/start", StartController, :create
     get "/resume", ResumeController, :show
     delete "/start-over", ResumeController, :start_over
+    get "/path.ics", CalendarController, :show
 
     # Every page joins this one live_session so the sticky coach survives navigation.
     live_session :learner, on_mount: [{SwitchbackWeb.LearnerAuth, :mount_scope}] do

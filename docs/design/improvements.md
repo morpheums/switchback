@@ -116,7 +116,7 @@ Checked by reading the code and each task's notes on 2026-12-05. Nothing here wa
 | UX-22 | Built | TASK-028 |
 | UX-23 | Built | TASK-048 |
 | UX-25 | Deferred to TASK-059 | The keyboard hint is not on the step list yet, and it belongs with the Up/Down step keys already filed there. It needs `path_live.ex`, which is under review |
-| UX-27, UX-42 | Built, except the export | TASK-023 and TASK-031 build the budget drawer. The calendar export is deferred to TASK-054 (PLANNED) |
+| UX-27, UX-42 | Built | TASK-023 and TASK-031 build the budget drawer; the calendar export is built (TASK-054) |
 | UX-28 | Built (TASK-053) | Each history row says what changed and "By you."; Restore saves a new version |
 | UX-31, UX-34, UX-35, UX-36, UX-37 | Built | TASK-008, TASK-014, TASK-045, TASK-046 |
 | UX-33 | Built | Each stage has a one-sentence empty state with its action: Gap analysis, Learning path and Progress check ("Set a goal", "Back to Goal", "Open Progress check") |

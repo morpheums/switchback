@@ -163,3 +163,6 @@ CLAUDE.md says never to set an API key. To reach the coach's "ready" state, the 
 
 ## Look at the import bar (TASK-045)
 - Look at the thin progress bar on Skill profile's GitHub import (running, done, and a failed write) in a browser at 1440 and 390 px (TASK-045).
+
+## Check the calendar export (TASK-054)
+- Download the .ics from the budget drawer on Learning path, import it into a calendar app, and check the events (dates, titles, one per session).
