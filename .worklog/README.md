@@ -192,6 +192,7 @@ The first command should list the commits for that decision. The second should s
 - **Context:** my real import found 5 public repos and put every skill at level 1. My work is in private repos.
 - **Choice:** when `GITHUB_TOKEN` belongs to the imported account (`GET /user`, any case), the listing is `GET /user/repos?affiliation=owner&visibility=all`; private manifests come through the contents API, never the raw host. That import skips the cache both ways, so no other import sees a private repo. Evidence says "includes private repos"; a thin import (under 5 repos scanned, or every skill at level 1) shows a one-line notice with Edit levels.
 - **Why:** levels from five public repos misread a working engineer. Reading only the token owner's own repos keeps every other account public-only.
+- **Commits:** 5e485d5
 
 ## Anything else
 
