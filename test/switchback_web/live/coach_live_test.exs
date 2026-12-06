@@ -162,6 +162,15 @@ defmodule SwitchbackWeb.CoachLiveTest do
     end
   end
 
+  describe "without a learner" do
+    test "the message box is disabled and says why instead of swallowing Send" do
+      {:ok, coach, _html} =
+        live_isolated(Phoenix.ConnTest.build_conn(), SwitchbackWeb.CoachLive, session: %{})
+
+      assert has_element?(coach, "#coach-input[disabled][placeholder*='Start a profile']")
+    end
+  end
+
   describe "the run" do
     test "while a run goes the message box waits and Stop shows", %{conn: conn} do
       stub_hang()
@@ -390,6 +399,24 @@ defmodule SwitchbackWeb.CoachLiveTest do
              )
 
       refute has_element?(coach, "#coach-notice-action")
+    end
+
+    test "failure row 8: a refusal after a tool ran does not say nothing was run", %{conn: conn} do
+      Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
+        Req.Test.json(conn, Fixture.tool_use([{"read_overview", %{}}]))
+      end)
+
+      Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
+        Req.Test.json(conn, Fixture.refusal([]))
+      end)
+
+      coach = mount_coach(conn)
+      send_message(coach, "Hi")
+      render_async(coach, @await)
+
+      assert has_element?(coach, "li[data-line=done]", "Read your profile")
+      assert has_element?(coach, "#coach-notice", "could not finish that request")
+      refute has_element?(coach, "#coach-notice", "Nothing was run")
     end
 
     test "failure row 10: the step cap lists what was done", %{conn: conn} do

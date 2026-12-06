@@ -9,6 +9,8 @@ defmodule SwitchbackWeb.ProgressLive do
 
   @hatch "bg-[repeating-linear-gradient(135deg,transparent_0_3px,oklch(0.36_0.147_340/0.35)_3px_4px)]"
 
+  @stale "That step has already changed. Nothing changed here."
+
   on_mount {SwitchbackWeb.LearnerAuth, :require_scope}
 
   @impl true
@@ -44,8 +46,10 @@ defmodule SwitchbackWeb.ProgressLive do
   end
 
   def handle_event("undo_session", _params, socket) do
-    _ = Paths.undo_session(socket.assigns.current_scope, Clock.today())
-    {:noreply, load(socket)}
+    case Paths.undo_session(socket.assigns.current_scope, Clock.today()) do
+      :ok -> {:noreply, load(socket)}
+      {:error, _reason} -> {:noreply, socket |> put_flash(:error, @stale) |> load()}
+    end
   end
 
   def handle_event("need_more", _params, socket),
@@ -76,7 +80,8 @@ defmodule SwitchbackWeb.ProgressLive do
     end
   end
 
-  def handle_event("complete_step", _params, socket), do: {:noreply, socket}
+  def handle_event("complete_step", _params, socket),
+    do: {:noreply, socket |> put_flash(:error, @stale) |> load()}
 
   def handle_event("since_ok", _params, socket),
     do: {:noreply, assign(socket, since_hidden?: true)}

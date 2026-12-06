@@ -155,6 +155,33 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       assert has_element?(view, "#session-error[role=alert]")
       assert has_element?(view, "#retry-session", "Try again")
     end
+
+    test "an Undo that finds no step left says so instead of failing silently",
+         %{conn: conn, scope: scope, skills: skills} do
+      {:ok, view, _html} = live(conn, "/progress")
+      view |> element("#done-today") |> render_click()
+
+      for name <- ["Elixir", "Phoenix", "OTP", "Docker"],
+          do: Paths.complete_step(scope, skills[name].id)
+
+      view |> element("#undo-session") |> render_click()
+
+      assert has_element?(view, "#flash-error", "Nothing changed")
+    end
+
+    test "Done with a step on a page whose path has finished says so", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      for name <- ["Elixir", "Phoenix", "OTP", "Docker"],
+          do: Paths.complete_step(scope, skills[name].id)
+
+      {:ok, view, _html} = live(conn, "/progress")
+      render_click(view, "complete_step", %{})
+
+      assert has_element?(view, "#flash-error", "Nothing changed")
+    end
   end
 
   describe "done, or need more?" do

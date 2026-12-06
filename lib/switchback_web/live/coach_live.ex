@@ -54,6 +54,7 @@ defmodule SwitchbackWeb.CoachLive do
     end
   end
 
+  # A reply button without a text or turn id (a hand-built event) is ignored.
   def handle_event("reply", _params, socket), do: {:noreply, socket}
 
   def handle_event("retry", _params, %{assigns: %{turn: %{error: error} = turn}} = socket)
@@ -263,7 +264,8 @@ defmodule SwitchbackWeb.CoachLive do
         <CoachComponents.compose
           form={@form}
           busy={@status in [:busy, :retrying]}
-          disabled={@status in [:off, :rejected]}
+          disabled={@status in [:off, :rejected] or @current_scope == nil}
+          note={@current_scope == nil && "Start a profile to use the AI coach."}
           describedby={describedby(@status)}
           focus={@focus}
         />

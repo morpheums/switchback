@@ -5,7 +5,7 @@ defmodule SwitchbackWeb.CoachComponents do
   alias Switchback.Coach.Error
 
   @rows ~w(no_key auth refused retrying unreachable spend_limit timeout malformed unfinished too_long
-           crashed stopped github cv)a
+           crashed stopped)a
 
   @tools %{
     "read_overview" => {"Read your profile and path", "read your profile and path"},
@@ -18,9 +18,6 @@ defmodule SwitchbackWeb.CoachComponents do
     "set_time_budget" => {"Set your minutes and study days", "set your minutes and study days"},
     "record_progress" => {"Recorded your progress", "record your progress"}
   }
-
-  @doc "Every failure row a notice can draw, in the order of the design's table."
-  def rows, do: @rows
 
   @doc "The notice row for a coach error."
   @spec row_for(Error.t()) :: atom()
@@ -49,7 +46,7 @@ defmodule SwitchbackWeb.CoachComponents do
   def detail_for(%Error{kind: :bad_request}), do: "the API did not accept it"
   def detail_for(%Error{kind: :server}), do: "3 tries"
   def detail_for(%Error{kind: :rate_limited}), do: "4 tries"
-  def detail_for(%Error{kind: kind}) when kind == :connection, do: "2 tries"
+  def detail_for(%Error{kind: :connection}), do: "2 tries"
   def detail_for(%Error{}), do: nil
 
   @doc "The status word beside the title."
@@ -218,17 +215,29 @@ defmodule SwitchbackWeb.CoachComponents do
     }
   end
 
-  defp copy(:malformed, _detail, _done) do
+  defp copy(:malformed, _detail, done) do
     %{
       icon: "hero-information-circle",
       danger: false,
-      bold: "The coach's reply could not be read, so nothing was run.",
+      bold:
+        "The coach's reply could not be read, so " <>
+          if(done, do: "the rest was not run.", else: "nothing was run."),
       plain: nil,
       action: {"retry", "Try again"}
     }
   end
 
-  defp copy(:unfinished, _detail, _done) do
+  defp copy(:unfinished, _detail, true) do
+    %{
+      icon: "hero-information-circle",
+      danger: false,
+      bold: "The coach could not finish that request.",
+      plain: "What was done is listed above; the rest was not done.",
+      action: nil
+    }
+  end
+
+  defp copy(:unfinished, _detail, false) do
     %{
       icon: "hero-information-circle",
       danger: false,
@@ -268,26 +277,6 @@ defmodule SwitchbackWeb.CoachComponents do
       danger: false,
       bold: "Stopped.",
       plain: unchanged(done),
-      action: nil
-    }
-  end
-
-  defp copy(:github, detail, _done) do
-    %{
-      icon: "hero-arrow-path",
-      danger: false,
-      bold: if(detail, do: "GitHub did not answer (#{detail}).", else: "GitHub did not answer."),
-      plain: "You can add skills by hand.",
-      action: {"retry", "Try again"}
-    }
-  end
-
-  defp copy(:cv, detail, _done) do
-    %{
-      icon: "hero-information-circle",
-      danger: false,
-      bold: "Could not read skills from #{detail || "your CV"}.",
-      plain: "Nothing was added. Try another file, or add skills by hand.",
       action: nil
     }
   end
@@ -425,6 +414,7 @@ defmodule SwitchbackWeb.CoachComponents do
   attr :disabled, :boolean, default: false
   attr :describedby, :string, default: nil
   attr :focus, :integer, default: 0
+  attr :note, :string, default: nil, doc: "replaces the placeholder when the box is disabled"
 
   @doc "The message box, pinned at the bottom. While a run goes it waits and Send becomes Stop."
   def compose(assigns) do
@@ -445,7 +435,7 @@ defmodule SwitchbackWeb.CoachComponents do
           data-focus={@focus}
           disabled={@disabled or @busy}
           aria-describedby={@describedby}
-          placeholder={placeholder(@disabled, @busy)}
+          placeholder={(@disabled && @note) || placeholder(@disabled, @busy)}
           class="min-h-10 flex-1 resize-none bg-transparent text-[13.5px] leading-snug outline-0 placeholder:text-muted disabled:cursor-not-allowed"
         >{@form[:message].value}</textarea>
         <.button
