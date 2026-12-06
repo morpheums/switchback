@@ -42,6 +42,15 @@ defmodule Switchback.Skills.SchemasTest do
       assert "has already been taken" in errors_on(cs).slug
     end
 
+    test "a second shared skill with a taken name surfaces as a name error, not a raise" do
+      skill!(name: "Elixir")
+
+      assert {:error, cs} =
+               %Skill{} |> Skill.changeset(%{@skill | slug: "elixir-two"}) |> Repo.insert()
+
+      assert "has already been taken" in errors_on(cs).name
+    end
+
     test "slug uniqueness ignores case because the slug is lowercased" do
       skill!()
       cs = Skill.changeset(%Skill{}, %{@skill | slug: "ELIXIR", name: "Elixir Two"})
