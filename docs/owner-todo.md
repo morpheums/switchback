@@ -84,5 +84,6 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
 - `stream_data` is used only lightly; `Readability.Specs` is off in Credo (your call on specs everywhere).
 - Group 1 round 2: drop the dead `validate_number(:kit_id)` in `Skill.changeset/2`; rename the one-letter `a` in the two `validate_not_self` guards; `ProfileSkill` casts `source` and `confidence`.
 - Group 3: the resume token appears in the logged request path; the session cookie has no `secure` or `max_age`; the GitHub door ignores the typed username until the import exists. Details in `nazgul/reviews/GROUP-3/`.
+- `Switchback.Intake.CV.supported?/1` is never called (found by the test audit, which may not change `lib/`). Delete it or use it.
 - DESIGN.md contrast figures were spot-checked, not computed; a real audit of the shipped pages is still worth doing.
 - Two empty folders sit beside this project's folder, left by an earlier unquoted path with a space in it: one named for the first word of the parent folder's name, and one with the space written as `%20`. Delete them if they are yours; the build may not write outside this folder.

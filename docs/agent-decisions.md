@@ -877,3 +877,11 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **Owner (2026-12-06): TASK-067 may move to IMPLEMENTED with the red-run gate off once.**
   - **The call:** the owner chose "Yes, same way". The audit changes only tests for behaviour the code already has, so each changed test passes at base and no red run can exist. The gate goes off for that one transition and straight back on; the group review still checks every change.
   - **How to reverse:** none needed; the review verdicts are the record.
+- **TASK-067: the "tool error rollback" test item is dropped.**
+  - **The call:** no test that an error in a later tool undoes an earlier tool's write.
+  - **Why:** each tool call commits on its own (design 5.7), so that behaviour does not exist. The new `loop_test.exs` row 5 test pins the real one: the earlier write is kept and reported as done.
+  - **How to reverse:** wrap a turn's tool calls in one transaction in `Switchback.Coach.Loop`, then add the test.
+- **TASK-067: README added to the audit's file list for the failure table only.**
+  - **The call:** the README failure table was regenerated from the test names in the suite, since the audit renamed, split and moved failure-row tests.
+  - **How to reverse:** `git show ba7c308:README.md`.
+- **TASK-067: two error arms stay untested.** `cv_failure/2`'s changeset clause and `discard_unstarted/1`'s non-`:has_goal` arm are reachable only through a database error, and the owner rule rules out mocking the Repo to fake one.
