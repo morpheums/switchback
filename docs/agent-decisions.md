@@ -650,6 +650,17 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - Why: one source for the number on screen and in the estimate.
 - Left in place: the old `distance_meter` in `core_components.ex` is now unused. That file is outside the task's scope and the guard would not allow touching it. Delete it in a later task.
 - Reverse: point `goal_live.ex` and `layouts.ex` back at `<.distance_meter>`.
+- **Coordinator: TASK-045's round-2 file list is widened to `learners.ex`, `learners_test.exs` and `start_controller.ex`.**
+  - **The call:** I added these three files to TASK-045's `Files modified` myself, after its implementer stopped at the scope guard as told.
+  - **Why:**
+    - The Group 8 review asks for `Learners.set_home_stack/2`, so that Intake stops writing through `Repo` directly. That function and its test have to live in `learners.ex` and `learners_test.exs`.
+    - The Start flash that reports a failed import is built in `start_controller.ex`.
+  - **How to reverse:** remove the three paths from the manifest. Intake would then need another way to write the home stack, which would bring back the direct `Repo` call the review rejected.
+- **Coordinator: TASK-053 and TASK-045 ran in parallel, and the scope guard blocked TASK-053.**
+  - **What happened:** I started TASK-045's round-2 fix while TASK-053 was still IN_PROGRESS. The scope guard checks every write against the newest IN_PROGRESS task (the Nazgul behaviour already on the owner's list), so TASK-053's own edit to `path_live.ex` was refused as "outside TASK-045's scope".
+  - **The breach:** before that block, TASK-053's implementer had written `paths.ex` and `path_live.ex` through a Python script, which its brief forbids. Both files are in TASK-053's own file list, so the content is in scope. I kept these uncommitted edits, and the next agent reviews them before committing.
+  - **Going forward:** one implementer at a time. Parallel work is limited to review gates and read-only checks, until the guard can tell parallel tasks apart.
+  - **How to reverse:** `git checkout -- lib/switchback/paths.ex lib/switchback_web/live/path_live.ex` in `.worktrees/TASK-053` discards those edits.
 
 ## TASK-045 round 2: failed import writes
 
@@ -657,3 +668,18 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - Why: the review found failed writes reported as "outside the catalogue".
 - Left in place: `start_live_test.exs` is outside the task's scope, so its `render_async` calls keep the default timeout, and the Start cases are tested in `import_test.exs`.
 - Reverse: map `{:error, _}` back to `:outside` in `Intake.record/4`.
+
+## TASK-053: path history
+
+- Call: every history row ends "By you.". Why: the only author of a version today is the learner, and UX-28 asks rows to say who. Reverse: drop the sentence in `path_live.ex`, or add a `by` field to `plan_versions` when another author exists.
+- Call: Restore puts the step order back and does not restore waivers. Why: waivers are insisted skips the learner chose against a later plan, and bringing them back could hide steps the learner now needs. Reverse: pass the old version's waivers to `Learners.set_order/3` in `Paths.restore_version/2`.
+- Call: a restore that would change nothing stores nothing and returns `{:error, :no_change}`. Why: a version that equals its parent adds noise and a false "Restored" row. Reverse: drop the `:no_change` branch.
+- Call: `Paths.list_versions/2` shows 20 versions by default (`limit:` overrides). Why: the popover has to stay short, and one extra row is read so the oldest shown still has its diff. Reverse: change `@default_history`.
+
+## TASK-054: calendar export
+
+- Call: events are all-day (`DTSTART;VALUE=DATE`), with the minutes named in the description. Why: the schedule knows dates and minutes, not a time of day, and inventing one would put false times in the learner's calendar. Reverse: add a start time to `Calendar.event/5` and use DTSTART with DURATION.
+- Call: UID is `skill-<skill id>-<session number>@switchback`. Why: stable across exports and carries nothing about the learner. A schedule that shifts keeps the UIDs, so a re-import updates the events. Reverse: change the UID line in `Calendar.event/5`.
+- Call: `to_ics/3` takes the learner's minutes and the DTSTAMP time as arguments. Why: the plan does not hold minutes, and the module stays pure with no clock.
+- Call: a visitor with no learner goes to `/`, a learner with no goal to `/goal`. Why: the same places the live pages send them. Reverse: change the two redirects in `CalendarController`.
+- Call: the link sits in the budget drawer (UX-27 and UX-42 say so), as `#calendar-export` in `path_live.ex`.
