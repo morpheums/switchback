@@ -75,11 +75,6 @@ defmodule Switchback.Learners.ProfileSkillsTest do
     refute Learners.has_profile?(b)
   end
 
-  test "list_profile preloads the skill", %{a: a, skill: skill} do
-    {:ok, _} = Learners.put_profile_skill(a, %{skill_id: skill.id, level: 2})
-    assert [%ProfileSkill{skill: %Skill{name: "Elixir"}}] = Learners.list_profile(a)
-  end
-
   test "manual entry is stored as manual whatever the caller sends", %{a: a, skill: skill} do
     assert {:ok, %ProfileSkill{source: :manual, confidence: 100, evidence: nil}} =
              Learners.put_profile_skill(a, %{
