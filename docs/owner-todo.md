@@ -85,5 +85,10 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
 - Group 1 round 2: drop the dead `validate_number(:kit_id)` in `Skill.changeset/2`; rename the one-letter `a` in the two `validate_not_self` guards; `ProfileSkill` casts `source` and `confidence`.
 - Group 3: the resume token appears in the logged request path; the session cookie has no `secure` or `max_age`; the GitHub door ignores the typed username until the import exists. Details in `nazgul/reviews/GROUP-3/`.
 - `Switchback.Intake.CV.supported?/1` is never called (found by the test audit, which may not change `lib/`). Delete it or use it.
+- Group 10 round 6 (test audit), all approved; small follow-ups no task covers (each test change needs a red run the gate cannot get):
+  - `assert_receive {:held, request}` in `import_test.exs` and `start_live_test.exs` uses the 100 ms default; give it the same 2 s wait as `render_async`, as it could fail under load.
+  - The dead `import Phoenix.ConnTest, only: [get: 2]` in `test/support/import_helpers.ex`; rename `custom_skills/0` in `loop_test.exs` to `skill_count/0`.
+  - Cheap checks the audit removed: the coach toggle's `aria-controls`, one h1 per page, the `skills.learner_id` foreign key and `kit_id` uniqueness. Details in `nazgul/reviews/GROUP-10/consolidated-feedback-round6.md`.
+  - The CV-never-stored test reads Plug.Upload internals; recheck it when Plug is upgraded.
 - DESIGN.md contrast figures were spot-checked, not computed; a real audit of the shipped pages is still worth doing.
 - Two empty folders sit beside this project's folder, left by an earlier unquoted path with a space in it: one named for the first word of the parent folder's name, and one with the space written as `%20`. Delete them if they are yours; the build may not write outside this folder.
