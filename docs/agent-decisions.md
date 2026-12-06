@@ -650,3 +650,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - Why: one source for the number on screen and in the estimate.
 - Left in place: the old `distance_meter` in `core_components.ex` is now unused. That file is outside the task's scope and the guard would not allow touching it. Delete it in a later task.
 - Reverse: point `goal_live.ex` and `layouts.ex` back at `<.distance_meter>`.
+
+## TASK-045 round 2: failed import writes
+
+- Call: a failed profile write is the `:failed` outcome, counted in `failed`, and shown as `Intake.problem_text/1` on Profile, on Start (instead of "No skills found") and in the Start toast. The import bar is a `<progress max=100>` filled by repos read, because the repo total is not known during the run.
+- Why: the review found failed writes reported as "outside the catalogue".
+- Left in place: `start_live_test.exs` is outside the task's scope, so its `render_async` calls keep the default timeout, and the Start cases are tested in `import_test.exs`.
+- Reverse: map `{:error, _}` back to `:outside` in `Intake.record/4`.

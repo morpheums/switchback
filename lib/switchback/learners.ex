@@ -197,6 +197,11 @@ defmodule Switchback.Learners do
     end
   end
 
+  @doc "Stores the learner's home stack, at most 80 characters. Returns the updated learner."
+  def set_home_stack(%Scope{learner: %Learner{id: id}}, stack) do
+    Learner |> Repo.get!(id) |> Learner.changeset(%{home_stack: stack}) |> Repo.update()
+  end
+
   @doc "Sets minutes a day and weekdays (1 is Monday). Returns the updated learner."
   def set_time_budget(%Scope{learner: %Learner{id: id}}, attrs) when is_map(attrs) do
     Learner |> Repo.get!(id) |> Learner.budget_changeset(attrs) |> Repo.update()

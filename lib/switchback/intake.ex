@@ -7,7 +7,7 @@ defmodule Switchback.Intake do
   Works with the AI coach off. Skills the learner already confirmed or typed are left alone.
   """
 
-  alias Switchback.{Clock, GitHub, Learners, Repo, Skills}
+  alias Switchback.{Clock, GitHub, Learners, Skills}
   alias Switchback.Intake.{Evidence, Signals}
   alias Switchback.Learners.{Learner, Scope}
 
@@ -19,6 +19,8 @@ defmodule Switchback.Intake do
           added: non_neg_integer(),
           kept: non_neg_integer(),
           outside: non_neg_integer(),
+          failed: non_neg_integer(),
+          home_stack_failed?: boolean(),
           home_stack: String.t() | nil,
           learner: Learner.t(),
           cached?: boolean()
@@ -59,6 +61,20 @@ defmodule Switchback.Intake do
   def failure_message(:unreachable, _name),
     do: "GitHub did not answer. Check your connection and try again, or pick skills by hand."
 
+  @doc "The sentence for writes that failed during an import, or nil when every write worked."
+  @spec problem_text(summary()) :: String.t() | nil
+  def problem_text(%{failed: failed, home_stack_failed?: home?}) do
+    parts = [
+      failed > 0 && "#{failed} #{if failed == 1, do: "skill", else: "skills"} could not be saved.",
+      home? && "Your home stack could not be saved."
+    ]
+
+    case Enum.filter(parts, & &1) do
+      [] -> nil
+      found -> Enum.join(found, " ")
+    end
+  end
+
   @doc "True when the failure is about the username, so the field is marked invalid."
   @spec username_error?(GitHub.error()) :: boolean()
   def username_error?(error), do: error in [:invalid_username, :not_found]
@@ -71,7 +87,7 @@ defmodule Switchback.Intake do
     rows = result.repos |> Signals.collect() |> Evidence.build(Clock.today())
     held = scope |> Learners.list_profile() |> Map.new(&{&1.skill_id, &1})
     outcomes = Enum.map(rows, &save_row(scope, held, &1))
-    learner = set_home_stack(scope.learner, Evidence.home_stack(result.repos))
+    {learner, home_stack_failed?} = set_home_stack(scope, Evidence.home_stack(result.repos))
 
     %{
       account: String.downcase(username),
@@ -79,6 +95,8 @@ defmodule Switchback.Intake do
       added: Enum.count(outcomes, &(&1 == :added)),
       kept: Enum.count(outcomes, &(&1 == :kept)),
       outside: Enum.count(outcomes, &(&1 == :outside)),
+      failed: Enum.count(outcomes, &(&1 == :failed)),
+      home_stack_failed?: home_stack_failed?,
       home_stack: learner.home_stack,
       learner: learner,
       cached?: result.cached?
@@ -119,16 +137,17 @@ defmodule Switchback.Intake do
 
     case Learners.record_profile_skill(scope, attrs) do
       {:ok, _row} -> :added
-      {:error, _reason} -> :outside
+      {:error, _reason} -> :failed
     end
   end
 
-  defp set_home_stack(%Learner{home_stack: nil} = learner, stack) when is_binary(stack) do
-    case Repo.update(Learner.changeset(learner, %{home_stack: stack})) do
-      {:ok, updated} -> updated
-      {:error, _changeset} -> learner
+  defp set_home_stack(%Scope{learner: %Learner{home_stack: nil} = learner} = scope, stack)
+       when is_binary(stack) do
+    case Learners.set_home_stack(scope, stack) do
+      {:ok, updated} -> {updated, false}
+      {:error, _changeset} -> {learner, true}
     end
   end
 
-  defp set_home_stack(learner, _stack), do: learner
+  defp set_home_stack(%Scope{learner: learner}, _stack), do: {learner, false}
 end

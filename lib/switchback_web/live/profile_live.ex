@@ -296,6 +296,12 @@ defmodule SwitchbackWeb.ProfileLive do
 
   defp import_line(_assigns), do: nil
 
+  defp import_bar(%{import: %{read: read, skipped: skipped}}), do: min(read + skipped, 99)
+  defp import_bar(%{import_done: %{repos: repos}}), do: length(repos)
+
+  defp problem(summary), do: Intake.problem_text(summary)
+
+  defp added_text(%{added: 0, kept: 0, failed: failed}) when failed > 0, do: "no skills saved"
   defp added_text(%{added: 0, kept: 0}), do: "no skills found"
   defp added_text(%{added: 0}), do: "nothing new to add"
   defp added_text(%{added: 1}), do: "1 skill added"
@@ -551,16 +557,37 @@ defmodule SwitchbackWeb.ProfileLive do
           <div :if={@import_error} id="import-error" role="alert">
             <.field_error id="import-error-text" message={@import_error.message} />
           </div>
-          <p
-            id="import-line"
-            role="status"
-            class="mt-2.5 flex items-center gap-2.5 text-small text-ink-2 empty:hidden"
-          >
-            <span :if={import_line(assigns)} class="inline-flex items-center gap-2.5">
+          <div id="import-line" class="mt-2.5 text-small text-ink-2 empty:hidden">
+            <progress
+              :if={@import || @import_done}
+              id="import-bar"
+              aria-hidden="true"
+              max="100"
+              value={import_bar(assigns)}
+              class="mb-2 block h-0.5 w-full overflow-hidden rounded-full bg-sunken accent-target-ink"
+            ></progress>
+            <span
+              :if={@import}
+              id="import-progress"
+              class="inline-flex items-center gap-2.5"
+            >
               <.skill_icon icon="github" size={16} />
               {import_line(assigns)}
             </span>
-          </p>
+            <p id="import-summary" role="status" class="empty:hidden">
+              <span :if={@import_done} class="inline-flex items-center gap-2.5">
+                <.skill_icon icon="github" size={16} />
+                {import_line(assigns)}
+              </span>
+              <span
+                :if={@import_done && problem(@import_done)}
+                id="import-problem"
+                class="block text-danger"
+              >
+                {problem(@import_done)}
+              </span>
+            </p>
+          </div>
           <ul
             id="import-repos"
             phx-update="stream"
