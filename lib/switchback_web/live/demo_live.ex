@@ -3,6 +3,7 @@ if Mix.env() == :dev do
     @moduledoc "Dev-only demo controls (design 5.7, 8): the fault switch and the scripted stand-in."
     use SwitchbackWeb, :live_view
 
+    alias Switchback.Clock
     alias Switchback.Coach.Anthropic
     alias Switchback.Coach.Demo
 
@@ -38,6 +39,15 @@ if Mix.env() == :dev do
       {:noreply, sync(socket)}
     end
 
+    def handle_event("clock", %{"days" => days}, socket) do
+      case Integer.parse(days) do
+        {days, ""} when days >= 0 -> Clock.set_offset(days)
+        _ -> :ok
+      end
+
+      {:noreply, sync(socket)}
+    end
+
     def handle_event("send", _params, socket) do
       scripted? = Demo.scripted?()
 
@@ -59,7 +69,8 @@ if Mix.env() == :dev do
       sync(socket)
     end
 
-    defp sync(socket), do: assign(socket, fault: Demo.fault(), scripted?: Demo.scripted?())
+    defp sync(socket),
+      do: assign(socket, fault: Demo.fault(), scripted?: Demo.scripted?(), offset: Clock.offset())
 
     # The fake key only lets a scripted request past the no-key check; the stand-in never calls out.
     defp send_test(scripted?) do
@@ -123,6 +134,25 @@ if Mix.env() == :dev do
             >
               {if @scripted?, do: "Scripted reply: on", else: "Scripted reply: off"}
             </button>
+          </section>
+
+          <section aria-labelledby="clock-heading" class="flex flex-col gap-2">
+            <h2 id="clock-heading" class="font-semibold">Demo clock</h2>
+            <p id="clock-today" class="text-sm tabular-nums">
+              Today is {Clock.today()}, {@offset} days ahead.
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <button
+                :for={days <- [@offset + 1, @offset + 2, 0]}
+                id={"clock-#{days}"}
+                type="button"
+                phx-click="clock"
+                phx-value-days={days}
+                class="rounded border px-3 py-1"
+              >
+                {if days == 0, do: "Reset", else: "#{days} ahead"}
+              </button>
+            </div>
           </section>
 
           <section aria-labelledby="send-heading" class="flex flex-col gap-2">

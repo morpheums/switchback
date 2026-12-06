@@ -372,8 +372,13 @@ defmodule Switchback.Coach.Tools do
      %{
        status: "refused",
        skill: skill.name,
+       explanation: Paths.refusal_text(chain, skill.id),
        chain: chain,
-       routes: Enum.map(routes, &Map.update!(&1, :action, fn a -> Atom.to_string(a) end))
+       routes:
+         Enum.map(routes, fn route ->
+           %{route | action: Atom.to_string(route.action)}
+           |> Map.put(:label, Paths.route_label(route))
+         end)
      }}
   end
 

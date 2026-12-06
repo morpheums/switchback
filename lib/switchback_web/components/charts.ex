@@ -1,8 +1,8 @@
 defmodule SwitchbackWeb.Charts do
   @moduledoc """
-  The two small charts: have against need on Gap analysis and done against planned on Progress
-  check. Server-rendered tables, so the numbers are the text alternative. Bars carry a stable id
-  per skill (`have-bar-<id>`, `planned-bar-<id>`, `done-bar-<id>`, `missed-bar-<id>`).
+  Done against planned on Progress check. Server-rendered table, so the numbers are the text
+  alternative. Bars carry a stable id per skill (`planned-bar-<id>`, `done-bar-<id>`,
+  `missed-bar-<id>`).
   """
   use Phoenix.Component
 
@@ -139,86 +139,6 @@ defmodule SwitchbackWeb.Charts do
       ></span>
     </span>
     """
-  end
-
-  @doc """
-  The level held against the level needed per goal skill, five cells each: held filled, still to
-  learn outlined, the rest faint. Rows carry `:skill_id`, `:name`, `:icon`, `:kind`, `:custom?`,
-  `:held` and `:target`.
-  """
-  attr :rows, :list, required: true
-
-  def have_need_chart(assigns) do
-    assigns = assign(assigns, :at_target, Enum.count(assigns.rows, &(&1.held >= &1.target)))
-
-    ~H"""
-    <div class="overflow-x-auto px-5 pb-3">
-      <table id="have-need-table" class="w-full min-w-120 table-fixed border-collapse text-small">
-        <caption class="sr-only">
-          Level held against level needed per skill: {@at_target} of {length(@rows)} {if length(@rows) ==
-                                                                                           1,
-                                                                                         do: "skill",
-                                                                                         else:
-                                                                                           "skills"} at target.
-        </caption>
-        <colgroup>
-          <col />
-          <col style="width: 140px" />
-          <col style="width: 72px" />
-          <col style="width: 72px" />
-        </colgroup>
-        <thead>
-          <tr class="text-caption font-label text-muted">
-            <th scope="col" class={[th(), "text-left"]}>Skill</th>
-            <th scope="col" class={[th(), "text-left"]}>Have → need</th>
-            <th scope="col" class={[th(), "text-right"]}>Have</th>
-            <th scope="col" class={[th(), "text-right"]}>Need</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr :for={row <- @rows} id={"have-row-#{row.skill_id}"} data-skill={row.skill_id}>
-            <th scope="row" class={[td(), "text-left font-normal"]}>
-              <span class="flex items-center gap-2.5">
-                <.skill_icon icon={row.icon} kind={row.kind} custom={row.custom?} size={16} />
-                <span class="truncate font-medium text-ink">{row.name}</span>
-              </span>
-            </th>
-            <td class={td()}>
-              <span
-                id={"have-bar-#{row.skill_id}"}
-                aria-hidden="true"
-                data-held={row.held}
-                data-target={row.target}
-                class="inline-flex gap-0.5"
-              >
-                <span :for={n <- 1..5} data-cell={cell(n, row)} class={cell_class(cell(n, row))} />
-              </span>
-              <span class="sr-only">
-                {if row.held >= row.target,
-                  do: "at target",
-                  else: "level #{row.held} of target #{row.target}"}
-              </span>
-            </td>
-            <td class={[td(), "text-right font-semibold tabular-nums"]}>{row.held}</td>
-            <td class={[td(), "text-right tabular-nums"]}>{row.target}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    """
-  end
-
-  defp cell(n, %{held: held}) when n <= held, do: "held"
-  defp cell(n, %{target: target}) when n <= target, do: "need"
-  defp cell(_n, _row), do: "beyond"
-
-  defp cell_class(kind) do
-    [
-      "h-3 w-5 rounded-[3px]",
-      kind == "held" && "bg-primary",
-      kind == "need" && "shadow-[inset_0_0_0_1.5px_var(--color-primary)]",
-      kind == "beyond" && "bg-line"
-    ]
   end
 
   defp progress_caption(rows, behind) do

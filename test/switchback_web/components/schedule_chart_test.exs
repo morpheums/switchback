@@ -109,7 +109,6 @@ defmodule SwitchbackWeb.ScheduleChartTest do
     label = attr(doc, "#schedule-plot", "aria-label")
 
     assert attr(doc, "#schedule-plot", "role") == "group"
-    assert label =~ "Schedule"
-    assert label =~ "finish"
+    assert label =~ "Schedule: 6 weeks from Mon 7 Dec 2026, finish Fri 15 Jan 2027"
   end
 end
