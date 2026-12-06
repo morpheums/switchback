@@ -649,6 +649,24 @@ defmodule SwitchbackWeb.PathLiveTest do
     end
   end
 
+  describe "another tab" do
+    test "a budget saved elsewhere updates the minutes the page states", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, view, _html} = live(conn, ~p"/path")
+      assert has_element?(view, "#path-lede", "at 20 minutes a day")
+
+      {:ok, _} = Learners.set_time_budget(scope, %{minutes_per_day: 40})
+      {:ok, _} = Paths.current_with_version(scope)
+
+      assert has_element?(view, "#path-lede", "at 40 minutes a day")
+      assert has_element?(view, "#budget-toggle", "40 min a day")
+    end
+  end
+
   describe "Paths.reorder/4" do
     defp order(scope) do
       {:ok, plan} = Paths.current(scope)

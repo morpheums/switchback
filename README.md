@@ -65,11 +65,20 @@ Without a key the coach panel says "AI coach is off: ANTHROPIC_API_KEY is not se
 
 ## Tests and gates
 
-`mix test` runs without network or key. It covers the planner and schedule, learner scoping, the coach loop and its failure handling, the GitHub import, and the LiveView pages (each page has its own LiveView test). It does not cover a real browser or a real Claude call. The dev-only page at `/dev/demo` (a fault switch and a clock offset, in dev only) is not covered by a browser test.
+`mix test` runs without network or key. It covers the planner and schedule, learner scoping, the coach loop and its failure handling, the GitHub import, and the LiveView pages (each page has its own LiveView test). It does not cover a real browser (see End-to-end tests) or a real Claude call. The dev-only page at `/dev/demo` (a fault switch and a clock offset, in dev only) is not covered by a browser test.
 
 - `mix precommit` compiles with warnings as errors, drops unused deps, formats, runs `credo --strict` and the tests.
 - CI (`.github/workflows/ci.yml`) runs `mix format --check-formatted`, `mix compile --warnings-as-errors`, `mix credo --strict` and `mix test`.
 - The commit hooks in `.githooks/` (`mix switchback.commit_gate`) scan staged changes for keys, home paths and emails, check that a `Decision: Dn` trailer names an entry in the work log, and keep the work log under 200 lines.
+
+### End-to-end tests
+
+Browser journeys in `test/e2e/` run in headless Chromium through `phoenix_test_playwright`. They are tagged `:e2e`, so `mix test`, `mix precommit` and CI skip them.
+
+- One-time install, after `mix setup`: `mix e2e.setup`. It needs Node.js and downloads the Playwright driver and Chromium into `_build/playwright/` (npm's cache goes there too). It sets `PLAYWRIGHT_BROWSERS_PATH` itself.
+- Run: `mix test --only e2e`. The run rebuilds the assets, serves the app on port 4002 and points Playwright at `_build/playwright/browsers`.
+- The coach and GitHub answer from in-VM `Req.Test` stubs, so no key and no network are needed.
+- Artifacts stay under `_build/e2e/`: `PW_SCREENSHOT=true` saves screenshots to `_build/e2e/screenshots/`, `PW_TRACE=true` saves traces to `_build/e2e/traces/`, and the browser's temp profile lives in `_build/e2e/tmp/`.
 
 ## Where to look
 

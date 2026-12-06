@@ -192,10 +192,18 @@ defmodule SwitchbackWeb.GoalLive do
 
   defp use_template(socket, template) do
     case Learners.set_goal(socket.assigns.current_scope, template_attrs(template)) do
-      {:ok, _goal} -> {:noreply, socket |> assign(pending: nil, role: nil) |> load()}
-      {:error, _} -> {:noreply, ActionError.fail(socket, "That template could not be used.")}
+      {:ok, _goal} ->
+        socket = socket |> assign(pending: nil, role: nil) |> load()
+        {:noreply, push_event(socket, "sb:focus", %{to: next_step(socket.assigns.marks)})}
+
+      {:error, _} ->
+        {:noreply, ActionError.fail(socket, "That template could not be used.")}
     end
   end
+
+  # The picker that held focus leaves the page once the goal is set.
+  defp next_step(%{ribbon: :progress}), do: "#to-progress"
+  defp next_step(_marks), do: "#to-gap"
 
   defp template_attrs(%{role: role, stack: stack}), do: %{template: role, stack: stack}
   defp template_attrs(%{slug: slug}), do: %{template: slug}
@@ -345,6 +353,7 @@ defmodule SwitchbackWeb.GoalLive do
           />
         </:field>
       </.chapter>
+      <.focus_listener />
 
       <.change_goal
         :if={!@goal}
@@ -437,7 +446,6 @@ defmodule SwitchbackWeb.GoalLive do
         </div>
 
         <div class="relative overflow-x-auto px-5 pb-4.5">
-          <.focus_listener />
           <table id="goal-table" class="w-full min-w-160 table-fixed border-collapse text-small">
             <caption class="sr-only">
               Goal skills: the level you have and the target level, which you can change.

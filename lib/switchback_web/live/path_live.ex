@@ -313,8 +313,15 @@ defmodule SwitchbackWeb.PathLive do
   defp budget_form(params), do: to_form(params, as: :budget)
 
   @impl true
-  def handle_info({:plan_changed, _version}, socket),
-    do: {:noreply, socket |> assign(rule: nil) |> load()}
+  def handle_info({:plan_changed, _version}, socket) do
+    learner = Learners.refresh_learner(socket.assigns.current_scope)
+
+    {:noreply,
+     socket
+     |> assign(rule: nil, current_scope: Scope.for_learner(learner))
+     |> assign_budget_form(%{})
+     |> load()}
+  end
 
   defp load(socket) do
     socket = load_plan(socket)
