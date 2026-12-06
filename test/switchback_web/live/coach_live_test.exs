@@ -83,6 +83,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       stub_json(Fixture.text("Hello, Ana."))
       coach = mount_coach(conn)
       send_message(coach, "Hi")
+      render_async(coach, @await)
 
       assert has_element?(coach, "#coach-log [data-role=you]", "Hi")
       assert has_element?(coach, "#coach-log [data-role=coach]", "Hello, Ana.")
