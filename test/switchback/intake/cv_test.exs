@@ -80,7 +80,7 @@ defmodule Switchback.Intake.CVTest do
   end
 
   test "the import instruction takes years per skill from the CV's job dates and cites them" do
-    assert CV.instruction() =~ "job dates"
-    assert CV.instruction() =~ "evidence"
+    assert CV.instruction() =~ "years from the job dates"
+    assert CV.instruction() =~ "cite those dates and years in the evidence"
   end
 end

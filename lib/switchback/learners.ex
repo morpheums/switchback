@@ -207,6 +207,8 @@ defmodule Switchback.Learners do
       {:ok, _} -> :ok
       {:error, _} -> :error
     end
+  rescue
+    _ in Exqlite.Error -> :error
   end
 
   defp visible_skill_ids(learner_id, ids) do

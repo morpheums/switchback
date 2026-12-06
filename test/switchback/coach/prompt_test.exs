@@ -8,6 +8,7 @@ defmodule Switchback.Coach.PromptTest do
     system = Prompt.system()
 
     for level <- Rubric.levels(), do: assert(system =~ Rubric.line(level))
+    assert system =~ Rubric.note()
 
     assert system =~ "which rubric line"
     assert system =~ "ask how many years and what they built"

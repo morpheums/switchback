@@ -1026,17 +1026,22 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** a quiet "What the levels mean" button with `aria-expanded` and a chevron toggles a hidden panel under the skills table (DESIGN 3.8). Each row's level label is a link to `#rubric-N` whose click first opens the panel with a JS command, so the jump lands on a visible line, highlighted with `:target`.
   - **Why:** DESIGN 3.8 names this trigger for every disclosure, and an anchor into a closed `<details>` does not open it in every browser.
   - **How to reverse:** swap the button and panel for `<details id="level-rubric">` and drop `open_rubric/0`.
-- **Skill profile's level names come from the rubric; Goal's do not yet.**
-  - **The call:** `ProfileLive` derives its level names from the rubric. `GoalLive` keeps its own copy of the same five names, as it is outside this task's scope.
-  - **How to reverse:** none needed; to finish, set `GoalLive`'s `@level_names` from `Skills.level_rubric/0`.
+- **Both pages take their level names from the rubric (round 2).**
+  - **The call:** `Skills.level_names/0` delegates to `Rubric.names/0`, and `ProfileLive` and `GoalLive` set `@level_names` from it; both local copies are gone.
+  - **Why:** one source for the names, so a renamed level cannot drift between pages.
+  - **How to reverse:** put `~w(Novice Beginner Working Strong Expert)` back in each LiveView.
 - **The CV instruction moved to `Intake.CV.instruction/0`.**
   - **The call:** the start page and the live intake test send the same text from one function, which asks for each skill's years from the job dates of the roles that used it, cited in the evidence.
   - **Why:** the live test kept a hand copy of the text, which would drift from the app.
   - **How to reverse:** put the string back as `@instruction` in `StartLive` and in the live test.
-- **GitHub rows still save the repo span as years.**
-  - **The call:** only the evidence sentence changed ("14 repos since 2019, last push 3 days ago"); `Evidence.build/2` still sets `years` from first to last repo date, which the level rule and the Years column use.
-  - **Why:** the owner's decision keeps the Evidence level rule as the estimate, and design 5.2 lists years for each inferred skill. The coach prompt now says repo dates are a hint and asks for years, and the row stays Inferred until confirmed.
-  - **How to reverse:** to show no years for GitHub rows, drop `years:` from `Intake.attrs/2` (the level rule keeps its own copy).
+- **GitHub rows save no years (round 2, owner: repo dates are only a hint).**
+  - **The call:** `Intake.attrs/2` saves `years: nil` for every GitHub row. `Evidence.build/2` still works out the span from first to last repo date for its level rule, so levels are unchanged, and the evidence keeps "N repos since YYYY". The Years cell shows "—", or the column folds when no row has years, and the coach tools and the JSON API report `nil`.
+  - **Why:** a repo span is not years of use: a repo made in 2019 and pushed today says nothing about four years of work. The owner said repo dates are only a hint, and the coach or a CV now settles years.
+  - **How to reverse:** set `years: row.years` in `Intake.attrs/2`.
+- **A database error during an import counts its skills as not saved.**
+  - **The call:** `Learners.import_profile_skills/2` rescues `Exqlite.Error` from its one insert and reports the batch as failed, so the page names it ("3 skills could not be saved") instead of the import crashing. The import write-failure tests force the error with a SQLite trigger.
+  - **Why:** with no years, no GitHub row can fail validation any more (level, confidence and evidence are all bounded), so the old test trigger, a repo from 1900 giving 126 years, no longer fails. A write error is the remaining real failure, and the test that a partly failed import still hands over its saved skills on Start went with it, as a single insert cannot partly fail.
+  - **How to reverse:** drop the `rescue` in `insert_imported/1`, and the trigger tests with it.
 
 ## Live test files and the evidence gate (owner standing rule, 2026-12-06)
 
