@@ -91,6 +91,7 @@
   --shadow-continue: 0 14px 28px -16px oklch(0.36 0.147 340 / 0.7);
   --shadow-pop: 0 8px 24px -6px oklch(0.2 0.05 340 / 0.22), 0 2px 4px oklch(0.2 0.05 340 / 0.10);
   --shadow-raised: 0 1px 3px oklch(0.2 0.05 340 / 0.16), 0 0 0 1px oklch(0.80 0.01 340);
+  --shadow-lift: 0 6px 14px -8px oklch(0.15 0.08 340 / 0.7);
   --shadow-bar: 0 2px 5px -1px oklch(0.36 0.147 340 / 0.4);
   --shadow-input-focus: 0 0 0 3px oklch(0.21 0.02 340 / 0.10);
 

@@ -533,9 +533,17 @@ defmodule SwitchbackWeb.PathLive do
                 if (el.getAttribute("data-lit") !== lit) lit ? el.setAttribute("data-lit", lit) : el.removeAttribute("data-lit")
               }
             },
+            updated() { this.settle() },
+            settle() {
+              if (!this.rest) return
+              const bars = [...this.el.querySelectorAll(this.rest.q)]
+              const next = bars[Math.min(this.rest.at, bars.length - 1)]
+              if (next) bars.forEach((bar) => { const t = bar === next ? 0 : -1; if (bar.tabIndex !== t) bar.tabIndex = t })
+            },
             roam(e) {
               const sets = ["#schedule-plot button[data-step]", "#steps-table [data-step-button]"]
-              const bars = sets.map((q) => [...this.el.querySelectorAll(q)]).find((set) => set.includes(document.activeElement)) || []
+              const q = sets.find((q) => [...this.el.querySelectorAll(q)].includes(document.activeElement))
+              const bars = q ? [...this.el.querySelectorAll(q)] : []
               const at = bars.indexOf(document.activeElement)
               const vertical = bars.length > 0 && bars[0].matches("[data-step-button]")
               const keys = vertical ? {ArrowDown: at + 1, ArrowUp: at - 1} : {ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1}
@@ -543,7 +551,8 @@ defmodule SwitchbackWeb.PathLive do
               if (at < 0 || to === undefined) return
               e.preventDefault()
               const next = bars[Math.max(0, Math.min(to, bars.length - 1))]
-              bars.forEach((bar) => bar.tabIndex = bar === next ? 0 : -1)
+              this.rest = {q, at: bars.indexOf(next)}
+              this.settle()
               next.focus()
             }
           }

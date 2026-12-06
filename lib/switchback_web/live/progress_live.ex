@@ -10,7 +10,7 @@ defmodule SwitchbackWeb.ProgressLive do
   alias SwitchbackWeb.ActionError
   alias SwitchbackWeb.Params
 
-  @hatch "bg-[repeating-linear-gradient(135deg,transparent_0_3px,oklch(0.36_0.147_340/0.35)_3px_4px)]"
+  @hatch "bg-[repeating-linear-gradient(135deg,transparent_0_3px,color-mix(in_oklch,var(--color-primary)_35%,transparent)_3px_4px)]"
 
   @stale "That step has already changed. Nothing changed here."
 

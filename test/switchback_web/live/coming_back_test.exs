@@ -95,6 +95,31 @@ defmodule SwitchbackWeb.ComingBackTest do
       {:ok, landed, _html} = live(recycle(fresh), ~p"/progress")
       assert has_element?(landed, "#progress-heading")
     end
+
+    test "when the clipboard write fails the popover holds the same link to copy by hand",
+         %{conn: conn, scope: scope, skill: skill} do
+      set_goal(scope, skill)
+      {:ok, view, _html} = live(conn, ~p"/progress")
+
+      assert has_element?(view, "#account-wrap[phx-update=ignore]")
+      assert has_element?(view, "#account-menu #copy-failed[role=alert][hidden]")
+
+      [url] =
+        view
+        |> element("#copy-resume-link")
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.attribute("data-url")
+
+      [field] =
+        view
+        |> element("#resume-url-field")
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.attribute("value")
+
+      assert field == url
+    end
   end
 
   describe "Start over" do

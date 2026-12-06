@@ -6,6 +6,7 @@ defmodule SwitchbackWeb.StartLive do
   use SwitchbackWeb, :live_view
 
   alias Switchback.{Coach, Learners}
+  alias Switchback.Coach.{Error, Retry}
   alias Switchback.Intake
   alias Switchback.Intake.CV
   alias Switchback.Learners.Scope
@@ -104,12 +105,18 @@ defmodule SwitchbackWeb.StartLive do
       ) do
     read =
       case tick do
-        :ok -> %{read | found: read.found + 1, checking?: true}
-        :error -> %{read | skipped: read.skipped + 1, checking?: true}
+        :ok -> %{read | found: read.found + 1, checking?: true, retry: nil}
+        :error -> %{read | skipped: read.skipped + 1, checking?: true, retry: nil}
       end
 
     {:noreply, assign(socket, read: read)}
   end
+
+  def handle_info(
+        {:coach_progress, ref, {:retrying, %Error{} = error, n, _delay}},
+        %{assigns: %{read: %{ref: ref} = read}} = socket
+      ),
+      do: {:noreply, assign(socket, read: %{read | retry: Retry.label(error, n)})}
 
   def handle_info({:coach_progress, _ref, _event}, socket), do: {:noreply, socket}
 
@@ -341,6 +348,7 @@ defmodule SwitchbackWeb.StartLive do
         found: 0,
         skipped: 0,
         checking?: false,
+        retry: nil,
         done?: false
       }
     )
@@ -419,6 +427,7 @@ defmodule SwitchbackWeb.StartLive do
     lines
     |> Enum.with_index()
     |> Enum.map(fn {{text, _}, index} -> {text, read.done? or index != last} end)
+    |> Enum.concat(if read.retry && !read.done?, do: [{read.retry, :retry}], else: [])
   end
 
   defp cv_describedby(_error, :off), do: "start-cv-help"
@@ -642,14 +651,17 @@ defmodule SwitchbackWeb.StartLive do
                   role="status"
                   class={["way__progress basis-full", !@read && "sr-only"]}
                 >
-                  <li :for={{text, done?} <- if(@read, do: progress_lines(@read), else: [])}>
+                  <li
+                    :for={{text, state} <- if(@read, do: progress_lines(@read), else: [])}
+                    id={state == :retry && "start-cv-retry"}
+                  >
                     <.icon
-                      :if={done?}
+                      :if={state == true}
                       name="hero-check-micro"
                       class="size-3 shrink-0 text-target-ink"
                     />
                     <.icon
-                      :if={!done?}
+                      :if={state != true}
                       name="hero-arrow-path"
                       class="size-3 shrink-0 motion-safe:animate-spin"
                     />

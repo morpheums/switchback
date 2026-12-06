@@ -106,7 +106,7 @@ defmodule SwitchbackWeb.CoreComponents do
   defp button_class("solid"), do: "btn-go--solid"
 
   defp button_class("go") do
-    "inline-flex h-11 cursor-pointer items-center gap-2 rounded-md bg-white pr-4.5 pl-4 text-[15px] font-heavy whitespace-nowrap text-primary shadow-[0_6px_14px_-8px_oklch(0.15_0.08_340/0.7)] transition duration-150 ease-out hover:-translate-y-px hover:bg-primary-tint focus-visible:outline-white focus-visible:outline-offset-3 aria-busy:pointer-events-none"
+    "inline-flex h-11 cursor-pointer items-center gap-2 rounded-md bg-white pr-4.5 pl-4 text-[15px] font-heavy whitespace-nowrap text-primary shadow-lift transition duration-150 ease-out hover:-translate-y-px hover:bg-primary-tint focus-visible:outline-white focus-visible:outline-offset-3 aria-busy:pointer-events-none"
   end
 
   defp button_class("small") do

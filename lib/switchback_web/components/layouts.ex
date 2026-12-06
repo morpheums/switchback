@@ -15,17 +15,16 @@ defmodule SwitchbackWeb.Layouts do
   def skill_sprite, do: Phoenix.HTML.raw(@sprite)
 
   @stages [
-    profile: {"Skill profile", "/profile"},
-    gap: {"Gap analysis", "/gap"},
-    path: {"Learning path", "/path"},
-    progress: {"Progress check", "/progress"}
+    profile: "Skill profile",
+    gap: "Gap analysis",
+    path: "Learning path",
+    progress: "Progress check"
   ]
 
-  # `~p` verifies at compile time, so a stage whose page does not exist yet goes through the unverified helper.
-  defp stage_path(:profile, _path), do: ~p"/profile"
-
-  defp stage_path(_key, path),
-    do: Phoenix.VerifiedRoutes.unverified_path(SwitchbackWeb.Endpoint, SwitchbackWeb.Router, path)
+  defp stage_path(:profile), do: ~p"/profile"
+  defp stage_path(:gap), do: ~p"/gap"
+  defp stage_path(:path), do: ~p"/path"
+  defp stage_path(:progress), do: ~p"/progress"
 
   @doc "Whether the learner has a profile and a stored path. Queries, so call it from a LiveView, never a component."
   @spec stage_facts(Switchback.Learners.Scope.t()) :: %{profile?: boolean(), path?: boolean()}
@@ -146,9 +145,9 @@ defmodule SwitchbackWeb.Layouts do
         class="flex h-full overflow-x-auto [scrollbar-width:none] max-[760px]:order-3 max-[760px]:-mx-(--pad) max-[760px]:h-11.5 max-[760px]:w-[calc(100%+var(--pad)*2)]"
       >
         <.link
-          :for={{{key, {label, path}}, index} <- @stages}
+          :for={{{key, label}, index} <- @stages}
           id={"stage-#{key}"}
-          navigate={stage_path(key, path)}
+          navigate={stage_path(key)}
           aria-current={@active == key && "page"}
           data-trail={(@on_goal and key == :profile) && ""}
           class={[
@@ -313,7 +312,7 @@ defmodule SwitchbackWeb.Layouts do
       )
 
     ~H"""
-    <div id="account-wrap" phx-hook=".Account">
+    <div id="account-wrap" phx-hook=".Account" phx-update="ignore">
       <button
         id="account"
         type="button"
@@ -341,6 +340,20 @@ defmodule SwitchbackWeb.Layouts do
             Opens this path in another browser. Valid 180 days.
           </small>
         </button>
+        <div id="copy-failed" role="alert" hidden class="px-2.5 pb-2">
+          <p class="flex items-start gap-2 text-small font-medium text-danger">
+            <.icon name="hero-exclamation-circle" class="mt-0.5 size-4 shrink-0" />
+            <span>Could not copy. Select the link below and copy it yourself.</span>
+          </p>
+          <input
+            id="resume-url-field"
+            type="text"
+            readonly
+            value={@resume_url}
+            aria-label="Resume link"
+            class="mt-1.5 h-9 w-full rounded-sm border border-line-strong bg-page px-2 text-small text-ink focus-visible:outline-2 focus-visible:outline-ink"
+          />
+        </div>
         <button id="start-over-open" type="button" class={menu_item()}>
           Start over
           <small class="block text-caption font-normal text-muted">
@@ -402,6 +415,7 @@ defmodule SwitchbackWeb.Layouts do
             const menu = q("account-menu")
             const dialog = q("start-over-dialog")
             const toast = q("toast")
+            const failed = q("copy-failed")
             let timer = null
 
             const hideToast = () => { toast.hidden = true; clearTimeout(timer) }
@@ -418,10 +432,13 @@ defmodule SwitchbackWeb.Layouts do
               try {
                 await navigator.clipboard.writeText(e.currentTarget.dataset.url)
                 showToast()
-              } finally {
                 menu.hidePopover()
+              } catch {
+                failed.hidden = false
+                q("resume-url-field").select()
               }
             })
+            menu.addEventListener("toggle", (e) => { if (e.newState === "closed") failed.hidden = true })
 
             q("start-over-open").addEventListener("click", () => {
               menu.hidePopover()

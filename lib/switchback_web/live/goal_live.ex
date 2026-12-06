@@ -453,9 +453,7 @@ defmodule SwitchbackWeb.GoalLive do
     """
   end
 
-  defp gap_path,
-    do:
-      Phoenix.VerifiedRoutes.unverified_path(SwitchbackWeb.Endpoint, SwitchbackWeb.Router, "/gap")
+  defp gap_path, do: ~p"/gap"
 
   defp th, do: "h-8.5 truncate border-b border-line-strong px-3"
 
