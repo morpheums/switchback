@@ -78,6 +78,45 @@ defmodule SwitchbackWeb.ApiControllerTest do
     assert is_integer(row["hours"])
   end
 
+  test "the gap counts split held, partial and new skills", %{conn: conn} do
+    {:ok, learner} = Learners.create_learner()
+    scope = Scope.for_learner(learner)
+
+    [held, partial, new] =
+      for name <- ~w(Elixir Ecto Oban) do
+        Repo.insert!(%Skill{
+          name: name,
+          slug: String.downcase(name),
+          kind: :tool,
+          base_hours: 10.0
+        })
+      end
+
+    {:ok, _} =
+      Learners.set_goal(scope, %{
+        kind: :role,
+        title: "Mixed goal",
+        skills: for(skill <- [held, partial, new], do: %{skill_id: skill.id, target_level: 3})
+      })
+
+    for {skill, level} <- [{held, 3}, {partial, 1}] do
+      {:ok, _} =
+        Learners.record_profile_skill(scope, %{
+          skill_id: skill.id,
+          level: level,
+          source: :github,
+          confidence: 80,
+          evidence: "repos"
+        })
+    end
+
+    body = conn |> api_get("/api/gap", token_for(learner)) |> json_response(200)
+    assert %{"total" => 3, "held" => 1, "partial" => 1, "new" => 1} = body["counts"]
+
+    path = conn |> api_get("/api/path", token_for(learner)) |> json_response(200)
+    assert Enum.map(path["steps"], & &1["name"]) |> Enum.sort() == ["Ecto", "Oban"]
+  end
+
   test "a valid token returns the path with its schedule", %{conn: conn} do
     {learner, _skill} = learner_with_goal("Elixir")
     body = conn |> api_get("/api/path", token_for(learner)) |> json_response(200)
@@ -102,38 +141,33 @@ defmodule SwitchbackWeb.ApiControllerTest do
              conn |> api_get("/api/path", token) |> json_response(200)
   end
 
-  for path <- @endpoints do
-    test "#{path} gives 401 JSON for a missing, malformed or bad token", %{conn: conn} do
-      path = unquote(path)
-      accept = fn c -> put_req_header(c, "accept", "application/json") end
+  test "every endpoint gives 401 JSON for a missing, malformed or bad token", %{conn: conn} do
+    forged = "Bearer " <> Phoenix.Token.sign(SwitchbackWeb.Endpoint, "other salt", 1)
 
-      missing = conn |> accept.() |> get(path)
-      assert %{"errors" => %{"detail" => detail}} = json_response(missing, 401)
-      assert is_binary(detail)
+    headers =
+      [nil, "Basic abc", "Bearer", "Bearer ", "bearer-only", "Token abc", "Bearer not-a-token"] ++
+        [forged]
 
-      for header <- ["Basic abc", "Bearer", "Bearer ", "bearer-only", "Token abc"] do
-        conn = conn |> accept.() |> put_req_header("authorization", header) |> get(path)
-        assert %{"errors" => _} = json_response(conn, 401)
-      end
+    for path <- @endpoints, header <- headers do
+      conn = put_req_header(conn, "accept", "application/json")
+      conn = if header, do: put_req_header(conn, "authorization", header), else: conn
 
-      bad = api_get(conn, path, "not-a-token")
-      assert %{"errors" => _} = json_response(bad, 401)
-
-      forged = api_get(conn, path, Phoenix.Token.sign(SwitchbackWeb.Endpoint, "other salt", 1))
-      assert %{"errors" => _} = json_response(forged, 401)
+      assert %{"errors" => %{"detail" => detail}} = conn |> get(path) |> json_response(401)
+      assert is_binary(detail), "#{path} with #{inspect(header)}"
     end
   end
 
-  test "an expired token gets 401", %{conn: conn} do
+  test "an expired token gets 401 while a fresh one for the same learner gets 200", %{conn: conn} do
     {learner, _} = learner_with_goal("Elixir")
     old = System.system_time(:second) - 181 * 24 * 60 * 60
 
-    token =
+    expired =
       Phoenix.Token.sign(SwitchbackWeb.Endpoint, "switchback resume token", learner.id,
         signed_at: old
       )
 
-    assert conn |> api_get("/api/profile", token) |> json_response(401)
+    assert conn |> api_get("/api/profile", token_for(learner)) |> json_response(200)
+    assert conn |> api_get("/api/profile", expired) |> json_response(401)
   end
 
   test "a token for a learner who no longer exists gets 401", %{conn: conn} do
