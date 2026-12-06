@@ -24,12 +24,13 @@ defmodule SwitchbackWeb.Params do
   def step_from_number(raw, numbers) do
     with true <- is_binary(raw),
          {:ok, number} <- parse_id(raw) do
-      case Enum.find(numbers, fn {_id, n} -> n == number end) do
-        {id, _} -> {id, nil}
-        nil -> {nil, number}
-      end
+      {find_step(numbers, number), if(find_step(numbers, number), do: nil, else: number)}
     else
       _ -> {nil, nil}
     end
+  end
+
+  defp find_step(numbers, number) do
+    Enum.find_value(numbers, fn {id, n} -> n == number && id end)
   end
 end
