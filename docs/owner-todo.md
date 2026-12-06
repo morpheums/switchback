@@ -78,6 +78,7 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
 - The file-scope guard applies the lowest-numbered (or newest) IN_PROGRESS task's scope to every edit, not the scope of the task whose worktree holds the file. A fix would resolve the task from `.worktrees/TASK-NNN/`.
 - A task that adds then deletes a test file counts as a changed test file with no red run, and `revert` cannot be scoped to one file.
 - A resumed subagent is stopped at once by a stop hook; fresh dispatches work.
+- A task with no group (TASK-068) passes IN_REVIEW to DONE on GROUP-1's verdicts, not its own; its own six were all APPROVE, but the gate did not read them. `red-run.sh` also cannot target a ref other than Base SHA, so a rework's new test cannot get a tool capture against the pre-rework code.
 - `create_feature_branch` puts the worktree folder outside the project, which conflicts with "never write outside this folder".
 
 ## Review concerns, not blocking
