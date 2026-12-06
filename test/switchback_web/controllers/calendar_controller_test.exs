@@ -72,6 +72,23 @@ defmodule SwitchbackWeb.CalendarControllerTest do
     assert Enum.all?(uids, fn [uid] -> uid =~ ~r/^skill-\d+-\d+@switchback$/ end)
   end
 
+  test "the file's DTSTAMP follows the demo clock", %{conn: conn} do
+    previous = Application.fetch_env(:switchback, :clock_offset_days)
+    Application.put_env(:switchback, :clock_offset_days, 3)
+
+    on_exit(fn ->
+      case previous do
+        {:ok, value} -> Application.put_env(:switchback, :clock_offset_days, value)
+        :error -> Application.delete_env(:switchback, :clock_offset_days)
+      end
+    end)
+
+    body = conn |> export(learner_with_goal("Elixir")) |> response(200)
+    stamp = Calendar.strftime(Date.add(Date.utc_today(), 3), "%Y%m%d")
+
+    assert body =~ "DTSTAMP:#{stamp}T"
+  end
+
   test "a visitor with no learner is sent to the start page", %{conn: conn} do
     assert conn |> get(~p"/path.ics") |> redirected_to() == "/"
   end

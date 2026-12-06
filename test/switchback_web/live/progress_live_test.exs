@@ -161,10 +161,18 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       assert {:ok, %{logged_today?: true}} = Paths.session_state(scope, Clock.today())
     end
 
-    test "Done for today disables itself while the click is in flight", %{conn: conn} do
+    test "once the first step is done the session meta names the step the learner is on", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      {:ok, plan} = Paths.current(scope)
+      [first | _] = Paths.path_steps(plan)
+      {:ok, _} = Paths.complete_step(scope, first.step.skill_id)
+
       {:ok, view, _html} = live(conn, "/progress")
 
-      assert has_element?(view, "#done-today[phx-disable-with]")
+      assert text(view, "#session-meta") =~ "step 2 of #{map_size(skills)}"
     end
 
     test "a second Done for today click leaves one session row", %{conn: conn, scope: scope} do

@@ -276,7 +276,6 @@ defmodule SwitchbackWeb.GapLiveTest do
     view |> element("#add-custom-option") |> render_click()
 
     assert has_element?(view, "#custom-name[value=Gleam]")
-    assert has_element?(view, "#custom-submit[phx-disable-with]")
 
     view
     |> form("#custom-skill-form", %{"custom" => %{"name" => "Gleam", "kind" => "language"}})

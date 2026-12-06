@@ -308,6 +308,36 @@ defmodule Switchback.Paths.ProgressTest do
       assert progress.session.remaining == 11
       assert progress.session.level_after == 3
     end
+
+    test "reads a budget changed after the scope was built", %{scope: scope, big: big} do
+      set_goal(scope, [big])
+      {:ok, _} = Learners.set_time_budget(scope, %{minutes_per_day: 40, weekdays: [3]})
+      {:ok, plan} = Paths.current(scope)
+
+      assert %{session: %{planned: 18}, next_session: ~D[2026-12-09]} =
+               Paths.today(scope, @today, plan)
+
+      assert %{session: %{planned: 18}, next_session: ~D[2026-12-09]} =
+               Paths.progress(scope, @today, plan)
+
+      assert %{minutes: 20} = Paths.alternative_budget(scope)
+    end
+  end
+
+  describe "today" do
+    test "numbers the current step among all the path's steps, finished ones included", %{
+      scope: scope,
+      big: big,
+      small: small
+    } do
+      set_goal(scope, [big, small])
+      {:ok, plan} = Paths.current(scope)
+      [first | _] = Paths.path_steps(plan)
+      {:ok, _} = Paths.complete_step(scope, first.step.skill_id)
+      {:ok, plan} = Paths.current(scope)
+
+      assert %{step_number: 2, steps: 2} = Paths.today(scope, @today, plan)
+    end
   end
 
   test "without a goal there is nothing to log", %{scope: scope} do

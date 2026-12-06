@@ -172,12 +172,7 @@ defmodule SwitchbackWeb.ProgressLive do
       strip: progress.strip,
       week_sum: progress.week_sum,
       next_session: progress.next_session,
-      today_info: %{
-        session: progress.session,
-        steps: length(progress.rows),
-        day_off?: progress.day_off?,
-        next_session: progress.next_session
-      },
+      today_info: Paths.today(scope, today, plan),
       since: Paths.since_last_visit(scope, today),
       behind: progress.behind,
       finished: progress.finished,
