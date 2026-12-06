@@ -172,3 +172,7 @@ CLAUDE.md says never to set an API key. To reach the coach's "ready" state, the 
 
 ## Check the coach metrics (TASK-056)
 - After a demo run, open /dev/dashboard/metrics and check the coach call, retry and failure metrics.
+
+## Cast the recorded sample learner (impeccable critique, TASK-057)
+- Gap analysis only shows "what you can skip" when the learner holds a skill with a transfer into the goal. A TypeScript developer with only Node.js, SQL and PostgreSQL shows no saving for the Elixir goal, because the overlay has no transfer from those skills. For the recording, use a learner with Express.js and React.js: the overlay has Express.js to Phoenix and React.js to LiveView.
+- Rule question: should `priv/data/skill_overlay.json` gain an SQL/PostgreSQL to Ecto transfer, with a note? That adds a claim, so it is your call.
