@@ -99,6 +99,31 @@ defmodule Switchback.Planning.Layout do
     }
   end
 
+  @doc """
+  Per row of a path-ordered list, the name of the neighbour a move would cross a prerequisite with.
+
+  Each entry has `:number`, `:name` and `:needs` (the steps it needs first, each with a `:number`).
+  `up` is the row above's name when this row needs it; `down` is the row below's name when it needs this row.
+
+      iex> rows = [%{number: 1, name: "A", needs: []}, %{number: 2, name: "B", needs: [%{number: 1}]}]
+      iex> Switchback.Planning.Layout.move_hints(rows)
+      [%{up: nil, down: "B"}, %{up: "A", down: nil}]
+  """
+  @spec move_hints([map()]) :: [%{up: String.t() | nil, down: String.t() | nil}]
+  def move_hints(entries) do
+    for {entry, index} <- Enum.with_index(entries) do
+      previous = if index > 0, do: Enum.at(entries, index - 1)
+      following = Enum.at(entries, index + 1)
+
+      %{
+        up: if(previous && needs?(entry, previous.number), do: previous.name),
+        down: if(following && needs?(following, entry.number), do: following.name)
+      }
+    end
+  end
+
+  defp needs?(entry, number), do: Enum.any?(entry.needs, &(&1.number == number))
+
   defp row(step, number, item, plan, graph, numbers) do
     held_level = step.held_level || 0
     estimate = plan.estimates[step.skill_id]

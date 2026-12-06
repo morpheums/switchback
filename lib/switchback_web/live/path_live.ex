@@ -2,7 +2,7 @@ defmodule SwitchbackWeb.PathLive do
   @moduledoc "Learning path: the steps in order with hours, sessions and dates, the finish date and the time budget."
   use SwitchbackWeb, :live_view
 
-  alias Switchback.{Clock, Learners, Paths, Skills}
+  alias Switchback.{Clock, Learners, Paths}
   alias Switchback.Learners.Scope
   alias Switchback.Planning.Layout
   alias SwitchbackWeb.Params
@@ -309,8 +309,7 @@ defmodule SwitchbackWeb.PathLive do
 
     case result do
       {:ok, %{plan: plan, version: version, diff: diff}} ->
-        graph = Skills.graph(scope)
-        route = Layout.build(plan, graph, Learners.list_profile(scope))
+        route = Paths.route(scope, plan)
         rows = rows(plan, route)
 
         assign(socket,
@@ -319,10 +318,10 @@ defmodule SwitchbackWeb.PathLive do
           numbers: Map.new(rows, &{&1.id, &1.number}),
           saved_hours: route.saves,
           nothing?: rows == [],
-          alternative: alternative(scope),
+          alternative: Paths.alternative_budget(scope),
           version: version,
           banner: banner(version, diff, Map.new(rows, &{&1.id, &1.number}), plan),
-          history: history(scope),
+          history: Paths.history(scope),
           load_error?: false
         )
 
@@ -342,45 +341,13 @@ defmodule SwitchbackWeb.PathLive do
     end
   end
 
-  defp history(scope) do
-    for %{version: version, diff: diff, current?: current?} <- Paths.list_versions(scope) do
-      %{number: version.number, note: history_note(version, diff), current?: current?}
-    end
-  end
-
-  defp history_note(_version, nil), do: "First path from the gap analysis."
-
-  defp history_note(%{cause: "Restored " <> _ = cause}, diff),
-    do: "#{cause}. #{change_text(diff, %{})} By you."
-
-  defp history_note(_version, diff), do: "#{change_text(diff, %{})} By you."
-
-  # The finish date at another daily budget, for the note in the drawer.
-  defp alternative(scope) do
-    minutes = if scope.learner.minutes_per_day == 40, do: 20, else: 40
-
-    case Paths.preview(scope, %{minutes_per_day: minutes}) do
-      {:ok, plan} -> %{minutes: minutes, finish: plan.finish_date}
-      _ -> nil
-    end
-  end
-
   # Steps already at target stay in the plan with no hours; the table lists only what is left to learn.
   defp rows(plan, route) do
     rows = build_rows(plan, route)
+    entries = Enum.map(rows, &%{number: &1.number, name: &1.step.skill_name, needs: &1.needs})
 
-    for {row, index} <- Enum.with_index(rows) do
-      previous = if index > 0, do: Enum.at(rows, index - 1)
-      following = Enum.at(rows, index + 1)
-
-      Map.merge(row, %{
-        up_hint:
-          previous && Enum.any?(row.needs, &(&1.number == previous.number)) &&
-            previous.step.skill_name,
-        down_hint:
-          following && Enum.any?(following.needs, &(&1.number == row.number)) &&
-            following.step.skill_name
-      })
+    for {row, hint} <- Enum.zip(rows, Layout.move_hints(entries)) do
+      Map.merge(row, %{up_hint: hint.up, down_hint: hint.down})
     end
   end
 

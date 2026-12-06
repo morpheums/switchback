@@ -104,6 +104,20 @@ defmodule Switchback.Planning.Diff do
     }
   end
 
+  @doc "What a diff did, as a sentence; moved steps use `numbers` (skill id to step number) when known."
+  @spec describe(t(), map()) :: String.t()
+  def describe(%__MODULE__{} = diff, numbers) do
+    parts =
+      Enum.map(diff.moved, &"#{&1.skill_name} moved to step #{numbers[&1.skill_id] || &1.to}") ++
+        Enum.map(diff.added, &"#{&1.skill_name} added") ++
+        Enum.map(diff.removed, &"#{&1.skill_name} removed")
+
+    case parts do
+      [] -> "the hours changed."
+      parts -> Enum.join(parts, ", ") <> "."
+    end
+  end
+
   @doc "True when nothing was added, removed or moved and the finish date and hours are unchanged."
   @spec empty?(t()) :: boolean()
   def empty?(%__MODULE__{} = d) do

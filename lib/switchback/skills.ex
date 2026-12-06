@@ -73,6 +73,14 @@ defmodule Switchback.Skills do
     }
   end
 
+  @doc "Icon, kind and custom flag for the visible skills among `ids`, keyed by id."
+  @spec icon_refs(Scope.t() | nil, [pos_integer()]) :: %{pos_integer() => map()}
+  def icon_refs(scope, ids) do
+    from(s in visible_skills(scope), where: s.id in ^ids)
+    |> Repo.all()
+    |> Map.new(&{&1.id, %{icon: &1.icon, kind: &1.kind, custom?: &1.learner_id != nil}})
+  end
+
   @doc "The learner's own custom skills, oldest first."
   @spec list_custom_skills(Scope.t()) :: [struct()]
   def list_custom_skills(%Scope{learner: %{id: learner_id}}),

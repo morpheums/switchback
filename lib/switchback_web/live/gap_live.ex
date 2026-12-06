@@ -11,7 +11,6 @@ defmodule SwitchbackWeb.GapLive do
   import SwitchbackWeb.PlanComponents, only: [load_error: 1, load_failed?: 1]
   import SwitchbackWeb.RouteRows
 
-  @level_names ~w(Novice Beginner Working Strong Expert)
   @default_level 3
   @custom_level 2
   @unavailable "That skill is not available."
@@ -296,7 +295,7 @@ defmodule SwitchbackWeb.GapLive do
 
     layout =
       if plan,
-        do: Layout.build(plan, Skills.graph(scope), profile),
+        do: Paths.route(scope, plan),
         else: %Layout{rows: [], skipped: [], unused: [], saves: 0, hours: 0}
 
     assign(socket,
@@ -342,7 +341,6 @@ defmodule SwitchbackWeb.GapLive do
   def render(assigns) do
     assigns =
       assign(assigns,
-        level_names: @level_names,
         kind_options: @kind_options,
         goal_noun: assigns.goal && Map.get(@goal_nouns, assigns.goal.kind, "goal")
       )
