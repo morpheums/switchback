@@ -140,3 +140,14 @@ On `/dev/demo` the new Demo clock section moves today forward by days. Click "2 
 
 ## Try arguing about the order on Learning path (TASK-049)
 Move a step ahead of its hard prerequisite on Learning path. The page should refuse with the same text the coach gives, and offer two buttons: "I already know X" and "Drop Y from my goal". Click each in turn and check the path updates. Then ask the coach for a move against the recommended order: it should push back once, and make the move when you insist. Tested in LiveView, not seen in a browser.
+
+## Look at every built screen (TASK-050)
+The screen pass checked the code, not the pixels. Please open each screen at 1440 and 390 px, with the keyboard and with reduced motion on (Tab reaches every control with a visible ring; animations stop), and say what looks wrong against `docs/design/learning-path.html`:
+- Start (`/`): three equal ways in, no coach column.
+- Skill profile (`/profile`): the skills table, the import line, Continue to Goal.
+- Goal (`/goal`): the goal skills table and Change goal.
+- Gap analysis (`/gap`): the route rows.
+- Learning path (`/path`): the schedule card and the steps.
+- Progress check (`/progress`): the done-against-planned card.
+- With the AI off (no key), each of these still works by hand and the coach rail says why it is off.
+The status of every UX-n item is at the end of `docs/design/improvements.md`.

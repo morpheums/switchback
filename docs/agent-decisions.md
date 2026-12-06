@@ -630,3 +630,11 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** `have_need_chart/1`, its `cell` helpers and its test block are removed from `SwitchbackWeb.Charts` and `charts_test.exs`. The Group 6 review found them called only by their own test. The planned/done chart stays.
   - **Why:** `GapLive` renders the route rows, whose "Have → need" column is the approved look; a second display would repeat every row. Dead code is worse than no code.
   - **How to reverse:** restore the three functions from the TASK-032 commits (before this fix) and render `<.have_need_chart rows={...} />` in a card on `GapLive`, dropping the route rows' column.
+
+## TASK-050: screen pass
+- **The call:** the pass found every hero and page heading already built, so the only code change is an id (`start-ways`) on Start's three ways in. Items that need `path_live.ex`, `gap_live.ex`, `route_rows.ex` or the charts (UX-25 hint, Progress pin) went to TASK-059; the distance meter, Restore and the calendar export went to TASK-052, TASK-053 and TASK-054, which are PLANNED.
+- **Why:** those files are under the Group 6 review, and the three tasks own those features. Building them here would duplicate or conflict.
+- **Reverse:** build the item in its task, then change its row in the table at the end of `docs/design/improvements.md`.
+- **The call:** the status table lives in `docs/design/improvements.md`, a file outside the manifest's list, because the acceptance criterion says the items are marked there.
+- **The call:** Start's smoke test uses a fresh learner, since Start sends a learner with a path to Progress check. The other five pages use the seeded learner.
+- **Keyboard and reduced motion:** `app.css` already has a global reduced-motion rule and a global focus-visible ring, and every page has skip links. No change was needed.

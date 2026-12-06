@@ -92,3 +92,36 @@ Each item answers one of the owner's four complaints: (1) too much data, (2) the
 - **A burn-up line chart for Progress check.** It introduces a second chart grammar; the per-step rows reuse the schedule's.
 - **Keeping the compact graph beside the steps on Learning path.** It halved both, and was the main source of the crowding.
 - **Compact route rows in a Learning path tab (UX-55).** The step list already is the route, in the same order with the same hours; a second copy of it behind a tab repeats six rows to add two facts. Those facts go inside each open step instead.
+
+## Status after the screen pass (TASK-050)
+
+Checked by reading the code and each task's notes on 2026-12-05. Nothing here was checked by eye; `docs/owner-todo.md` asks for that. "Built" names the task that carries it.
+
+| ID | Status | Task or reason |
+|---|---|---|
+| UX-1, UX-3 | Built | TASK-008, TASK-014, TASK-022, TASK-023, TASK-027 |
+| UX-2 | Built | TASK-008: tabs are never disabled |
+| UX-4 | Superseded | By UX-49 |
+| UX-5, UX-24, UX-29, UX-30 | Built | TASK-027, TASK-032 |
+| UX-6 to UX-8, UX-32, UX-43 | Built | TASK-031 |
+| UX-9, UX-26 | Built | TASK-033. Wiring the Progress charts to the pinned step is deferred to TASK-059 (`path_live.ex` and the charts are under review) |
+| UX-10, UX-15, UX-58, UX-59 | Built | TASK-013, TASK-045 |
+| UX-11, UX-52 | Built, except the distance meter | TASK-015. The meter is deferred to TASK-052 (extension 1, PLANNED) |
+| UX-12, UX-13, UX-48, UX-55 | Superseded | By route rows (UX-55, UX-56): TASK-030, TASK-022 |
+| UX-14, UX-53 | Built | TASK-022 |
+| UX-16, UX-17, UX-51 | Built | TASK-014, TASK-045 |
+| UX-18 to UX-20, UX-46 | Built | TASK-038, TASK-046 |
+| UX-21, UX-45 | Built, except Restore | TASK-027 builds the one-line banner and the diff. Restore is deferred to TASK-053 (path history, PLANNED) |
+| UX-22 | Built | TASK-028 |
+| UX-23 | Built | TASK-048 |
+| UX-25 | Deferred to TASK-059 | The keyboard hint is not on the step list yet, and it belongs with the Up/Down step keys already filed there. It needs `path_live.ex`, which is under review |
+| UX-27, UX-42 | Built, except the export | TASK-023 and TASK-031 build the budget drawer. The calendar export is deferred to TASK-054 (PLANNED) |
+| UX-28 | Deferred to TASK-053 | History rows and Restore are that task |
+| UX-31, UX-34, UX-35, UX-36, UX-37 | Built | TASK-008, TASK-014, TASK-045, TASK-046 |
+| UX-33 | Built | Each stage has a one-sentence empty state with its action: Gap analysis, Learning path and Progress check ("Set a goal", "Back to Goal", "Open Progress check") |
+| UX-38, UX-39, UX-47 | Built, except the distance meter | TASK-008, TASK-013 to TASK-027. The meter is deferred to TASK-052 |
+| UX-40, UX-41 | Built | The tokens are in `assets/css/app.css`; the shell, Start, Skill profile and Goal follow them (TASK-008, TASK-013 to TASK-015, TASK-045) |
+| UX-44, UX-49, UX-54 | Built | TASK-023, TASK-027, TASK-028, TASK-030 |
+| UX-50, UX-56, UX-57 | Built | TASK-013, TASK-014, TASK-015, TASK-022, TASK-023, TASK-027, TASK-032 |
+| UX-60 | Built | Simple Icons slots in each table (TASK-014, TASK-015, TASK-022, TASK-023, TASK-027) |
+| UX-61 | Built for the screens that exist | The states of each screen are built by its own task. States tied to deferred items (history, export) wait with them |
