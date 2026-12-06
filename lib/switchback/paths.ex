@@ -18,6 +18,11 @@ defmodule Switchback.Paths do
     end
   end
 
+  @doc "The schedule slots still to learn: steps already at target are left out."
+  @spec path_steps(Planning.Plan.t()) :: [struct()]
+  def path_steps(plan),
+    do: Enum.filter(plan.schedule.steps, &(&1.step.held_level < &1.step.target_level))
+
   @doc """
   The current plan with its stored version and the diff to the version before it.
 
@@ -395,7 +400,7 @@ defmodule Switchback.Paths do
   end
 
   defp progress_rows(plan, session, minutes, graph) do
-    slots = Enum.filter(plan.schedule.steps, &(&1.step.held_level < &1.step.target_level))
+    slots = path_steps(plan)
 
     for {slot, number} <- Enum.with_index(slots, 1) do
       step = slot.step

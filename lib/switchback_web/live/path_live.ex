@@ -351,7 +351,7 @@ defmodule SwitchbackWeb.PathLive do
 
   # Steps already at target stay in the plan with no hours; the table lists only what is left to learn.
   defp rows(plan, route) do
-    slots = Enum.filter(plan.schedule.steps, &(&1.step.held_level < &1.step.target_level))
+    slots = Paths.path_steps(plan)
     routed = Map.new(route.rows, &{&1.skill.skill_id, &1})
 
     for {slot, number} <- Enum.with_index(slots, 1) do

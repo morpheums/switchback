@@ -689,7 +689,8 @@ Format: date, the call, why, and how to reverse it if you disagree.
 ## TASK-055: JSON API
 
 - Call: the token comes only from `Authorization: Bearer`, never a query string or the session. Why: a query token lands in logs, and a session fallback would make the API browser-authorised. The resume token is a bearer secret: anyone holding it is that learner for 180 days. Reverse: change `authorize/2` in `ApiController`.
-- Call: a learner with no goal gets 200 with `goal: null` and empty rows, not an error. Why: the pages show an empty state, not a failure. Reverse: return 404 in the `_` clauses of `gap/2` and `path/2`.
+- Call: a learner with no goal gets 200 with `goal: null` and empty rows, not an error. Why: the pages show an empty state, not a failure. Reverse: return 404 in the `{:error, :no_goal}` clauses of `gap/2` and `path/2`.
+- Call: `gap/2` and `path/2` match `{:ok, plan}` and `{:error, :no_goal}` with no catch-all. Why: an unexpected result from `Paths.current/1` should raise, and Phoenix renders a 500 JSON error, not an empty 200 that hides a bug. Reverse: add a `_` clause.
 - Call: the API reads `Paths.current/1` (stores nothing), as the Gap page does, not `current_with_version/1`. Why: a GET must not write plan versions. Reverse: switch the call.
 - Call: `skill_id` and `step` numbers are exposed because the pages carry them in links and DOM ids; no timestamps, cache data or learner ids. Reverse: drop the field from `ApiJSON`.
 - **Coordinator: TASK-055's implementer wrote its two new files through a Bash heredoc.**

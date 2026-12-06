@@ -1,6 +1,8 @@
 defmodule SwitchbackWeb.ApiJSON do
   @moduledoc "JSON for the profile, gap and path documents: only what the pages show, as explicit field lists."
 
+  alias Switchback.Paths
+
   def profile(%{profile: rows}) do
     %{
       total: length(rows),
@@ -32,7 +34,7 @@ defmodule SwitchbackWeb.ApiJSON do
     do: %{goal: nil, minutes_per_day: minutes, finish_date: nil, total_hours: 0, steps: []}
 
   def path(%{goal: goal, plan: plan, minutes: minutes}) do
-    slots = Enum.filter(plan.schedule.steps, &(&1.step.held_level < &1.step.target_level))
+    slots = Paths.path_steps(plan)
 
     %{
       goal: goal(goal),
@@ -91,10 +93,13 @@ defmodule SwitchbackWeb.ApiJSON do
       target: step.target_level,
       auto_added: step.auto_added,
       reason: step.reason,
-      hours: estimates[step.skill_id].total,
+      hours: hours(estimates[step.skill_id]),
       sessions: slot.sessions,
       start_date: slot.start_date,
       end_date: slot.end_date
     }
   end
+
+  defp hours(%{total: total}), do: total
+  defp hours(nil), do: 0
 end
