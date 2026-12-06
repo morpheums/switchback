@@ -11,6 +11,8 @@ defmodule Switchback.Intake do
   alias Switchback.Intake.{Evidence, Signals}
   alias Switchback.Learners.{Learner, Scope}
 
+  @thin_repos 5
+
   @type event ::
           {:total, non_neg_integer()}
           | {:repo, %{name: String.t(), status: :ok | {:skipped, GitHub.skip_reason()}}}
@@ -103,8 +105,6 @@ defmodule Switchback.Intake do
     notify.({:total, length(scanned)})
     for %{"name" => name} <- scanned, do: notify.({:repo, %{name: name, status: :ok}})
   end
-
-  @thin_repos 5
 
   defp save(scope, username, result) do
     rows = result.repos |> Signals.collect() |> Evidence.build(Clock.today())

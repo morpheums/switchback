@@ -204,7 +204,7 @@ defmodule SwitchbackWeb.StartLive do
     message =
       case Intake.problem_text(summary) do
         nil ->
-          "No skills found in #{name}'s public repos. Try another account, or pick skills by hand."
+          "No skills found in #{name}'s repos. Try another account, or pick skills by hand."
 
         problem ->
           "#{problem} Try again, or pick skills by hand."
@@ -306,10 +306,10 @@ defmodule SwitchbackWeb.StartLive do
     end
 
   defp github_line(%{done?: true, repos: repos}), do: {"Read #{repos} repos", true}
-  defp github_line(%{seen: 0}), do: {"Reading public repos…", false}
+  defp github_line(%{seen: 0}), do: {"Reading repos…", false}
 
   defp github_line(%{seen: seen, total: total}),
-    do: {"Reading public repos… #{seen}#{if total, do: " of #{total}"} done", false}
+    do: {"Reading repos… #{seen}#{if total, do: " of #{total}"} done", false}
 
   defp fail_read(socket, message) do
     discard(socket.assigns.read.learner)
@@ -485,7 +485,7 @@ defmodule SwitchbackWeb.StartLive do
               </span>
               <h2 id="start-github-title">Start from your GitHub</h2>
             </div>
-            <p class="way__line">Reads your public repos for languages, frameworks and tools.</p>
+            <p class="way__line">Reads your repos for languages, frameworks and tools.</p>
             <.form
               id="start-github-form"
               for={@blank_form}
@@ -550,7 +550,7 @@ defmodule SwitchbackWeb.StartLive do
                 </ul>
               </div>
               <p id="start-github-help" class="way__help">
-                Public repos only, no token: an import uses about 12 of GitHub's 60 requests an hour, cached for an hour. Only the skills are kept.
+                Reads public repos, and your private ones too if GITHUB_TOKEN is your own. An import uses about 12 GitHub requests (60 an hour without a token); public imports are cached for an hour. Only the skills are kept.
               </p>
             </.form>
           </section>

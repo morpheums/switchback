@@ -41,7 +41,8 @@ defmodule Switchback.GitHubFixtures do
   `:manifest` (binary), `:hold` (the account request sends `{:held, pid}` and waits for
   `:release`, so the import is known to be running), `:viewer` (what `GET /user` returns;
   401 without it), `:own_repos` (what `GET /user/repos` returns). Every request also
-  sends `{:query, path, query_string}`.
+  sends `{:query, path, query_string}` and `{:headers, host, path, authorization, accept}`,
+  each header as the list `Plug.Conn.get_req_header/2` returns.
   """
   def stub(opts \\ []) do
     parent = self()
@@ -49,6 +50,13 @@ defmodule Switchback.GitHubFixtures do
     Req.Test.stub(Switchback.GitHub, fn conn ->
       send(parent, {:hit, conn.host, conn.request_path})
       send(parent, {:query, conn.request_path, conn.query_string})
+
+      send(
+        parent,
+        {:headers, conn.host, conn.request_path, Plug.Conn.get_req_header(conn, "authorization"),
+         Plug.Conn.get_req_header(conn, "accept")}
+      )
+
       if opts[:hold] && conn.path_info == ["users", @user], do: hold(parent)
       route(conn, conn.host, conn.path_info, opts)
     end)

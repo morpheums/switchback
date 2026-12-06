@@ -329,7 +329,7 @@ defmodule SwitchbackWeb.ProfileLive do
     assigns = assign(assigns, line: "#{read + skipped}#{if total, do: " of #{total}"}")
 
     ~H"""
-    Reading public repos… {@line} done
+    Reading repos… {@line} done
     """
   end
 
@@ -450,6 +450,7 @@ defmodule SwitchbackWeb.ProfileLive do
     %{open_id: open_id, row_errors: errors} = socket.assigns
     rows = scope |> Learners.list_profile() |> Enum.map(&build_row(&1, open_id, errors))
     counts = Map.new(@kinds, fn kind -> {kind, Enum.count(rows, &(&1.kind == kind))} end)
+    ordered = for kind <- @kinds, row <- rows, row.kind == kind, do: row
 
     marks = Layouts.stage_marks(Layouts.stage_facts(scope), :profile)
 
@@ -462,14 +463,8 @@ defmodule SwitchbackWeb.ProfileLive do
         no_years?: Enum.all?(rows, &is_nil(&1.years)),
         no_last_used?: Enum.all?(rows, &is_nil(&1.last_used_on)),
         unconfirmed: Enum.count(rows, &(not &1.confirmed)),
-        order: for(kind <- @kinds, row <- rows, row.kind == kind, do: row.skill_id),
-        first_inferred:
-          List.first(
-            for kind <- @kinds,
-                row <- rows,
-                row.kind == kind and not row.confirmed,
-                do: row.skill_id
-          )
+        order: Enum.map(ordered, & &1.skill_id),
+        first_inferred: Enum.find_value(ordered, &(not &1.confirmed and &1.skill_id))
       )
 
     socket = put_github_open(socket)
@@ -748,7 +743,7 @@ defmodule SwitchbackWeb.ProfileLive do
             </li>
           </ul>
           <p id="import-limits" class="mt-2.5 text-caption text-muted">
-            Public repos only, no token: an import uses about 12 of GitHub's 60 requests an hour, cached for an hour. Imported skills stay marked Inferred until you confirm them.
+            Reads public repos, and your private ones too if GITHUB_TOKEN is your own. An import uses about 12 GitHub requests (60 an hour without a token); public imports are cached for an hour. Imported skills stay marked Inferred until you confirm them.
           </p>
         </div>
 
