@@ -7,6 +7,7 @@ defmodule SwitchbackWeb.CoachLive do
 
   alias Switchback.Coach
   alias Switchback.Coach.Error
+  alias Switchback.Coach.Retry
   alias SwitchbackWeb.CoachComponents
   alias SwitchbackWeb.LearnerAuth
 
@@ -53,6 +54,7 @@ defmodule SwitchbackWeb.CoachLive do
     end
   end
 
+  # A reply button without a text or turn id (a hand-built event) is ignored.
   def handle_event("reply", _params, socket), do: {:noreply, socket}
 
   def handle_event("retry", _params, %{assigns: %{turn: %{error: error} = turn}} = socket)
@@ -150,7 +152,7 @@ defmodule SwitchbackWeb.CoachLive do
     scope = socket.assigns.current_scope
     history = socket.assigns.history
     caller = self()
-    opts = [ref: ref, caller: caller] ++ Application.get_env(:switchback, :coach_run_opts, [])
+    opts = [ref: ref, caller: caller] ++ Coach.run_opts()
 
     socket
     |> assign(run_ref: ref, status: :busy, failed: nil)
@@ -178,7 +180,7 @@ defmodule SwitchbackWeb.CoachLive do
   end
 
   defp progress(socket, {:retrying, %Error{} = error, n, _delay}) do
-    detail = retry_label(error, n)
+    detail = Retry.label(error, n)
     turn = fail_turn(socket.assigns.turn, :retrying, detail)
 
     socket
@@ -187,10 +189,6 @@ defmodule SwitchbackWeb.CoachLive do
   end
 
   defp progress(socket, _unknown), do: socket
-
-  defp retry_label(%Error{kind: :rate_limited}, n), do: "Retrying (#{n} of 3)"
-  defp retry_label(%Error{kind: :server}, n), do: "Retrying (#{n + 1} of 3)"
-  defp retry_label(%Error{}, n), do: "Retrying (#{n + 1} of 2)"
 
   defp finish_failed(socket, %Error{} = error) do
     row = CoachComponents.row_for(error)
@@ -266,7 +264,8 @@ defmodule SwitchbackWeb.CoachLive do
         <CoachComponents.compose
           form={@form}
           busy={@status in [:busy, :retrying]}
-          disabled={@status in [:off, :rejected]}
+          disabled={@status in [:off, :rejected] or @current_scope == nil}
+          note={@current_scope == nil && "Start a profile to use the AI coach."}
           describedby={describedby(@status)}
           focus={@focus}
         />

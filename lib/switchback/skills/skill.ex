@@ -31,6 +31,11 @@ defmodule Switchback.Skills.Skill do
   def changeset(skill, attrs) do
     skill
     |> cast(attrs, [:name, :slug, :kind, :base_hours, :category])
+    |> validate_changes()
+  end
+
+  defp validate_changes(changeset) do
+    changeset
     |> validate_required([:name, :slug, :kind, :base_hours])
     |> update_change(:slug, &String.downcase/1)
     |> validate_length(:name, max: 120)
@@ -41,6 +46,15 @@ defmodule Switchback.Skills.Skill do
     |> validate_number(:base_hours, greater_than: 0, less_than_or_equal_to: 500)
     |> unique_constraint(:slug)
     |> unique_constraint(:kit_id)
+    |> unique_constraint(:name)
+  end
+
+  @doc "Changeset for a learner's own skill: the slug is set by the caller, never cast."
+  def custom_changeset(skill, attrs, slug) do
+    skill
+    |> cast(attrs, [:name, :kind, :base_hours, :category])
+    |> put_change(:slug, slug)
+    |> validate_changes()
   end
 
   @doc "Changeset for the seed: also sets kit_id, added_by_us, parent_id and icon from trusted attrs."

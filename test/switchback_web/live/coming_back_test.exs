@@ -21,6 +21,8 @@ defmodule SwitchbackWeb.ComingBackTest do
   end
 
   defp set_goal(scope, skill) do
+    {:ok, _} = Learners.set_time_budget(scope, %{weekdays: [1, 2, 3, 4, 5, 6, 7]})
+
     {:ok, _} =
       Learners.set_goal(scope, %{
         kind: :role,
@@ -42,6 +44,21 @@ defmodule SwitchbackWeb.ComingBackTest do
       {:ok, view, _html} = conn |> live(~p"/") |> follow_redirect(conn)
       assert has_element?(view, "#progress-heading")
       assert has_element?(view, "#done-today")
+    end
+
+    test "coming back on a day off lands on Progress check offering Study anyway", %{
+      conn: conn,
+      scope: scope,
+      skill: skill
+    } do
+      set_goal(scope, skill)
+      days = Enum.reject(1..7, &(&1 == Date.day_of_week(Clock.today())))
+      {:ok, _} = Learners.set_time_budget(scope, %{weekdays: days})
+
+      {:ok, view, _html} = conn |> live(~p"/") |> follow_redirect(conn)
+
+      assert has_element?(view, "#study-anyway")
+      refute has_element?(view, "#done-today")
     end
 
     test "a learner without a goal sees Start", %{conn: conn} do
@@ -77,6 +94,31 @@ defmodule SwitchbackWeb.ComingBackTest do
 
       {:ok, landed, _html} = live(recycle(fresh), ~p"/progress")
       assert has_element?(landed, "#progress-heading")
+    end
+
+    test "when the clipboard write fails the popover holds the same link to copy by hand",
+         %{conn: conn, scope: scope, skill: skill} do
+      set_goal(scope, skill)
+      {:ok, view, _html} = live(conn, ~p"/progress")
+
+      assert has_element?(view, "#account-wrap[phx-update=ignore]")
+      assert has_element?(view, "#account-menu #copy-failed[role=alert][hidden]")
+
+      [url] =
+        view
+        |> element("#copy-resume-link")
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.attribute("data-url")
+
+      [field] =
+        view
+        |> element("#resume-url-field")
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.attribute("value")
+
+      assert field == url
     end
   end
 

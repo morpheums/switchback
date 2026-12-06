@@ -21,7 +21,6 @@ defmodule SwitchbackWeb.RouteRows do
 
     assigns =
       assign(assigns,
-        pinned_number: pinned && pinned.number,
         prerequisites: MapSet.new((pinned && pinned.needs_first) || [], & &1.number),
         statuses: Map.new(assigns.layout.rows, &{&1.number, &1.status}),
         tab_stop: (pinned || List.first(assigns.layout.rows) || %{skill: %{}}).skill[:skill_id],

@@ -379,6 +379,38 @@ defmodule SwitchbackWeb.StartLiveTest do
       render_async(view)
     end
 
+    test "a retry shows in the card as it does in the coach, and clears once the read moves on",
+         %{conn: conn} do
+      test = self()
+
+      Req.Test.stub(Switchback.Coach.Anthropic, fn conn ->
+        send(test, {:in_flight, self()})
+
+        receive do
+          :release -> Req.Test.json(conn, Fixture.text("Done."))
+        end
+      end)
+
+      view = mount_start(conn)
+      choose(view, "ana-cv.txt", "Elixir")
+      read_cv(view)
+      assert_receive {:in_flight, request}
+
+      %{read: %{ref: ref}} = :sys.get_state(view.pid).socket.assigns
+      error = %Switchback.Coach.Error{kind: :server}
+      send(view.pid, {:coach_progress, ref, {:retrying, error, 1, 0}})
+      send(view.pid, {:coach_progress, ref, {:tool, "update_profile", :ok}})
+      _ = :sys.get_state(view.pid)
+      refute has_element?(view, "#start-cv-retry")
+
+      send(view.pid, {:coach_progress, ref, {:retrying, error, 2, 0}})
+      assert render(view) =~ "start-cv-retry"
+      assert has_element?(view, "#start-cv-progress #start-cv-retry", "Retrying (2 of")
+
+      send(request, :release)
+      render_async(view)
+    end
+
     test "a read that fails keeps the person on Start with the message in the card", %{
       conn: conn
     } do
@@ -395,6 +427,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       assert has_element?(view, "#start-cv-choose:not([aria-busy])")
       refute has_element?(view, "#start-cv-read")
       refute has_element?(view, "#start-cv-handoff[phx-trigger-action]")
+      assert Repo.aggregate(Learner, :count) == 0
     end
 
     test "a read that finds no skills keeps the person on Start", %{conn: conn} do
@@ -406,6 +439,7 @@ defmodule SwitchbackWeb.StartLiveTest do
 
       assert has_element?(view, "#start-cv-error", "No skills found in ana-cv.txt")
       refute has_element?(view, "#start-cv-handoff[phx-trigger-action]")
+      assert Repo.aggregate(Learner, :count) == 0
     end
   end
 
@@ -446,6 +480,27 @@ defmodule SwitchbackWeb.StartLiveTest do
       assert has_element?(view, "#start-github-input[aria-invalid=true]")
       assert has_element?(view, "#start-github-submit", "Read my GitHub")
       refute has_element?(view, "#start-cv-handoff[phx-trigger-action]")
+    end
+
+    test "a malformed username is refused before any learner is created", %{conn: conn} do
+      view = mount_live(conn, ~p"/")
+
+      view |> form("#start-github-form", %{"username" => "not a user!"}) |> render_submit()
+
+      assert has_element?(view, "#start-github-error[role=alert]", "is not a GitHub username")
+      assert has_element?(view, "#start-github-input[aria-invalid=true]")
+      assert Repo.aggregate(Learner, :count) == 0
+    end
+
+    test "a failed read leaves no learner row behind", %{conn: conn} do
+      Fx.stub()
+      view = mount_live(conn, ~p"/")
+
+      view |> form("#start-github-form", %{"username" => "nobody-here"}) |> render_submit()
+      render_async(view)
+
+      assert has_element?(view, "#start-github-error")
+      assert Repo.aggregate(Learner, :count) == 0
     end
 
     test "GitHub failing is not the username's fault: the field stays unmarked", %{conn: conn} do

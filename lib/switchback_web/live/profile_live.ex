@@ -6,7 +6,11 @@ defmodule SwitchbackWeb.ProfileLive do
   alias Switchback.Learners.Scope
   alias Switchback.Skills
   alias Switchback.Skills.Skill
+  alias SwitchbackWeb.ActionError
   alias SwitchbackWeb.Params
+  alias SwitchbackWeb.Undo
+
+  import SwitchbackWeb.SessionComponents, only: [today_for: 2, today_link: 1]
 
   @kinds Skill.kinds()
   @family_names %{
@@ -26,6 +30,7 @@ defmodule SwitchbackWeb.ProfileLive do
   }
 
   on_mount {SwitchbackWeb.LearnerAuth, :require_scope}
+  on_mount SwitchbackWeb.ActionError
 
   @unavailable "That skill is not available."
   @not_held "That skill is not in your profile."
@@ -43,9 +48,16 @@ defmodule SwitchbackWeb.ProfileLive do
       |> stream(:results, [])
       |> stream_configure(:import_repos, dom_id: &"import-repo-#{&1.name}")
       |> stream(:import_repos, [])
-      |> assign(import: nil, import_error: nil, import_done: nil, import_name: "")
+      |> assign(
+        import: nil,
+        import_error: nil,
+        import_done: nil,
+        import_problem: nil,
+        import_name: ""
+      )
       |> assign(
         page_title: "Skill profile",
+        blank_form: to_form(%{}),
         add_form: add_form("", []),
         add_open?: params["add"] == "1",
         results?: false,
@@ -53,6 +65,7 @@ defmodule SwitchbackWeb.ProfileLive do
         goal: Learners.get_goal(socket.assigns.current_scope),
         open_id: nil,
         row_errors: %{},
+        toast: nil,
         order: []
       )
       |> load(reset: true)
@@ -62,7 +75,7 @@ defmodule SwitchbackWeb.ProfileLive do
 
   @impl true
   def handle_event("import_change", %{"username" => name}, socket),
-    do: {:noreply, assign(socket, import_name: name, import_error: nil)}
+    do: {:noreply, socket |> assign(import_name: name, import_error: nil) |> put_github_open()}
 
   def handle_event("import_submit", _params, %{assigns: %{import: %{}}} = socket),
     do: {:noreply, socket}
@@ -71,9 +84,9 @@ defmodule SwitchbackWeb.ProfileLive do
     case String.trim(name) do
       "" ->
         {:noreply,
-         assign(socket,
-           import_error: %{message: "Type a GitHub username first.", field?: true}
-         )}
+         socket
+         |> assign(import_error: %{message: "Type a GitHub username first.", field?: true})
+         |> put_github_open()}
 
       name ->
         {:noreply, start_import(socket, name)}
@@ -106,7 +119,7 @@ defmodule SwitchbackWeb.ProfileLive do
   def handle_event("add_result", %{"id" => id}, socket) do
     case fetch_skill(socket, id) do
       {:ok, skill} -> {:noreply, add_skill(socket, skill)}
-      _ -> {:noreply, put_flash(socket, :error, @unavailable)}
+      _ -> {:noreply, ActionError.fail(socket, @unavailable)}
     end
   end
 
@@ -122,7 +135,7 @@ defmodule SwitchbackWeb.ProfileLive do
          |> load(only: Enum.reject([previous, skill_id], &is_nil/1))}
 
       :error ->
-        {:noreply, put_flash(socket, :error, @not_held)}
+        {:noreply, ActionError.fail(socket, @not_held)}
     end
   end
 
@@ -148,7 +161,7 @@ defmodule SwitchbackWeb.ProfileLive do
          |> push_event("sb:focus", %{to: first_invalid(skill_id, errors)})}
 
       _ ->
-        {:noreply, put_flash(socket, :error, "That level or number of years was not valid.")}
+        {:noreply, ActionError.fail(socket, "That level or number of years was not valid.")}
     end
   end
 
@@ -160,7 +173,7 @@ defmodule SwitchbackWeb.ProfileLive do
       {:noreply,
        socket |> load(only: [skill_id]) |> push_event("sb:focus", %{to: "#toggle-#{skill_id}"})}
     else
-      _ -> {:noreply, put_flash(socket, :error, @not_held)}
+      _ -> {:noreply, ActionError.fail(socket, @not_held)}
     end
   end
 
@@ -173,7 +186,8 @@ defmodule SwitchbackWeb.ProfileLive do
     scope = socket.assigns.current_scope
 
     with {:ok, skill_id} <- Params.parse_id(id),
-         {:ok, _row} <- Learners.remove_profile_skill(scope, skill_id) do
+         %{skill: skill} <- Enum.find(Learners.list_profile(scope), &(&1.skill_id == skill_id)),
+         {:ok, row} <- Learners.remove_profile_skill(scope, skill_id) do
       target = next_focus(socket.assigns.order, skill_id)
 
       {:noreply,
@@ -182,11 +196,16 @@ defmodule SwitchbackWeb.ProfileLive do
          open_id: if(socket.assigns.open_id == skill_id, do: nil, else: socket.assigns.open_id)
        )
        |> load(reset: true)
+       |> Undo.toast("Removed #{skill.name} from your profile.", {:restore_profile, row})
        |> push_event("sb:focus", %{to: target})}
     else
-      _ -> {:noreply, put_flash(socket, :error, @not_held)}
+      _ -> {:noreply, ActionError.fail(socket, @not_held)}
     end
   end
+
+  def handle_event("undo", _params, socket), do: Undo.undo(socket, &load(&1, reset: true))
+
+  def handle_event("close_toast", _params, socket), do: {:noreply, assign(socket, toast: nil)}
 
   @impl true
   def handle_info({:import_repo, ref, report}, %{assigns: %{import: %{ref: ref} = run}} = socket) do
@@ -194,6 +213,11 @@ defmodule SwitchbackWeb.ProfileLive do
     run = %{run | skipped: run.skipped + if(report.status == :ok, do: 0, else: 1)}
     {:noreply, socket |> assign(import: run) |> stream_insert(:import_repos, report)}
   end
+
+  def handle_info({:import_total, ref, total}, %{assigns: %{import: %{ref: ref} = run}} = socket),
+    do: {:noreply, assign(socket, import: %{run | total: total})}
+
+  def handle_info({:import_total, _ref, _total}, socket), do: {:noreply, socket}
 
   def handle_info({:import_repo, _ref, _report}, socket), do: {:noreply, socket}
 
@@ -204,6 +228,7 @@ defmodule SwitchbackWeb.ProfileLive do
      |> assign(
        import: nil,
        import_done: Map.put(summary, :skipped_reasons, skipped_reasons(summary.repos)),
+       import_problem: Intake.problem_text(summary),
        current_scope: Scope.for_learner(summary.learner)
      )
      |> load(reset: true)}
@@ -213,24 +238,28 @@ defmodule SwitchbackWeb.ProfileLive do
     name = socket.assigns.import.name
 
     {:noreply,
-     assign(socket,
+     socket
+     |> assign(
        import: nil,
        import_error: %{
          message: Intake.failure_message(reason, name),
          field?: Intake.username_error?(reason)
        }
-     )}
+     )
+     |> put_github_open()}
   end
 
   def handle_async(:import, {:exit, _reason}, socket) do
     {:noreply,
-     assign(socket,
+     socket
+     |> assign(
        import: nil,
        import_error: %{
          message: "The import stopped before it finished. Try again, or add skills by hand.",
          field?: false
        }
-     )}
+     )
+     |> put_github_open()}
   end
 
   defp start_import(socket, name) do
@@ -240,16 +269,21 @@ defmodule SwitchbackWeb.ProfileLive do
 
     socket
     |> assign(
-      import: %{ref: ref, name: name, read: 0, skipped: 0},
+      import: %{ref: ref, name: name, read: 0, skipped: 0, total: nil},
       import_error: nil,
       import_done: nil,
+      import_problem: nil,
       import_name: name
     )
+    |> put_github_open()
     |> stream(:import_repos, [], reset: true)
     |> start_async(
       :import,
       fn ->
-        Intake.import(scope, name, fn {:repo, report} -> send(lv, {:import_repo, ref, report}) end)
+        Intake.import(scope, name, fn
+          {:repo, report} -> send(lv, {:import_repo, ref, report})
+          {:total, total} -> send(lv, {:import_total, ref, total})
+        end)
       end,
       supervisor: Switchback.TaskSupervisor
     )
@@ -275,37 +309,54 @@ defmodule SwitchbackWeb.ProfileLive do
 
   defp skip_text(reason), do: Map.fetch!(@skip_text, reason)
 
-  defp import_line(%{import: %{read: read, skipped: skipped}}) do
-    "Reading public repos… #{read + skipped} done"
+  attr :run, :map, default: nil, doc: "the import under way"
+  attr :done, :map, default: nil, doc: "the finished import's summary"
+
+  defp import_line(%{run: %{read: read, skipped: skipped, total: total}} = assigns) do
+    assigns = assign(assigns, line: "#{read + skipped}#{if total, do: " of #{total}"}")
+
+    ~H"""
+    Reading public repos… {@line} done
+    """
   end
 
-  defp import_line(%{import_done: %{repos: repos} = done}) do
+  defp import_line(%{done: %{repos: repos} = done} = assigns) do
     read = Enum.count(repos, &(&1.status == :ok))
     skipped = length(repos) - read
 
-    [
-      "Read #{read} of #{length(repos)} repos",
-      if(skipped > 0,
-        do: "#{skipped} skipped: #{Enum.map_join(done.skipped_reasons, ", ", &skip_text/1)}"
-      ),
-      added_text(done)
-    ]
-    |> Enum.reject(&is_nil/1)
-    |> Enum.join(" · ")
+    line =
+      [
+        "Read #{read} of #{length(repos)} repos",
+        if(skipped > 0,
+          do: "#{skipped} skipped: #{Enum.map_join(done.skipped_reasons, ", ", &skip_text/1)}"
+        ),
+        added_text(done)
+      ]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.join(" · ")
+
+    assigns = assign(assigns, :line, line)
+
+    ~H"""
+    {@line}
+    """
   end
 
-  defp import_line(_assigns), do: nil
+  defp import_line(assigns), do: ~H""
 
-  defp import_open?(assigns),
-    do:
-      assigns.total == 0 or assigns.import != nil or assigns.import_done != nil or
-        assigns.import_error != nil
+  defp put_github_open(socket) do
+    a = socket.assigns
 
-  # The repo total is unknown while reading, so the running bar has no value (indeterminate).
-  defp import_bar(%{import: %{}}), do: nil
+    assign(socket,
+      github_open?:
+        a.total == 0 or a.import != nil or a.import_done != nil or a.import_error != nil
+    )
+  end
+
+  defp import_bar(%{import: %{read: read, skipped: skipped, total: total}}),
+    do: Intake.percent(read + skipped, total)
+
   defp import_bar(%{import_done: %{}}), do: 100
-
-  defp problem(summary), do: Intake.problem_text(summary)
 
   defp added_text(%{added: 0, kept: 0, failed: failed}) when failed > 0, do: "no skills saved"
   defp added_text(%{added: 0, kept: 0}), do: "no skills found"
@@ -364,7 +415,7 @@ defmodule SwitchbackWeb.ProfileLive do
           |> load(reset: true)
 
         {:error, _} ->
-          put_flash(socket, :error, "That skill could not be added.")
+          ActionError.fail(socket, "That skill could not be added.")
       end
     end
   end
@@ -375,7 +426,7 @@ defmodule SwitchbackWeb.ProfileLive do
 
   defp search(socket, q) do
     held = socket.assigns.current_scope |> held_ids() |> MapSet.new()
-    q |> Skills.search() |> Enum.reject(&MapSet.member?(held, &1.id))
+    socket.assigns.current_scope |> Skills.search(q) |> Enum.reject(&MapSet.member?(held, &1.id))
   end
 
   defp add_form(q, errors), do: to_form(%{"q" => q}, as: :add, errors: errors)
@@ -387,16 +438,21 @@ defmodule SwitchbackWeb.ProfileLive do
     rows = scope |> Learners.list_profile() |> Enum.map(&build_row(&1, open_id, errors))
     counts = Map.new(@kinds, fn kind -> {kind, Enum.count(rows, &(&1.kind == kind))} end)
 
+    marks = Layouts.stage_marks(Layouts.stage_facts(scope), :profile)
+
     socket =
       assign(socket,
         counts: counts,
-        marks: Layouts.stage_marks(Layouts.stage_facts(scope), :profile),
+        marks: marks,
+        today_info: today_for(scope, marks),
         total: length(rows),
         no_years?: Enum.all?(rows, &is_nil(&1.years)),
         no_last_used?: Enum.all?(rows, &is_nil(&1.last_used_on)),
         unconfirmed: Enum.count(rows, &(not &1.confirmed)),
         order: for(kind <- @kinds, row <- rows, row.kind == kind, do: row.skill_id)
       )
+
+    socket = put_github_open(socket)
 
     case opts do
       [reset: true] ->
@@ -486,7 +542,14 @@ defmodule SwitchbackWeb.ProfileLive do
           Add the skills you know. Anything marked Inferred is a guess until you confirm it.
         </p>
         <:field>
+          <.today_link
+            :if={@marks.ribbon == :progress}
+            today={@today_info}
+            date={Switchback.Clock.today()}
+            minutes={@current_scope.learner.minutes_per_day}
+          />
           <.continue_field
+            :if={@marks.ribbon != :progress}
             title="Next: set your goal"
             meta="Your profile is enough to start. Inferred skills can be confirmed any time."
           >
@@ -497,7 +560,12 @@ defmodule SwitchbackWeb.ProfileLive do
         </:field>
       </.chapter>
 
+      <.toast :if={@toast} id="profile-toast" on_undo="undo" on_close="close_toast">
+        {@toast.text}
+      </.toast>
+
       <.card aria-labelledby="skills-title">
+        <.action_error id="profile-action-error" message={@action_error} />
         <.card_head id="skills-title" title="Your skills" count={@total}>
           <:tools>
             <.button
@@ -518,7 +586,7 @@ defmodule SwitchbackWeb.ProfileLive do
               id="github-import-toggle"
               type="button"
               aria-controls="github-import"
-              aria-expanded={to_string(import_open?(assigns))}
+              aria-expanded={to_string(@github_open?)}
               phx-click={
                 JS.toggle_attribute({"hidden", "hidden"}, to: "#github-import")
                 |> JS.toggle_attribute({"aria-expanded", "true", "false"})
@@ -540,7 +608,7 @@ defmodule SwitchbackWeb.ProfileLive do
 
         <div
           id="github-import"
-          hidden={not import_open?(assigns)}
+          hidden={not @github_open?}
           class={[
             "mx-5 mb-3.5 rounded-md px-4 py-3.5",
             if(@total == 0, do: "border border-line", else: "bg-sunken")
@@ -548,7 +616,7 @@ defmodule SwitchbackWeb.ProfileLive do
         >
           <.form
             id="github-import-form"
-            for={%{}}
+            for={@blank_form}
             phx-change="import_change"
             phx-submit="import_submit"
             autocomplete="off"
@@ -603,19 +671,19 @@ defmodule SwitchbackWeb.ProfileLive do
               class="inline-flex items-center gap-2.5"
             >
               <.skill_icon icon="github" size={16} />
-              {import_line(assigns)}
+              <.import_line run={@import} />
             </span>
             <p id="import-summary" role="status">
               <span :if={@import_done} class="inline-flex items-center gap-2.5">
                 <.skill_icon icon="github" size={16} />
-                {import_line(assigns)}
+                <.import_line done={@import_done} />
               </span>
               <span
-                :if={@import_done && problem(@import_done)}
+                :if={@import_done && @import_problem}
                 id="import-problem"
                 class="block text-danger"
               >
-                {problem(@import_done)}
+                {@import_problem}
               </span>
             </p>
           </div>

@@ -119,6 +119,10 @@ defmodule Switchback.Coach.Loop do
   end
 
   defp offered("offer_replies", %{replies: list}, _replies) when is_list(list), do: list
+
+  defp offered("reorder", %{status: "refused", routes: routes}, []),
+    do: routes |> Enum.map(&String.slice(&1.label, 0, 60)) |> Enum.take(4)
+
   defp offered(_name, _result, replies), do: replies
 
   defp result_block(call, content, error?) do
@@ -147,6 +151,7 @@ defmodule Switchback.Coach.Loop do
     state.opts
     |> Keyword.take([:api_key, :sleep])
     |> Keyword.put(:notify, &progress(state, &1))
+    |> Keyword.put(:remaining, fn -> state.stop_at - state.now.() end)
     |> Keyword.put(
       :receive_timeout,
       min(remaining, Keyword.get(state.opts, :receive_timeout, remaining))

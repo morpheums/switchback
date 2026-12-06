@@ -104,6 +104,36 @@ defmodule Switchback.Coach.LoopTest do
     assert {:ok, %{replies: ["Yes", "No"], text: "Which?"}} = run(scope, ref)
   end
 
+  test "a refused move offers its routes as replies, the same ones the page shows", %{
+    scope: scope,
+    ref: ref
+  } do
+    elixir =
+      Repo.insert!(%Skill{name: "Elixir", slug: "elixir", kind: :language, base_hours: 10.0})
+
+    phoenix =
+      Repo.insert!(%Skill{name: "Phoenix", slug: "phoenix", kind: :tool, base_hours: 10.0})
+
+    Repo.insert!(%Switchback.Skills.Prerequisite{
+      skill_id: phoenix.id,
+      requires_id: elixir.id,
+      strength: :hard
+    })
+
+    rows = for s <- [elixir, phoenix], do: %{skill_id: s.id, target_level: 3}
+    {:ok, _} = Learners.set_goal(scope, %{kind: :project, title: "Ship", skills: rows})
+
+    move = %{"skill_id" => phoenix.id, "position" => 1, "insist" => false}
+
+    script([
+      Fixture.tool_use([{"reorder", move}]),
+      Fixture.text("Phoenix needs Elixir first.")
+    ])
+
+    assert {:ok, %{replies: ["I already know Elixir", "Drop Phoenix from my goal"]}} =
+             run(scope, ref)
+  end
+
   test "the retrying notice reaches the caller tagged with the run", %{scope: scope, ref: ref} do
     test = self()
 
@@ -115,6 +145,23 @@ defmodule Switchback.Coach.LoopTest do
 
     assert {:ok, %{text: "Back."}} = run(scope, ref, sleep: fn ms -> send(test, {:slept, ms}) end)
     assert_received {:coach_progress, ^ref, {:retrying, %Error{kind: :rate_limited}, 1, _}}
+  end
+
+  test "a retry never sleeps past the run's deadline", %{scope: scope, ref: ref} do
+    test = self()
+
+    Req.Test.expect(Anthropic, fn conn ->
+      conn
+      |> Plug.Conn.put_resp_header("retry-after", "30")
+      |> Plug.Conn.put_status(429)
+      |> Req.Test.json(Fixture.error("rate_limit_error", "slow"))
+    end)
+
+    Req.Test.expect(Anthropic, fn conn -> Req.Test.json(conn, Fixture.text("Back.")) end)
+
+    run(scope, ref, deadline_ms: 5_000, sleep: fn ms -> send(test, {:slept, ms}) end)
+
+    assert_received {:slept, 5_000}
   end
 
   test "failure row 7: a malformed reply runs no tool", %{scope: scope, ref: ref} do

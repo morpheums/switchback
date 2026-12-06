@@ -47,6 +47,16 @@ defmodule SwitchbackWeb.GoalLiveTest do
     assert has_element?(view, "#job-ad-hint")
   end
 
+  test "the page says where you are: a trail on Skill profile and no current stage tab", %{
+    conn: conn
+  } do
+    {:ok, view, _html} = live(conn, ~p"/goal")
+
+    assert has_element?(view, "#stage-profile[data-trail]")
+    assert has_element?(view, "#running-head #goal-here[aria-current=page]")
+    refute has_element?(view, "#stages [aria-current]")
+  end
+
   test "picking a template sets the goal skills", %{conn: conn, scope: scope, skills: skills} do
     {:ok, view, _html} = live(conn, ~p"/goal")
 
@@ -83,6 +93,70 @@ defmodule SwitchbackWeb.GoalLiveTest do
 
     refute has_element?(view, "#goal-skill-#{id}")
     assert length(Learners.list_goal_skills(scope)) == 5
+  end
+
+  describe "choosing a template" do
+    test "shows five suggestions and keeps the rest behind More templates", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+
+      doc = view |> render() |> LazyHTML.from_fragment()
+      assert doc |> LazyHTML.query("#suggested-templates button") |> Enum.count() == 5
+      assert has_element?(view, "#more-templates-toggle[aria-controls=more-templates]")
+      assert has_element?(view, "#more-templates[hidden] #template-stack-elixir")
+      refute has_element?(view, "#suggested-templates #template-stack-elixir")
+    end
+
+    test "behind a saved goal one click only selects, and Replace goal confirms", %{
+      conn: conn,
+      scope: scope
+    } do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+      view |> element("#template-backend-engineer") |> render_click()
+
+      view |> element("#template-stack-elixir") |> render_click()
+
+      assert %{title: "Backend engineer"} = Learners.get_goal(scope)
+      assert has_element?(view, "#template-confirm")
+      assert has_element?(view, "#template-stack-elixir[aria-pressed=true]")
+
+      view |> element("#template-confirm-yes") |> render_click()
+
+      assert %{template_key: "stack-elixir"} = Learners.get_goal(scope)
+      refute has_element?(view, "#template-confirm")
+    end
+
+    test "Keep my goal drops the selection and changes nothing", %{conn: conn, scope: scope} do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+      view |> element("#template-backend-engineer") |> render_click()
+      view |> element("#template-stack-elixir") |> render_click()
+
+      view |> element("#template-confirm-cancel") |> render_click()
+
+      refute has_element?(view, "#template-confirm")
+      assert %{title: "Backend engineer"} = Learners.get_goal(scope)
+    end
+  end
+
+  test "removing a goal skill offers Undo, which puts it back at its level", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    {:ok, view, _html} = live(conn, ~p"/goal")
+    view |> element("#template-backend-engineer") |> render_click()
+    id = skills["Git"].id
+    level = Enum.find(Learners.list_goal_skills(scope), &(&1.skill_id == id)).target_level
+
+    view |> element("#remove-#{id}") |> render_click()
+
+    assert has_element?(view, "#goal-toast", "Removed Git")
+    refute has_element?(view, "#goal-skill-#{id}")
+
+    view |> element("#goal-toast-undo") |> render_click()
+
+    assert has_element?(view, "#goal-skill-#{id}")
+    refute has_element?(view, "#goal-toast")
+    assert Enum.find(Learners.list_goal_skills(scope), &(&1.skill_id == id)).target_level == level
   end
 
   test "a manual goal takes a title and skills found by search", %{
@@ -193,7 +267,8 @@ defmodule SwitchbackWeb.GoalLiveTest do
         assert render_hook(view, event, payload) =~ "goal-heading"
       end
 
-      assert has_element?(view, "#flash-error")
+      assert has_element?(view, "#goal-action-error[role=alert]")
+      refute has_element?(view, "#flash-error")
       assert Learners.list_goal_skills(scope) == before
     end
 
@@ -212,16 +287,16 @@ defmodule SwitchbackWeb.GoalLiveTest do
       before = length(Learners.list_goal_skills(scope))
       render_hook(view, "add_result", %{"id" => to_string(foreign.id)})
 
-      assert has_element?(view, "#flash-error")
+      assert has_element?(view, "#goal-action-error[role=alert]")
       assert length(Learners.list_goal_skills(scope)) == before
     end
 
-    test "removing a skill that is not in the goal flashes an error", %{
+    test "removing a skill that is not in the goal fails inline in the card", %{
       view: view,
       skills: skills
     } do
       render_hook(view, "remove", %{"id" => to_string(skills["Elixir"].id)})
-      assert has_element?(view, "#flash-error")
+      assert has_element?(view, "#goal-action-error[role=alert]")
     end
   end
 
@@ -240,6 +315,20 @@ defmodule SwitchbackWeb.GoalLiveTest do
       doc = view |> render() |> LazyHTML.from_fragment()
       assert doc |> LazyHTML.query("#continue-field") |> Enum.count() == 1
       assert doc |> LazyHTML.query("button.bg-primary, a.bg-primary") |> Enum.count() == 0
+    end
+
+    test "once a path exists the continue field points at Progress check", %{
+      conn: conn,
+      scope: scope
+    } do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+      view |> element("#template-backend-engineer") |> render_click()
+      {:ok, _} = Switchback.Paths.current_with_version(scope)
+
+      {:ok, view, _html} = live(conn, ~p"/goal")
+
+      assert has_element?(view, "section#continue-field #to-progress")
+      refute has_element?(view, "#to-gap")
     end
 
     test "Change goal is open as the hero with no goal, and folded once there is one", %{

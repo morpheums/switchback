@@ -106,7 +106,7 @@ Skill icons are tested by element, not seen. Please open Skill profile, Goal and
 The states are tested by role and element, not seen. Please check at 1440 and 390 px: the 404 page (open any unknown address) and the 500 page (force an error in dev); the reconnecting bar (stop the dev server with a page open) and the server-error bar under the shell; a toast after removing a skill on Gap analysis, left alone for 8 s, then hovered or tabbed into to see the timer hold; and the "2 things to fix" summary on the custom-skill form and an open Profile row, with focus landing on the summary or on the single bad field.
 
 ## Look at the demo controls in a browser (TASK-039)
-`/dev/demo` is tested at the HTTP layer, not seen. In dev, open `/dev/demo`: pick each fault and press "Send a test message" to see its error kind; turn the scripted reply on and check the reply starts with "Scripted stand-in, not the real coach." Decision for you: to see the scripted reply inside the coach panel without a key, `Coach.status/0` and `Anthropic.messages/2` must treat `Demo.scripted?/0` as ready (a small change in `coach.ex` and `anthropic.ex`, dev only). Say if you want it.
+`DemoLive` compiles only in dev, so no test renders it; `demo_test.exs` covers the `Coach.Demo` switches and checks that `/dev/demo` is not routed in test. The page itself is not seen. In dev, open `/dev/demo`: pick each fault and press "Send a test message" to see its error kind; turn the scripted reply on and check the reply starts with "Scripted stand-in, not the real coach." With the scripted reply on, the coach panel also answers without a key (dev only).
 
 ## TASK-062 needs you to move it to IMPLEMENTED (blocks the Group 3 round-4 review)
 The round-3 review asked for red-run evidence for TASK-062's new set_goal rollback test. That test passes at the task's base f085e3e, because `set_goal` already ran in a transaction there, so it can never give a red run. I took it out of TASK-062 (commit dbe8dba). `test/switchback/learners_test.exs` is now identical to base (`git diff f085e3e feat/FEAT-001/TASK-062 -- test/switchback/learners_test.exs` is empty), which is the net-zero case of plan rule 14. The gate still refuses, because an earlier commit touched the file. The auto-mode safety check blocked me from switching `guards.red_run_evidence` off for the one transition, so it needs you:
@@ -184,5 +184,14 @@ CLAUDE.md says never to set an API key. To reach the coach's "ready" state, the 
 ## AI-off coach wording (TASK-057)
 - With no key, the coach notice now reads "AI coach is off: ANTHROPIC_API_KEY is not set." then "Everything on this page still works by hand." The placeholder reads "The AI coach is off." Design 5.7 and DESIGN.md still carry the earlier wording. Keep the new text, or go back?
 
+## TASK-059 pass 3a: look at the changed screens
+- With the keyed server running, look at: the continue field on Skill profile, Goal, Gap analysis and Learning path once a path exists; Progress check on a day off ("Day off today", Study anyway); Goal's template chooser (five suggestions, More templates, the Replace goal / Keep my goal bar); and the Undo toast after removing a skill on Goal and Skill profile.
+
 ## TASK-062 now also holds back the test audit (TASK-067)
 - While TASK-062 is IN_PROGRESS, the file-scope guard applies its scope to every write, so TASK-067 (the test audit) cannot change a test file. It is parked as BLOCKED. TASK-058 and 059 run first. Moving TASK-062 (steps above) unblocks it.
+
+## TASK-059 pass 3b: check in a browser
+- Learning path: Tab into the Steps list lands on one step's chevron button; Up, Down, Home and End move focus between steps. Also check that the coach panel starts as the 52 px rail with no key set (and stays open once you unfold it), and that Goal shows the trail under the Skill profile tab. JS behaviour is not covered by the LiveView tests.
+
+## TASK-059 pass 3c: check in a browser
+- Account menu: deny clipboard access (or open over plain http), choose "Copy resume link", and check that the popover stays open with "Could not copy" and the link selected. Also check that Path's arrow-key position survives a patch (budget toggle) and that a failed Undo shows its message inside the card.

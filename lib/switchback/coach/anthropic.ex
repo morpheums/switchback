@@ -3,7 +3,8 @@ defmodule Switchback.Coach.Anthropic do
   Req client for `POST /v1/messages` (design 6.3). Retries through `Coach.Retry`, never Req's own.
 
   Options: `:api_key` (default from app env), `:sleep` (1-arity, ms), `:notify` (1-arity, gets
-  `{:retrying, error, retry_number, delay_ms}`), `:receive_timeout` (ms).
+  `{:retrying, error, retry_number, delay_ms}`), `:receive_timeout` (ms), `:remaining` (0-arity,
+  ms left in the run, which caps each retry sleep).
   """
 
   alias Switchback.Coach.Error
@@ -31,8 +32,17 @@ defmodule Switchback.Coach.Anthropic do
     case Keyword.get_lazy(opts, :api_key, fn ->
            Application.get_env(:switchback, :anthropic_api_key)
          end) do
-      key when key in [nil, ""] -> nil
+      key when key in [nil, ""] -> if demo_active?(), do: "demo-stand-in"
       key -> key
+    end
+  end
+
+  @doc "True when dev config says a demo switch will answer, so no real key is needed."
+  @spec demo_active?() :: boolean()
+  def demo_active? do
+    case Application.get_env(:switchback, :coach_demo_active) do
+      {module, function} -> apply(module, function, [])
+      nil -> false
     end
   end
 
@@ -42,7 +52,14 @@ defmodule Switchback.Coach.Anthropic do
     |> Map.put("fallbacks", "default")
   end
 
-  defp model, do: Application.get_env(:switchback, :coach_model) || @default_model
+  @doc "The configured model name; an empty or blank COACH_MODEL counts as unset."
+  @spec model() :: String.t()
+  def model do
+    case Application.get_env(:switchback, :coach_model) do
+      name when is_binary(name) -> if String.trim(name) == "", do: @default_model, else: name
+      _ -> @default_model
+    end
+  end
 
   defp attempt(body, key, opts, n) do
     result = traced(body, key, opts, n)
@@ -56,10 +73,17 @@ defmodule Switchback.Coach.Anthropic do
       )
 
       notify(opts, {:retrying, error, n + 1, delay})
-      sleep(opts, delay)
+      sleep(opts, bounded(delay, opts))
       attempt(body, key, opts, n + 1)
     else
       _ -> result
+    end
+  end
+
+  defp bounded(delay, opts) do
+    case Keyword.get(opts, :remaining) do
+      fun when is_function(fun, 0) -> delay |> min(fun.()) |> max(0)
+      _ -> delay
     end
   end
 

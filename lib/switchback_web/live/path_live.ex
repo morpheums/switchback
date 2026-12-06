@@ -2,12 +2,14 @@ defmodule SwitchbackWeb.PathLive do
   @moduledoc "Learning path: the steps in order with hours, sessions and dates, the finish date and the time budget."
   use SwitchbackWeb, :live_view
 
-  alias Switchback.{Clock, Learners, Paths, Skills}
+  alias Switchback.{Clock, Learners, Paths}
   alias Switchback.Learners.Scope
   alias Switchback.Planning.Layout
+  alias SwitchbackWeb.ActionError
   alias SwitchbackWeb.Params
 
   import SwitchbackWeb.PlanComponents
+  import SwitchbackWeb.SessionComponents
   import SwitchbackWeb.ScheduleChart
 
   @weekday_names ~w(Mon Tue Wed Thu Fri Sat Sun)
@@ -17,6 +19,7 @@ defmodule SwitchbackWeb.PathLive do
   @last_day_message "Keep at least one study day."
 
   on_mount {SwitchbackWeb.LearnerAuth, :require_scope}
+  on_mount SwitchbackWeb.ActionError
 
   @impl true
   def mount(_params, _session, socket) do
@@ -28,6 +31,7 @@ defmodule SwitchbackWeb.PathLive do
         page_title: "Learning path",
         goal: Learners.get_goal(socket.assigns.current_scope),
         pinned: nil,
+        missing_step: nil,
         rule: nil,
         status: nil,
         dismissed: nil,
@@ -35,7 +39,8 @@ defmodule SwitchbackWeb.PathLive do
         history_open?: false,
         budget_open?: false,
         minutes_error: nil,
-        days_message: nil
+        days_message: nil,
+        error?: false
       )
       |> assign_budget_form(%{})
       |> load()
@@ -45,27 +50,42 @@ defmodule SwitchbackWeb.PathLive do
 
   @impl true
   def handle_params(params, _uri, socket) do
-    pinned =
-      with step when is_binary(step) <- params["step"],
-           {:ok, id} <- Params.parse_id(step),
-           true <- Map.has_key?(socket.assigns.numbers, id) do
-        id
-      else
-        _ -> nil
-      end
+    {pinned, missing} = Params.step_from_number(params["step"], socket.assigns.numbers)
 
     rule = if pinned == socket.assigns.pinned, do: socket.assigns.rule
-    {:noreply, assign(socket, pinned: pinned, rule: rule)}
+    {:noreply, assign(socket, pinned: pinned, missing_step: missing, rule: rule)}
   end
 
   @impl true
+  def handle_event("log_session", _params, socket) do
+    case Paths.record_session(socket.assigns.current_scope, Clock.today()) do
+      {:ok, _log} -> {:noreply, socket |> assign(error?: false) |> load()}
+      {:error, _reason} -> {:noreply, assign(socket, error?: true)}
+    end
+  end
+
+  def handle_event("undo_session", _params, socket) do
+    case Paths.undo_session(socket.assigns.current_scope, Clock.today()) do
+      :ok ->
+        {:noreply, load(socket)}
+
+      {:error, _reason} ->
+        {:noreply,
+         socket
+         |> ActionError.fail("That step has already changed. Nothing changed here.")
+         |> load()}
+    end
+  end
+
   def handle_event(event, %{"id" => id}, socket) when event in ~w(toggle pin) do
     pinned = socket.assigns.pinned
 
-    case Params.parse_id(id) do
-      {:ok, ^pinned} -> {:noreply, push_patch(socket, to: ~p"/path")}
-      {:ok, id} -> {:noreply, push_patch(socket, to: ~p"/path?step=#{id}")}
-      :error -> {:noreply, socket}
+    with {:ok, id} <- Params.parse_id(id),
+         number when is_integer(number) <- socket.assigns.numbers[id] do
+      to = if id == pinned, do: ~p"/path", else: ~p"/path?step=#{number}"
+      {:noreply, push_patch(socket, to: to)}
+    else
+      _ -> {:noreply, socket}
     end
   end
 
@@ -102,7 +122,7 @@ defmodule SwitchbackWeb.PathLive do
          :ok <- Paths.take_route(socket.assigns.current_scope, route) do
       {:noreply, socket |> assign(rule: nil, status: nil) |> load()}
     else
-      _ -> {:noreply, put_flash(socket, :error, "Could not do that. Nothing changed.")}
+      _ -> {:noreply, ActionError.fail(socket, "Could not do that. Nothing changed.")}
     end
   end
 
@@ -124,7 +144,7 @@ defmodule SwitchbackWeb.PathLive do
         {:noreply, socket |> assign(status: nil) |> load()}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Could not undo that move. Nothing changed.")}
+        {:noreply, ActionError.fail(socket, "Could not undo that move. Nothing changed.")}
     end
   end
 
@@ -153,12 +173,12 @@ defmodule SwitchbackWeb.PathLive do
         {:noreply, put_flash(socket, :info, "That is already your path. Nothing changed.")}
 
       _ ->
-        {:noreply, put_flash(socket, :error, "Could not restore that version. Nothing changed.")}
+        {:noreply, ActionError.fail(socket, "Could not restore that version. Nothing changed.")}
     end
   end
 
   def handle_event("restore_version", _params, socket),
-    do: {:noreply, put_flash(socket, :error, "Could not restore that version. Nothing changed.")}
+    do: {:noreply, ActionError.fail(socket, "Could not restore that version. Nothing changed.")}
 
   def handle_event("toggle_budget", _params, socket) do
     {:noreply, assign(socket, budget_open?: !socket.assigns.budget_open?)}
@@ -239,17 +259,22 @@ defmodule SwitchbackWeb.PathLive do
         rule = %{kind: :pushback, id: id, dir: dir, position: position, reason: reason}
         socket |> assign(rule: rule, status: nil) |> push_event("sb:focus", %{to: "#move-anyway"})
 
+      {:error, reason} when reason in [:not_in_path, :unknown_skill, :no_goal] ->
+        ActionError.fail(socket, "That step is not in your path.")
+
       {:error, _} ->
-        put_flash(socket, :error, "That step is not in your path.")
+        ActionError.fail(socket, "Could not save that move. Nothing changed.")
     end
   end
 
-  defp parse_minutes(text) do
+  defp parse_minutes(text) when is_binary(text) do
     case Integer.parse(text) do
       {minutes, ""} when minutes in 10..240 -> {:ok, minutes}
       _ -> :error
     end
   end
+
+  defp parse_minutes(_text), do: :error
 
   defp save_budget(socket, attrs, params) do
     scope = socket.assigns.current_scope
@@ -288,7 +313,8 @@ defmodule SwitchbackWeb.PathLive do
   defp budget_form(params), do: to_form(params, as: :budget)
 
   @impl true
-  def handle_info({:plan_changed, _version}, socket), do: {:noreply, load(socket)}
+  def handle_info({:plan_changed, _version}, socket),
+    do: {:noreply, socket |> assign(rule: nil) |> load()}
 
   defp load(socket) do
     socket = load_plan(socket)
@@ -299,10 +325,11 @@ defmodule SwitchbackWeb.PathLive do
   defp load_plan(socket) do
     scope = socket.assigns.current_scope
 
-    case socket.assigns.goal && Paths.current_with_version(scope) do
+    result = socket.assigns.goal && Paths.current_with_version(scope)
+
+    case result do
       {:ok, %{plan: plan, version: version, diff: diff}} ->
-        graph = Skills.graph(scope)
-        route = Layout.build(plan, graph, Learners.list_profile(scope))
+        route = Paths.route(scope, plan)
         rows = rows(plan, route)
 
         assign(socket,
@@ -311,14 +338,17 @@ defmodule SwitchbackWeb.PathLive do
           numbers: Map.new(rows, &{&1.id, &1.number}),
           saved_hours: route.saves,
           nothing?: rows == [],
-          alternative: alternative(scope),
+          alternative: Paths.alternative_budget(scope),
           version: version,
           banner: banner(version, diff, Map.new(rows, &{&1.id, &1.number}), plan),
-          history: history(scope)
+          history: Paths.history(scope),
+          today_info: Paths.today(scope, Clock.today(), plan),
+          load_error?: false
         )
 
       _ ->
         assign(socket,
+          load_error?: load_failed?(result),
           plan: nil,
           rows: [],
           numbers: %{},
@@ -327,50 +357,19 @@ defmodule SwitchbackWeb.PathLive do
           alternative: nil,
           version: nil,
           banner: nil,
+          today_info: nil,
           history: []
         )
-    end
-  end
-
-  defp history(scope) do
-    for %{version: version, diff: diff, current?: current?} <- Paths.list_versions(scope) do
-      %{number: version.number, note: history_note(version, diff), current?: current?}
-    end
-  end
-
-  defp history_note(_version, nil), do: "First path from the gap analysis."
-
-  defp history_note(%{cause: "Restored " <> _ = cause}, diff),
-    do: "#{cause}. #{change_text(diff, %{})} By you."
-
-  defp history_note(_version, diff), do: "#{change_text(diff, %{})} By you."
-
-  # The finish date at another daily budget, for the note in the drawer.
-  defp alternative(scope) do
-    minutes = if scope.learner.minutes_per_day == 40, do: 20, else: 40
-
-    case Paths.preview(scope, %{minutes_per_day: minutes}) do
-      {:ok, plan} -> %{minutes: minutes, finish: plan.finish_date}
-      _ -> nil
     end
   end
 
   # Steps already at target stay in the plan with no hours; the table lists only what is left to learn.
   defp rows(plan, route) do
     rows = build_rows(plan, route)
+    entries = Enum.map(rows, &%{number: &1.number, name: &1.step.skill_name, needs: &1.needs})
 
-    for {row, index} <- Enum.with_index(rows) do
-      previous = if index > 0, do: Enum.at(rows, index - 1)
-      following = Enum.at(rows, index + 1)
-
-      Map.merge(row, %{
-        up_hint:
-          previous && Enum.any?(row.needs, &(&1.number == previous.number)) &&
-            previous.step.skill_name,
-        down_hint:
-          following && Enum.any?(following.needs, &(&1.number == row.number)) &&
-            following.step.skill_name
-      })
+    for {row, hint} <- Enum.zip(rows, Layout.move_hints(entries)) do
+      Map.merge(row, %{up_hint: hint.up, down_hint: hint.down})
     end
   end
 
@@ -412,15 +411,8 @@ defmodule SwitchbackWeb.PathLive do
     end
   end
 
-  defp finish_line(plan, rows, learner) do
-    [
-      "#{count(length(rows), "step")}, #{plan.total_hours} h.",
-      plan.finish_date &&
-        "Finish #{date(plan.finish_date)} at #{learner.minutes_per_day} minutes a day."
-    ]
-    |> Enum.filter(& &1)
-    |> Enum.join(" ")
-  end
+  defp today_session?(%{session: %{prompt?: false}}), do: true
+  defp today_session?(_today), do: false
 
   @impl true
   def render(assigns) do
@@ -436,6 +428,7 @@ defmodule SwitchbackWeb.PathLive do
       hero="your steps"
     >
       <.focus_listener />
+      <.load_error :if={@load_error?} />
       <.chapter>
         <h1
           id="path-heading"
@@ -479,15 +472,20 @@ defmodule SwitchbackWeb.PathLive do
               Back to Goal <.icon name="hero-arrow-right" class="size-3.5" />
             </.button>
           </.continue_field>
-          <.continue_field
-            :if={@plan && !@nothing?}
-            title="Next: your progress check"
-            meta={finish_line(@plan, @rows, @current_scope.learner)}
-          >
-            <.button id="to-progress" navigate={~p"/progress"} variant="go">
-              Open Progress check <.icon name="hero-arrow-right" class="size-3.5" />
-            </.button>
-          </.continue_field>
+          <.session_field
+            :if={today_session?(@today_info)}
+            today={@today_info}
+            date={Clock.today()}
+            minutes={@current_scope.learner.minutes_per_day}
+            error?={@error?}
+            early?={false}
+          />
+          <.today_link
+            :if={@plan && !@nothing? && !today_session?(@today_info)}
+            today={@today_info}
+            date={Clock.today()}
+            minutes={@current_scope.learner.minutes_per_day}
+          />
         </:field>
       </.chapter>
 
@@ -535,14 +533,26 @@ defmodule SwitchbackWeb.PathLive do
                 if (el.getAttribute("data-lit") !== lit) lit ? el.setAttribute("data-lit", lit) : el.removeAttribute("data-lit")
               }
             },
+            updated() { this.settle() },
+            settle() {
+              if (!this.rest) return
+              const bars = [...this.el.querySelectorAll(this.rest.q)]
+              const next = bars[Math.min(this.rest.at, bars.length - 1)]
+              if (next) bars.forEach((bar) => { const t = bar === next ? 0 : -1; if (bar.tabIndex !== t) bar.tabIndex = t })
+            },
             roam(e) {
-              const bars = [...this.el.querySelectorAll("#schedule-plot button[data-step]")]
+              const sets = ["#schedule-plot button[data-step]", "#steps-table [data-step-button]"]
+              const q = sets.find((q) => [...this.el.querySelectorAll(q)].includes(document.activeElement))
+              const bars = q ? [...this.el.querySelectorAll(q)] : []
               const at = bars.indexOf(document.activeElement)
-              const to = {ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: bars.length - 1}[e.key]
+              const vertical = bars.length > 0 && bars[0].matches("[data-step-button]")
+              const keys = vertical ? {ArrowDown: at + 1, ArrowUp: at - 1} : {ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1}
+              const to = {...keys, Home: 0, End: bars.length - 1}[e.key]
               if (at < 0 || to === undefined) return
               e.preventDefault()
               const next = bars[Math.max(0, Math.min(to, bars.length - 1))]
-              bars.forEach((bar) => bar.tabIndex = bar === next ? 0 : -1)
+              this.rest = {q, at: bars.indexOf(next)}
+              this.settle()
               next.focus()
             }
           }
@@ -640,6 +650,14 @@ defmodule SwitchbackWeb.PathLive do
               >Clear</button>
             </p>
           </div>
+          <p
+            :if={@missing_step}
+            id="step-missing"
+            role="status"
+            class="px-1 pb-2 text-small text-ink-2"
+          >
+            No step {@missing_step}
+          </p>
           <div
             id="steps-status"
             role="status"
@@ -650,6 +668,7 @@ defmodule SwitchbackWeb.PathLive do
               <.button id="undo-move" type="button" variant="small" phx-click="undo_move">Undo</.button>
             <% end %>
           </div>
+          <.action_error id="path-action-error" message={@action_error} />
           <div class="relative overflow-x-auto">
             <table id="steps-table" class="w-full min-w-170 table-fixed border-collapse text-small">
               <caption class="sr-only">
@@ -675,6 +694,7 @@ defmodule SwitchbackWeb.PathLive do
                 :for={row <- @rows}
                 row={row}
                 open?={row.id == @pinned}
+                tab_stop?={row.id == (@pinned || @rows |> List.first() |> Map.fetch!(:id))}
                 rule={@rule}
                 numbers={@numbers}
               />
@@ -807,7 +827,7 @@ defmodule SwitchbackWeb.PathLive do
             phx-value-day={day}
             aria-pressed={to_string(day in @learner.weekdays)}
             aria-label={name}
-            tabindex={if(day == hd(@learner.weekdays), do: "0", else: "-1")}
+            tabindex={if(day == (List.first(@learner.weekdays) || 1), do: "0", else: "-1")}
             class={[
               "h-7 w-8 cursor-pointer rounded-sm text-caption transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
               if(day in @learner.weekdays,
@@ -847,6 +867,7 @@ defmodule SwitchbackWeb.PathLive do
 
   attr :row, :map, required: true
   attr :open?, :boolean, required: true
+  attr :tab_stop?, :boolean, required: true
   attr :rule, :map, default: nil
   attr :numbers, :map, required: true
 
@@ -911,6 +932,8 @@ defmodule SwitchbackWeb.PathLive do
           <.button
             id={"open-#{@row.id}"}
             type="button"
+            data-step-button
+            tabindex={if @tab_stop?, do: "0", else: "-1"}
             variant="icon"
             phx-click="toggle"
             phx-value-id={@row.id}

@@ -68,10 +68,22 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert has_element?(coach, "#coach-empty")
     end
 
+    test "the panel defaults to its rail while the AI is off, and stays open when it is on", %{
+      conn: conn
+    } do
+      {:ok, on, _html} = live(conn, ~p"/profile")
+      assert has_element?(on, "#frame[data-coach-default=open]")
+
+      Application.put_env(:switchback, :anthropic_api_key, nil)
+      {:ok, off, _html} = live(conn, ~p"/profile")
+      assert has_element?(off, "#frame[data-coach-default=folded]")
+    end
+
     test "a reply from the model shows as an AI coach message", %{conn: conn} do
       stub_json(Fixture.text("Hello, Ana."))
       coach = mount_coach(conn)
       send_message(coach, "Hi")
+      render_async(coach, @await)
 
       assert has_element?(coach, "#coach-log [data-role=you]", "Hi")
       assert has_element?(coach, "#coach-log [data-role=coach]", "Hello, Ana.")
@@ -159,6 +171,15 @@ defmodule SwitchbackWeb.CoachLiveTest do
       render_async(coach, @await)
       refute has_element?(coach, "[data-role=you]", "A little")
       refute has_element?(coach, "[id^=coach-answered]")
+    end
+  end
+
+  describe "without a learner" do
+    test "the message box is disabled and says why instead of swallowing Send" do
+      {:ok, coach, _html} =
+        live_isolated(Phoenix.ConnTest.build_conn(), SwitchbackWeb.CoachLive, session: %{})
+
+      assert has_element?(coach, "#coach-input[disabled][placeholder*='Start a profile']")
     end
   end
 
@@ -345,6 +366,23 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert has_element?(coach, "#coach-status", "AI on")
     end
 
+    test "a failed turn that is no longer the newest keeps its notice but loses Try again", %{
+      conn: conn
+    } do
+      stub_json(Fixture.error("api_error", "oops"), 500)
+      coach = mount_coach(conn)
+      send_message(coach, "First")
+      render_async(coach, @await)
+      assert has_element?(coach, "#coach-notice-action", "Try again")
+
+      stub_json(Fixture.text("Fine."))
+      send_message(coach, "Second")
+      render_async(coach, @await)
+
+      assert has_element?(coach, "#coach-log [id^=coach-notice-]", "did not answer after 3 tries")
+      refute has_element?(coach, "#coach-log [id^=coach-notice-][id$=-action]")
+    end
+
     test "failure row 7: an unreadable reply", %{conn: conn} do
       stub_json(%{"content" => "nope", "stop_reason" => "end_turn"})
       coach = mount_coach(conn)
@@ -373,6 +411,24 @@ defmodule SwitchbackWeb.CoachLiveTest do
              )
 
       refute has_element?(coach, "#coach-notice-action")
+    end
+
+    test "failure row 8: a refusal after a tool ran does not say nothing was run", %{conn: conn} do
+      Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
+        Req.Test.json(conn, Fixture.tool_use([{"read_overview", %{}}]))
+      end)
+
+      Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
+        Req.Test.json(conn, Fixture.refusal([]))
+      end)
+
+      coach = mount_coach(conn)
+      send_message(coach, "Hi")
+      render_async(coach, @await)
+
+      assert has_element?(coach, "li[data-line=done]", "Read your profile")
+      assert has_element?(coach, "#coach-notice", "could not finish that request")
+      refute has_element?(coach, "#coach-notice", "Nothing was run")
     end
 
     test "failure row 10: the step cap lists what was done", %{conn: conn} do

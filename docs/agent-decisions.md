@@ -664,7 +664,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
 
 ## TASK-045 round 2: failed import writes
 
-- Call: a failed profile write is the `:failed` outcome, counted in `failed`, and shown as `Intake.problem_text/1` on Profile, on Start (instead of "No skills found") and in the Start toast. The import bar is a `<progress max=100>`: while repos are read it has no value (indeterminate), because the repo total is not known during the run, and it shows 100 once the import is done. The status line carries the running count. Reverse: send the repo total up front and compute read over total.
+- Call: a failed profile write is the `:failed` outcome, counted in `failed`, and shown as `Intake.problem_text/1` on Profile, on Start (instead of "No skills found") and in the Start toast. The import bar is a `<progress max=100>`: while repos are read it shows repos finished over the total, capped at 99 (TASK-059 pass 2a: `Intake.import` sends `{:total, n}` first; it was indeterminate before), and 100 once the import is done. The status line carries the running count.
 - Why: the review found failed writes reported as "outside the catalogue".
 - Left in place: `start_live_test.exs` is outside the task's scope, so its `render_async` calls keep the default timeout, and the Start cases are tested in `import_test.exs`.
 - Reverse: map `{:error, _}` back to `:outside` in `Intake.record/4`.
@@ -768,3 +768,89 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** the cookie holds `DateTime.to_iso8601/1`; a bare date from an older cookie is read as midnight UTC.
   - **Why:** `since_last_visit` compares path versions against the stored time, so a change made earlier on the visit day is no longer news.
   - **How to reverse:** store `Date.to_iso8601/1` again in `remember_previous_visit/2`.
+- **TASK-059 pass 1: the CV hand-off token is not single-use.**
+  - **The call:** a `cv_token` can be replayed inside its max age; it signs in the same learner each time. A token that fails to verify now flashes that nothing was added.
+  - **Why:** the token only carries a learner id the browser just created, and a one-use ledger needs shared state for no gain: replaying it grants nothing the cookie does not. A test pins the behaviour.
+  - **How to reverse:** record spent token ids in ETS or a table and refuse a second use in `StartController.sign_in/2`.
+- **TASK-059 pass 1: failed GitHub and CV starts delete their learner; a bad username creates none.**
+  - **The call:** `Learners.discard_unstarted/1` removes the row when an import or read fails, and refuses a learner with a goal. The username shape is checked before `create_learner`.
+  - **Why:** each failed try left an orphan learner row.
+  - **How to reverse:** drop the `discard` calls in `StartLive` and the early `valid_username?` check.
+- **TASK-059 pass 2a: the GitHub cache stores skill names, and `Intake.import` writes in one transaction.**
+  - **The call:** the cache row keeps each scanned repo's metadata plus `"skills"` (names from `Signals.for_repo/1`), not file lists or manifests; `Switchback.GitHubCache` owns the table, purges rows past the hour on every write and returns `{:error, _}` that the caller logs. `Learners.import_profile_skills/2` validates every row, then writes the valid ones with one `insert_all`; an invalid row is counted as failed and does not stop the rest. Home stack stays a separate write with its own failure flag.
+  - **Why:** a 14 MB payload per row was never needed, because the cache is only read back through `Signals.collect/1`. One statement removes the N+1 and the half-written import.
+  - **How to reverse:** store `files` and `manifests` again in `GitHub.cache/3`, and call `Learners.record_profile_skill/3` per row in `Intake.save/3`.
+- **TASK-059 pass 2a: kit skill names are unique among shared skills only.**
+  - **The call:** a partial unique index on `skills(name) WHERE learner_id IS NULL`; a custom skill may reuse a kit name. The seed has no duplicate names.
+  - **How to reverse:** roll back migration `UniqueSharedSkillName`.
+- **TASK-059 pass 2a: the retry label counts retries for every kind.**
+  - **The call:** `Coach.Retry.label/2` gives "Retrying (n of budget)" with `Retry.max_retries/1` as the budget, so a 429 reads "n of 3", a 500 "n of 2" and a timeout "n of 1". The web layer holds no numbers. This replaces the mixed count in the earlier "Retry label" call.
+  - **Why:** a 429 counted retries while the others counted tries, so "2 of 3" meant different things.
+  - **How to reverse:** restore the three `retry_label/2` clauses in `coach_live.ex`.
+- **TASK-059 pass 2a: a retry sleep is capped by the run's remaining time.**
+  - **The call:** `Loop` passes `:remaining` to `Anthropic`, which sleeps `min(delay, remaining)`. The next turn check then ends the run with the deadline error.
+  - **How to reverse:** drop `bounded/2` in `anthropic.ex`.
+- **TASK-059 pass 2a: `Coach.Demo` keeps `:persistent_term`.**
+  - **The call:** left as is. The module exists only in dev and test; the switches are set by a click and read on every request from any process, which `:persistent_term` serves with no process hop or table owner. The global GC cost of a write does not matter at a few writes per demo.
+  - **How to reverse:** hold the two switches in an `Agent` started under the application supervisor in dev.
+- **TASK-059 pass 2a: dev-only no-key bypass for the scripted stand-in.**
+  - **The call:** design section 9 says the stand-in fills the coach panel without a key. `config/dev.exs` sets `:coach_demo_active` to `{Demo, :active?}`; with no key and a fault or the stand-in on, `Anthropic` uses a placeholder key (never sent: the plugin answers first) and `Coach.status/0` is `:ready`. With both switches off, no key still refuses. Test and prod config do not set it (tested).
+  - **How to reverse:** delete the `:coach_demo_active` line from `config/dev.exs`.
+- **TASK-059 pass 2a: `Learners.transaction/2` wraps the coach tool transaction.**
+  - **The call:** `Coach.Tools` runs each tool through `Learners.transaction/2`, so no `Repo` call is left outside a context. `skills/1` in `start_live.ex` now calls `StartController.skills/1`, and the two `coach_run_opts` reads share `Coach.run_opts/0`. `Skills.graph/1` filters edges with subqueries.
+  - **How to reverse:** inline `Repo.transact` in `Tools.transact/4`.
+- **TASK-059 pass 2b: the plan's wording and rules moved out of `PathLive`.**
+  - **The call:** `Diff.describe/2` (was `PlanComponents.change_text/2`), `Paths.history/1`, `Paths.alternative_budget/1`, `Paths.route/2` (the graph and profile assembly PathLive, GapLive and the API shared) and `Layout.move_hints/1` (the adjacency rule). `Map.fetch!` in `PathLive.build_rows` stays: its rows and the route rows both come from `Step.open?` over one plan.
+  - **How to reverse:** inline the functions back into `PathLive`.
+- **TASK-059 pass 2b: a stale Undo or Done with a step says so in a flash.**
+  - **The call:** `undo_session` errors and `complete_step` with no session put "That step has already changed. Nothing changed here." as a flash and reload, because the inline error card only exists while a session is shown.
+  - **How to reverse:** drop `@stale` in `progress_live.ex`.
+- **TASK-059 pass 2b: the coach box is disabled without a learner.**
+  - **The call:** a disabled box with a placeholder beats a Send that silently does nothing. The "Nothing was run" copy now reads differently when ticks are listed above it.
+  - **How to reverse:** remove the `note` attr and the `@current_scope == nil` condition in `coach_live.ex`.
+- **TASK-059 pass 2b: reorder errors and the pushback alternative left as they are.**
+  - **The call:** `PathLive.request_move` already reports `:not_in_path` apart from a save failure, so no change. The pushback alternative is still not stored: the page shows only the reason and "Move it anyway?", so a stored copy would be unused.
+  - **How to reverse:** add `alternative:` to the pushback rule map.
+- **TASK-059 pass 3a: a stage page's continue field follows the ribbon.**
+  - **The call:** when the ribbon is on Progress check (a path exists), Skill profile, Goal and Gap show a link to today's session; Learning path and Progress check share one session field (`SessionComponents`). Before a path exists the old "Next: ..." fields stay. "Done early" and "Done, or need more?" stay on Progress check; Learning path links there for the prompt. The second ribbon on Skill profile was the field's own ribbon pointing away from the tab's; both now agree.
+  - **Why:** one answer to "where do I continue", as DESIGN 3.2 says.
+  - **How to reverse:** restore the old `continue_field` blocks in the four LiveViews.
+- **TASK-059 pass 3a: day off is computed in `Paths.today/3`.**
+  - **The call:** a day off is a non-study day or a day before the first step's start date. Study anyway logs as Done for today does. A day already logged shows the logged state, not the day off.
+  - **How to reverse:** make `day_off?` always false in `Paths.today/3`.
+- **TASK-059 pass 3a: select-then-confirm for templates, not an Undo toast.**
+  - **The call:** with a saved goal one click selects a template and "Replace goal" / "Keep my goal" confirm it; with no goal one click sets it. Undoing a replaced goal would need the old goal's skills and levels stored, which the confirm step avoids. Templates show five suggested (the first five roles) and the rest, grouped as Roles and New stacks, behind a "More templates" disclosure.
+  - **How to reverse:** make `pick_template` always call `use_template/2` in `goal_live.ex`.
+- **TASK-059 pass 3a: one Undo toast module for three pages.**
+  - **The call:** `SwitchbackWeb.Undo` holds the toast and the undo action for Goal, Gap and Skill profile. Profile's Undo restores the removed row with its years, last-used date, source, evidence and confirmed flag (`Learners.restore_profile_skill/2`). Goal's restore keeps the level but not `level_at_add`, as Gap's does.
+  - **How to reverse:** give each page its own toast handling.
+- **TASK-059 pass 3b: `?step=` is the badge number on Path, Gap and Progress.**
+  - **The call:** all three pages read the number the badges show (`Params.step_from_number/2`), a missing number shows "No step N" (`#step-missing`), and a non-number is ignored. Gap changed too, so one link shape works across the three. `data-step` and `data-pinned` stay skill ids, since the hooks and the schedule chart key on them. Old `?step=<skill id>` links now point at whatever step has that number.
+  - **How to reverse:** read the id in `handle_params` and push the id in `pin`/`toggle`.
+- **TASK-059 pass 3b: the coach rail default is a data attribute read by the existing hook.**
+  - **The call:** the layout renders `data-coach-default` (`folded` while `Coach.status/0` is `:off`); `.CoachFold` uses it only when `localStorage` holds no choice. The choice itself was already kept in `localStorage` (`switchback:coach`).
+  - **How to reverse:** drop the attribute and the `saved ??` fallback in `layouts.ex`.
+- **TASK-059 pass 3b: Goal's orientation mark is a trail, not a current tab.**
+  - **The call:** Goal sits between Skill profile and Gap, so the Skill profile tab gets a thinner half-strength underline (`data-trail`, sr-only ", you are on Goal") and the running head says "You are on Goal" (`aria-current="page"`). No tab claims `aria-current`, since Goal is not a tab.
+  - **How to reverse:** remove the `data-trail` spans and `#goal-here` in `layouts.ex`.
+- **TASK-059 pass 3b: Progress rows pin through a button, and the step list shares Path's roving code.**
+  - **The call:** each Progress row's name is a button (`#pin-<id>`) that patches `?step=N`; pinned bars carry `data-pinned` and the other rows dim. Path's step list got `data-step-button` on the chevron buttons, one tab stop (the pinned step, else the first), and the `.ConnectedViews` `roam` now handles both the bars (left/right/up/down) and the list (up/down). A server patch resets tabindex to the rendered stop; kept because the bars already work that way.
+  - **How to reverse:** remove `data-step-button` and the second selector in `roam`.
+- **TASK-059 pass 3c: action failures are one inline `action_error`, cleared by the next event.**
+  - **The call:** `SwitchbackWeb.ActionError` (an `on_mount` hook on Goal, Gap, Profile, Path and Progress) holds one `action_error` assign, cleared before every event; `<.action_error>` renders it as a `role="alert"` row in the card that started the action. Every `put_flash(:error)` on those pages moved there, including Undo. Success and "already there" notices stay toasts and flashes.
+  - **How to reverse:** swap `ActionError.fail/2` back to `put_flash(:error, ...)` and delete the component.
+- **TASK-059 pass 3c: hook-written tabindex stays server-rendered, and the hook repaints after a patch.**
+  - **The call:** LiveView 1.2 re-renders the server's attribute values on every patch of the element, so a roving `tabindex` a hook wrote is reset to the server tab stop (`phx-update="ignore"` would instead freeze the pressed state and the tab stop the tests assert, and `JS.ignore_attributes` would hide server changes). The resetting is sound as a baseline. Path's `.ConnectedViews` now remembers the roved position and reapplies it in `updated()`, as `.RouteRows` already did; the days toolbar keeps the server's tab stop on purpose, since a toggle moves it.
+  - **How to reverse:** drop `settle()` and `updated()` from `.ConnectedViews`.
+- **TASK-059 pass 3c: the account popover is `phx-update="ignore"`, and a failed copy shows the link.**
+  - **The call:** `.Account` owns the toast, the dialog and the popover, so `#account-wrap` is ignored after the first render; the name and resume link are fixed for a page's life, which is fine. A failed clipboard write keeps the popover open, shows `#copy-failed` and selects a read-only field holding the same link.
+  - **How to reverse:** remove the attribute and `#copy-failed`.
+- **TASK-059 pass 3c: the 15 px button, 13.5 px coach prose and 10 px popover radius stay literal.**
+  - **The call:** DESIGN section 3 names them as literals, so only the two oklch values moved to tokens (`--shadow-lift`, and `color-mix` on `--color-primary` for the hatch).
+  - **How to reverse:** inline the old values.
+- **TASK-059 pass 3c: a refused move offers its routes as the coach's replies.**
+  - **The call:** `Loop.offered/3` turns a refused `reorder` result's route labels into reply buttons (up to 4, 60 characters) unless the model offered its own, so the panel shows the page's routes.
+  - **How to reverse:** delete the `"reorder"` clause of `offered/3`.
+- **TASK-059 pass 3c: the Start CV card shows the retry label in its progress list.**
+  - **The call:** a `:retrying` coach event adds "Retrying (n of m)" as the last line (`#start-cv-retry`), cleared by the next tool tick.
+  - **How to reverse:** remove the `:retrying` clause and `retry` key in `start_live.ex`.

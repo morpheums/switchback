@@ -76,6 +76,20 @@ defmodule Mix.Tasks.Switchback.CommitGateTest do
     end
   end
 
+  describe "run/1" do
+    test "a clean commit message prints one success line" do
+      dir = Path.join(@tmp, "msg-#{System.unique_integer([:positive])}")
+      File.mkdir_p!(dir)
+      on_exit(fn -> File.rm_rf!(dir) end)
+      file = Path.join(dir, "COMMIT_EDITMSG")
+      File.write!(file, "a clean message\n")
+
+      output = ExUnit.CaptureIO.capture_io(fn -> CommitGate.run(["commit-msg", file]) end)
+
+      assert output == "commit gate: ok\n"
+    end
+  end
+
   describe "check_worklog_length/1" do
     test "refuses 200 or more lines and accepts fewer" do
       assert [%{kind: :worklog_length}] =

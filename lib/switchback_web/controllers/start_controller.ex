@@ -19,14 +19,19 @@ defmodule SwitchbackWeb.StartController do
     |> redirect(to: if(params["add"] == "1", do: ~p"/profile?add=1", else: ~p"/profile"))
   end
 
-  defp sign_in(conn, params) do
-    with {:ok, read} <- verify_cv(params["cv_token"]),
+  defp sign_in(conn, %{"cv_token" => token}) when is_binary(token) do
+    with {:ok, read} <- verify_cv(token),
          %{} = learner <- Learners.get_learner(read.learner_id) do
       conn |> LearnerAuth.log_in(learner) |> put_flash(:info, cv_message(read))
     else
-      _ -> sign_in_learner(conn)
+      _ ->
+        conn
+        |> sign_in_learner()
+        |> put_flash(:error, "That import could not be used, so nothing from it was added.")
     end
   end
+
+  defp sign_in(conn, _params), do: sign_in_learner(conn)
 
   defp sign_in_learner(conn) do
     case conn.assigns.current_scope do
@@ -39,11 +44,8 @@ defmodule SwitchbackWeb.StartController do
     end
   end
 
-  defp verify_cv(token) when is_binary(token) do
-    Phoenix.Token.verify(SwitchbackWeb.Endpoint, @cv_salt, token, max_age: @cv_max_age)
-  end
-
-  defp verify_cv(_token), do: :error
+  defp verify_cv(token),
+    do: Phoenix.Token.verify(SwitchbackWeb.Endpoint, @cv_salt, token, max_age: @cv_max_age)
 
   defp cv_message(%{file: file, added: added, skipped: skipped} = read) do
     base = "Added #{skills(added)} from #{file}"
@@ -53,12 +55,14 @@ defmodule SwitchbackWeb.StartController do
         do: "#{base}. #{skills(skipped)} not added: outside the skill graph.",
         else: base
 
-    case read[:problem] do
-      nil -> base
-      problem -> "#{base}. #{problem}"
-    end
+    with_problem(base, read)
   end
 
-  defp skills(1), do: "1 skill"
-  defp skills(n), do: "#{n} skills"
+  defp with_problem(base, %{problem: problem}) when is_binary(problem), do: "#{base}. #{problem}"
+  defp with_problem(base, _read), do: base
+
+  @doc "The count with its noun, for the hand-off messages."
+  @spec skills(non_neg_integer()) :: String.t()
+  def skills(1), do: "1 skill"
+  def skills(n), do: "#{n} skills"
 end

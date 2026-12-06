@@ -32,6 +32,8 @@ defmodule SwitchbackWeb.ProgressLiveTest do
   end
 
   defp set_goal(scope, skills) do
+    {:ok, _} = Learners.set_time_budget(scope, %{weekdays: [1, 2, 3, 4, 5, 6, 7]})
+
     {:ok, _} =
       Learners.set_goal(scope, %{
         kind: :role,
@@ -54,6 +56,56 @@ defmodule SwitchbackWeb.ProgressLiveTest do
 
     for n <- 1..sessions//1 do
       {:ok, _} = Paths.record_session(scope, Date.add(Clock.today(), -n))
+    end
+  end
+
+  describe "connected views" do
+    setup %{scope: scope, skills: skills} do
+      set_goal(scope, skills)
+      {:ok, _} = Paths.record_session(scope, Clock.today())
+      :ok
+    end
+
+    defp row_ids(view) do
+      view
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#progress-table tbody tr")
+      |> LazyHTML.attribute("data-skill")
+    end
+
+    test "?step= takes the badge number and marks that step's bars and no others", %{conn: conn} do
+      {:ok, plain, _html} = live(conn, ~p"/progress")
+      [first, second | _] = row_ids(plain)
+      assert has_element?(plain, "#done-bar-#{first}")
+      refute has_element?(plain, "#progress-table [data-pinned]")
+
+      {:ok, view, _html} = live(conn, ~p"/progress?step=1")
+      assert has_element?(view, "#planned-bar-#{first}[data-pinned]")
+      assert has_element?(view, "#done-bar-#{first}[data-pinned]")
+      refute has_element?(view, "#planned-bar-#{second}[data-pinned]")
+      assert has_element?(view, "#pin-#{first}[aria-pressed=true]")
+      assert has_element?(view, "#pin-#{second}[aria-pressed=false]")
+    end
+
+    test "clicking a step pins it in the URL and a second click clears it", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/progress")
+      [first, second | _] = row_ids(view)
+
+      view |> element("#pin-#{second}") |> render_click()
+      assert_patch(view, ~p"/progress?step=2")
+      assert has_element?(view, "#planned-bar-#{second}[data-pinned]")
+      refute has_element?(view, "#planned-bar-#{first}[data-pinned]")
+
+      view |> element("#pin-#{second}") |> render_click()
+      assert_patch(view, ~p"/progress")
+      refute has_element?(view, "#progress-table [data-pinned]")
+    end
+
+    test "a step number that is not on the path says so and marks nothing", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/progress?step=99")
+      assert has_element?(view, "#step-missing", "No step 99")
+      refute has_element?(view, "#progress-table [data-pinned]")
     end
   end
 
@@ -86,6 +138,42 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       assert text(view, "#session-meta") =~ "20 minutes · step 1 of"
       assert has_element?(view, "#done-today", "Done for today")
       assert has_element?(view, "#done-early", "Done early with Elixir")
+    end
+
+    test "on a day off it says so, names the next session and offers Study anyway", %{
+      conn: conn,
+      scope: scope
+    } do
+      today = Clock.today()
+      days = Enum.reject(1..7, &(&1 == Date.day_of_week(today)))
+      {:ok, _} = Learners.set_time_budget(scope, %{weekdays: days})
+      next = Calendar.strftime(Date.add(today, 1), "%a %-d %b")
+
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert text(view, "#continue-field-title") =~ "Day off today. Next session #{next}"
+      refute has_element?(view, "#done-today")
+      assert has_element?(view, "#study-anyway", "Study anyway")
+
+      view |> element("#study-anyway") |> render_click()
+
+      assert has_element?(view, "#session-logged")
+      assert {:ok, %{logged_today?: true}} = Paths.session_state(scope, Clock.today())
+    end
+
+    test "Done for today disables itself while the click is in flight", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert has_element?(view, "#done-today[phx-disable-with]")
+    end
+
+    test "a second Done for today click leaves one session row", %{conn: conn, scope: scope} do
+      {:ok, view, _html} = live(conn, "/progress")
+      render_click(view, "log_session", %{})
+      render_click(view, "log_session", %{})
+
+      assert Repo.aggregate(Switchback.Paths.SessionLog, :count) == 1
+      assert {:ok, %{logged_today?: true}} = Paths.session_state(scope, Clock.today())
     end
 
     test "Done for today logs a session, says when the next one is, and Undo takes it back",
@@ -139,6 +227,34 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       assert text(view, "#session-error") =~ "Could not save. Nothing changed."
       assert has_element?(view, "#session-error[role=alert]")
       assert has_element?(view, "#retry-session", "Try again")
+    end
+
+    test "an Undo that finds no step left says so instead of failing silently",
+         %{conn: conn, scope: scope, skills: skills} do
+      {:ok, view, _html} = live(conn, "/progress")
+      view |> element("#done-today") |> render_click()
+
+      for name <- ["Elixir", "Phoenix", "OTP", "Docker"],
+          do: Paths.complete_step(scope, skills[name].id)
+
+      view |> element("#undo-session") |> render_click()
+
+      assert has_element?(view, "#progress-action-error[role=alert]", "Nothing changed")
+      refute has_element?(view, "#flash-error")
+    end
+
+    test "Done with a step on a page whose path has finished says so", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      for name <- ["Elixir", "Phoenix", "OTP", "Docker"],
+          do: Paths.complete_step(scope, skills[name].id)
+
+      {:ok, view, _html} = live(conn, "/progress")
+      render_click(view, "complete_step", %{})
+
+      assert has_element?(view, "#progress-action-error[role=alert]", "Nothing changed")
     end
   end
 

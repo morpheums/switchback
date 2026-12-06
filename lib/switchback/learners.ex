@@ -20,6 +20,22 @@ defmodule Switchback.Learners do
   def create_learner, do: Repo.insert(Learner.changeset(%Learner{}, %{}))
 
   @doc """
+  Deletes a learner made for an import that failed, with everything it saved. Refuses a learner
+  that has a goal, so a person who has started is never removed.
+  """
+  @spec discard_unstarted(Scope.t()) :: :ok | {:error, :has_goal}
+  def discard_unstarted(%Scope{learner: %Learner{} = learner} = scope) do
+    case get_goal(scope) do
+      nil ->
+        _ = Repo.delete(learner, allow_stale: true)
+        :ok
+
+      %Goal{} ->
+        {:error, :has_goal}
+    end
+  end
+
+  @doc """
   Fetches a learner by id, or nil. Auth only: it builds a scope from a cookie or a token, so it
   takes no scope. Everything else reads the learner through `refresh_learner/1`.
   """
@@ -115,10 +131,114 @@ defmodule Switchback.Learners do
     end
   end
 
+  @doc """
+  Runs `fun` in one transaction. It returns `{:ok, value}` or `{:error, reason}`, and an error
+  rolls back everything `fun` wrote.
+  """
+  @spec transaction(Scope.t(), (-> {:ok, term()} | {:error, term()})) ::
+          {:ok, term()} | {:error, term()}
+  def transaction(%Scope{learner: %Learner{}}, fun) when is_function(fun, 0),
+    do: Repo.transact(fun)
+
+  @doc """
+  Saves GitHub-import rows (`record_profile_skill/3` attrs, each with `skill_id`) in one write.
+
+  Rows the learner confirmed or typed are kept as they are. A row that fails validation is
+  counted in `failed` and the valid rows still go in, in a single transaction: either all of
+  them are saved or none. Every skill must be one the scope can see, as in `put_profile_skill/3`.
+  """
+  @spec import_profile_skills(Scope.t(), [map()]) ::
+          %{saved: non_neg_integer(), kept: non_neg_integer(), failed: non_neg_integer()}
+  def import_profile_skills(%Scope{learner: %Learner{id: id}} = scope, rows) when is_list(rows) do
+    held = scope |> list_profile() |> Map.new(&{&1.skill_id, &1})
+    visible = visible_skill_ids(id, Enum.map(rows, & &1.skill_id))
+    {kept, open} = Enum.split_with(rows, &kept?(Map.get(held, &1.skill_id)))
+
+    {valid, invalid} =
+      open |> Enum.map(&validate_import_row(id, &1, visible)) |> Enum.split_with(&is_map/1)
+
+    case insert_imported(valid) do
+      :ok -> %{saved: length(valid), kept: length(kept), failed: length(invalid)}
+      :error -> %{saved: 0, kept: length(kept), failed: length(invalid) + length(valid)}
+    end
+  end
+
+  defp kept?(%ProfileSkill{source: source, confirmed: confirmed}),
+    do: source != :github or confirmed
+
+  defp kept?(nil), do: false
+
+  defp validate_import_row(learner_id, attrs, visible) do
+    changeset = ProfileSkill.program_changeset(%ProfileSkill{learner_id: learner_id}, attrs)
+
+    if attrs.skill_id in visible and changeset.valid? do
+      now = DateTime.truncate(DateTime.utc_now(), :second)
+
+      changeset
+      |> Ecto.Changeset.apply_changes()
+      |> Map.take([
+        :learner_id,
+        :skill_id,
+        :level,
+        :years,
+        :last_used_on,
+        :source,
+        :confidence,
+        :evidence
+      ])
+      |> Map.merge(%{confirmed: false, inserted_at: now, updated_at: now})
+    else
+      :invalid
+    end
+  end
+
+  defp insert_imported([]), do: :ok
+
+  defp insert_imported(entries) do
+    replace = [:level, :years, :last_used_on, :source, :confidence, :evidence, :updated_at]
+
+    case Repo.transaction(fn ->
+           Repo.insert_all(ProfileSkill, entries,
+             on_conflict: {:replace, replace},
+             conflict_target: [:learner_id, :skill_id]
+           )
+         end) do
+      {:ok, _} -> :ok
+      {:error, _} -> :error
+    end
+  end
+
+  defp visible_skill_ids(learner_id, ids) do
+    Repo.all(
+      from s in Skill,
+        where: s.id in ^ids and (is_nil(s.learner_id) or s.learner_id == ^learner_id),
+        select: s.id
+    )
+  end
+
   @doc "Deletes the learner's row for `skill_id`."
   @spec remove_profile_skill(Scope.t(), term()) :: profile_result()
   def remove_profile_skill(%Scope{} = scope, skill_id) do
     with {:ok, row} <- fetch_profile_skill(scope, skill_id), do: Repo.delete(row)
+  end
+
+  @doc "Puts back a row `remove_profile_skill/2` returned, with everything it carried."
+  @spec restore_profile_skill(Scope.t(), ProfileSkill.t()) :: profile_result()
+  def restore_profile_skill(%Scope{learner: %Learner{id: id}}, %ProfileSkill{} = row) do
+    %ProfileSkill{
+      learner_id: id,
+      source: row.source,
+      confidence: row.confidence,
+      evidence: row.evidence,
+      confirmed: row.confirmed
+    }
+    |> ProfileSkill.changeset(%{
+      skill_id: row.skill_id,
+      level: row.level,
+      years: row.years,
+      last_used_on: row.last_used_on
+    })
+    |> Repo.insert()
   end
 
   @doc "Marks one row as confirmed by the learner."

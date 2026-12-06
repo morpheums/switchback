@@ -1,9 +1,8 @@
 defmodule SwitchbackWeb.ApiController do
   use SwitchbackWeb, :controller
 
-  alias Switchback.{Learners, Paths, Skills}
+  alias Switchback.{Learners, Paths}
   alias Switchback.Learners.Scope
-  alias Switchback.Planning.Layout
 
   plug :authorize
 
@@ -15,7 +14,7 @@ defmodule SwitchbackWeb.ApiController do
     case Paths.current(scope) do
       {:ok, plan} ->
         goal = Learners.get_goal(scope)
-        route = Layout.build(plan, Skills.graph(scope), Learners.list_profile(scope))
+        route = Paths.route(scope, plan)
         render(conn, :gap, goal: goal, plan: plan, route: route)
 
       {:error, :no_goal} ->

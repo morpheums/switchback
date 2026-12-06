@@ -106,6 +106,7 @@ The first command should list the commits for that decision. The second should s
 - **Options considered:** accounts with email and password; the browser cookie only; a cookie plus a private resume link.
 - **Choice:** a learner row whose id sits in the signed session cookie, and a resume link carrying a `Phoenix.Token` with its own salt, valid 180 days. "Start over" drops the cookie's tie to the learner. Every context function takes a `%Scope{}` first.
 - **Why:** it keeps personal data out of the database and needs no mail server. Trade-off: anyone holding the link is the learner, so it is shown as private and expires.
+- **Bearer link:** GET `/resume?token=...` signs in whoever opens it, so it is a bearer link: it can leak through browser history or a shared screen, and it stays valid for its 180 days.
 - **Agent's role:** the agent chose the token shape and wrote the expiry and tamper tests first. SQLite cannot add a foreign key to a column, so `skills.learner_id` was swapped for a referenced one while the table held no learner data.
 - **Commits:** 80e5b26 · **Looking back:**
 

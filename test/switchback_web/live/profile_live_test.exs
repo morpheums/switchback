@@ -116,7 +116,8 @@ defmodule SwitchbackWeb.ProfileLiveTest do
         assert render_hook(view, event, payload) =~ "profile-heading"
       end
 
-      assert has_element?(view, "#flash-error")
+      assert has_element?(view, "#profile-action-error[role=alert]")
+      refute has_element?(view, "#flash-error")
       assert [%{level: 3}] = Learners.list_profile(scope)
     end
 
@@ -135,7 +136,7 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       {:ok, view, _html} = live(conn, ~p"/profile")
       render_hook(view, "add_result", %{"id" => to_string(foreign.id)})
 
-      assert has_element?(view, "#flash-error")
+      assert has_element?(view, "#profile-action-error[role=alert]")
       assert Learners.list_profile(scope) == []
     end
 
@@ -146,10 +147,10 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       {:ok, view, _html} = live(conn, ~p"/profile")
 
       render_hook(view, "confirm", %{"id" => to_string(elixir.id)})
-      assert has_element?(view, "#flash-error")
+      assert has_element?(view, "#profile-action-error[role=alert]")
 
       render_hook(view, "remove", %{"id" => to_string(elixir.id)})
-      assert has_element?(view, "#flash-error")
+      assert has_element?(view, "#profile-action-error[role=alert]")
     end
   end
 
@@ -245,6 +246,26 @@ defmodule SwitchbackWeb.ProfileLiveTest do
     assert Learners.list_profile(scope) == []
   end
 
+  test "removing a skill offers Undo, which brings back the row with its level and years", %{
+    conn: conn,
+    scope: scope,
+    elixir: elixir
+  } do
+    put!(scope, elixir, %{level: 4, years: 2.5})
+    {:ok, view, _html} = live(conn, ~p"/profile")
+
+    view |> element("#remove-#{elixir.id}") |> render_click()
+
+    assert has_element?(view, "#profile-toast", "Removed Elixir")
+    refute has_element?(view, "#skill-#{elixir.id}")
+
+    view |> element("#profile-toast-undo") |> render_click()
+
+    assert has_element?(view, "#skill-#{elixir.id}")
+    refute has_element?(view, "#profile-toast")
+    assert [%{level: 4, years: 2.5}] = Learners.list_profile(scope)
+  end
+
   test "skills sit under their family heading", %{
     conn: conn,
     scope: scope,
@@ -301,6 +322,34 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       assert has_element?(view, "#stages #stage-progress [data-ribbon]")
       assert has_element?(view, "#stage-gap", "done")
       assert has_element?(view, "#stage-path", "done")
+    end
+  end
+
+  describe "the continue field once a path exists" do
+    test "points at today's session, never at setting a goal, with one ribbon", %{
+      conn: conn,
+      scope: scope,
+      elixir: elixir
+    } do
+      put!(scope, elixir, %{})
+
+      {:ok, _} =
+        Learners.set_goal(scope, %{
+          kind: :role,
+          title: "Backend developer",
+          skills: [%{skill_id: elixir.id, target_level: 3}]
+        })
+
+      {:ok, _} = Switchback.Paths.current_with_version(scope)
+      {:ok, view, _html} = live(conn, ~p"/profile")
+
+      assert has_element?(view, "section#continue-field #to-progress", "Open Progress check")
+      refute has_element?(view, "#to-goal")
+      refute has_element?(view, "#continue-field-title", "set your goal")
+
+      assert has_element?(view, "#continue-field [data-ribbon]")
+      assert has_element?(view, "#stages #stage-progress [data-ribbon]")
+      refute has_element?(view, "#stages #stage-gap [data-ribbon]")
     end
   end
 

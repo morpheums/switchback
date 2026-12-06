@@ -133,7 +133,38 @@ defmodule Switchback.GitHubTest do
       assert {:ok, second} = GitHub.fetch(String.upcase(@user))
       assert drain_hits() == []
       assert second.cached? == true
-      assert second.repos == first.repos
+      assert Signals.collect(second.repos) == Signals.collect(first.repos)
+      assert second.skipped == []
+    end
+
+    test "the stored payload keeps the skills a scan found, not the files or manifests" do
+      Fx.stub(manifest: String.duplicate("x", 150_000))
+      assert {:ok, first} = GitHub.fetch(@user)
+
+      payload = Repo.one!(CacheEntry).payload
+      stored = Enum.filter(payload["repos"], &Map.has_key?(&1, "skills"))
+
+      assert stored != []
+
+      refute Enum.any?(
+               payload["repos"],
+               &(Map.has_key?(&1, "files") or Map.has_key?(&1, "manifests"))
+             )
+
+      assert byte_size(Jason.encode!(payload)) < 20_000
+      assert "Node.js" in Enum.flat_map(stored, & &1["skills"])
+      assert {:ok, second} = GitHub.fetch(@user)
+      assert Signals.collect(second.repos) == Signals.collect(first.repos)
+    end
+
+    test "storing a fresh import purges entries past the hour" do
+      old = DateTime.add(DateTime.utc_now(), -7_200, :second) |> DateTime.truncate(:second)
+      Repo.insert!(%CacheEntry{username: "long-gone", payload: %{}, fetched_at: old})
+
+      Fx.stub()
+      assert {:ok, _} = GitHub.fetch(@user)
+
+      assert Repo.all(CacheEntry) |> Enum.map(& &1.username) == [@user]
     end
 
     test "an entry older than an hour is fetched again" do
@@ -198,6 +229,24 @@ defmodule Switchback.GitHubTest do
         end)
 
       assert log =~ "synthetic crash"
+    end
+
+    test "the GitHub token never reaches the log when a repo read crashes" do
+      config = Application.get_env(:switchback, GitHub)
+      Application.put_env(:switchback, GitHub, Keyword.put(config, :token, "test-token-not-real"))
+      on_exit(fn -> Application.put_env(:switchback, GitHub, config) end)
+
+      Fx.stub(
+        tree: fn
+          _conn, "alpha-api" -> raise "synthetic crash"
+          conn, _name -> Req.Test.json(conn, Fx.tree(["package.json"]))
+        end
+      )
+
+      log = capture_log(fn -> assert {:ok, %{skipped: [_ | _]}} = GitHub.fetch(@user) end)
+
+      assert log =~ "synthetic crash"
+      refute log =~ "test-token-not-real"
     end
 
     test "failure row 14: a repo that times out is skipped and the rest import" do

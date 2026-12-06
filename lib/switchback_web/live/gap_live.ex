@@ -6,14 +6,18 @@ defmodule SwitchbackWeb.GapLive do
   alias Switchback.Paths
   alias Switchback.Planning.Layout
   alias Switchback.Skills
+  alias SwitchbackWeb.ActionError
   alias SwitchbackWeb.Params
+  alias SwitchbackWeb.Undo
 
+  import SwitchbackWeb.PlanComponents, only: [load_error: 1, load_failed?: 1]
   import SwitchbackWeb.RouteRows
+  import SwitchbackWeb.SessionComponents, only: [today_for: 2, today_link: 1]
 
-  @level_names ~w(Novice Beginner Working Strong Expert)
   @default_level 3
   @custom_level 2
   @unavailable "That skill is not available."
+  @not_saved "Could not save that. Nothing changed."
   @kind_options [
     {"Language", "language"},
     {"Framework", "framework"},
@@ -29,6 +33,7 @@ defmodule SwitchbackWeb.GapLive do
   }
 
   on_mount {SwitchbackWeb.LearnerAuth, :require_scope}
+  on_mount SwitchbackWeb.ActionError
 
   @impl true
   def mount(_params, _session, socket) do
@@ -50,6 +55,7 @@ defmodule SwitchbackWeb.GapLive do
         toast: nil,
         order: [],
         pinned: nil,
+        missing_step: nil,
         show_unused?: false
       )
       |> load()
@@ -59,24 +65,18 @@ defmodule SwitchbackWeb.GapLive do
 
   @impl true
   def handle_params(params, _uri, socket) do
-    ids = Enum.map(socket.assigns.route.rows, & &1.skill.skill_id)
-
-    pinned =
-      with step when is_binary(step) <- params["step"],
-           {:ok, id} <- Params.parse_id(step),
-           true <- id in ids do
-        id
-      else
-        _ -> nil
-      end
-
-    {:noreply, assign(socket, pinned: pinned)}
+    {pinned, missing} = Params.step_from_number(params["step"], numbers(socket.assigns.route))
+    {:noreply, assign(socket, pinned: pinned, missing_step: missing)}
   end
 
   @impl true
   def handle_event("search", %{"add" => %{"q" => q}}, socket) do
     held = MapSet.new(socket.assigns.order)
-    results = q |> Skills.search() |> Enum.reject(&MapSet.member?(held, &1.id))
+
+    results =
+      socket.assigns.current_scope
+      |> Skills.search(q)
+      |> Enum.reject(&MapSet.member?(held, &1.id))
 
     {:noreply,
      socket
@@ -100,17 +100,20 @@ defmodule SwitchbackWeb.GapLive do
       {:noreply, socket |> reset_search() |> load()}
     else
       true -> {:noreply, put_flash(socket, :info, "That skill is already in your goal.")}
-      _ -> {:noreply, put_flash(socket, :error, @unavailable)}
+      {:error, %Ecto.Changeset{}} -> {:noreply, ActionError.fail(socket, @not_saved)}
+      _ -> {:noreply, ActionError.fail(socket, @unavailable)}
     end
   end
 
   def handle_event("pin", %{"id" => id}, socket) do
     pinned = socket.assigns.pinned
 
-    case Params.parse_id(id) do
-      {:ok, ^pinned} -> {:noreply, push_patch(socket, to: ~p"/gap")}
-      {:ok, id} -> {:noreply, push_patch(socket, to: ~p"/gap?step=#{id}")}
-      :error -> {:noreply, socket}
+    with {:ok, id} <- Params.parse_id(id),
+         number when is_integer(number) <- numbers(socket.assigns.route)[id] do
+      to = if id == pinned, do: ~p"/gap", else: ~p"/gap?step=#{number}"
+      {:noreply, push_patch(socket, to: to)}
+    else
+      _ -> {:noreply, socket}
     end
   end
 
@@ -156,7 +159,7 @@ defmodule SwitchbackWeb.GapLive do
          |> push_event("sb:focus", %{to: first_invalid(custom_errors(changeset))})}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, "That skill could not be saved.")}
+        {:noreply, ActionError.fail(socket, "That skill could not be saved.")}
     end
   end
 
@@ -173,37 +176,19 @@ defmodule SwitchbackWeb.GapLive do
 
       {:noreply,
        socket
-       |> assign(toast: %{text: text, undo: {:restore, skill_id, level}})
+       |> Undo.toast(text, {:restore_goal, skill_id, level})
        |> push_event("sb:focus", %{to: focus})}
     else
-      _ -> {:noreply, put_flash(socket, :error, "That skill is not in your goal.")}
+      {:error, %Ecto.Changeset{}} -> {:noreply, ActionError.fail(socket, @not_saved)}
+      _ -> {:noreply, ActionError.fail(socket, "That skill is not in your goal.")}
     end
   end
 
-  def handle_event("undo", _params, %{assigns: %{toast: %{undo: undo}}} = socket) do
-    scope = socket.assigns.current_scope
-
-    result =
-      case undo do
-        {:restore, skill_id, level} ->
-          Learners.add_goal_skill(scope, %{skill_id: skill_id, target_level: level})
-
-        {:drop, skill_id} ->
-          Learners.remove_goal_skill(scope, skill_id)
-      end
-
-    case result do
-      {:ok, _} ->
-        {:noreply, socket |> assign(toast: nil) |> load()}
-
-      {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Could not undo that. Nothing changed.")}
-    end
-  end
-
-  def handle_event("undo", _params, socket), do: {:noreply, socket}
+  def handle_event("undo", _params, socket), do: Undo.undo(socket, &load/1)
 
   def handle_event("close_toast", _params, socket), do: {:noreply, assign(socket, toast: nil)}
+
+  defp numbers(route), do: Map.new(route.rows, &{&1.skill.skill_id, &1.number})
 
   defp add_custom_to_goal(socket, skill) do
     scope = socket.assigns.current_scope
@@ -212,10 +197,10 @@ defmodule SwitchbackWeb.GapLive do
       {:ok, _row} ->
         socket = socket |> reset_search() |> assign(custom_open?: false) |> load()
         text = "Added #{skill.name}, a custom skill: #{round(skill.base_hours)} h."
-        {:noreply, assign(socket, toast: %{text: text, undo: {:drop, skill.id}})}
+        {:noreply, Undo.toast(socket, text, {:drop_goal, skill.id})}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, "That skill could not be added to your goal.")}
+        {:noreply, ActionError.fail(socket, "That skill could not be added to your goal.")}
     end
   end
 
@@ -278,20 +263,25 @@ defmodule SwitchbackWeb.GapLive do
     order = scope |> Learners.list_goal_skills() |> Enum.map(& &1.skill_id)
     profile = Learners.list_profile(scope)
 
+    result = goal && Paths.current(scope)
+
     {plan, items} =
-      case goal && Paths.current(scope) do
+      case result do
         {:ok, plan} -> {plan, plan.gap_items}
         _ -> {nil, []}
       end
 
     layout =
       if plan,
-        do: Layout.build(plan, Skills.graph(scope), profile),
+        do: Paths.route(scope, plan),
         else: %Layout{rows: [], skipped: [], unused: [], saves: 0, hours: 0}
+
+    marks = Layouts.stage_marks(Layouts.stage_facts(scope), :gap)
 
     assign(socket,
       goal: goal,
-      marks: Layouts.stage_marks(Layouts.stage_facts(scope), :gap),
+      marks: marks,
+      today_info: today_for(scope, marks),
       plan: plan,
       route: layout,
       order: order,
@@ -299,7 +289,8 @@ defmodule SwitchbackWeb.GapLive do
       counts: counts(items),
       saved_hours: layout.saves,
       total_hours: plan && plan.total_hours,
-      nothing?: goal != nil and layout.rows == []
+      load_error?: load_failed?(result),
+      nothing?: goal != nil and not load_failed?(result) and layout.rows == []
     )
   end
 
@@ -331,7 +322,6 @@ defmodule SwitchbackWeb.GapLive do
   def render(assigns) do
     assigns =
       assign(assigns,
-        level_names: @level_names,
         kind_options: @kind_options,
         goal_noun: assigns.goal && Map.get(@goal_nouns, assigns.goal.kind, "goal")
       )
@@ -348,6 +338,7 @@ defmodule SwitchbackWeb.GapLive do
       hero="your route"
     >
       <.focus_listener />
+      <.load_error :if={@load_error?} />
       <.chapter>
         <.page_head :if={@goal} goal_noun={@goal_noun} counts={@counts} saved={@saved_hours} />
         <div :if={!@goal}>
@@ -371,8 +362,14 @@ defmodule SwitchbackWeb.GapLive do
               Set a goal <.icon name="hero-arrow-right" class="size-3.5" />
             </.button>
           </.continue_field>
+          <.today_link
+            :if={@goal && @plan && !@nothing? && @marks.ribbon == :progress}
+            today={@today_info}
+            date={Switchback.Clock.today()}
+            minutes={@current_scope.learner.minutes_per_day}
+          />
           <.continue_field
-            :if={@goal && !@nothing?}
+            :if={@goal && @plan && !@nothing? && @marks.ribbon != :progress}
             title="Next: your learning path"
             meta={finish_line(@plan, @current_scope)}
           >
@@ -398,6 +395,7 @@ defmodule SwitchbackWeb.GapLive do
 
       <div :if={@goal} id="route-rows-slot">
         <.card aria-labelledby="route-title">
+          <.action_error id="gap-action-error" message={@action_error} />
           <.card_head id="route-title" title="Your route">
             <:tools>
               <.button
@@ -430,6 +428,15 @@ defmodule SwitchbackWeb.GapLive do
 
           <p :if={@nothing?} id="gap-nothing" class="px-5 pb-4 text-ink-2">
             You already meet the goal: nothing to learn.
+          </p>
+
+          <p
+            :if={@missing_step}
+            id="step-missing"
+            role="status"
+            class="px-5 pb-3 text-small text-ink-2"
+          >
+            No step {@missing_step}
           </p>
 
           <.route_rows layout={@route} pinned={@pinned} show_unused?={@show_unused?} />
@@ -467,6 +474,12 @@ defmodule SwitchbackWeb.GapLive do
   def standing(%{counts: %{total: total, new: total}} = assigns) when total > 0 do
     ~H"""
     {if @counts.total == 1, do: "It is", else: "All #{@counts.total} are"} new to you.
+    """
+  end
+
+  def standing(%{counts: %{total: total, partial: total}} = assigns) when total > 0 do
+    ~H"""
+    {if @counts.total == 1, do: "It is", else: "All #{@counts.total} are"} part-way.
     """
   end
 
@@ -654,7 +667,7 @@ defmodule SwitchbackWeb.GapLive do
         </.custom_field>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <.button id="custom-submit" type="submit" variant="default">
+        <.button id="custom-submit" type="submit" variant="default" phx-disable-with="Adding…">
           Add {@form[:name].value |> to_string() |> String.trim() |> name_or("skill")}
         </.button>
         <.button id="custom-cancel" type="button" variant="quiet" phx-click="cancel_custom">

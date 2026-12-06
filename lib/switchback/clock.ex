@@ -19,5 +19,7 @@ defmodule Switchback.Clock do
       else: {:error, :disabled}
   end
 
-  defp enabled?, do: Application.get_env(:switchback, :demo_clock, false)
+  @doc "Whether the demo clock is on: dev and test only."
+  @spec enabled?() :: boolean()
+  def enabled?, do: Application.get_env(:switchback, :demo_clock, false)
 end

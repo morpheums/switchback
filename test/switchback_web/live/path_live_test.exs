@@ -139,16 +139,42 @@ defmodule SwitchbackWeb.PathLiveTest do
       assert has_element?(view, "#stage-gap", "done")
     end
 
-    test "the continue field leads to the progress check", %{
+    test "the continue field holds today's session, and Done for today logs it", %{
       conn: conn,
       scope: scope,
       skills: skills
     } do
       set_goal(scope, skills)
+      {:ok, _} = Learners.set_time_budget(scope, %{weekdays: [1, 2, 3, 4, 5, 6, 7]})
       {:ok, view, _html} = live(conn, ~p"/path")
 
-      assert has_element?(view, "#continue-field-title", "Next: your progress check")
-      assert has_element?(view, "#to-progress")
+      assert has_element?(view, "#continue-field-title", "Today: ")
+      assert has_element?(view, "#done-today", "Done for today")
+      refute has_element?(view, "#done-early")
+
+      view |> element("#done-today") |> render_click()
+
+      assert has_element?(view, "#session-logged")
+      assert {:ok, %{logged_today?: true}} = Paths.session_state(scope, Switchback.Clock.today())
+
+      view |> element("#undo-session") |> render_click()
+      assert has_element?(view, "#done-today")
+    end
+
+    test "on a day off the field says so and offers Study anyway", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      today = Switchback.Clock.today()
+      days = Enum.reject(1..7, &(&1 == Date.day_of_week(today)))
+      {:ok, _} = Learners.set_time_budget(scope, %{weekdays: days})
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      assert has_element?(view, "#continue-field-title", "Day off today")
+      assert has_element?(view, "#study-anyway")
+      refute has_element?(view, "#done-today")
     end
   end
 
@@ -323,6 +349,21 @@ defmodule SwitchbackWeb.PathLiveTest do
       assert has_element?(view, "#budget-minutes-error", "Enter 10 to 240 minutes.")
     end
 
+    test "a budget event with no minutes changes nothing and does not crash", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, view, _html} = live(conn, ~p"/path")
+      before = finish_text(view)
+
+      render_hook(view, "budget_change", %{"budget" => %{"other" => "45"}})
+
+      assert Learners.get_learner(scope.learner.id).minutes_per_day == 20
+      assert finish_text(view) == before
+    end
+
     test "study days toggle and the schedule follows", %{conn: conn, scope: scope, skills: skills} do
       set_goal(scope, skills)
       {:ok, view, _html} = live(conn, ~p"/path")
@@ -376,6 +417,32 @@ defmodule SwitchbackWeb.PathLiveTest do
 
       assert List.last(step_ids(view)) == docker
       assert Learners.get_learner(scope.learner.id).order_preferences == []
+    end
+
+    test "an Undo that can no longer be applied says so in the steps section", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      docker = skills["Docker"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      view |> element("#open-#{docker}") |> render_click()
+      view |> element("#move-up-#{docker}") |> render_click()
+      view |> element("#move-up-#{docker}") |> render_click()
+
+      {:ok, other} = Learners.create_learner()
+      Repo.update!(Ecto.Changeset.change(skills["Docker"], learner_id: other.id))
+      view |> element("#undo-move") |> render_click()
+
+      assert has_element?(
+               view,
+               "#steps-section #path-action-error[role=alert]",
+               "Nothing changed"
+             )
+
+      refute has_element?(view, "#flash-error")
     end
 
     test "a move that would break a prerequisite says so before it is made", %{
@@ -473,6 +540,26 @@ defmodule SwitchbackWeb.PathLiveTest do
       refute has_element?(view, "#rule-check")
       assert step_ids(view) == before
       assert Learners.get_learner(scope.learner.id).order_preferences == []
+    end
+
+    test "a path change from elsewhere clears an open pushback", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      rabbit = skills["RabbitMQ"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      view |> element("#open-#{rabbit}") |> render_click()
+      view |> element("#move-up-#{rabbit}") |> render_click()
+      assert has_element?(view, "#rule-check")
+
+      send(view.pid, {:plan_changed, 99})
+      _ = :sys.get_state(view.pid)
+
+      refute has_element?(view, "#rule-check")
+      refute has_element?(view, "#move-anyway")
     end
 
     test "Move anyway saves the learner's order as their preference", %{

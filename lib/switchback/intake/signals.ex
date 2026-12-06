@@ -56,9 +56,17 @@ defmodule Switchback.Intake.Signals do
   Skill signals for one repo, one per skill.
 
   The repo is a GitHub repo map (string keys) with two extra keys filled by the caller:
-  `"files"` (paths) and `"manifests"` (file name to contents).
+  `"files"` (paths) and `"manifests"` (file name to contents). A repo read back from the cache
+  carries `"skills"` instead, the names an earlier scan found.
   """
   @spec for_repo(term()) :: [signal()]
+  def for_repo(%{"skills" => skills}) when is_list(skills) do
+    for skill <- Enum.take(skills, @max_files),
+        is_binary(skill) and byte_size(skill) <= @max_text do
+      %{skill: skill, via: :cached}
+    end
+  end
+
   def for_repo(repo) when is_map(repo) do
     manifests = manifests(repo["manifests"])
 
@@ -203,7 +211,7 @@ defmodule Switchback.Intake.Signals do
     |> String.split("\n")
     |> Enum.map(&String.trim/1)
     |> Enum.reject(&(&1 == "" or String.starts_with?(&1, ["#", "-"])))
-    |> Enum.flat_map(&scan(~r/^[A-Za-z0-9_.\-]+/, &1, 0))
+    |> Enum.flat_map(&scan(~r/^[A-Za-z0-9_.\-]+/, &1, :first))
     |> Enum.map(&normalize_py/1)
   end
 
@@ -215,10 +223,10 @@ defmodule Switchback.Intake.Signals do
 
   defp normalize_py(name), do: name |> String.downcase() |> String.replace("_", "-")
 
-  defp scan(regex, body, capture \\ 1) do
+  defp scan(regex, body, capture \\ :all_but_first) do
     if String.valid?(body) do
       regex
-      |> Regex.scan(body, capture: if(capture == 0, do: :first, else: :all_but_first))
+      |> Regex.scan(body, capture: capture)
       |> Enum.map(&hd/1)
     else
       []

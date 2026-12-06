@@ -124,6 +124,8 @@ defmodule SwitchbackWeb.GapLiveTest do
       assert standing(0, 0, 5) == "All 5 are new to you."
       assert standing(0, 0, 1) == "It is new to you."
       assert standing(4, 0, 0) == "You already have all of them."
+      assert standing(0, 3, 0) == "All 3 are part-way."
+      assert standing(0, 1, 0) == "It is part-way."
       assert standing(2, 0, 3) == "You already have 2, and 3 are new."
       assert standing(0, 1, 4) == "1 is part-way, and 4 are new."
       assert standing(2, 1, 3) == "You already have 2, 1 is part-way, and 3 are new."
@@ -139,15 +141,23 @@ defmodule SwitchbackWeb.GapLiveTest do
     id = skills["Phoenix"].id
     {:ok, view, _html} = live(conn, ~p"/gap")
 
+    number =
+      view
+      |> element("#pin-#{id} [data-part=badge]")
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.text()
+      |> String.trim()
+
     view |> element("#gap-row-#{id}") |> render_click()
-    assert_patch(view, ~p"/gap?step=#{id}")
+    assert_patch(view, ~p"/gap?step=#{number}")
     assert has_element?(view, "#pin-#{id}[aria-pressed=true]")
 
     view |> element("#gap-row-#{id}") |> render_click()
     assert_patch(view, ~p"/gap")
     assert has_element?(view, "#pin-#{id}[aria-pressed=false]")
 
-    {:ok, view, _html} = live(conn, ~p"/gap?step=#{id}")
+    {:ok, view, _html} = live(conn, ~p"/gap?step=#{number}")
     assert has_element?(view, "#pin-#{id}[aria-pressed=true]")
     render_hook(view, "clear_pin", %{})
     assert_patch(view, ~p"/gap")
@@ -155,6 +165,7 @@ defmodule SwitchbackWeb.GapLiveTest do
 
     {:ok, view, _html} = live(conn, ~p"/gap?step=999999")
     refute has_element?(view, "[aria-pressed=true]")
+    assert has_element?(view, "#step-missing", "No step 999999")
   end
 
   test "known skills that help no step stay folded until Show them", %{
@@ -236,7 +247,8 @@ defmodule SwitchbackWeb.GapLiveTest do
 
     view |> element("#gap-toast-undo") |> render_click()
 
-    assert render(view) =~ "Could not undo that. Nothing changed."
+    assert has_element?(view, "#route-rows-slot #gap-action-error[role=alert]", "Could not undo")
+    refute has_element?(view, "#flash-error")
     assert has_element?(view, "#gap-toast")
     refute has_element?(view, "#gap-row-#{id}")
     refute Enum.any?(Learners.list_goal_skills(scope), &(&1.skill_id == id))
@@ -264,6 +276,7 @@ defmodule SwitchbackWeb.GapLiveTest do
     view |> element("#add-custom-option") |> render_click()
 
     assert has_element?(view, "#custom-name[value=Gleam]")
+    assert has_element?(view, "#custom-submit[phx-disable-with]")
 
     view
     |> form("#custom-skill-form", %{"custom" => %{"name" => "Gleam", "kind" => "language"}})

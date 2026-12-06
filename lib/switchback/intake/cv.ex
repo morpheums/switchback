@@ -67,7 +67,8 @@ defmodule Switchback.Intake.CV do
   defp docx_xml(bytes) do
     with {:ok, entries} <- list_zip(bytes),
          :ok <- check_size(entries),
-         {:ok, [{@docx_entry, xml}]} <- unzip(bytes) do
+         {:ok, [{@docx_entry, xml}]} <- unzip(bytes),
+         true <- byte_size(xml) <= @max_docx_bytes do
       {:ok, xml}
     else
       _ -> {:error, :unreadable}
@@ -81,7 +82,7 @@ defmodule Switchback.Intake.CV do
     end
   end
 
-  # The uncompressed size is checked before anything is inflated.
+  # The declared size is checked before inflating, and the real size after: a header can lie.
   defp check_size(entries) do
     size =
       Enum.reduce(entries, 0, fn

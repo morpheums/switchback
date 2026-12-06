@@ -6,9 +6,10 @@ defmodule Switchback.Paths do
   alias Switchback.{Clock, Learners, Planning, Repo, Skills}
   alias Switchback.Learners.Scope
   alias Switchback.Paths.{PlanVersion, SessionLog, StudyDays}
-  alias Switchback.Planning.{Diff, Plan, Planner, Step}
+  alias Switchback.Planning.{Diff, Layout, Plan, Planner, Step}
 
   @known_level 3
+  @plain_icon %{icon: nil, kind: :practice, custom?: false}
 
   @doc "The learner's current plan, or `{:error, :no_goal}` when they have no goal. Stores nothing."
   @spec current(Scope.t()) :: {:ok, Planning.Plan.t()} | {:error, :no_goal}
@@ -17,6 +18,11 @@ defmodule Switchback.Paths do
       {:ok, build(inputs, logged_minutes(scope))}
     end
   end
+
+  @doc "The route rows for `plan`, built against the learner's visible skills and profile."
+  @spec route(Scope.t(), Plan.t()) :: Layout.t()
+  def route(%Scope{} = scope, %Plan{} = plan),
+    do: Layout.build(plan, Skills.graph(scope), Learners.list_profile(scope))
 
   @doc "The schedule slots still to learn: steps already at target are left out."
   @spec path_steps(Planning.Plan.t()) :: [struct()]
@@ -267,6 +273,32 @@ defmodule Switchback.Paths do
     end)
   end
 
+  @doc "The version history as `%{number:, note:, current?:}`, newest first; the note says what changed."
+  @spec history(Scope.t()) :: [%{number: pos_integer(), note: String.t(), current?: boolean()}]
+  def history(%Scope{} = scope) do
+    for %{version: version, diff: diff, current?: current?} <- list_versions(scope) do
+      %{number: version.number, note: history_note(version, diff), current?: current?}
+    end
+  end
+
+  defp history_note(_version, nil), do: "First path from the gap analysis."
+
+  defp history_note(%{cause: "Restored " <> _ = cause}, diff),
+    do: "#{cause}. #{Diff.describe(diff, %{})} By you."
+
+  defp history_note(_version, diff), do: "#{Diff.describe(diff, %{})} By you."
+
+  @doc "The finish date at the other daily budget (40 minutes, or 20 when the budget is 40), or nil without a goal."
+  @spec alternative_budget(Scope.t()) :: %{minutes: pos_integer(), finish: Date.t() | nil} | nil
+  def alternative_budget(%Scope{learner: learner} = scope) do
+    minutes = if learner.minutes_per_day == 40, do: 20, else: 40
+
+    case preview(scope, %{minutes_per_day: minutes}) do
+      {:ok, plan} -> %{minutes: minutes, finish: plan.finish_date}
+      _ -> nil
+    end
+  end
+
   @doc """
   Puts an older version's step order back and stores the result as a new version.
 
@@ -353,6 +385,32 @@ defmodule Switchback.Paths do
     end
   end
 
+  @doc """
+  Sets the minutes spent on a skill on `day`, replacing any logged for that day so a repeat
+  does not double-count. The skill must be one the learner can see.
+  """
+  @spec record_minutes(Scope.t(), term(), term(), Date.t()) ::
+          {:ok, SessionLog.t()} | {:error, :unknown_skill | Ecto.Changeset.t()}
+  def record_minutes(%Scope{learner: learner} = scope, skill_id, minutes, %Date{} = day) do
+    with {:ok, skill} <- visible_skill(scope, skill_id),
+         {:ok, _row} <-
+           %SessionLog{learner_id: learner.id, skill_id: skill.id}
+           |> SessionLog.changeset(%{on: day, minutes: minutes})
+           |> Repo.insert(
+             on_conflict: [set: [minutes: minutes]],
+             conflict_target: [:learner_id, :skill_id, :on]
+           ) do
+      {:ok, Repo.get_by!(SessionLog, learner_id: learner.id, skill_id: skill.id, on: day)}
+    end
+  end
+
+  defp visible_skill(scope, skill_id) do
+    case Skills.fetch_skill(scope, skill_id) do
+      {:ok, skill} -> {:ok, skill}
+      {:error, :not_found} -> {:error, :unknown_skill}
+    end
+  end
+
   @doc "Takes back the sessions logged for the current step on `day`; nothing logged is still `:ok`."
   @spec undo_session(Scope.t(), Date.t()) :: :ok | {:error, :no_goal | :no_step}
   def undo_session(%Scope{learner: %{id: id}} = scope, %Date{} = day) do
@@ -393,17 +451,15 @@ defmodule Switchback.Paths do
     weekdays = learner.weekdays
     days = session_days(scope)
 
-    session =
-      case plan_state(scope, today, plan) do
-        {:ok, state} -> progress_session(state, minutes)
-        {:error, _} -> nil
-      end
+    %{session: session, day_off?: day_off?} = today(scope, today, plan)
 
-    rows = progress_rows(plan, session, minutes, Skills.graph(scope))
+    ids = Enum.map(path_steps(plan), & &1.step.skill_id)
+    rows = progress_rows(plan, session, minutes, Skills.icon_refs(scope, ids))
     strip = StudyDays.strip(days, today, weekdays)
 
     %{
       session: session,
+      day_off?: day_off?,
       rows: rows,
       scale: rows |> Enum.map(& &1.planned) |> Enum.max(fn -> 1 end) |> max(1),
       days: days,
@@ -412,6 +468,43 @@ defmodule Switchback.Paths do
       behind: StudyDays.behind(days, today, weekdays),
       next_session: StudyDays.next_session(today, weekdays),
       finished: if(rows == [], do: finished_summary(scope, days, today))
+    }
+  end
+
+  @doc """
+  Today's session for the learner's plan, or nil when they have no goal.
+
+  `session` is nil once nothing is left to learn. `day_off?` is true on a day that is not a
+  study day, or before the first step starts, and `next_session` is the next study day.
+  """
+  @spec today(Scope.t(), Date.t()) :: map() | nil
+  def today(%Scope{} = scope, %Date{} = today) do
+    case current(scope) do
+      {:ok, plan} -> today(scope, today, plan)
+      {:error, _} -> nil
+    end
+  end
+
+  @spec today(Scope.t(), Date.t(), Plan.t()) :: map()
+  def today(%Scope{learner: learner} = scope, %Date{} = today, %Plan{} = plan) do
+    session =
+      case plan_state(scope, today, plan) do
+        {:ok, state} -> progress_session(state, learner.minutes_per_day)
+        {:error, _} -> nil
+      end
+
+    started? =
+      case path_steps(plan) do
+        [%{start_date: %Date{} = first} | _] -> Date.compare(first, today) != :gt
+        _ -> true
+      end
+
+    %{
+      session: session,
+      steps: length(path_steps(plan)),
+      day_off?:
+        session != nil and not (started? and StudyDays.study_day?(today, learner.weekdays)),
+      next_session: StudyDays.next_session(today, learner.weekdays)
     }
   end
 
@@ -432,7 +525,7 @@ defmodule Switchback.Paths do
     })
   end
 
-  defp progress_rows(plan, session, minutes, graph) do
+  defp progress_rows(plan, session, minutes, icons) do
     slots = path_steps(plan)
 
     for {slot, number} <- Enum.with_index(slots, 1) do
@@ -448,20 +541,13 @@ defmodule Switchback.Paths do
         id: step.skill_id,
         number: number,
         name: step.skill_name,
-        skill: icon_ref(graph, step.skill_id),
+        skill: Map.get(icons, step.skill_id, @plain_icon),
         slot: slot,
         step: step,
         current?: current?,
         done: done,
         planned: if(current?, do: session.planned, else: done + slot.sessions)
       }
-    end
-  end
-
-  defp icon_ref(graph, id) do
-    case Map.get(graph.skills, id) do
-      nil -> %{icon: nil, kind: :practice, custom?: false}
-      skill -> %{icon: skill.icon, kind: skill.kind, custom?: skill.learner_id != nil}
     end
   end
 

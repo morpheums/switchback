@@ -11,7 +11,9 @@ defmodule Switchback.Intake do
   alias Switchback.Intake.{Evidence, Signals}
   alias Switchback.Learners.{Learner, Scope}
 
-  @type event :: {:repo, %{name: String.t(), status: :ok | {:skipped, GitHub.skip_reason()}}}
+  @type event ::
+          {:total, non_neg_integer()}
+          | {:repo, %{name: String.t(), status: :ok | {:skipped, GitHub.skip_reason()}}}
 
   @type summary :: %{
           account: String.t(),
@@ -29,17 +31,29 @@ defmodule Switchback.Intake do
   @doc """
   Imports `username` for the scope's learner.
 
-  `notify` is called with `{:repo, %{name:, status:}}` in the calling process as each repo is
+  `notify` is called with `{:total, n}` once, before any repo is read (the repos about to be
+  scanned), then with `{:repo, %{name:, status:}}` in the calling process as each one is
   scanned. Returns the summary, or the `Switchback.GitHub` error untouched.
   """
   @spec import(Scope.t(), term(), (event() -> any())) ::
           {:ok, summary()} | {:error, GitHub.error()}
   def import(%Scope{learner: %Learner{}} = scope, username, notify) when is_function(notify, 1) do
-    with {:ok, result} <- GitHub.fetch(username, on_repo: &notify.({:repo, &1})) do
+    opts = [on_repo: &notify.({:repo, &1}), on_total: &notify.({:total, &1})]
+
+    with {:ok, result} <- GitHub.fetch(username, opts) do
       if result.cached?, do: replay(result.repos, notify)
       {:ok, save(scope, username, result)}
     end
   end
+
+  @doc "The running bar's percentage: repos finished over the total, capped at 99, or nil until the total is known."
+  @spec percent(non_neg_integer(), non_neg_integer() | nil) :: 0..99 | nil
+  def percent(_finished, total) when total in [nil, 0], do: nil
+  def percent(finished, total), do: min(99, div(finished * 100, total))
+
+  @doc "True when `name` is shaped like a GitHub username, so an import is worth starting."
+  @spec valid_username?(term()) :: boolean()
+  defdelegate valid_username?(name), to: GitHub
 
   @doc "The sentence that tells the person why an import failed and what to do next."
   @spec failure_message(GitHub.error(), String.t()) :: String.t()
@@ -65,7 +79,7 @@ defmodule Switchback.Intake do
   @spec problem_text(summary()) :: String.t() | nil
   def problem_text(%{failed: failed, home_stack_failed?: home?}) do
     parts = [
-      failed > 0 && "#{failed} #{if failed == 1, do: "skill", else: "skills"} could not be saved.",
+      skills_failed(failed),
       home? && "Your home stack could not be saved."
     ]
 
@@ -75,27 +89,34 @@ defmodule Switchback.Intake do
     end
   end
 
+  defp skills_failed(0), do: nil
+  defp skills_failed(1), do: "1 skill could not be saved."
+  defp skills_failed(failed), do: "#{failed} skills could not be saved."
+
   @doc "True when the failure is about the username, so the field is marked invalid."
   @spec username_error?(GitHub.error()) :: boolean()
   def username_error?(error), do: error in [:invalid_username, :not_found]
 
   defp replay(repos, notify) do
-    for %{"name" => name, "files" => _} <- repos, do: notify.({:repo, %{name: name, status: :ok}})
+    scanned = Enum.filter(repos, &GitHub.scanned?/1)
+    notify.({:total, length(scanned)})
+    for %{"name" => name} <- scanned, do: notify.({:repo, %{name: name, status: :ok}})
   end
 
   defp save(scope, username, result) do
     rows = result.repos |> Signals.collect() |> Evidence.build(Clock.today())
-    held = scope |> Learners.list_profile() |> Map.new(&{&1.skill_id, &1})
-    outcomes = Enum.map(rows, &save_row(scope, held, &1))
+    known = rows |> Enum.map(& &1.skill) |> Skills.by_names()
+    {inside, outside} = Enum.split_with(rows, &Map.has_key?(known, &1.skill))
+    saved = Learners.import_profile_skills(scope, Enum.map(inside, &attrs(&1, known)))
     {learner, home_stack_failed?} = set_home_stack(scope, Evidence.home_stack(result.repos))
 
     %{
       account: String.downcase(username),
       repos: reports(result),
-      added: Enum.count(outcomes, &(&1 == :added)),
-      kept: Enum.count(outcomes, &(&1 == :kept)),
-      outside: Enum.count(outcomes, &(&1 == :outside)),
-      failed: Enum.count(outcomes, &(&1 == :failed)),
+      added: saved.saved,
+      kept: saved.kept,
+      outside: length(outside),
+      failed: saved.failed,
       home_stack_failed?: home_stack_failed?,
       home_stack: learner.home_stack,
       learner: learner,
@@ -103,30 +124,9 @@ defmodule Switchback.Intake do
     }
   end
 
-  defp reports(result) do
-    read = for %{"name" => name, "files" => _} <- result.repos, do: %{name: name, status: :ok}
-
-    skipped =
-      for %{name: name, reason: reason} <- result.skipped,
-          do: %{name: name, status: {:skipped, reason}}
-
-    read ++ skipped
-  end
-
-  defp save_row(scope, held, row) do
-    case Skills.get_by_name(row.skill) do
-      nil -> :outside
-      skill -> record(scope, Map.get(held, skill.id), skill, row)
-    end
-  end
-
-  defp record(_scope, %{source: source, confirmed: confirmed}, _skill, _row)
-       when source != :github or confirmed,
-       do: :kept
-
-  defp record(scope, _held, skill, row) do
-    attrs = %{
-      skill_id: skill.id,
+  defp attrs(row, known) do
+    %{
+      skill_id: known[row.skill].id,
       level: row.level,
       years: row.years,
       last_used_on: row.last_used,
@@ -134,11 +134,19 @@ defmodule Switchback.Intake do
       confidence: row.confidence,
       evidence: row.evidence
     }
+  end
 
-    case Learners.record_profile_skill(scope, attrs) do
-      {:ok, _row} -> :added
-      {:error, _reason} -> :failed
-    end
+  defp reports(result) do
+    read =
+      for %{"name" => name} = repo <- result.repos,
+          GitHub.scanned?(repo),
+          do: %{name: name, status: :ok}
+
+    skipped =
+      for %{name: name, reason: reason} <- result.skipped,
+          do: %{name: name, status: {:skipped, reason}}
+
+    read ++ skipped
   end
 
   defp set_home_stack(%Scope{learner: %Learner{home_stack: nil} = learner} = scope, stack)

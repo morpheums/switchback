@@ -106,7 +106,7 @@ defmodule SwitchbackWeb.CoreComponents do
   defp button_class("solid"), do: "btn-go--solid"
 
   defp button_class("go") do
-    "inline-flex h-11 cursor-pointer items-center gap-2 rounded-md bg-white pr-4.5 pl-4 text-[15px] font-heavy whitespace-nowrap text-primary shadow-[0_6px_14px_-8px_oklch(0.15_0.08_340/0.7)] transition duration-150 ease-out hover:-translate-y-px hover:bg-primary-tint focus-visible:outline-white focus-visible:outline-offset-3 aria-busy:pointer-events-none"
+    "inline-flex h-11 cursor-pointer items-center gap-2 rounded-md bg-white pr-4.5 pl-4 text-[15px] font-heavy whitespace-nowrap text-primary shadow-lift transition duration-150 ease-out hover:-translate-y-px hover:bg-primary-tint focus-visible:outline-white focus-visible:outline-offset-3 aria-busy:pointer-events-none"
   end
 
   defp button_class("small") do
@@ -447,6 +447,26 @@ defmodule SwitchbackWeb.CoreComponents do
       <.icon name="hero-exclamation-circle" class="mt-0.5 size-4 shrink-0" />
       <span>{@message}</span>
     </p>
+    """
+  end
+
+  @doc "An action failure inside the card that started it (UX-61, 3.29). Renders nothing without a message."
+  attr :id, :string, required: true
+  attr :message, :string, default: nil
+
+  def action_error(assigns) do
+    ~H"""
+    <div
+      :if={@message}
+      id={@id}
+      role="alert"
+      class="px-5 pb-3 motion-safe:animate-[toast-in_150ms_ease-out]"
+    >
+      <p class="flex items-start gap-2 text-base font-medium text-danger">
+        <.icon name="hero-exclamation-circle" class="mt-0.5 size-4 shrink-0" />
+        <span>{@message}</span>
+      </p>
+    </div>
     """
   end
 

@@ -15,17 +15,16 @@ defmodule SwitchbackWeb.Layouts do
   def skill_sprite, do: Phoenix.HTML.raw(@sprite)
 
   @stages [
-    profile: {"Skill profile", "/profile"},
-    gap: {"Gap analysis", "/gap"},
-    path: {"Learning path", "/path"},
-    progress: {"Progress check", "/progress"}
+    profile: "Skill profile",
+    gap: "Gap analysis",
+    path: "Learning path",
+    progress: "Progress check"
   ]
 
-  # `~p` verifies at compile time, so a stage whose page does not exist yet goes through the unverified helper.
-  defp stage_path(:profile, _path), do: ~p"/profile"
-
-  defp stage_path(_key, path),
-    do: Phoenix.VerifiedRoutes.unverified_path(SwitchbackWeb.Endpoint, SwitchbackWeb.Router, path)
+  defp stage_path(:profile), do: ~p"/profile"
+  defp stage_path(:gap), do: ~p"/gap"
+  defp stage_path(:path), do: ~p"/path"
+  defp stage_path(:progress), do: ~p"/progress"
 
   @doc "Whether the learner has a profile and a stored path. Queries, so call it from a LiveView, never a component."
   @spec stage_facts(Switchback.Learners.Scope.t()) :: %{profile?: boolean(), path?: boolean()}
@@ -146,10 +145,11 @@ defmodule SwitchbackWeb.Layouts do
         class="flex h-full overflow-x-auto [scrollbar-width:none] max-[760px]:order-3 max-[760px]:-mx-(--pad) max-[760px]:h-11.5 max-[760px]:w-[calc(100%+var(--pad)*2)]"
       >
         <.link
-          :for={{{key, {label, path}}, index} <- @stages}
+          :for={{{key, label}, index} <- @stages}
           id={"stage-#{key}"}
-          navigate={stage_path(key, path)}
+          navigate={stage_path(key)}
           aria-current={@active == key && "page"}
+          data-trail={(@on_goal and key == :profile) && ""}
           class={[
             "relative flex h-full items-center gap-2 px-3.5 font-medium whitespace-nowrap transition-colors duration-150 ease-out hover:bg-shell-hover hover:text-on-shell focus-visible:-outline-offset-4 focus-visible:outline-on-shell",
             if(@active == key, do: "font-semibold text-on-shell", else: "text-on-shell-muted")
@@ -175,12 +175,20 @@ defmodule SwitchbackWeb.Layouts do
           >, done</span><span
             :if={@ribbon == key}
             class="sr-only"
-          >, continue here</span>
+          >, continue here</span><span
+            :if={@on_goal and key == :profile}
+            class="sr-only"
+          >, you are on Goal</span>
           <.ribbon :if={@ribbon == key} class="absolute top-0 left-4.5" />
           <span
             :if={@active == key}
             aria-hidden="true"
             class="absolute inset-x-3.5 bottom-0 h-0.75 rounded-t-[3px] bg-on-shell"
+          />
+          <span
+            :if={@on_goal and key == :profile}
+            aria-hidden="true"
+            class="absolute inset-x-3.5 bottom-0 h-0.5 rounded-t-[2px] bg-on-shell/55"
           />
         </.link>
       </nav>
@@ -206,6 +214,7 @@ defmodule SwitchbackWeb.Layouts do
     <div
       id="frame"
       phx-hook=".CoachFold"
+      data-coach-default={if Switchback.Coach.status() == :ready, do: "open", else: "folded"}
       class={[
         "group/frame grid grid-cols-[minmax(0,1fr)] items-start transition-[grid-template-columns] duration-240 ease-out",
         @coach &&
@@ -248,7 +257,9 @@ defmodule SwitchbackWeb.Layouts do
         mounted() {
           const root = document.documentElement
           const key = "switchback:coach"
-          if (localStorage.getItem(key) === "folded") root.dataset.coach = "folded"
+          const saved = localStorage.getItem(key)
+          // The learner's own choice wins; with the AI off the panel starts as the rail.
+          if ((saved ?? this.el.dataset.coachDefault) === "folded") root.dataset.coach = "folded"
 
           const closeDrawer = () => {
             if (root.dataset.drawer !== "open") return
@@ -294,14 +305,15 @@ defmodule SwitchbackWeb.Layouts do
     assigns =
       assign(
         assigns,
-        :resume_url,
-        url(
-          ~p"/resume?token=#{Switchback.Learners.sign_resume_token(assigns.scope, SwitchbackWeb.Endpoint)}"
-        )
+        resume_url:
+          url(
+            ~p"/resume?token=#{Switchback.Learners.sign_resume_token(assigns.scope, SwitchbackWeb.Endpoint)}"
+          ),
+        start_over_form: to_form(%{})
       )
 
     ~H"""
-    <div id="account-wrap" phx-hook=".Account">
+    <div id="account-wrap" phx-hook=".Account" phx-update="ignore">
       <button
         id="account"
         type="button"
@@ -329,6 +341,20 @@ defmodule SwitchbackWeb.Layouts do
             Opens this path in another browser. Valid 180 days.
           </small>
         </button>
+        <div id="copy-failed" role="alert" hidden class="px-2.5 pb-2">
+          <p class="flex items-start gap-2 text-small font-medium text-danger">
+            <.icon name="hero-exclamation-circle" class="mt-0.5 size-4 shrink-0" />
+            <span>Could not copy. Select the link below and copy it yourself.</span>
+          </p>
+          <input
+            id="resume-url-field"
+            type="text"
+            readonly
+            value={@resume_url}
+            aria-label="Resume link"
+            class="mt-1.5 h-9 w-full rounded-sm border border-line-strong bg-page px-2 text-small text-ink focus-visible:outline-2 focus-visible:outline-ink"
+          />
+        </div>
         <button id="start-over-open" type="button" class={menu_item()}>
           Start over
           <small class="block text-caption font-normal text-muted">
@@ -349,7 +375,7 @@ defmodule SwitchbackWeb.Layouts do
         </p>
         <.form
           id="start-over-form"
-          for={%{}}
+          for={@start_over_form}
           action={~p"/start-over"}
           method="delete"
           class="mt-5 flex flex-wrap justify-end gap-2"
@@ -390,6 +416,7 @@ defmodule SwitchbackWeb.Layouts do
             const menu = q("account-menu")
             const dialog = q("start-over-dialog")
             const toast = q("toast")
+            const failed = q("copy-failed")
             let timer = null
 
             const hideToast = () => { toast.hidden = true; clearTimeout(timer) }
@@ -406,10 +433,13 @@ defmodule SwitchbackWeb.Layouts do
               try {
                 await navigator.clipboard.writeText(e.currentTarget.dataset.url)
                 showToast()
-              } finally {
                 menu.hidePopover()
+              } catch {
+                failed.hidden = false
+                q("resume-url-field").select()
               }
             })
+            menu.addEventListener("toggle", (e) => { if (e.newState === "closed") failed.hidden = true })
 
             q("start-over-open").addEventListener("click", () => {
               menu.hidePopover()
@@ -464,6 +494,7 @@ defmodule SwitchbackWeb.Layouts do
       <.link id="back-to-profile" navigate={~p"/profile"} class={quiet_link()}>
         Back to Skill profile
       </.link>
+      <span id="goal-here" aria-current="page" class="font-semibold text-ink">You are on Goal</span>
     </p>
     <p
       :if={!@on_goal and @goal}

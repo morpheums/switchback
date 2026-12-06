@@ -22,6 +22,9 @@ config :switchback, dev_routes: true
 # The demo fault switch and scripted stand-in (/dev/demo); never in test or prod.
 config :switchback, Switchback.Coach.Anthropic, req_options: [plugins: [Switchback.Coach.Demo]]
 
+# Lets the fault switch and the stand-in answer with no key; Anthropic asks this {module, function}.
+config :switchback, :coach_demo_active, {Switchback.Coach.Demo, :active?}
+
 # The demo clock offset (/dev/demo); without this flag the offset is ignored.
 config :switchback, demo_clock: true
 

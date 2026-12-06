@@ -6,10 +6,13 @@ defmodule SwitchbackWeb.StartLive do
   use SwitchbackWeb, :live_view
 
   alias Switchback.{Coach, Learners}
+  alias Switchback.Coach.{Error, Retry}
   alias Switchback.Intake
   alias Switchback.Intake.CV
   alias Switchback.Learners.Scope
   alias SwitchbackWeb.StartController
+
+  require Logger
 
   @max_cv_bytes 5_000_000
   @instruction "Add the skills this CV shows to my profile with the profile tools. " <>
@@ -37,6 +40,7 @@ defmodule SwitchbackWeb.StartLive do
     socket
     |> assign(
       page_title: "Start",
+      blank_form: to_form(%{}),
       coach: Coach.status(),
       username: "",
       github_error: nil,
@@ -102,12 +106,18 @@ defmodule SwitchbackWeb.StartLive do
       ) do
     read =
       case tick do
-        :ok -> %{read | found: read.found + 1, checking?: true}
-        :error -> %{read | skipped: read.skipped + 1, checking?: true}
+        :ok -> %{read | found: read.found + 1, checking?: true, retry: nil}
+        :error -> %{read | skipped: read.skipped + 1, checking?: true, retry: nil}
       end
 
     {:noreply, assign(socket, read: read)}
   end
+
+  def handle_info(
+        {:coach_progress, ref, {:retrying, %Error{} = error, n, _delay}},
+        %{assigns: %{read: %{ref: ref} = read}} = socket
+      ),
+      do: {:noreply, assign(socket, read: %{read | retry: Retry.label(error, n)})}
 
   def handle_info({:coach_progress, _ref, _event}, socket), do: {:noreply, socket}
 
@@ -115,8 +125,19 @@ defmodule SwitchbackWeb.StartLive do
         {:github_repo, ref, report},
         %{assigns: %{github_run: %{ref: ref} = run}} = socket
       ) do
-    {:noreply, assign(socket, github_run: %{run | repos: run.repos + 1, last: report.name})}
+    read = if report.status == :ok, do: run.repos + 1, else: run.repos
+
+    {:noreply,
+     assign(socket, github_run: %{run | repos: read, seen: run.seen + 1, last: report.name})}
   end
+
+  def handle_info(
+        {:github_total, ref, total},
+        %{assigns: %{github_run: %{ref: ref} = run}} = socket
+      ),
+      do: {:noreply, assign(socket, github_run: %{run | total: total})}
+
+  def handle_info({:github_total, _ref, _total}, socket), do: {:noreply, socket}
 
   def handle_info({:github_repo, _ref, _report}, socket), do: {:noreply, socket}
 
@@ -147,8 +168,9 @@ defmodule SwitchbackWeb.StartLive do
     end
   end
 
-  def handle_async(:cv_read, _failed, socket) do
+  def handle_async(:cv_read, failed, socket) do
     file = socket.assigns.read.file
+    Logger.warning("CV read did not finish: #{failure_kind(failed)}")
 
     {:noreply,
      fail_read(
@@ -203,6 +225,8 @@ defmodule SwitchbackWeb.StartLive do
   end
 
   def handle_async(:github_import, {:exit, _reason}, socket) do
+    Logger.warning("GitHub import stopped before it finished")
+
     {:noreply,
      fail_github(
        socket,
@@ -211,13 +235,28 @@ defmodule SwitchbackWeb.StartLive do
      )}
   end
 
-  defp fail_github(socket, message, invalid?),
-    do: assign(socket, github_run: nil, github_error: message, github_invalid: invalid?)
+  # Only the error kind is logged: the failed result can carry the model's reply.
+  defp failure_kind({:ok, {:error, %{kind: kind}, _ran}}), do: kind
+  defp failure_kind({:exit, _reason}), do: :exit
+  defp failure_kind(_other), do: :unknown
+
+  defp fail_github(socket, message, invalid?) do
+    discard(socket.assigns.github_run.learner)
+    assign(socket, github_run: nil, github_error: message, github_invalid: invalid?)
+  end
+
+  defp discard(learner), do: Learners.discard_unstarted(Scope.for_learner(learner))
 
   defp start_github(socket, name) do
-    case Learners.create_learner() do
-      {:ok, learner} ->
-        run_github(socket, name, learner)
+    with true <- Intake.valid_username?(name) || {:invalid, name},
+         {:ok, learner} <- Learners.create_learner() do
+      run_github(socket, name, learner)
+    else
+      {:invalid, name} ->
+        assign(socket,
+          github_error: Intake.failure_message(:invalid_username, name),
+          github_invalid: true
+        )
 
       {:error, _changeset} ->
         assign(socket,
@@ -236,7 +275,16 @@ defmodule SwitchbackWeb.StartLive do
     |> assign(
       github_error: nil,
       github_invalid: false,
-      github_run: %{ref: ref, name: name, learner: learner, repos: 0, last: nil, done?: false}
+      github_run: %{
+        ref: ref,
+        name: name,
+        learner: learner,
+        repos: 0,
+        seen: 0,
+        total: nil,
+        last: nil,
+        done?: false
+      }
     )
     |> start_async(:github_import, fn -> Intake.import(scope, name, notify) end,
       supervisor: Switchback.TaskSupervisor
@@ -244,13 +292,21 @@ defmodule SwitchbackWeb.StartLive do
   end
 
   defp github_notifier(lv, ref),
-    do: fn {:repo, report} -> send(lv, {:github_repo, ref, report}) end
+    do: fn
+      {:repo, report} -> send(lv, {:github_repo, ref, report})
+      {:total, total} -> send(lv, {:github_total, ref, total})
+    end
 
   defp github_line(%{done?: true, repos: repos}), do: {"Read #{repos} repos", true}
-  defp github_line(%{repos: 0}), do: {"Reading public repos…", false}
-  defp github_line(%{repos: repos}), do: {"Reading public repos… #{repos} done", false}
+  defp github_line(%{seen: 0}), do: {"Reading public repos…", false}
 
-  defp fail_read(socket, message), do: assign(socket, read: nil, cv_error: message)
+  defp github_line(%{seen: seen, total: total}),
+    do: {"Reading public repos… #{seen}#{if total, do: " of #{total}"} done", false}
+
+  defp fail_read(socket, message) do
+    discard(socket.assigns.read.learner)
+    assign(socket, read: nil, cv_error: message)
+  end
 
   defp consume_cv(socket) do
     case uploaded_entries(socket, :cv) do
@@ -269,7 +325,7 @@ defmodule SwitchbackWeb.StartLive do
 
   defp prepare_read(socket, name, bytes) do
     with {:ok, prepared} <- CV.prepare(name, bytes),
-         {:ok, learner} <- Learners.create_learner() do
+         {:ok, learner} <- create_reader() do
       start_read(socket, name, byte_size(bytes), prepared.document, learner)
     else
       {:error, reason} -> assign(socket, cv_error: cv_failure(reason, name))
@@ -280,7 +336,7 @@ defmodule SwitchbackWeb.StartLive do
     ref = make_ref()
     scope = Scope.for_learner(learner)
     message = [document, %{"type" => "text", "text" => @instruction}]
-    opts = [ref: ref, caller: self(), source: :cv] ++ run_opts()
+    opts = [ref: ref, caller: self(), source: :cv] ++ Coach.run_opts()
 
     socket
     |> assign(
@@ -293,6 +349,7 @@ defmodule SwitchbackWeb.StartLive do
         found: 0,
         skipped: 0,
         checking?: false,
+        retry: nil,
         done?: false
       }
     )
@@ -301,7 +358,15 @@ defmodule SwitchbackWeb.StartLive do
     )
   end
 
-  defp run_opts, do: Application.get_env(:switchback, :coach_run_opts, [])
+  defp create_reader do
+    case Learners.create_learner() do
+      {:ok, learner} -> {:ok, learner}
+      {:error, _changeset} -> {:error, :not_started}
+    end
+  end
+
+  defp cv_failure(:not_started, name),
+    do: "#{name} could not be started. Try again, or pick skills by hand."
 
   defp cv_failure(:unreadable, name),
     do: "#{name} could not be read. Export it as PDF and choose it again."
@@ -351,14 +416,11 @@ defmodule SwitchbackWeb.StartLive do
 
   defp kind_label(name), do: name |> CV.kind() |> to_string() |> String.upcase()
 
-  defp skills(1), do: "1 skill"
-  defp skills(n), do: "#{n} skills"
-
   # Each stage of the read, finished except the last while the read runs.
   defp progress_lines(read) do
     lines =
       [{"Read #{read.file}", true}] ++
-        if(read.found > 0, do: [{"Found #{skills(read.found)}", true}], else: []) ++
+        if(read.found > 0, do: [{"Found #{StartController.skills(read.found)}", true}], else: []) ++
         if(read.checking?, do: [{"Checking them against the skill graph…", false}], else: [])
 
     last = length(lines) - 1
@@ -366,6 +428,7 @@ defmodule SwitchbackWeb.StartLive do
     lines
     |> Enum.with_index()
     |> Enum.map(fn {{text, _}, index} -> {text, read.done? or index != last} end)
+    |> Enum.concat(if read.retry && !read.done?, do: [{read.retry, :retry}], else: [])
   end
 
   defp cv_describedby(_error, :off), do: "start-cv-help"
@@ -424,7 +487,7 @@ defmodule SwitchbackWeb.StartLive do
             <p class="way__line">Reads your public repos for languages, frameworks and tools.</p>
             <.form
               id="start-github-form"
-              for={%{}}
+              for={@blank_form}
               class="way__do"
               aria-labelledby="start-github-title"
               phx-change="github_change"
@@ -501,7 +564,7 @@ defmodule SwitchbackWeb.StartLive do
             <p class="way__line">Lists the skills, levels and years your CV shows.</p>
             <.form
               id="start-cv-form"
-              for={%{}}
+              for={@blank_form}
               class="way__do"
               aria-labelledby="start-cv-title"
               phx-change="cv_validate"
@@ -589,14 +652,17 @@ defmodule SwitchbackWeb.StartLive do
                   role="status"
                   class={["way__progress basis-full", !@read && "sr-only"]}
                 >
-                  <li :for={{text, done?} <- if(@read, do: progress_lines(@read), else: [])}>
+                  <li
+                    :for={{text, state} <- if(@read, do: progress_lines(@read), else: [])}
+                    id={state == :retry && "start-cv-retry"}
+                  >
                     <.icon
-                      :if={done?}
+                      :if={state == true}
                       name="hero-check-micro"
                       class="size-3 shrink-0 text-target-ink"
                     />
                     <.icon
-                      :if={!done?}
+                      :if={state != true}
                       name="hero-arrow-path"
                       class="size-3 shrink-0 motion-safe:animate-spin"
                     />
@@ -612,7 +678,7 @@ defmodule SwitchbackWeb.StartLive do
             </.form>
             <.form
               id="start-cv-handoff"
-              for={%{}}
+              for={@blank_form}
               action={~p"/start"}
               method="post"
               phx-trigger-action={@handoff != nil}

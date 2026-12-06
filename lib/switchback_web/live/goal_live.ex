@@ -5,15 +5,21 @@ defmodule SwitchbackWeb.GoalLive do
   alias Switchback.Learners
   alias Switchback.Skills
   alias Switchback.Tiers
+  alias SwitchbackWeb.ActionError
   alias SwitchbackWeb.DistanceBadge
   alias SwitchbackWeb.Params
+  alias SwitchbackWeb.Undo
+
+  import SwitchbackWeb.SessionComponents, only: [today_for: 2, today_link: 1]
 
   @level_names ~w(Novice Beginner Working Strong Expert)
   @kinds %{"role" => :role, "project" => :project, "stack" => :stack}
   @default_level 3
   @unavailable "That skill is not available."
+  @suggested_count 5
 
   on_mount {SwitchbackWeb.LearnerAuth, :require_scope}
+  on_mount SwitchbackWeb.ActionError
 
   @impl true
   def mount(_params, _session, socket) do
@@ -33,6 +39,8 @@ defmodule SwitchbackWeb.GoalLive do
         results?: false,
         searched?: false,
         row_errors: %{},
+        toast: nil,
+        pending: nil,
         order: []
       )
       |> load()
@@ -41,12 +49,34 @@ defmodule SwitchbackWeb.GoalLive do
   end
 
   @impl true
-  def handle_event("pick_template", %{"slug" => slug}, socket) do
-    case Learners.set_goal(socket.assigns.current_scope, %{template: slug}) do
-      {:ok, _goal} -> {:noreply, load(socket)}
-      {:error, _} -> {:noreply, put_flash(socket, :error, "That template could not be used.")}
+  def handle_event("pick_template", %{"slug" => slug}, %{assigns: %{goal: goal}} = socket)
+      when not is_nil(goal) do
+    template = Enum.find(socket.assigns.roles ++ socket.assigns.stacks, &(&1.slug == slug))
+
+    cond do
+      template == nil ->
+        {:noreply, ActionError.fail(socket, "That template could not be used.")}
+
+      goal.template_key == slug ->
+        {:noreply, assign(socket, pending: nil)}
+
+      true ->
+        {:noreply,
+         socket
+         |> assign(pending: template)
+         |> push_event("sb:focus", %{to: "#template-confirm-yes"})}
     end
   end
+
+  def handle_event("pick_template", %{"slug" => slug}, socket), do: use_template(socket, slug)
+
+  def handle_event("confirm_template", _params, %{assigns: %{pending: %{slug: slug}}} = socket),
+    do: use_template(socket, slug)
+
+  def handle_event("confirm_template", _params, socket), do: {:noreply, socket}
+
+  def handle_event("cancel_template", _params, socket),
+    do: {:noreply, assign(socket, pending: nil)}
 
   def handle_event("set_manual", %{"manual" => params}, socket) do
     title = params |> Map.get("title", "") |> String.trim()
@@ -90,7 +120,7 @@ defmodule SwitchbackWeb.GoalLive do
          {:ok, skill} <- Skills.fetch_skill(scope, skill_id) do
       add_goal_skill(socket, skill)
     else
-      _ -> {:noreply, put_flash(socket, :error, @unavailable)}
+      _ -> {:noreply, ActionError.fail(socket, @unavailable)}
     end
   end
 
@@ -110,7 +140,7 @@ defmodule SwitchbackWeb.GoalLive do
          |> load()}
 
       _ ->
-        {:noreply, put_flash(socket, :error, "That level was not valid.")}
+        {:noreply, ActionError.fail(socket, "That level was not valid.")}
     end
   end
 
@@ -118,11 +148,29 @@ defmodule SwitchbackWeb.GoalLive do
     scope = socket.assigns.current_scope
 
     with {:ok, skill_id} <- Params.parse_id(id),
+         %{target_level: level, skill: skill} <-
+           Enum.find(Learners.list_goal_skills(scope), &(&1.skill_id == skill_id)),
          {:ok, _row} <- Learners.remove_goal_skill(scope, skill_id) do
       target = next_focus(socket.assigns.order, skill_id)
-      {:noreply, socket |> load() |> push_event("sb:focus", %{to: target})}
+
+      {:noreply,
+       socket
+       |> load()
+       |> Undo.toast("Removed #{skill.name} from the goal.", {:restore_goal, skill_id, level})
+       |> push_event("sb:focus", %{to: target})}
     else
-      _ -> {:noreply, put_flash(socket, :error, "That skill is not in your goal.")}
+      _ -> {:noreply, ActionError.fail(socket, "That skill is not in your goal.")}
+    end
+  end
+
+  def handle_event("undo", _params, socket), do: Undo.undo(socket, &load/1)
+
+  def handle_event("close_toast", _params, socket), do: {:noreply, assign(socket, toast: nil)}
+
+  defp use_template(socket, slug) do
+    case Learners.set_goal(socket.assigns.current_scope, %{template: slug}) do
+      {:ok, _goal} -> {:noreply, socket |> assign(pending: nil) |> load()}
+      {:error, _} -> {:noreply, ActionError.fail(socket, "That template could not be used.")}
     end
   end
 
@@ -142,7 +190,7 @@ defmodule SwitchbackWeb.GoalLive do
            |> load()}
 
         _ ->
-          {:noreply, put_flash(socket, :error, @unavailable)}
+          {:noreply, ActionError.fail(socket, @unavailable)}
       end
     end
   end
@@ -166,7 +214,7 @@ defmodule SwitchbackWeb.GoalLive do
 
   defp search(socket, q) do
     held = MapSet.new(socket.assigns.order)
-    q |> Skills.search() |> Enum.reject(&MapSet.member?(held, &1.id))
+    socket.assigns.current_scope |> Skills.search(q) |> Enum.reject(&MapSet.member?(held, &1.id))
   end
 
   defp manual_form(params, errors), do: to_form(params, as: :manual, errors: errors)
@@ -180,10 +228,13 @@ defmodule SwitchbackWeb.GoalLive do
     errors = socket.assigns.row_errors
     rows = Enum.map(goal_skills, &build_row(&1, held, errors))
 
+    marks = Layouts.stage_marks(Layouts.stage_facts(scope))
+
     socket
     |> assign(
       goal: goal,
-      marks: Layouts.stage_marks(Layouts.stage_facts(scope)),
+      marks: marks,
+      today_info: today_for(scope, marks),
       distance: goal && Tiers.distance_to_stack(scope.learner.home_stack, goal.target_stack),
       total: length(rows),
       order: Enum.map(rows, & &1.skill_id)
@@ -246,8 +297,14 @@ defmodule SwitchbackWeb.GoalLive do
           <DistanceBadge.badge :if={@distance} distance={@distance} />
         </div>
         <:field>
+          <.today_link
+            :if={@goal && @marks.ribbon == :progress}
+            today={@today_info}
+            date={Switchback.Clock.today()}
+            minutes={@current_scope.learner.minutes_per_day}
+          />
           <.continue_field
-            :if={@goal}
+            :if={@goal && @marks.ribbon != :progress}
             title="Next: see what you can skip"
             meta={"Gap analysis compares these #{@total} skills with your profile."}
           >
@@ -269,13 +326,19 @@ defmodule SwitchbackWeb.GoalLive do
         roles={@roles}
         stacks={@stacks}
         manual_form={@manual_form}
+        pending={@pending}
       />
 
       <p :if={@total == 0} id="goal-empty" class="text-ink-2">
         No goal skills yet. Pick a template above, or describe a goal and add skills to it.
       </p>
 
+      <.toast :if={@toast} id="goal-toast" on_undo="undo" on_close="close_toast">
+        {@toast.text}
+      </.toast>
+
       <.card :if={@total > 0 or @goal} aria-labelledby="skills-title">
+        <.action_error id="goal-action-error" message={@action_error} />
         <.card_head id="skills-title" title="Goal skills" count={@total}>
           <:tools>
             <.button
@@ -384,14 +447,13 @@ defmodule SwitchbackWeb.GoalLive do
         roles={@roles}
         stacks={@stacks}
         manual_form={@manual_form}
+        pending={@pending}
       />
     </Layouts.app>
     """
   end
 
-  defp gap_path,
-    do:
-      Phoenix.VerifiedRoutes.unverified_path(SwitchbackWeb.Endpoint, SwitchbackWeb.Router, "/gap")
+  defp gap_path, do: ~p"/gap"
 
   defp th, do: "h-8.5 truncate border-b border-line-strong px-3"
 
@@ -399,8 +461,14 @@ defmodule SwitchbackWeb.GoalLive do
   attr :roles, :list, required: true
   attr :stacks, :list, required: true
   attr :manual_form, :any, required: true
+  attr :pending, :any, default: nil
 
   defp change_goal(assigns) do
+    {suggested, more_roles} = Enum.split(assigns.roles, @suggested_count)
+
+    assigns =
+      assign(assigns, suggested: suggested, more_roles: more_roles, more_stacks: assigns.stacks)
+
     ~H"""
     <section id="goal-chooser" aria-labelledby="change-goal-lead" class="flex flex-col gap-3.5">
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-small text-ink-2">
@@ -431,8 +499,70 @@ defmodule SwitchbackWeb.GoalLive do
         <h2 id="templates-title" class="text-title font-semibold tracking-title">
           Start from a template
         </h2>
-        <.template_group id="role-templates" title="Roles" templates={@roles} goal={@goal} />
-        <.template_group id="stack-templates" title="New stacks" templates={@stacks} goal={@goal} />
+        <div class="mt-4">
+          <.template_list
+            id="suggested-templates"
+            templates={@suggested}
+            goal={@goal}
+            pending={@pending}
+          />
+        </div>
+        <.button
+          id="more-templates-toggle"
+          type="button"
+          class="mt-3"
+          aria-controls="more-templates"
+          aria-expanded="false"
+          phx-click={
+            JS.toggle_attribute({"hidden", "hidden"}, to: "#more-templates")
+            |> JS.toggle_attribute({"aria-expanded", "true", "false"})
+          }
+        >
+          More templates <.icon name="hero-chevron-down-micro" class="size-3.5" />
+        </.button>
+        <div id="more-templates" hidden>
+          <.template_group
+            id="role-templates"
+            title="Roles"
+            templates={@more_roles}
+            goal={@goal}
+            pending={@pending}
+          />
+          <.template_group
+            id="stack-templates"
+            title="New stacks"
+            templates={@more_stacks}
+            goal={@goal}
+            pending={@pending}
+          />
+        </div>
+        <div
+          :if={@pending}
+          id="template-confirm"
+          role="group"
+          aria-labelledby="template-confirm-text"
+          class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md bg-sunken px-4 py-3"
+        >
+          <p id="template-confirm-text" class="text-small">
+            Replace your goal with <b class="font-semibold">{@pending.name}</b>? Its skills and levels take the place of the current ones.
+          </p>
+          <.button
+            id="template-confirm-yes"
+            type="button"
+            variant="default"
+            phx-click="confirm_template"
+          >
+            Replace goal
+          </.button>
+          <.button
+            id="template-confirm-cancel"
+            type="button"
+            variant="small"
+            phx-click="cancel_template"
+          >
+            Keep my goal
+          </.button>
+        </div>
         <p id="job-ad-hint" class="mt-4 text-small text-muted">
           Have a job ad? Paste it to the AI coach and it will turn it into goal skills.
         </p>
@@ -485,28 +615,43 @@ defmodule SwitchbackWeb.GoalLive do
   attr :title, :string, required: true
   attr :templates, :list, required: true
   attr :goal, :any, required: true
+  attr :pending, :any, default: nil
 
   defp template_group(assigns) do
     ~H"""
-    <div class="mt-4">
+    <div :if={@templates != []} class="mt-4">
       <h3 class="mb-2 text-caption font-semibold text-muted">{@title}</h3>
-      <ul id={@id} class="flex flex-wrap gap-2">
-        <li :for={t <- @templates}>
-          <.button
-            id={"template-#{t.slug}"}
-            type="button"
-            variant="small"
-            phx-click="pick_template"
-            phx-value-slug={t.slug}
-            aria-pressed={to_string(!!@goal && @goal.template_key == t.slug)}
-          >
-            {t.name}
-          </.button>
-        </li>
-      </ul>
+      <.template_list id={@id} templates={@templates} goal={@goal} pending={@pending} />
     </div>
     """
   end
+
+  attr :id, :string, required: true
+  attr :templates, :list, required: true
+  attr :goal, :any, required: true
+  attr :pending, :any, default: nil
+
+  defp template_list(assigns) do
+    ~H"""
+    <ul id={@id} class="flex flex-wrap gap-2">
+      <li :for={t <- @templates}>
+        <.button
+          id={"template-#{t.slug}"}
+          type="button"
+          variant="small"
+          phx-click="pick_template"
+          phx-value-slug={t.slug}
+          aria-pressed={to_string(selected?(t, @goal, @pending))}
+        >
+          {t.name}
+        </.button>
+      </li>
+    </ul>
+    """
+  end
+
+  defp selected?(template, _goal, %{slug: slug}), do: template.slug == slug
+  defp selected?(template, goal, nil), do: !!goal && goal.template_key == template.slug
 
   attr :id, :string, required: true
   attr :row, :map, required: true
