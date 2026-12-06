@@ -157,3 +157,6 @@ CLAUDE.md says never to set an API key. To reach the coach's "ready" state, the 
 
 ## Look at the distance badge (TASK-052)
 - Look at the distance badge (Goal page and running head) in a browser at 1440 and 390 px (TASK-052).
+
+## Look at the import bar (TASK-045)
+- Look at the thin progress bar on Skill profile's GitHub import (running, done, and a failed write) in a browser at 1440 and 390 px (TASK-045).
