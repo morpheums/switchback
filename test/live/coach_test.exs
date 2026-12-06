@@ -85,16 +85,21 @@ defmodule Switchback.Live.CoachTest do
       }
     ]
 
-    answer = "I have used PostgreSQL every day at work for four years; I am solidly intermediate."
+    answer =
+      "I have used PostgreSQL every day at work for four years, up to now: I designed and own " <>
+        "our billing database schema, write the migrations and tune slow queries; I review the team's SQL."
+
     result = coach!(scope, history, answer)
     profile = Learners.list_profile(scope)
     record(context, %{text: result.text, tools: result.tools, profile: summary(profile)})
 
-    assert Enum.any?(
-             profile,
-             &(&1.skill.name == "PostgreSQL" and &1.source in [:answer, :coach])
-           ),
+    postgres = Enum.find(profile, &(&1.skill.name == "PostgreSQL"))
+
+    assert postgres && postgres.source in [:answer, :coach],
            "PostgreSQL did not land on the profile from the coach"
+
+    assert postgres.level in [3, 4],
+           "a complete four-year answer is Working or Strong, got level #{postgres.level}"
   end
 
   defp insert_skills(names) do

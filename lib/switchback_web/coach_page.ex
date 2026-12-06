@@ -93,10 +93,10 @@ defmodule SwitchbackWeb.CoachPage do
   @spec starters(page()) :: [String.t()]
   def starters(page), do: @pages |> Map.fetch!(page) |> elem(1)
 
-  @doc "The context line put before a message sent from the page; empty when the page is unknown."
-  @spec line(page() | nil) :: String.t()
-  def line(nil), do: ""
-  def line(page), do: "[Page: #{name(page)}]\n"
+  @doc "The context line put before a message: the page, when known, and `today`."
+  @spec line(page() | nil, Date.t()) :: String.t()
+  def line(nil, today), do: "[Today: #{Date.to_iso8601(today)}]\n"
+  def line(page, today), do: "[Page: #{name(page)} · Today: #{Date.to_iso8601(today)}]\n"
 
   defp topic(transport), do: "coach_page:" <> inspect(transport)
 end

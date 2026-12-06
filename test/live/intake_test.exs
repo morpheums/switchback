@@ -51,7 +51,7 @@ defmodule Switchback.Live.IntakeTest do
   test "L6 CV: a synthetic CV import adds only skills the CV names, citing years or job dates",
        %{scope: scope} = context do
     {:ok, prepared} = CV.prepare("synthetic-cv.txt", @synthetic_cv)
-    message = [prepared.document, %{"type" => "text", "text" => CV.instruction()}]
+    message = [prepared.document, %{"type" => "text", "text" => CV.instruction(Date.utc_today())}]
 
     result = coach!(scope, [], message, source: :cv)
     profile = for row <- Learners.list_profile(scope), row.source == :cv, do: row

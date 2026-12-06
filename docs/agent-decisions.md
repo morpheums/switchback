@@ -1049,3 +1049,18 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **Why:** at base, live files can only fail because the harness or the new code is missing, which says nothing about behaviour. The owner chose this standing rule over asking per task.
 - **First use, TASK-080:** live run after the merge: 6 PASS, 1 FAIL (L4, explained in TASK-080's notes and fixed in TASK-083), L6 CV (the file this task changed) PASS with years cited from job dates.
 - **How to reverse:** capture red runs for live files with the key unset and label them environmental.
+
+## TASK-083: coach run text and today's date
+
+- **The run's text is every assistant message's text, joined by a blank line.**
+  - **The call:** `Loop.run/4` returns as text each assistant message of this run (its text blocks run together, as before), skipping messages with no text, joined by `"\n\n"`. The history is unchanged. The panel's reply paragraph gets `whitespace-pre-line`, so the blank line shows as a break.
+  - **Why:** the live L4 run asked its question beside an `offer_replies` call and ended on an empty message, so the panel showed no question. Blocks inside one message stay joined as before, because the API can split one passage into several blocks; a single-message reply is unchanged.
+  - **How to reverse:** return `text(content)` of the last message in `Loop.handle/7`, and drop the class.
+- **Today's date comes from `Switchback.Clock.today/0`.**
+  - **The call:** the coach's context line is `[Page: <name> · Today: YYYY-MM-DD]` and the CV import sends `Today: YYYY-MM-DD` before its instruction (`Intake.CV.instruction/1`), both from `Clock.today/0`. A message from a page the coach does not know carries `[Today: YYYY-MM-DD]`. The system prompt stays fixed.
+  - **Why:** the app already has one clock: the server's UTC date, plus the demo offset in dev and test (`:clock_offset_days`). Using it keeps the coach on the same day as the schedule, and tests move it through app env with `DemoClock.restore_on_exit/0`, so no new option was needed. The date goes in the message, not the prompt, so the prompt never changes within a conversation.
+  - **How to reverse:** call `CoachPage.line/1` and `CV.instruction/0` again, with `line(nil)` returning `""`.
+- **The live CV test sends the dated instruction too.**
+  - **The call:** `test/live/intake_test.exs` L6 sends `CV.instruction(Date.utc_today())`, like the start page.
+  - **Why:** the "I treated now as 2025" finding came from that run, so the live re-run must send what the app sends.
+  - **How to reverse:** send `CV.instruction()` there.

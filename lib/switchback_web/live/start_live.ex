@@ -5,7 +5,7 @@ defmodule SwitchbackWeb.StartLive do
   """
   use SwitchbackWeb, :live_view
 
-  alias Switchback.{Coach, Learners}
+  alias Switchback.{Clock, Coach, Learners}
   alias Switchback.Coach.{Error, Retry}
   alias Switchback.Intake
   alias Switchback.Intake.CV
@@ -341,7 +341,7 @@ defmodule SwitchbackWeb.StartLive do
   defp start_read(socket, name, size, document, learner) do
     ref = make_ref()
     scope = Scope.for_learner(learner)
-    message = [document, %{"type" => "text", "text" => CV.instruction()}]
+    message = [document, %{"type" => "text", "text" => CV.instruction(Clock.today())}]
     opts = [ref: ref, caller: self(), source: :cv] ++ Coach.run_opts()
 
     socket

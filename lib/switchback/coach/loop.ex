@@ -28,8 +28,9 @@ defmodule Switchback.Coach.Loop do
   @doc """
   Sends `message` after `history` and runs tools until the model finishes.
 
-  Returns the history with the new messages only on `{:ok, _}`. On failure it returns the
-  error and the names of the tools that already ran, and the caller keeps its old history.
+  Returns the history with the new messages only on `{:ok, _}`, and as text every assistant
+  message's text from this run, joined by a blank line. On failure it returns the error and
+  the names of the tools that already ran, and the caller keeps its old history.
   """
   @spec run(Switchback.Learners.Scope.t(), [map()], String.t() | [map()], keyword()) :: result()
   def run(scope, history, message, opts \\ []) do
@@ -84,7 +85,8 @@ defmodule Switchback.Coach.Loop do
         turn(state, history, next, n + 1, done, replies)
 
       {stop, _} when stop in ["end_turn", "stop_sequence"] ->
-        {:ok, %{history: history ++ new ++ [assistant], text: text(content), replies: replies}}
+        run = new ++ [assistant]
+        {:ok, %{history: history ++ run, text: run_text(run), replies: replies}}
 
       {"refusal", _} ->
         fail(:refusal, "The coach declined to answer that.", done)
@@ -128,6 +130,15 @@ defmodule Switchback.Coach.Loop do
   defp result_block(call, content, error?) do
     block = %{"type" => "tool_result", "tool_use_id" => call["id"], "content" => content}
     if error?, do: Map.put(block, "is_error", true), else: block
+  end
+
+  # A question can sit in an earlier message of the run, beside its offer_replies call.
+  defp run_text(messages) do
+    messages
+    |> Enum.filter(&(&1["role"] == "assistant"))
+    |> Enum.map(&text(&1["content"]))
+    |> Enum.reject(&(String.trim(&1) == ""))
+    |> Enum.join("\n\n")
   end
 
   defp text(content) do

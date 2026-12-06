@@ -32,6 +32,8 @@ defmodule SwitchbackWeb.CoachLiveTest do
     %{conn: init_test_session(conn, %{"learner_id" => learner.id}), learner: learner}
   end
 
+  defp sent(page, text), do: "[Page: #{page} · Today: #{Date.utc_today()}]\n" <> text
+
   defp mount_coach(conn) do
     {:ok, view, _html} = live(conn, ~p"/profile")
     coach = find_live_child(view, "coach-live")
@@ -151,7 +153,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       render_async(coach, @await)
 
       assert_receive {:body, %{"messages" => messages}}
-      assert List.last(messages)["content"] == "[Page: Skill profile]\nA little"
+      assert List.last(messages)["content"] == sent("Skill profile", "A little")
       assert has_element?(coach, "[id^=coach-answered]", "A little")
       refute has_element?(coach, "[id^=coach-replies]")
     end
@@ -243,7 +245,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       send_message(coach, "Again")
       render_async(coach, @await)
       assert_receive {:body, %{"messages" => [only]}}
-      assert only["content"] == "[Page: Skill profile]\nAgain"
+      assert only["content"] == sent("Skill profile", "Again")
     end
 
     test "stale progress messages are ignored", %{conn: conn} do
@@ -504,25 +506,33 @@ defmodule SwitchbackWeb.CoachLiveTest do
       end
     end
 
-    test "each message carries its page in a line the panel does not show; earlier ones stay as sent",
+    test "each message carries its page and the app's date in a line the panel does not show; earlier ones stay as sent",
          %{conn: conn} do
+      Switchback.DemoClock.restore_on_exit()
+      Application.put_env(:switchback, :clock_offset_days, 3)
+      today = Date.utc_today() |> Date.add(3) |> Date.to_iso8601()
+
       coach = mount_coach(conn)
       script([Fixture.text("Hello."), Fixture.text("Because.")])
 
       send_message(coach, "Hi")
       render_async(coach, @await)
       first = last_request()
-      assert [%{"role" => "user", "content" => "[Page: Skill profile]\nHi"}] = first["messages"]
+      hi = "[Page: Skill profile · Today: #{today}]\nHi"
+      assert [%{"role" => "user", "content" => ^hi}] = first["messages"]
+      refute first["system"] =~ today
 
       navigate(coach, :gap)
       send_message(coach, "Why this order?")
       render_async(coach, @await)
       second = last_request()
 
+      why = "[Page: Gap analysis · Today: #{today}]\nWhy this order?"
+
       assert [
-               %{"role" => "user", "content" => "[Page: Skill profile]\nHi"},
+               %{"role" => "user", "content" => ^hi},
                %{"role" => "assistant"},
-               %{"role" => "user", "content" => "[Page: Gap analysis]\nWhy this order?"}
+               %{"role" => "user", "content" => ^why}
              ] = second["messages"]
 
       assert {second["system"], second["tools"]} == {first["system"], first["tools"]}
@@ -540,7 +550,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       render_async(coach, @await)
 
       assert %{"messages" => [%{"content" => content}]} = last_request()
-      assert content == "[Page: Gap analysis]\n" <> starter
+      assert content == sent("Gap analysis", starter)
       assert has_element?(coach, "#coach-turn [data-role=you]", starter)
       refute has_element?(coach, "#coach-starter-0")
     end
@@ -612,10 +622,12 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
       assert %{"messages" => messages} = last_request()
 
+      {first, third} = {sent("Skill profile", "First"), sent("Skill profile", "Third")}
+
       assert [
-               %{"role" => "user", "content" => "[Page: Skill profile]\nFirst"},
+               %{"role" => "user", "content" => ^first},
                %{"role" => "assistant"},
-               %{"role" => "user", "content" => "[Page: Skill profile]\nThird"}
+               %{"role" => "user", "content" => ^third}
              ] = messages
 
       refute inspect(messages) =~ "tool_use"
