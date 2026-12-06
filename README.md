@@ -15,9 +15,7 @@ mix setup
 mix phx.server
 ```
 
-Then open [localhost:4000](http://localhost:4000).
-
-Run the tests with `mix test`.
+`mix setup` fetches the dependencies, creates and seeds the database, builds the assets and installs the commit hooks. Then open [localhost:4000](http://localhost:4000).
 
 ## Environment variables
 
@@ -26,8 +24,8 @@ All are optional. The app runs with none of them set.
 | Variable | What it does |
 |---|---|
 | `ANTHROPIC_API_KEY` | Turns the AI coach on. Without it the coach is off and the rest of the app works. |
-| `COACH_MODEL` | The Claude model the coach uses. Default: `claude-opus-5-5`. An unknown name comes back as a "misconfigured request" (failure row 3). |
-| `GITHUB_TOKEN` | Sent with GitHub requests to raise the rate limit for the GitHub import. Without it the import still works, with the lower anonymous limit. |
+| `COACH_MODEL` | The Claude model the coach uses. Default: `claude-opus-5-5`, run at low effort. An unknown name comes back as a "misconfigured request" (failure row 3). |
+| `GITHUB_TOKEN` | Sent with GitHub requests to raise the rate limit for the GitHub import. Without it the import still works, with GitHub's anonymous limit of 60 requests an hour. |
 
 The app reads them in `config/runtime.exs`. Tests never need a key: they stub HTTP with `Req.Test`.
 
@@ -37,13 +35,40 @@ When `ANTHROPIC_API_KEY` is set, the dev-only Tidewave endpoint (`/tidewave`) an
 
 Everything that decides your path is plain Elixir: the gap, the time estimate, the plan and the schedule. The same input always gives the same path. The LLM does not change that.
 
-The coach is a Claude model with tools. It helps with the work around the path: reading a CV or a GitHub profile into skill suggestions, adding skills and goals, and explaining or adjusting the plan. Its tools call the same functions as the pages, for the signed-in learner only. A result that came from the coach is labelled with its source.
+The coach is a Claude model with tools. It operates the app the way the buttons do:
 
-Without a key the coach panel says it is off and makes no request. Every page still works by hand.
+- After a GitHub import it reads the overview and asks only about weak or conflicting points (a work skill missing from public code, a skill untouched for years), one question at a time with reply buttons.
+- It turns a pasted CV into profile skills, and a pasted job ad into goal skills.
+- It argues about order. A move against a hard prerequisite is refused with the chain and the two legitimate routes (mark the prerequisite as known, or drop the dependent skill). A move against a recommended order gets one pushback with the reason, then goes through if you insist.
+- It sets the time budget and records progress, and the path replans live while it works.
 
-## What the tests cover
+Its 11 tools (`lib/switchback/coach/tools.ex`) call the same context functions and changesets as the pages, for the signed-in learner only. A result that came from the coach is labelled with its source. A run stops after 8 model turns or 2 minutes.
 
-`mix test` runs without network or key. It covers the planner and schedule, learner scoping, the coach loop and its failure handling, the GitHub import, and the LiveView pages (each page is loaded in a smoke test). It does not cover a real browser or a real Claude call. The dev-only page at `/dev/demo` (a fault switch and a clock offset, in dev only) is not covered by a browser test.
+Without a key the coach panel says "AI coach is off: ANTHROPIC_API_KEY is not set." and makes no request. With a rejected key it says "The API key was rejected." and stays off until "Try again". Either way every page still works by hand.
+
+## The five capabilities
+
+| Capability | Page | Where to look |
+|---|---|---|
+| Skill profile | Start, Profile, Goal | `Switchback.Learners`, `Switchback.Intake` (GitHub signals and evidence), `lib/switchback_web/live/start_live.ex`, `profile_live.ex`, `goal_live.ex` |
+| Gap analysis | Gap | `Switchback.Planning.Gap`, `Planning.SkipCredit` (what you can skip from a related skill), `Planning.Layout` (route rows), `lib/switchback_web/live/gap_live.ex` |
+| Learning path | Learning path | `Switchback.Planning.Planner`, `Planning.Estimate` (hours), `Planning.Schedule` (sessions and dates), `lib/switchback_web/live/path_live.ex` |
+| Progress check | Progress | `Switchback.Paths` (sessions, step completion, versions), `Planning.Diff` (what changed and why), `lib/switchback_web/live/progress_live.ex` |
+| Agent feature | Coach panel on every page | `Switchback.Coach.Loop`, `Coach.Tools`, `Coach.Anthropic`, `Coach.Retry`, `lib/switchback_web/live/coach_live.ex` |
+
+## Limits
+
+- GitHub import reads public repositories only.
+- Without `GITHUB_TOKEN`, GitHub allows 60 API requests an hour. A rate-limited import says when the limit resets; manual entry still works.
+- A complete import is cached per username for an hour. It reads up to 100 repos and scans the 10 most recently pushed non-fork repos for manifests.
+
+## Tests and gates
+
+`mix test` runs without network or key. It covers the planner and schedule, learner scoping, the coach loop and its failure handling, the GitHub import, and the LiveView pages (each page has its own LiveView test). It does not cover a real browser or a real Claude call. The dev-only page at `/dev/demo` (a fault switch and a clock offset, in dev only) is not covered by a browser test.
+
+- `mix precommit` compiles with warnings as errors, drops unused deps, formats, runs `credo --strict` and the tests.
+- CI (`.github/workflows/ci.yml`) runs `mix format --check-formatted`, `mix compile --warnings-as-errors`, `mix credo --strict` and `mix test`.
+- The commit hooks in `.githooks/` (`mix switchback.commit_gate`) scan staged changes for keys, home paths and emails, check that a `Decision: Dn` trailer names an entry in the work log, and keep the work log under 200 lines.
 
 ## Where to look
 

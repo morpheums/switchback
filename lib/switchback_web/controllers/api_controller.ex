@@ -1,4 +1,6 @@
 defmodule SwitchbackWeb.ApiController do
+  @moduledoc "JSON API for the profile, gap and path; the resume token is the bearer token."
+
   use SwitchbackWeb, :controller
 
   alias Switchback.{Learners, Paths}

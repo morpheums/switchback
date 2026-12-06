@@ -20,6 +20,7 @@ defmodule Switchback.Coach.Retry do
   @spec label(Error.t(), pos_integer()) :: String.t()
   def label(%Error{kind: kind}, n), do: "Retrying (#{n} of #{max_retries(kind)})"
 
+  @doc "Retry after the given milliseconds, or stop; `attempt` is the number of retries already made."
   @spec decide(Error.t(), non_neg_integer()) :: {:retry, non_neg_integer()} | :stop
   def decide(%Error{kind: :rate_limited, retry_after: seconds}, attempt)
       when attempt < @rate_limit_retries do

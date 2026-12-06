@@ -1,4 +1,6 @@
 defmodule SwitchbackWeb.ResumeController do
+  @moduledoc "Signs in from a resume link, and Start over signs out."
+
   use SwitchbackWeb, :controller
 
   alias Switchback.Learners

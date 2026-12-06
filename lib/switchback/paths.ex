@@ -487,6 +487,7 @@ defmodule Switchback.Paths do
     end
   end
 
+  @doc "Same as `today/2`, for a plan the caller already holds."
   @spec today(Scope.t(), Date.t(), Plan.t()) :: map()
   def today(%Scope{} = scope, %Date{} = today, %Plan{} = plan) do
     learner = Learners.refresh_learner(scope)

@@ -1,4 +1,6 @@
 defmodule SwitchbackWeb.CalendarController do
+  @moduledoc "Serves the learner's study sessions as an `.ics` download."
+
   use SwitchbackWeb, :controller
 
   alias Switchback.{Calendar, Clock, Learners, Paths}

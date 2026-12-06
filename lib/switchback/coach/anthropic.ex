@@ -20,6 +20,7 @@ defmodule Switchback.Coach.Anthropic do
 
   @type result :: {:ok, map()} | {:error, Error.t()}
 
+  @doc "Sends one Messages request with the configured model, retrying as `Coach.Retry` decides."
   @spec messages(map(), keyword()) :: result()
   def messages(body, opts \\ []) when is_map(body) do
     case api_key(opts) do

@@ -13,12 +13,15 @@ if Mix.env() in [:dev, :test] do
 
     @type fault :: :timeout | :server_error | :rate_limited | :garbage | :bad_key
 
+    @doc "The faults the switch can inject."
     @spec faults() :: [fault()]
     def faults, do: [:timeout, :server_error, :rate_limited, :garbage, :bad_key]
 
+    @doc "The fault switched on, or nil."
     @spec fault() :: fault() | nil
     def fault, do: :persistent_term.get(@fault_key, nil)
 
+    @doc "Switches a fault on, or off with nil."
     @spec set_fault(fault() | nil) :: :ok
     def set_fault(nil) do
       _ = :persistent_term.erase(@fault_key)
@@ -29,9 +32,11 @@ if Mix.env() in [:dev, :test] do
         when fault in [:timeout, :server_error, :rate_limited, :garbage, :bad_key],
         do: :persistent_term.put(@fault_key, fault)
 
+    @doc "True when the scripted stand-in answers instead of the API."
     @spec scripted?() :: boolean()
     def scripted?, do: :persistent_term.get(@scripted_key, false)
 
+    @doc "Turns the scripted stand-in on or off."
     @spec set_scripted(boolean()) :: :ok
     def set_scripted(on?) when is_boolean(on?), do: :persistent_term.put(@scripted_key, on?)
 
@@ -39,6 +44,7 @@ if Mix.env() in [:dev, :test] do
     @spec scripted_label() :: String.t()
     def scripted_label, do: @label
 
+    @doc "Clears the fault and turns the stand-in off."
     @spec reset() :: :ok
     def reset do
       set_fault(nil)

@@ -1,4 +1,6 @@
 defmodule SwitchbackWeb.StartController do
+  @moduledoc "Every way in posts here, because only a controller can write the session cookie."
+
   use SwitchbackWeb, :controller
 
   alias Switchback.Learners
