@@ -1037,3 +1037,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** only the evidence sentence changed ("14 repos since 2019, last push 3 days ago"); `Evidence.build/2` still sets `years` from first to last repo date, which the level rule and the Years column use.
   - **Why:** the owner's decision keeps the Evidence level rule as the estimate, and design 5.2 lists years for each inferred skill. The coach prompt now says repo dates are a hint and asks for years, and the row stays Inferred until confirmed.
   - **How to reverse:** to show no years for GitHub rows, drop `years:` from `Intake.attrs/2` (the level rule keeps its own copy).
+
+## Live test files and the evidence gate (owner standing rule, 2026-12-06)
+
+- **The call:** for any task that changes `test/live/*`, the coordinator's real `mix switchback.live` run after the merge is the red-run evidence. `guards.red_run_evidence` is switched off for that one IMPLEMENTED move, then straight back on, and each use is logged here and in the task's notes.
+- **Why:** at base, live files can only fail because the harness or the new code is missing, which says nothing about behaviour. The owner chose this standing rule over asking per task.
+- **First use, TASK-080:** live run after the merge: 6 PASS, 1 FAIL (L4, explained in TASK-080's notes and fixed in TASK-083), L6 CV (the file this task changed) PASS with years cited from job dates.
+- **How to reverse:** capture red runs for live files with the key unset and label them environmental.
