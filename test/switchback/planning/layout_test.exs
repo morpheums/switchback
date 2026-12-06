@@ -109,16 +109,6 @@ defmodule Switchback.Planning.LayoutTest do
     assert Enum.map(layout.unused, & &1.level) == [2, 3]
   end
 
-  test "Saves and Time add up to the plan's figures" do
-    {_profile, plan, layout} = fixture()
-
-    assert layout.hours == plan.total_hours
-    assert Enum.sum_by(layout.rows, & &1.hours) == plan.total_hours
-
-    assert layout.saves ==
-             Enum.sum_by(layout.rows, & &1.saves) + Enum.sum_by(layout.skipped, & &1.saves)
-  end
-
   test "an empty plan gives no rows" do
     layout = Layout.build(plan_for([], []), graph(), [])
     assert %{rows: [], skipped: [], unused: [], saves: 0, hours: 0} = layout

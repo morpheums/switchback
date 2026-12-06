@@ -176,6 +176,32 @@ defmodule SwitchbackWeb.PathHistoryTest do
       assert has_element?(view, "#version-4", "Restored v1.")
       assert has_element?(view, "#version-4", "current")
       refute has_element?(view, "#restore-4")
+
+      view |> element("#restore-1") |> render_click()
+
+      assert has_element?(view, "#flash-info", "That is already your path. Nothing changed.")
+      assert length(Paths.list_versions(scope)) == 4
+    end
+
+    test "a restore with no version number, or a bad one, fails inline and stores nothing", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      make_three_versions(scope, skills)
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      for params <- [%{}, %{"number" => "abc"}] do
+        render_hook(view, "restore_version", params)
+
+        assert has_element?(
+                 view,
+                 "#path-action-error[role=alert]",
+                 "Could not restore that version"
+               )
+      end
+
+      assert length(Paths.list_versions(scope)) == 3
     end
   end
 end

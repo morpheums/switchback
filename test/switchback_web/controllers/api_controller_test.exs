@@ -130,6 +130,25 @@ defmodule SwitchbackWeb.ApiControllerTest do
     refute Map.has_key?(step, "estimate")
   end
 
+  test "a path step with no estimate reports 0 hours instead of failing the document" do
+    {learner, skill} = learner_with_goal("Elixir")
+    scope = Scope.for_learner(learner)
+    {:ok, plan} = Switchback.Paths.current(scope)
+    goal = Learners.get_goal(scope)
+
+    assert %{steps: [%{skill_id: id, hours: hours}]} =
+             SwitchbackWeb.ApiJSON.path(%{goal: goal, plan: plan, minutes: 20})
+
+    assert {id, hours} == {skill.id, plan.estimates[skill.id].total}
+
+    assert %{steps: [%{hours: 0}]} =
+             SwitchbackWeb.ApiJSON.path(%{
+               goal: goal,
+               plan: %{plan | estimates: %{}},
+               minutes: 20
+             })
+  end
+
   test "a learner with no goal gets empty documents, not an error", %{conn: conn} do
     {:ok, learner} = Learners.create_learner()
     token = token_for(learner)

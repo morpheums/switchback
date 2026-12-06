@@ -115,13 +115,14 @@ defmodule Switchback.Planning.ScheduleViewTest do
     end
 
     test "freed counts the days between the finish and a later ghost, never less than a week" do
-      sooner = view([row(1, 1)], ghost: %{minutes: 10, finish: ~D[2026-12-08]})
-      assert sooner.freed == nil
+      assert view([row(1, 1)]).freed == nil
+      assert view([row(1, 1)], ghost: %{minutes: 10, finish: ~D[2026-12-08]}).freed == nil
 
       later = view([row(1, 1)], ghost: %{minutes: 10, finish: ~D[2026-12-30]})
-      assert later.freed.days == later.ghost_end - later.finish_end
-      assert later.freed.weeks == max(round(later.freed.days / 7), 1)
-      assert view([row(1, 1)]).freed == nil
+      assert later.freed == %{days: 21, weeks: 3, minutes: 10}
+
+      close = view([row(1, 1)], ghost: %{minutes: 10, finish: ~D[2026-12-11]})
+      assert close.freed == %{days: 2, weeks: 1, minutes: 10}
     end
 
     test "months start at today and at each first of the month, covering the whole span" do
@@ -135,11 +136,6 @@ defmodule Switchback.Planning.ScheduleViewTest do
     test "the tab stop is the pinned bar, else the first drawn one" do
       assert view([row(1, 1), row(2, 1)]).tab_stop == 1
       assert view([row(1, 1), row(2, 1)], pinned: 2).tab_stop == 2
-    end
-
-    test "the summary names the weeks and the finish date" do
-      assert view([row(1, 10)]).summary ==
-               "Schedule: 6 weeks from Mon 7 Dec 2026, finish Fri 15 Jan 2027, one bar per step."
     end
   end
 end

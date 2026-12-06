@@ -116,6 +116,13 @@ defmodule SwitchbackWeb.ScheduleChartTest do
     refute has?(quiet, "#schedule-freed")
   end
 
+  test "a month that starts a year names it, in full when wide and short when narrow" do
+    years = fn doc -> doc |> LazyHTML.query("em") |> Enum.map(&LazyHTML.text/1) end
+
+    assert years.(chart([row(1, "Elixir", 1, 10)])) == ["2026", "2027"]
+    assert years.(chart([row(1, "Elixir", 1, 120)])) == ["’27", "’28"]
+  end
+
   test "the chart has a text alternative naming the weeks and the finish" do
     doc = chart([row(1, "Elixir", 1, 10)])
     label = attr(doc, "#schedule-plot", "aria-label")
