@@ -183,3 +183,6 @@ CLAUDE.md says never to set an API key. To reach the coach's "ready" state, the 
 
 ## AI-off coach wording (TASK-057)
 - With no key, the coach notice now reads "AI coach is off: ANTHROPIC_API_KEY is not set." then "Everything on this page still works by hand." The placeholder reads "The AI coach is off." Design 5.7 and DESIGN.md still carry the earlier wording. Keep the new text, or go back?
+
+## TASK-062 now also holds back the test audit (TASK-067)
+- While TASK-062 is IN_PROGRESS, the file-scope guard applies its scope to every write, so TASK-067 (the test audit) cannot change a test file. It is parked as BLOCKED. TASK-058 and 059 run first. Moving TASK-062 (steps above) unblocks it.

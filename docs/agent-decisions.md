@@ -737,3 +737,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** the key showed a sample digit "12" for "Day off, or before you started". Off days are plain numbers, so the key keeps only Session done and Missed.
   - **Why:** a fake number in a legend reads as data, and plain days need no key.
   - **How to reverse:** put the third `#week-key` item back in `progress_live.ex`, with a glyph that is not a number.
+- **Coordinator: Group 10 reordered. The section-7 fixes (TASK-058, then 059) run before the test audit (TASK-067).**
+  - **The call:** TASK-067 is parked as BLOCKED. TASK-058 no longer depends on it. TASK-058's file list now names directories (`lib/switchback`, `test/switchback`, `test/switchback_web`) plus the four web files its carried items touch.
+  - **Why:** the file-scope guard applies the lowest-numbered IN_PROGRESS task's scope. TASK-062 waits on the owner (docs/owner-todo.md), so no task numbered above 062 can write files, and TASK-067 was blocked on its first write. TASK-058 and 059 are numbered below it. Running the audit last also means it covers the tests 058 and 059 add.
+  - **How to reverse:** once the owner moves TASK-062, put TASK-067 back to READY and restore the dependency.
