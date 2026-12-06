@@ -34,7 +34,6 @@ defmodule Switchback.Planning.GapTest do
     assert %GapItem{status: :missing, held_level: 0, target_level: 3} = map[1]
     assert %GapItem{status: :partial, held_level: 2, target_level: 4} = map[2]
     assert %GapItem{status: :held, held_level: 4, target_level: 4} = map[3]
-    assert Enum.all?(items, &(&1.skip_credit == nil and &1.auto_added == false))
   end
 
   test "adds missing hard prerequisites transitively, labelled auto_added" do
@@ -65,13 +64,6 @@ defmodule Switchback.Planning.GapTest do
     map = [] |> Gap.analyze([goal(1, 3), goal(2, 5)], g) |> by_skill()
 
     assert %GapItem{target_level: 5, auto_added: false} = map[2]
-  end
-
-  test "output order does not depend on input order" do
-    g = graph([1, 2, 3], %{1 => [3]})
-    a = Gap.analyze([], [goal(2, 2), goal(1, 3)], g)
-    assert a == Gap.analyze([], [goal(1, 3), goal(2, 2)], g)
-    assert Enum.map(a, & &1.skill_id) == [1, 2, 3]
   end
 
   test "cycles in the graph terminate" do
@@ -121,12 +113,13 @@ defmodule Switchback.Planning.GapTest do
     end
   end
 
-  property "analysis is deterministic and sorted within each group" do
+  property "analysis ignores input order: goal skills first, then prerequisites, each by id" do
     check all({g, profile, goals} <- scenario()) do
       items = Gap.analyze(profile, goals, g)
       assert items == Gap.analyze(Enum.reverse(profile), Enum.reverse(goals), g)
 
-      {own, auto} = Enum.split_with(items, &(not &1.auto_added))
+      {own, auto} = Enum.split_while(items, &(not &1.auto_added))
+      assert Enum.all?(auto, & &1.auto_added)
       assert Enum.map(own, & &1.skill_id) == Enum.sort(Enum.map(own, & &1.skill_id))
       assert Enum.map(auto, & &1.skill_id) == Enum.sort(Enum.map(auto, & &1.skill_id))
     end

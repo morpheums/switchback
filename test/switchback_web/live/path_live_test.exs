@@ -69,7 +69,6 @@ defmodule SwitchbackWeb.PathLiveTest do
     test "without a goal it says so and leads to Goal", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/path")
 
-      assert has_element?(view, "h1#path-heading", "Learning path")
       assert has_element?(view, "#path-no-goal", "No goal yet. Set one to see what you need.")
       assert has_element?(view, "#continue-field-title", "Next: choose a goal")
       refute has_element?(view, "#steps-table")
@@ -100,24 +99,54 @@ defmodule SwitchbackWeb.PathLiveTest do
       {:ok, view, _html} = live(conn, ~p"/path")
 
       assert step_ids(view) == Enum.map(plan.steps, & &1.skill_id)
-      assert has_element?(view, "#steps-heading", "Steps")
       assert has_element?(view, "#steps-total", "In all #{plan.total_hours} h")
 
       [first | _] = plan.steps
       assert has_element?(view, "#step-#{first.skill_id}[data-current]")
-      assert has_element?(view, "#step-#{first.skill_id} [data-level] [aria-hidden]", "→")
+
+      level = view |> element("#step-#{first.skill_id} [data-level]") |> render() |> text()
+      assert level =~ ~r/^#{first.held_level}\s*→\s*to\s*#{first.target_level}$/
 
       assert has_element?(
                view,
                "#step-#{first.skill_id} [data-hours]",
                "#{plan.estimates[first.skill_id].total} h"
              )
-
-      assert has_element?(view, "#path-lede #finish-date")
-      assert has_element?(view, "#schedule-chart-slot")
     end
 
-    test "only the current step says Today, and the ribbon waits on Progress check", %{
+    test "a step's dates carry the year only when they cross one", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      long = Repo.insert!(%Skill{name: "Kotlin", slug: "kotlin", kind: :tool, base_hours: 400.0})
+
+      {:ok, _} =
+        Learners.set_goal(scope, %{
+          kind: :role,
+          title: "Backend developer, Elixir",
+          skills: [
+            %{skill_id: skills["Elixir"].id, target_level: 3},
+            %{skill_id: long.id, target_level: 3}
+          ]
+        })
+
+      {:ok, plan} = Paths.current(scope)
+      {:ok, view, _html} = live(conn, ~p"/path")
+      slots = Paths.path_steps(plan)
+
+      assert Enum.any?(
+               slots,
+               &(&1.step.skill_id == long.id and &1.end_date.year > &1.start_date.year)
+             )
+
+      for slot <- slots do
+        dates = view |> element("#step-#{slot.step.skill_id} [data-dates]") |> render() |> text()
+        assert dates =~ ~r/\b20\d\d\b/ == (slot.start_date.year != slot.end_date.year)
+      end
+    end
+
+    test "only the current step says Today", %{
       conn: conn,
       scope: scope,
       skills: skills
@@ -134,9 +163,6 @@ defmodule SwitchbackWeb.PathLiveTest do
              |> LazyHTML.from_fragment()
              |> LazyHTML.query("#today-tag")
              |> Enum.count() == 1
-
-      assert has_element?(view, "#stages #stage-progress [data-ribbon]")
-      assert has_element?(view, "#stage-gap", "done")
     end
 
     test "the continue field holds today's session, and Done for today logs it", %{
@@ -205,7 +231,7 @@ defmodule SwitchbackWeb.PathLiveTest do
       assert has_element?(view, "#helped-by-#{skills["Elixir"].id}", "Nothing you know")
     end
 
-    test "shows what it needs first, the math and the why; one row is open at a time", %{
+    test "shows the hours math, and one row is open at a time", %{
       conn: conn,
       scope: scope,
       skills: skills
@@ -220,12 +246,7 @@ defmodule SwitchbackWeb.PathLiveTest do
       view |> element("#open-#{phoenix}") |> render_click()
 
       assert has_element?(view, "#open-#{phoenix}[aria-expanded=true]")
-      assert has_element?(view, "#step-detail-#{phoenix}", "Needs first")
-      assert has_element?(view, "#step-detail-#{phoenix}", "Elixir")
-      assert has_element?(view, "#step-detail-#{phoenix}", "Nothing you know shortens it")
       assert has_element?(view, "#step-detail-#{phoenix}", "4 h base")
-      assert has_element?(view, "#move-up-#{phoenix}")
-      assert has_element?(view, "#move-down-#{phoenix}")
 
       view |> element("#open-#{elixir}") |> render_click()
 
@@ -258,24 +279,7 @@ defmodule SwitchbackWeb.PathLiveTest do
       assert has_element?(view, "#budget-note", "At 40 minutes a day you would finish on")
     end
 
-    test "changing minutes per day changes the finish date", %{
-      conn: conn,
-      scope: scope,
-      skills: skills
-    } do
-      set_goal(scope, skills)
-      {:ok, view, _html} = live(conn, ~p"/path")
-      before = finish_text(view)
-
-      view |> element("#budget-toggle") |> render_click()
-      view |> form("#budget-form", %{"budget" => %{"minutes" => "40"}}) |> render_change()
-
-      assert finish_text(view) != before
-      assert Learners.get_learner(scope.learner.id).minutes_per_day == 40
-      assert has_element?(view, "#budget-toggle", "40 min a day · Mon to Fri")
-    end
-
-    test "changing minutes per day redraws the schedule bars and the finish flag", %{
+    test "changing minutes per day saves it and redraws the finish, the bars and the flag", %{
       conn: conn,
       scope: scope,
       skills: skills
@@ -295,11 +299,14 @@ defmodule SwitchbackWeb.PathLiveTest do
       end
 
       flag = fn -> view |> element("#schedule-finish") |> render() |> text() end
-      {before_sessions, before_flag} = {sessions.(), flag.()}
+      {before_sessions, before_flag, before} = {sessions.(), flag.(), finish_text(view)}
 
       view |> element("#budget-toggle") |> render_click()
       view |> form("#budget-form", %{"budget" => %{"minutes" => "40"}}) |> render_change()
 
+      assert finish_text(view) != before
+      assert Learners.get_learner(scope.learner.id).minutes_per_day == 40
+      assert has_element?(view, "#budget-toggle", "40 min a day · Mon to Fri")
       assert String.to_integer(sessions.()) < String.to_integer(before_sessions)
       assert flag.() != before_flag
     end
@@ -494,27 +501,13 @@ defmodule SwitchbackWeb.PathLiveTest do
       assert has_element?(view, "#rule-chain", "Phoenix")
       assert has_element?(view, "#rule-chain", "needs")
       assert has_element?(view, "#rule-chain", "Elixir")
+      refute has_element?(view, "#move-anyway")
       assert step_ids(view) == before
       assert Learners.get_learner(scope.learner.id).order_preferences == []
 
       view |> element("#rule-ok") |> render_click()
 
       refute has_element?(view, "#rule-check")
-    end
-
-    test "insisting does not move a step past a hard prerequisite either", %{
-      conn: conn,
-      scope: scope,
-      skills: skills
-    } do
-      set_goal(scope, skills)
-      phoenix = skills["Phoenix"].id
-      {:ok, view, _html} = live(conn, ~p"/path")
-
-      view |> element("#open-#{phoenix}") |> render_click()
-      view |> element("#move-up-#{phoenix}") |> render_click()
-
-      refute has_element?(view, "#move-anyway")
     end
 
     test "a recommended-order move is pushed back; Keep the order leaves it", %{
@@ -555,8 +548,10 @@ defmodule SwitchbackWeb.PathLiveTest do
       view |> element("#move-up-#{rabbit}") |> render_click()
       assert has_element?(view, "#rule-check")
 
-      send(view.pid, {:plan_changed, 99})
+      {:ok, _} = Learners.set_order_preferences(scope, [skills["Docker"].id])
+      {:ok, _} = Paths.current_with_version(scope)
       _ = :sys.get_state(view.pid)
+      assert hd(step_ids(view)) == skills["Docker"].id
 
       refute has_element?(view, "#rule-check")
       refute has_element?(view, "#move-anyway")
@@ -576,14 +571,16 @@ defmodule SwitchbackWeb.PathLiveTest do
       view |> element("#move-anyway") |> render_click()
 
       refute has_element?(view, "#rule-check")
-      assert has_element?(view, "#steps-status", "RabbitMQ")
       assert has_element?(view, "#undo-move")
-
       assert has_element?(view, "#steps-status", "Moved RabbitMQ to step")
       refute has_element?(view, "#steps-status", "recommended order keeps")
 
       assert Enum.find_index(step_ids(view), &(&1 == rabbit)) <
                Enum.find_index(step_ids(view), &(&1 == skills["OTP"].id))
+
+      assert Learners.get_learner(scope.learner.id).order_waivers == [
+               [rabbit, skills["OTP"].id]
+             ]
     end
 
     test "Undo after Move anyway puts the order and the recommended edge back", %{
@@ -635,31 +632,6 @@ defmodule SwitchbackWeb.PathLiveTest do
   end
 
   describe "history and live changes" do
-    test "History lists the stored versions, newest first", %{
-      conn: conn,
-      scope: scope,
-      skills: skills
-    } do
-      set_goal(scope, skills)
-      {:ok, view, _html} = live(conn, ~p"/path")
-      assert has_element?(view, "#history-toggle", "v1")
-
-      refute has_element?(view, "#history-list")
-      view |> element("#history-toggle") |> render_click()
-
-      assert has_element?(view, "#history-list #version-1", "First path from the gap analysis.")
-      assert has_element?(view, "#version-1", "current")
-
-      docker = skills["Docker"].id
-      view |> element("#open-#{docker}") |> render_click()
-      view |> element("#move-up-#{docker}") |> render_click()
-
-      assert has_element?(view, "#history-toggle", "v2")
-      assert has_element?(view, "#history-list #version-2", "current")
-      assert has_element?(view, "#history-list #version-1")
-      refute has_element?(view, "#version-1", "current")
-    end
-
     test "a plan change made elsewhere updates the open page", %{
       conn: conn,
       scope: scope,

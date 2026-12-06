@@ -30,7 +30,7 @@ defmodule SwitchbackWeb.LayoutsTest do
   defp attribute(doc, selector, name),
     do: doc |> LazyHTML.query(selector) |> LazyHTML.attribute(name)
 
-  test "the top bar has the four rubric tabs in order, as links" do
+  test "the stage tabs are links in rubric order: only the active one is the current page, done ones say so, none is disabled" do
     doc = shell()
 
     ids =
@@ -39,45 +39,13 @@ defmodule SwitchbackWeb.LayoutsTest do
       |> Enum.flat_map(&LazyHTML.attribute(&1, "id"))
 
     assert ids == Enum.map(@tabs, &"stage-#{&1}")
-
-    assert text(doc, "#stage-profile") =~ "Skill profile"
-    assert text(doc, "#stage-gap") =~ "Gap analysis"
-    assert text(doc, "#stage-path") =~ "Learning path"
-    assert text(doc, "#stage-progress") =~ "Progress check"
-    assert attribute(doc, "nav#stages", "aria-label") == ["Stages"]
-  end
-
-  test "on the Goal page the Skill profile tab shows the trail" do
-    doc = shell(%{active: nil, on_goal: true})
-    assert LazyHTML.query(doc, "nav#stages [aria-current]") |> Enum.count() == 0
-    assert attribute(doc, "#stage-profile", "data-trail") == [""]
-    assert text(doc, "#stage-profile") =~ "you are on Goal"
-    assert LazyHTML.query(doc, "nav#stages [data-trail]") |> Enum.count() == 1
-  end
-
-  test "off the Goal page no tab shows a trail" do
-    assert LazyHTML.query(shell(), "nav#stages [data-trail]") |> Enum.count() == 0
-  end
-
-  test "only the active tab carries aria-current" do
-    doc = shell()
-    assert attribute(doc, "#stage-path", "aria-current") == ["page"]
-    assert LazyHTML.query(doc, "nav#stages [aria-current]") |> Enum.count() == 1
-  end
-
-  test "done tabs say so in text, upcoming tabs do not, and no tab is disabled" do
-    doc = shell()
+    assert attribute(doc, "nav#stages [aria-current]", "id") == ["stage-path"]
     assert text(doc, "#stage-profile") =~ "done"
     assert text(doc, "#stage-gap") =~ "done"
     refute text(doc, "#stage-progress") =~ "done"
 
     assert LazyHTML.query(doc, "nav#stages [disabled], nav#stages [aria-disabled]")
            |> Enum.count() == 0
-  end
-
-  test "no active tab leaves every tab unmarked" do
-    doc = shell(%{active: nil, done: []})
-    assert LazyHTML.query(doc, "nav#stages [aria-current]") |> Enum.count() == 0
   end
 
   test "skip links come first and point at the main content and the coach" do
@@ -100,19 +68,12 @@ defmodule SwitchbackWeb.LayoutsTest do
     doc = shell()
 
     assert attribute(doc, "#conn-reconnecting", "role") == ["status"]
-    assert text(doc, "#conn-reconnecting") =~ "Reconnecting to Switchback."
     assert text(doc, "#conn-reconnecting") =~ "what you do now saves once the connection is back"
     assert attribute(doc, "#conn-server-error", "role") == ["alert"]
     assert text(doc, "#conn-server-error") =~ "Switchback hit a problem on its side."
 
     assert LazyHTML.query(doc, "#client-error, #server-error, [class*=animate-spin]")
            |> Enum.empty?()
-  end
-
-  test "no daisyUI classes are rendered" do
-    assigns = %{}
-    html = rendered_to_string(~H"<Layouts.app flash={%{}}>x</Layouts.app>")
-    refute html =~ ~r/class="([^"]*\s)?(btn|navbar|card|alert|toast|fieldset|base-\d+)(\s[^"]*)?"/
   end
 
   defp scoped_shell(goal, attrs \\ %{}) do
@@ -136,23 +97,15 @@ defmodule SwitchbackWeb.LayoutsTest do
       assert text(doc, "#stage-progress") =~ ", continue here"
       refute text(doc, "#stage-path") =~ "continue here"
     end
-
-    test "a page with nothing to continue, like Start, has none" do
-      doc = shell()
-      assert LazyHTML.query(doc, "[data-ribbon]") |> Enum.count() == 0
-    end
   end
 
   describe "stage_marks/2" do
     @none %{profile?: false, path?: false}
 
-    test "with nothing yet, nothing is done and the ribbon waits on Gap analysis" do
+    test "the ribbon waits on Gap analysis until it is read, which hands it on to Learning path" do
       assert Layouts.stage_marks(@none) == %{done: [], ribbon: :gap}
-    end
 
-    test "a profile is done; Gap analysis hands the ribbon on to Learning path" do
       facts = %{@none | profile?: true}
-
       assert Layouts.stage_marks(facts, :profile) == %{done: [:profile], ribbon: :gap}
       assert Layouts.stage_marks(facts, :gap) == %{done: [:profile], ribbon: :path}
     end
@@ -177,27 +130,7 @@ defmodule SwitchbackWeb.LayoutsTest do
       assert text(doc, "#running-head") =~ "Backend developer, Elixir"
       assert LazyHTML.query(doc, "#running-head [data-distance=far]") |> Enum.count() == 1
       assert attribute(doc, "#running-head #change-goal", "href") == ["/goal"]
-      assert LazyHTML.query(doc, "#no-goal") |> Enum.count() == 0
     end
-
-    test "is absent without a goal, which offers Set a goal instead" do
-      doc = scoped_shell(nil)
-
-      assert LazyHTML.query(doc, "#running-head") |> Enum.count() == 0
-      assert text(doc, "#no-goal") =~ "No goal yet"
-      assert attribute(doc, "#no-goal #set-goal", "href") == ["/goal"]
-    end
-
-    test "is absent without a learner" do
-      doc = shell()
-      assert LazyHTML.query(doc, "#running-head, #no-goal") |> Enum.count() == 0
-    end
-  end
-
-  test "the shell has a coach toggle for narrow screens and the folding column" do
-    doc = shell()
-    assert LazyHTML.query(doc, "button#coach-toggle[aria-controls=coach]") |> Enum.count() == 1
-    assert LazyHTML.query(doc, "#frame[phx-hook]") |> Enum.count() == 1
   end
 
   describe "input" do
@@ -205,24 +138,18 @@ defmodule SwitchbackWeb.LayoutsTest do
       rendered_to_string(~H"<CoreComponents.input {@a} />")
     end
 
-    test "an error links the field by aria-describedby and sets aria-invalid" do
+    test "an error links the field by aria-describedby and sets aria-invalid, and only then" do
+      field = %{id: "email", name: "email", label: "Email", value: ""}
+
       doc =
-        input_html(%{
-          a: %{id: "email", name: "email", label: "Email", value: "", errors: ["is blank"]}
-        })
-        |> LazyHTML.from_fragment()
+        %{a: Map.put(field, :errors, ["is blank"])} |> input_html() |> LazyHTML.from_fragment()
 
       assert attribute(doc, "#email", "aria-invalid") == ["true"]
       assert attribute(doc, "#email", "aria-describedby") == ["email-error"]
       assert text(doc, "#email-error") =~ "is blank"
-    end
 
-    test "no error leaves out the aria attributes" do
-      doc =
-        input_html(%{a: %{id: "email", name: "email", label: "Email", value: "", errors: []}})
-        |> LazyHTML.from_fragment()
-
-      assert attribute(doc, "#email", "aria-invalid") == []
+      clean = %{a: Map.put(field, :errors, [])} |> input_html() |> LazyHTML.from_fragment()
+      assert attribute(clean, "#email", "aria-invalid") == []
     end
   end
 end

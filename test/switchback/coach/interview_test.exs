@@ -5,7 +5,9 @@ defmodule Switchback.Coach.InterviewTest do
 
   @moduletag :capture_log
 
-  alias Switchback.Coach.{Anthropic, Loop}
+  import Switchback.CoachScript, only: [script: 1]
+
+  alias Switchback.Coach.Loop
   alias Switchback.Fixtures.Anthropic, as: Fixture
   alias Switchback.GitHubFixtures, as: GitHubFx
   alias Switchback.Learners
@@ -20,10 +22,6 @@ defmodule Switchback.Coach.InterviewTest do
       Repo.insert!(%Skill{name: "React.js", slug: "react", kind: :framework, base_hours: 20.0})
 
     %{scope: Scope.for_learner(learner), other: Scope.for_learner(other), react: react}
-  end
-
-  defp script(bodies) do
-    Enum.each(bodies, fn body -> Req.Test.expect(Anthropic, &Req.Test.json(&1, body)) end)
   end
 
   defp run(scope, history, message) do

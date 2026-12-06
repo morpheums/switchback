@@ -5,6 +5,8 @@ defmodule Switchback.Coach.LoopTest do
 
   @moduletag :capture_log
 
+  import Switchback.CoachScript, only: [script: 1]
+
   alias Switchback.Coach
   alias Switchback.Coach.Anthropic
   alias Switchback.Coach.Error
@@ -19,18 +21,6 @@ defmodule Switchback.Coach.LoopTest do
   setup do
     {:ok, learner} = Learners.create_learner()
     %{scope: Scope.for_learner(learner), ref: make_ref()}
-  end
-
-  defp script(bodies) do
-    test = self()
-
-    Enum.each(bodies, fn body ->
-      Req.Test.expect(Anthropic, fn conn ->
-        {:ok, raw, conn} = Plug.Conn.read_body(conn)
-        send(test, {:request, Jason.decode!(raw)})
-        Req.Test.json(conn, body)
-      end)
-    end)
   end
 
   defp forever(body) do
@@ -210,13 +200,32 @@ defmodule Switchback.Coach.LoopTest do
   end
 
   test "failure row 10: the overall deadline stops the run", %{scope: scope, ref: ref} do
-    forever(Fixture.tool_use([{"search_skills", %{"query" => "x"}}]))
-    {:ok, clock} = Agent.start_link(fn -> 0 end)
-    now = fn -> Agent.get_and_update(clock, &{&1, &1 + 1000}) end
+    test = self()
+    clock = start_supervised!({Agent, fn -> 0 end})
 
-    assert {:error, %Error{kind: :deadline}, done} = run(scope, ref, now: now, deadline_ms: 2500)
-    assert done != []
-    assert requests() == length(done)
+    # Each request takes one simulated second, so the third one crosses the 2.5 s deadline.
+    Req.Test.stub(Anthropic, fn conn ->
+      send(test, {:request, nil})
+      Agent.update(clock, &(&1 + 1_000))
+      Req.Test.json(conn, Fixture.tool_use([{"search_skills", %{"query" => "x"}}]))
+    end)
+
+    now = fn -> Agent.get(clock, & &1) end
+
+    assert {:error, %Error{kind: :deadline}, done} = run(scope, ref, now: now, deadline_ms: 2_500)
+    assert done == ["search_skills", "search_skills", "search_skills"]
+    assert requests() == 3
+  end
+
+  test "failure row 5: a server error after a tool ran still reports that tool as done", %{
+    scope: scope,
+    ref: ref
+  } do
+    before = custom_skills()
+    script([Fixture.tool_use([@custom])])
+
+    assert {:error, %Error{kind: :server}, ["add_custom_skill"]} = run(scope, ref)
+    assert custom_skills() == before + 1
   end
 
   test "status is derived from config presence and never exposes the key" do

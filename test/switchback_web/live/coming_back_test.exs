@@ -61,14 +61,11 @@ defmodule SwitchbackWeb.ComingBackTest do
       refute has_element?(view, "#done-today")
     end
 
-    test "a learner without a goal sees Start", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/")
-      assert has_element?(view, "#start-heading")
-    end
-
-    test "no cookie shows Start" do
-      {:ok, view, _html} = live(build_conn(), ~p"/")
-      assert has_element?(view, "#start-heading")
+    test "a learner without a goal, or a browser with no cookie, sees Start", %{conn: conn} do
+      for opener <- [conn, build_conn()] do
+        {:ok, view, _html} = live(opener, ~p"/")
+        assert has_element?(view, "#start-heading")
+      end
     end
   end
 
@@ -96,7 +93,7 @@ defmodule SwitchbackWeb.ComingBackTest do
       assert has_element?(landed, "#progress-heading")
     end
 
-    test "the popover keeps a hidden failure notice and a field holding the same link as the copy control",
+    test "the popover's fallback field holds the copy control's resume link, with an alert for a failed copy",
          %{conn: conn, scope: scope, skill: skill} do
       set_goal(scope, skill)
       {:ok, view, _html} = live(conn, ~p"/progress")

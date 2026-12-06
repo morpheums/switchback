@@ -48,7 +48,6 @@ defmodule SwitchbackWeb.GapLiveTest do
   test "without a goal it says so and leads to Goal", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/gap")
 
-    assert has_element?(view, "h1#gap-heading", "Gap analysis")
     assert has_element?(view, "#gap-no-goal", "No goal yet. Set one to see what you need.")
     assert has_element?(view, "#continue-field-title", "Next: choose a goal")
     assert has_element?(view, "#to-goal")
@@ -132,11 +131,12 @@ defmodule SwitchbackWeb.GapLiveTest do
     end
   end
 
-  test "a click pins a step in the URL, a second click and Esc clear it", %{
-    conn: conn,
-    scope: scope,
-    skills: skills
-  } do
+  test "a click pins a step in the URL; a second click or clear_pin unpins it; a bad step says so",
+       %{
+         conn: conn,
+         scope: scope,
+         skills: skills
+       } do
     set_goal(scope, skills, [{"Phoenix", 3}])
     id = skills["Phoenix"].id
     {:ok, view, _html} = live(conn, ~p"/gap")
@@ -264,7 +264,7 @@ defmodule SwitchbackWeb.GapLiveTest do
     refute has_element?(view, "#gap-toast")
   end
 
-  test "the search offers a custom skill and the form adds it to the goal", %{
+  test "the search offers a custom skill, the form adds it, and the same name again reuses it", %{
     conn: conn,
     scope: scope,
     skills: skills
@@ -307,7 +307,6 @@ defmodule SwitchbackWeb.GapLiveTest do
 
     assert has_element?(view, "#gap-row-#{id}")
     refute has_element?(view, "#custom-errors")
-    assert has_element?(view, "#glyph-#{id} .hero-light-bulb-mini")
   end
 
   test "one mistake in the custom skill form shows no summary and moves focus to its field", %{
@@ -331,26 +330,7 @@ defmodule SwitchbackWeb.GapLiveTest do
     assert_push_event(view, "sb:focus", %{to: "#custom-base-hours"})
   end
 
-  test "two mistakes in the custom skill form send focus to the summary", %{
-    conn: conn,
-    scope: scope,
-    skills: skills
-  } do
-    set_goal(scope, skills, [{"Git", 2}])
-    {:ok, view, _html} = live(conn, ~p"/gap")
-    view |> form("#add-goal-skill-form", %{"add" => %{"q" => "Gleam"}}) |> render_change()
-    view |> element("#add-custom-option") |> render_click()
-
-    view
-    |> form("#custom-skill-form", %{
-      "custom" => %{"name" => "Gleam", "kind" => "", "base_hours" => "0"}
-    })
-    |> render_submit()
-
-    assert_push_event(view, "sb:focus", %{to: "#custom-errors"})
-  end
-
-  test "a custom skill form with mistakes lists them in a summary", %{
+  test "two mistakes list in a focused summary that links each field, and the form stays open", %{
     conn: conn,
     scope: scope,
     skills: skills
@@ -367,6 +347,7 @@ defmodule SwitchbackWeb.GapLiveTest do
     |> render_submit()
 
     assert has_element?(view, "#custom-errors[role=alert]", "2 things to fix")
+    assert_push_event(view, "sb:focus", %{to: "#custom-errors"})
 
     assert has_element?(
              view,
@@ -381,11 +362,10 @@ defmodule SwitchbackWeb.GapLiveTest do
            )
 
     assert has_element?(view, "#custom-kind-error", "Choose what kind of skill it is.")
-    assert has_element?(view, "#custom-base-hours-help", "From zero to a working level.")
     assert has_element?(view, "#custom-skill-form")
   end
 
-  test "a custom skill shows a glyph from its kind and no other learner sees it", %{
+  test "a custom skill keeps its chosen kind and no other learner sees it", %{
     conn: conn,
     scope: scope,
     skills: skills

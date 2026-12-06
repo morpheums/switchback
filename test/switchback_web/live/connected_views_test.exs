@@ -94,7 +94,10 @@ defmodule SwitchbackWeb.ConnectedViewsTest do
     refute has_element?(view, "#step-detail-#{phoenix}")
   end
 
-  test "pinning another step moves the pin, and Esc clears it", %{conn: conn, skills: skills} do
+  test "pinning another step moves the pin, and clear_pin unpins it", %{
+    conn: conn,
+    skills: skills
+  } do
     %{"Phoenix" => phoenix, "Docker" => docker} = ids(skills)
     {:ok, plain, _html} = live(conn, ~p"/path")
     number = number(plain, phoenix)

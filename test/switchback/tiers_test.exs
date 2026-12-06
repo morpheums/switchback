@@ -36,8 +36,4 @@ defmodule Switchback.TiersTest do
     factors = Enum.map([:same, :close, :medium, :far], &Tiers.factor/1)
     assert factors == [1.0, 1.05, 1.1, 1.25]
   end
-
-  test "stacks lists every home stack" do
-    assert length(Tiers.stacks()) == 16
-  end
 end

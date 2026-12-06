@@ -2,59 +2,24 @@ defmodule SwitchbackWeb.ImportTest do
   use SwitchbackWeb.ConnCase, async: false
 
   import Phoenix.LiveViewTest
+  import SwitchbackWeb.ImportHelpers
 
   alias Switchback.GitHubFixtures, as: Fx
   alias Switchback.Intake
   alias Switchback.Learners
   alias Switchback.Learners.Scope
-  alias Switchback.Repo
-  alias Switchback.Skills.Skill
 
   @moduletag :capture_log
   @user Fx.username()
+  @await 2_000
 
   setup do
-    skills =
-      for {name, kind} <- [
-            {"JavaScript", :language},
-            {"React.js", :framework},
-            {"Node.js", :framework},
-            {"Elixir", :language}
-          ],
-          into: %{} do
-        slug = name |> String.downcase() |> String.replace(".", "")
-        {name, Repo.insert!(%Skill{name: name, slug: slug, kind: kind, base_hours: 10.0})}
-      end
-
-    %{skills: skills}
+    %{skills: insert_skills()}
   end
 
   defp learner_session(conn) do
     {:ok, learner} = Learners.create_learner()
     {init_test_session(conn, %{"learner_id" => learner.id}), Scope.for_learner(learner)}
-  end
-
-  defp mount_live(conn, path) do
-    {:ok, view, _html} = live(conn, path)
-    Req.Test.allow(Switchback.GitHub, self(), view.pid)
-    view
-  end
-
-  # The submit's own render is the only moment the import is reliably still running.
-  defp busy?(html, selector) do
-    html
-    |> LazyHTML.from_fragment()
-    |> LazyHTML.query(selector <> "[aria-busy=true]")
-    |> Enum.any?()
-  end
-
-  defp rate_limited_stub(reset) do
-    Req.Test.stub(Switchback.GitHub, fn conn ->
-      conn
-      |> Plug.Conn.put_resp_header("x-ratelimit-remaining", "0")
-      |> Plug.Conn.put_resp_header("x-ratelimit-reset", Integer.to_string(reset))
-      |> Plug.Conn.send_resp(403, ~s({"message":"rate limit exceeded"}))
-    end)
   end
 
   describe "Skill profile import" do
@@ -63,24 +28,23 @@ defmodule SwitchbackWeb.ImportTest do
       skills: skills
     } do
       {conn, scope} = learner_session(conn)
-      Fx.stub()
+      Fx.stub(hold: true)
       view = mount_live(conn, ~p"/profile")
 
-      html = view |> form("#github-import-form", %{"username" => @user}) |> render_submit()
-      assert busy?(html, "#github-import-submit")
+      view |> form("#github-import-form", %{"username" => @user}) |> render_submit()
+      assert_receive {:held, request}
+      assert has_element?(view, "#github-import-submit[aria-busy=true]")
+      assert has_element?(view, "#import-bar:not([value])")
+      send(request, :release)
+      render_async(view, @await)
 
-      bar = html |> LazyHTML.from_fragment() |> LazyHTML.query("#import-bar")
-      assert [_] = Enum.to_list(bar)
-      assert LazyHTML.attribute(bar, "value") == []
-
-      render_async(view, 2_000)
-
-      assert has_element?(view, "#import-bar[value='100']")
-      assert has_element?(view, "#import-summary[role=status]")
+      assert has_element?(view, "#import-line #import-bar[aria-hidden=true][value='100']")
+      refute has_element?(view, "#import-line[role=status]")
+      refute has_element?(view, "#import-problem")
       assert has_element?(view, "#import-repos #import-repo-alpha-api")
       assert has_element?(view, "#import-repos #import-repo-beta-ui")
       refute has_element?(view, "#import-repo-gamma-fork")
-      assert has_element?(view, "#import-line", "Read 2 of 2 repos")
+      assert has_element?(view, "#import-summary[role=status]", "Read 2 of 2 repos")
 
       js = skills["JavaScript"]
       assert has_element?(view, "#source-#{js.id}", "GitHub")
@@ -100,12 +64,11 @@ defmodule SwitchbackWeb.ImportTest do
     test "failure row 13: a rate-limited import shows the reset time and manual entry still works",
          %{conn: conn, skills: skills} do
       {conn, scope} = learner_session(conn)
-      reset = DateTime.new!(~D[2026-12-05], ~T[14:05:00], "Etc/UTC") |> DateTime.to_unix()
-      rate_limited_stub(reset)
+      stub_rate_limited(403, ~U[2026-12-05 14:05:00Z])
       view = mount_live(conn, ~p"/profile")
 
       view |> form("#github-import-form", %{"username" => @user}) |> render_submit()
-      render_async(view, 2_000)
+      render_async(view, @await)
 
       assert has_element?(view, "#import-error[role=alert]", "rate limited until 14:05 UTC")
       assert has_element?(view, "#github-import-submit", "Read GitHub")
@@ -117,32 +80,46 @@ defmodule SwitchbackWeb.ImportTest do
       assert id == skills["Elixir"].id
       assert has_element?(view, "#skill-#{id}")
     end
-  end
 
-  describe "a write that fails" do
-    test "the bar fills with the repos read and the status region holds only the summary", %{
+    test "failure row 14: a repo that crashes is named as skipped, and the rest still import", %{
       conn: conn
     } do
-      {conn, _scope} = learner_session(conn)
-      Fx.stub()
+      {conn, scope} = learner_session(conn)
+
+      Fx.stub(
+        tree: fn
+          _conn, "alpha-api" -> raise "synthetic crash"
+          conn, _name -> Req.Test.json(conn, Fx.tree(["package.json", "src/app.js"]))
+        end
+      )
+
       view = mount_live(conn, ~p"/profile")
 
       view |> form("#github-import-form", %{"username" => @user}) |> render_submit()
-      render_async(view, 2_000)
+      render_async(view, @await)
 
-      assert has_element?(view, "#import-line #import-bar[aria-hidden=true][value='100']")
-      assert has_element?(view, "#import-summary[role=status]", "Read 2 of 2 repos")
-      refute has_element?(view, "#import-line[role=status]")
-      refute has_element?(view, "#import-problem")
+      assert has_element?(view, "#import-repo-alpha-api", "could not be read")
+
+      assert has_element?(
+               view,
+               "#import-summary",
+               "Read 1 of 2 repos · 1 skipped: could not be read"
+             )
+
+      refute has_element?(view, "#import-error")
+      react = Enum.find(Learners.list_profile(scope), &(&1.skill.name == "React.js"))
+      assert react.evidence =~ "1 repo,"
     end
+  end
 
+  describe "a write that fails" do
     test "Profile says how many skills could not be saved", %{conn: conn} do
       {conn, scope} = learner_session(conn)
       Fx.stub(repos: [Fx.repo("ancient", %{"created_at" => "1900-01-01T00:00:00Z"})])
       view = mount_live(conn, ~p"/profile")
 
       view |> form("#github-import-form", %{"username" => @user}) |> render_submit()
-      render_async(view, 2_000)
+      render_async(view, @await)
 
       assert has_element?(view, "#import-summary #import-problem", "could not be saved")
       assert Learners.list_profile(scope) == []
@@ -153,7 +130,7 @@ defmodule SwitchbackWeb.ImportTest do
       view = mount_live(conn, ~p"/")
 
       view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
-      render_async(view, 2_000)
+      render_async(view, @await)
 
       assert has_element?(view, "#start-github-error", "could not be saved")
       refute has_element?(view, "#start-github-error", "No skills found")
@@ -175,7 +152,7 @@ defmodule SwitchbackWeb.ImportTest do
       view = mount_live(conn, ~p"/")
 
       view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
-      render_async(view, 2_000)
+      render_async(view, @await)
 
       assert has_element?(view, "#start-cv-handoff[phx-trigger-action]")
       conn = follow_trigger_action(form(view, "#start-cv-handoff"), conn)
@@ -187,14 +164,29 @@ defmodule SwitchbackWeb.ImportTest do
     test "Intake counts the failure apart from skills outside the catalogue" do
       {:ok, learner} = Learners.create_learner()
       scope = Scope.for_learner(learner)
-      Fx.stub(repos: [Fx.repo("ancient", %{"created_at" => "1900-01-01T00:00:00Z"})])
 
-      assert {:ok, %{added: 0, outside: 0, failed: failed} = summary} =
+      Fx.stub(
+        repos: [
+          Fx.repo("ancient", %{"language" => "Elixir", "created_at" => "1900-01-01T00:00:00Z"})
+        ],
+        manifest: "{}",
+        tree: fn conn, _name -> Req.Test.json(conn, Fx.tree([])) end
+      )
+
+      assert {:ok, %{added: 0, outside: 0, failed: 1} = summary} =
                Intake.import(scope, @user, fn _ -> :ok end)
 
-      assert failed >= 1
-      refute summary.home_stack_failed?
-      assert Intake.problem_text(summary) =~ "could not be saved"
+      assert Intake.problem_text(summary) == "1 skill could not be saved."
+    end
+
+    test "a home stack that could not be saved is named, alone or after failed skills" do
+      assert Intake.problem_text(%{failed: 0, home_stack_failed?: true}) ==
+               "Your home stack could not be saved."
+
+      assert Intake.problem_text(%{failed: 1, home_stack_failed?: true}) ==
+               "1 skill could not be saved. Your home stack could not be saved."
+
+      assert Intake.problem_text(%{failed: 0, home_stack_failed?: false}) == nil
     end
   end
 

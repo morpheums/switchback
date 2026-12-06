@@ -8,14 +8,7 @@ defmodule SwitchbackWeb.MissedDayTest do
   alias Switchback.Skills.Skill
 
   setup %{conn: conn} do
-    previous = Application.fetch_env(:switchback, :clock_offset_days)
-
-    on_exit(fn ->
-      case previous do
-        {:ok, value} -> Application.put_env(:switchback, :clock_offset_days, value)
-        :error -> Application.delete_env(:switchback, :clock_offset_days)
-      end
-    end)
+    Switchback.DemoClock.restore_on_exit()
 
     {:ok, learner} = Learners.create_learner()
 

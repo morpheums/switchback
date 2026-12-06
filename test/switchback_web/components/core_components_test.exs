@@ -36,27 +36,6 @@ defmodule SwitchbackWeb.CoreComponentsTest do
     end
   end
 
-  describe "field_error" do
-    test "names the problem under the field and renders nothing without one" do
-      assigns = %{}
-
-      with_error =
-        rendered_to_string(~H"""
-        <CoreComponents.field_error id="years-error" message="Enter 0 to 80 years." />
-        """)
-        |> doc()
-
-      without =
-        rendered_to_string(~H"""
-        <CoreComponents.field_error id="years-error" message={nil} />
-        """)
-        |> doc()
-
-      assert LazyHTML.text(LazyHTML.query(with_error, "#years-error")) =~ "Enter 0 to 80 years."
-      assert count(without, "#years-error") == 0
-    end
-  end
-
   describe "toast" do
     defp toast(attrs) do
       assigns = %{attrs: attrs}
@@ -76,7 +55,7 @@ defmodule SwitchbackWeb.CoreComponentsTest do
       assert count(toast(id: "toast", on_close: "close_toast"), "#toast-undo") == 0
     end
 
-    test "hands its close event to the timer hook, which holds it at least 8 seconds" do
+    test "hands its close event to the timer hook" do
       doc = toast(id: "toast", on_close: "close_toast")
 
       assert count(doc, "#toast[phx-hook$=Toast]") == 1

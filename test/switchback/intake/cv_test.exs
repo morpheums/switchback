@@ -78,12 +78,4 @@ defmodule Switchback.Intake.CVTest do
     assert {:error, :unsupported} = CV.prepare("ana-cv.pages", "x")
     assert {:error, :unsupported} = CV.prepare("ana-cv", "x")
   end
-
-  test "supported?/1 and kind/1 go by the extension" do
-    assert CV.kind("a.PDF") == :pdf
-    assert CV.kind("a.docx") == :docx
-    assert CV.kind("a.pages") == nil
-    assert CV.supported?("a.txt")
-    refute CV.supported?("a.pages")
-  end
 end

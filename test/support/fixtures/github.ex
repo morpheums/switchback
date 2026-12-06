@@ -38,15 +38,25 @@ defmodule Switchback.GitHubFixtures do
   @doc """
   Installs a Req.Test stub for `Switchback.GitHub`. Every request notifies the caller with
   `{:hit, host, path}`. Options: `:repos`, `:user`, `:tree` (fun of conn and repo name),
-  `:manifest` (binary).
+  `:manifest` (binary), `:hold` (the account request sends `{:held, pid}` and waits for
+  `:release`, so the import is known to be running).
   """
   def stub(opts \\ []) do
     parent = self()
 
     Req.Test.stub(Switchback.GitHub, fn conn ->
       send(parent, {:hit, conn.host, conn.request_path})
+      if opts[:hold] && conn.path_info == ["users", @user], do: hold(parent)
       route(conn, conn.host, conn.path_info, opts)
     end)
+  end
+
+  defp hold(parent) do
+    send(parent, {:held, self()})
+
+    receive do
+      :release -> :ok
+    end
   end
 
   defp route(conn, "raw.githubusercontent.com", [_owner, _repo, _branch, _file], opts) do

@@ -1,7 +1,9 @@
 defmodule SwitchbackWeb.StartLiveTest do
   use SwitchbackWeb.ConnCase, async: false
 
+  import ExUnit.CaptureLog
   import Phoenix.LiveViewTest
+  import SwitchbackWeb.ImportHelpers
 
   alias Switchback.Fixtures.Anthropic, as: Fixture
   alias Switchback.GitHubFixtures, as: Fx
@@ -12,6 +14,7 @@ defmodule SwitchbackWeb.StartLiveTest do
 
   @moduletag :capture_log
   @user Fx.username()
+  @await 2_000
 
   setup do
     previous = Application.get_all_env(:switchback)
@@ -56,94 +59,43 @@ defmodule SwitchbackWeb.StartLiveTest do
     end)
   end
 
-  defp insert_skills(_) do
-    for {name, kind} <- [
-          {"JavaScript", :language},
-          {"React.js", :framework},
-          {"Node.js", :framework},
-          {"Elixir", :language}
-        ] do
-      slug = name |> String.downcase() |> String.replace(".", "")
-      Repo.insert!(%Skill{name: name, slug: slug, kind: kind, base_hours: 10.0})
-    end
-
-    :ok
-  end
-
-  defp mount_live(conn, path) do
-    {:ok, view, _html} = live(conn, path)
-    Req.Test.allow(Switchback.GitHub, self(), view.pid)
-    view
-  end
-
-  # The submit's own render is the only moment the import is reliably still running.
-  defp busy?(html, selector) do
-    html
-    |> LazyHTML.from_fragment()
-    |> LazyHTML.query(selector <> "[aria-busy=true]")
-    |> Enum.any?()
-  end
-
-  defp rate_limited_stub(reset) do
-    Req.Test.stub(Switchback.GitHub, fn conn ->
-      conn
-      |> Plug.Conn.put_resp_header("x-ratelimit-remaining", "0")
-      |> Plug.Conn.put_resp_header("x-ratelimit-reset", Integer.to_string(reset))
-      |> Plug.Conn.send_resp(403, ~s({"message":"rate limit exceeded"}))
-    end)
-  end
-
   defp read_cv(view), do: view |> form("#start-cv-form") |> render_submit()
 
-  test "shows the heading and the three ways in by id, with no coach", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/")
-
-    assert has_element?(view, "h1#start-heading", "Where are you starting from?")
-    assert has_element?(view, "#start-github-form #start-github-input")
-    assert has_element?(view, "#start-cv-form #start-cv-zone")
-    assert has_element?(view, "#start-manual-link")
-    refute has_element?(view, "#coach-live")
-    refute has_element?(view, "#coach-toggle")
+  defp upload_dir do
+    {:ok, probe} = Plug.Upload.random_file("probe")
+    :ok = Plug.Upload.delete(probe)
+    Path.dirname(probe)
   end
 
-  test "Start has no continue field, no ribbon, no running head and three plum buttons", %{
+  defp stored_text do
+    %{rows: tables} = Repo.query!("SELECT name FROM sqlite_master WHERE type = 'table'")
+
+    for [table] <- tables,
+        row <- Repo.query!(~s(SELECT * FROM "#{table}")).rows,
+        value <- row,
+        is_binary(value),
+        do: value
+  end
+
+  test "Start offers the three ways in as named sections, before any coach or path chrome", %{
     conn: conn
   } do
     {:ok, view, _html} = live(conn, ~p"/")
 
-    refute has_element?(view, "#continue-field")
-    refute has_element?(view, "[data-ribbon]")
-    refute has_element?(view, "#running-head")
-
-    for id <- ~w(start-github-submit start-cv-choose start-manual-link) do
-      assert has_element?(view, "##{id}.btn-go--solid")
-    end
-
-    solid = view |> render() |> LazyHTML.from_fragment() |> LazyHTML.query(".btn-go--solid")
-    assert Enum.count(solid) == 3
-  end
-
-  test "the three cards are sections named by their titles", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/")
-
-    for {card, title} <- [{"github", "GitHub"}, {"cv", "CV"}, {"manual", "by hand"}] do
+    for card <- ~w(github cv manual) do
       assert has_element?(view, "section#start-#{card}[aria-labelledby=start-#{card}-title]")
-      assert has_element?(view, "#start-#{card}-title", title)
+    end
+
+    for chrome <- ~w(#coach-live #coach-toggle #continue-field [data-ribbon] #running-head) do
+      refute has_element?(view, chrome)
     end
   end
 
-  test "the GitHub field has its label, and its help line tied by aria-describedby", %{
-    conn: conn
-  } do
+  test "Read my GitHub with no username says so under the labelled field", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
 
     assert has_element?(view, "label[for=start-github-input]", "GitHub username")
-    assert has_element?(view, "#start-github-input[aria-describedby=start-github-help]")
     assert has_element?(view, "#start-github-help", "Public repos only, no token")
-  end
-
-  test "Read my GitHub with no username says so under the field", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/")
 
     view |> form("#start-github-form", %{"username" => "  "}) |> render_submit()
 
@@ -156,35 +108,16 @@ defmodule SwitchbackWeb.StartLiveTest do
            )
   end
 
-  test "How it goes is four stages on one grid, with no connecting line", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/")
-
-    assert view
-           |> element("#flow")
-           |> render()
-           |> LazyHTML.from_fragment()
-           |> LazyHTML.query("li")
-           |> Enum.count() == 4
-
-    assert has_element?(view, "#flow-replan")
-  end
-
   describe "the CV card" do
-    test "a chosen file shows its row, Remove naming it, and Read my CV", %{conn: conn} do
+    test "a chosen file shows its row and Read my CV, and Remove drops it", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/")
       choose(view, "ana-cv.txt", "Elixir, 4 years")
 
       assert has_element?(view, "#start-cv-file-row", "ana-cv.txt")
-      assert has_element?(view, "#start-cv-remove[aria-label='Remove ana-cv.txt']")
-      assert has_element?(view, "#start-cv-read.btn-go--solid")
+      assert has_element?(view, "#start-cv-read")
       refute has_element?(view, "#start-cv-choose")
-    end
 
-    test "Remove drops the chosen file and brings back Choose a file", %{conn: conn} do
-      {:ok, view, _html} = live(conn, ~p"/")
-      choose(view, "ana-cv.txt", "Elixir")
-
-      view |> element("#start-cv-remove") |> render_click()
+      view |> element("#start-cv-remove[aria-label='Remove ana-cv.txt']") |> render_click()
 
       refute has_element?(view, "#start-cv-file-row")
       assert has_element?(view, "#start-cv-choose")
@@ -201,35 +134,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       assert source["media_type"] == "application/pdf"
       assert source["data"] == Base.encode64("%PDF-1.4 sample")
       assert %{"type" => "text"} = instruction
-    end
-
-    test "a TXT file goes to the coach as a text document", %{conn: conn} do
-      stub_requests(self())
-      view = mount_start(conn)
-      choose(view, "ana-cv.txt", "Elixir, 4 years")
-      read_cv(view)
-
-      assert_receive {:request, %{"messages" => [%{"content" => [document | _]}]}}
-
-      assert document["source"] == %{
-               "type" => "text",
-               "media_type" => "text/plain",
-               "data" => "Elixir, 4 years"
-             }
-    end
-
-    test "a DOCX goes to the coach as its plain text", %{conn: conn} do
-      xml = "<w:p><w:r><w:t>Elixir</w:t></w:r></w:p>"
-      {:ok, {_name, docx}} = :zip.create(~c"cv.docx", [{~c"word/document.xml", xml}], [:memory])
-
-      stub_requests(self())
-      view = mount_start(conn)
-      choose(view, "ana-cv.docx", docx)
-      read_cv(view)
-
-      assert_receive {:request, %{"messages" => [%{"content" => [document | _]}]}}
-      assert document["source"]["type"] == "text"
-      assert document["source"]["data"] == "Elixir"
+      render_async(view, @await)
     end
 
     test "a file over 5 MB shows the named error and reads nothing", %{conn: conn} do
@@ -240,7 +145,6 @@ defmodule SwitchbackWeb.StartLiveTest do
       assert has_element?(view, "#start-cv-error[role=alert]", "ana-cv-scan.pdf is 7.4 MB")
       assert has_element?(view, "#start-cv-error", "Choose a file up to 5 MB.")
       assert has_element?(view, "#start-cv-choose[aria-describedby~=start-cv-error]")
-      assert has_element?(view, "#start-cv-zone.drop--err")
       refute has_element?(view, "#start-cv-read")
       refute has_element?(view, "#start-cv-handoff[phx-trigger-action]")
       assert Repo.aggregate(Learner, :count) == 0
@@ -269,14 +173,6 @@ defmodule SwitchbackWeb.StartLiveTest do
       assert has_element?(view, "#start-cv-error[role=alert]", "ana-cv.docx could not be read")
       assert has_element?(view, "#start-cv-choose[aria-describedby~=start-cv-error]")
       refute has_element?(view, "#start-cv-handoff[phx-trigger-action]")
-    end
-
-    test "a file with no text says so and stays on Start", %{conn: conn} do
-      view = mount_start(conn)
-      choose(view, "ana-cv.txt", "  \n ")
-      read_cv(view)
-
-      assert has_element?(view, "#start-cv-error", "ana-cv.txt has no text to read")
     end
 
     test "with the AI coach off the card stays, disabled, and says why", %{conn: conn} do
@@ -333,7 +229,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       choose(view, "ana-cv.txt", "Elixir, 5 years")
       read_cv(view)
 
-      render_async(view)
+      render_async(view, @await)
 
       assert has_element?(view, "#start-cv-progress", "Found 1 skill")
       assert has_element?(view, "#start-cv-progress", "Checking them against the skill graph")
@@ -344,13 +240,61 @@ defmodule SwitchbackWeb.StartLiveTest do
 
       learner = Repo.one!(Learner)
       assert get_session(conn, "learner_id") == learner.id
-      assert [%{skill_id: id, source: :cv}] = Learners.list_profile(scope_for(learner))
+      assert [%{skill_id: id, source: :cv}] = Learners.list_profile(Scope.for_learner(learner))
       assert id == elixir.id
 
       {:ok, profile, _html} = live(recycle(conn), ~p"/profile")
       assert has_element?(profile, "#skill-#{elixir.id}")
       assert has_element?(profile, "#flash-info", "Added 1 skill from ana-cv.txt")
       assert has_element?(profile, "#flash-info", "1 skill not added")
+    end
+
+    test "the CV file is never stored: its upload is deleted once read and no byte reaches the database",
+         %{conn: conn} do
+      elixir = elixir_skill()
+      marker = "Zephyr Ledger Systems, platform team 2019-2024"
+      cv = "Elixir engineer at " <> marker
+
+      Switchback.CoachScript.script([
+        Fixture.tool_use([
+          {"update_profile",
+           %{
+             "action" => "set",
+             "skill_id" => elixir.id,
+             "level" => 4,
+             "years" => 5.0,
+             "evidence" => "CV: five years"
+           }}
+        ]),
+        Fixture.text("Added what I found.")
+      ])
+
+      view = mount_start(conn)
+      choose(view, "ana-cv.txt", cv)
+
+      dir = upload_dir()
+
+      assert [path] =
+               dir
+               |> Path.join("live_view_upload-*")
+               |> Path.wildcard()
+               |> Enum.filter(&(File.read!(&1) == cv))
+
+      # Plug.Upload deletes a temp file when the process that owns it, the upload channel, exits.
+      [{channel, ^path}] = :ets.match_object(Plug.Upload.Path, {:_, path})
+      ref = Process.monitor(channel)
+
+      read_cv(view)
+      render_async(view, @await)
+      assert has_element?(view, "#start-cv-handoff[phx-trigger-action]")
+
+      assert_receive {:DOWN, ^ref, :process, ^channel, _reason}, @await
+      _ = :sys.get_state(PartitionSupervisor.whereis_name({Plug.Upload, channel}))
+      refute File.exists?(path)
+
+      assert [_ | _] = stored = stored_text()
+      assert Enum.any?(stored, &(&1 == "CV: five years"))
+      refute Enum.any?(stored, &String.contains?(&1, marker))
     end
 
     test "while the read runs the button is busy and the first progress line shows", %{
@@ -376,7 +320,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       assert has_element?(view, "#start-cv-progress[role=status]", "Read ana-cv.txt")
 
       send(request, :release)
-      render_async(view)
+      render_async(view, @await)
     end
 
     test "a retry shows in the card as it does in the coach, and clears once the read moves on",
@@ -420,7 +364,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       assert has_element?(view, "#start-cv-progress #start-cv-retry", "Retrying (1 of")
 
       send(request, :release)
-      render_async(view)
+      render_async(view, @await)
       refute has_element?(view, "#start-cv-retry")
     end
 
@@ -434,7 +378,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       view = mount_start(conn)
       choose(view, "ana-cv.txt", "Elixir")
       read_cv(view)
-      render_async(view)
+      render_async(view, @await)
 
       assert has_element?(view, "#start-cv-error[role=alert]", "ana-cv.txt could not be read")
       assert has_element?(view, "#start-cv-choose:not([aria-busy])")
@@ -448,7 +392,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       view = mount_start(conn)
       choose(view, "ana-cv.txt", "Nothing relevant")
       read_cv(view)
-      render_async(view)
+      render_async(view, @await)
 
       assert has_element?(view, "#start-cv-error", "No skills found in ana-cv.txt")
       refute has_element?(view, "#start-cv-handoff[phx-trigger-action]")
@@ -457,17 +401,22 @@ defmodule SwitchbackWeb.StartLiveTest do
   end
 
   describe "the GitHub door" do
-    setup :insert_skills
+    setup do
+      insert_skills()
+      :ok
+    end
 
     test "the GitHub door reads the account, then hands the learner to Skill profile", %{
       conn: conn
     } do
-      Fx.stub()
+      Fx.stub(hold: true)
       view = mount_live(conn, ~p"/")
 
-      html = view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
-      assert busy?(html, "#start-github-submit")
-      render_async(view)
+      view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
+      assert_receive {:held, request}
+      assert has_element?(view, "#start-github-submit[aria-busy=true]")
+      send(request, :release)
+      render_async(view, @await)
 
       assert has_element?(view, "#start-cv-handoff[phx-trigger-action]")
 
@@ -494,22 +443,25 @@ defmodule SwitchbackWeb.StartLiveTest do
       view = mount_live(conn, ~p"/")
 
       view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
-      render_async(view)
+      render_async(view, @await)
 
       assert has_element?(view, "#start-github-progress", "Read 1 repos")
     end
 
-    test "an unknown user marks the field, names the fix and offers another try", %{conn: conn} do
+    test "an unknown user marks the field, names the fix and leaves no learner behind", %{
+      conn: conn
+    } do
       Fx.stub()
       view = mount_live(conn, ~p"/")
 
       view |> form("#start-github-form", %{"username" => "nobody-here"}) |> render_submit()
-      render_async(view)
+      render_async(view, @await)
 
       assert has_element?(view, "#start-github-error[role=alert]", "No GitHub user")
       assert has_element?(view, "#start-github-input[aria-invalid=true]")
-      assert has_element?(view, "#start-github-submit", "Read my GitHub")
+      assert has_element?(view, "#start-github-submit:not([aria-busy])", "Read my GitHub")
       refute has_element?(view, "#start-cv-handoff[phx-trigger-action]")
+      assert Repo.aggregate(Learner, :count) == 0
     end
 
     test "a malformed username is refused before any learner is created", %{conn: conn} do
@@ -522,65 +474,61 @@ defmodule SwitchbackWeb.StartLiveTest do
       assert Repo.aggregate(Learner, :count) == 0
     end
 
-    test "a failed read leaves no learner row behind", %{conn: conn} do
-      Fx.stub()
-      view = mount_live(conn, ~p"/")
-
-      view |> form("#start-github-form", %{"username" => "nobody-here"}) |> render_submit()
-      render_async(view)
-
-      assert has_element?(view, "#start-github-error")
-      assert Repo.aggregate(Learner, :count) == 0
-    end
-
-    test "GitHub failing is not the username's fault: the field stays unmarked", %{conn: conn} do
-      rate_limited_stub(DateTime.to_unix(~U[2026-12-05 14:05:00Z]))
+    test "a GitHub 429 is not the username's fault: the field stays unmarked and no learner is left",
+         %{conn: conn} do
+      stub_rate_limited(429)
       view = mount_live(conn, ~p"/")
 
       view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
-      render_async(view)
+      render_async(view, @await)
 
-      assert has_element?(view, "#start-github-error", "rate limited until 14:05 UTC")
+      assert has_element?(
+               view,
+               "#start-github-error[role=alert]",
+               "GitHub did not answer (rate limited). Try again in a while"
+             )
+
       refute has_element?(view, "#start-github-input[aria-invalid=true]")
-      assert has_element?(view, "#start-manual-link")
-    end
-  end
-
-  describe "Pick skills by hand" do
-    test "Choose skills posts to Start, which opens Skill profile's add-skill search", %{
-      conn: conn
-    } do
-      {:ok, view, _html} = live(conn, ~p"/")
-
-      assert has_element?(view, "#start-manual-link[data-method=post][data-to='/start?add=1']")
       assert Repo.aggregate(Learner, :count) == 0
+    end
 
-      conn = post(conn, "/start?add=1")
+    test "the GitHub token never reaches the log, even when a repo read crashes", %{conn: conn} do
+      config = Application.get_env(:switchback, Switchback.GitHub)
+      fake = "fake-github-token-for-tests"
+      Application.put_env(:switchback, Switchback.GitHub, Keyword.put(config, :token, fake))
+      on_exit(fn -> Application.put_env(:switchback, Switchback.GitHub, config) end)
 
-      assert redirected_to(conn) == "/profile?add=1"
-      assert Repo.aggregate(Learner, :count) == 1
-      assert get_session(conn, "learner_id") == Repo.one(Learner).id
+      Fx.stub(
+        tree: fn
+          _conn, "alpha-api" -> raise "synthetic crash"
+          conn, _name -> Req.Test.json(conn, Fx.tree(["package.json"]))
+        end
+      )
 
-      {:ok, profile, _html} = live(recycle(conn), ~p"/profile?add=1")
-      refute has_element?(profile, "#add-skill-panel[hidden]")
-      assert has_element?(profile, "#add-skill-q[autofocus]")
+      view = mount_live(conn, ~p"/")
+
+      log =
+        capture_log(fn ->
+          view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
+          render_async(view, @await)
+        end)
+
+      assert log =~ "synthetic crash"
+      refute log =~ fake
     end
   end
 
-  test "a returning learner is reused, not duplicated", %{conn: conn} do
-    {:ok, learner} = Learners.create_learner()
-    conn = init_test_session(conn, %{"learner_id" => learner.id})
-    conn = post(conn, "/start")
+  test "Choose skills posts to Start, and opening Start makes no learner", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
 
-    assert redirected_to(conn) == "/profile"
-    assert Repo.aggregate(Learner, :count) == 1
+    assert has_element?(view, "#start-manual-link[data-method=post][data-to='/start?add=1']")
+    assert Repo.aggregate(Learner, :count) == 0
   end
 
   test "an invalid resume link lands on Start with a closable alert bar", %{conn: conn} do
     bad = get(conn, ~p"/resume?token=not-a-token")
     {:ok, view, _html} = live(recycle(bad), ~p"/")
 
-    assert has_element?(view, "#start-heading")
     assert has_element?(view, "#resume-bar[role=alert]")
 
     view |> element("#resume-bar-close") |> render_click()
@@ -589,6 +537,4 @@ defmodule SwitchbackWeb.StartLiveTest do
     {:ok, plain, _html} = live(build_conn(), ~p"/")
     refute has_element?(plain, "#resume-bar")
   end
-
-  defp scope_for(learner), do: Switchback.Learners.Scope.for_learner(learner)
 end

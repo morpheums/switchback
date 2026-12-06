@@ -4,14 +4,7 @@ defmodule Switchback.ClockTest do
   alias Switchback.Clock
 
   setup do
-    previous = Application.fetch_env(:switchback, :clock_offset_days)
-
-    on_exit(fn ->
-      case previous do
-        {:ok, value} -> Application.put_env(:switchback, :clock_offset_days, value)
-        :error -> Application.delete_env(:switchback, :clock_offset_days)
-      end
-    end)
+    Switchback.DemoClock.restore_on_exit()
   end
 
   test "today is the UTC date with no offset" do

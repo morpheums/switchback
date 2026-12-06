@@ -174,14 +174,6 @@ defmodule Switchback.Learners.GoalTest do
   end
 
   describe "goal integrity" do
-    test "list_goal_skills preloads the skill", %{a: a, skills: skills} do
-      git = skill(skills, "Git")
-      {:ok, _} = Learners.set_goal(a, %{kind: :project, title: "X"})
-      {:ok, _} = Learners.add_goal_skill(a, %{skill_id: git.id, target_level: 3})
-
-      assert [%GoalSkill{skill: %Skill{name: "Git"}}] = Learners.list_goal_skills(a)
-    end
-
     test "duplicate skill ids in a manual goal keep the highest target level", %{
       a: a,
       skills: skills

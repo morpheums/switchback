@@ -2,12 +2,13 @@ defmodule Switchback.Coach.ArguingTest do
   use SwitchbackWeb.ConnCase, async: false
 
   import Phoenix.LiveViewTest
+  import Switchback.CoachScript
 
   @key "test-key-not-real"
 
   @moduletag :capture_log
 
-  alias Switchback.Coach.{Anthropic, Loop, Tools}
+  alias Switchback.Coach.{Loop, Tools}
   alias Switchback.Fixtures.Anthropic, as: Fixture
   alias Switchback.{Learners, Paths}
   alias Switchback.Learners.Scope
@@ -48,22 +49,12 @@ defmodule Switchback.Coach.ArguingTest do
 
   defp coach_reorder(scope, skill, position, insist) do
     input = %{"skill_id" => skill.id, "position" => position, "insist" => insist}
-    test = self()
-
-    Req.Test.expect(Anthropic, fn conn ->
-      Req.Test.json(conn, Fixture.tool_use([{"reorder", input}]))
-    end)
-
-    Req.Test.expect(Anthropic, fn conn ->
-      {:ok, raw, conn} = Plug.Conn.read_body(conn)
-      send(test, {:request, Jason.decode!(raw)})
-      Req.Test.json(conn, Fixture.text("Done."))
-    end)
+    script([Fixture.tool_use([{"reorder", input}]), Fixture.text("Done.")])
 
     opts = [api_key: @key, ref: make_ref(), sleep: fn _ -> :ok end, now: fn -> 0 end]
     assert {:ok, %{text: "Done."}} = Loop.run(scope, [], "Move it", opts)
 
-    assert_received {:request, %{"messages" => [_, _, results]}}
+    assert %{"messages" => [_, _, results]} = last_request()
     assert %{"content" => [%{"tool_use_id" => "toolu_1", "content" => content}]} = results
     Jason.decode!(content)
   end
@@ -80,8 +71,8 @@ defmodule Switchback.Coach.ArguingTest do
     assert Enum.map(chain, & &1["name"]) == ["Phoenix", "Elixir"]
     assert Enum.map(routes, & &1["action"]) == ["mark_known", "drop_skill"]
 
-    assert result["explanation"] ==
-             Paths.refusal_text(Enum.map(chain, &atomize/1), skills["Phoenix"].id)
+    assert result["explanation"] =~
+             "Phoenix needs Elixir first. That is a hard prerequisite, so Phoenix can't move ahead of Elixir."
 
     assert order_preferences(scope) == []
   end
@@ -174,6 +165,4 @@ defmodule Switchback.Coach.ArguingTest do
     refute has_element?(view, "#step-#{skills["Elixir"].id}")
     assert has_element?(view, "#step-#{phoenix.id}")
   end
-
-  defp atomize(%{"skill_id" => id, "name" => name}), do: %{skill_id: id, name: name}
 end

@@ -3,7 +3,7 @@ defmodule Switchback.Paths.ProgressTest do
 
   alias Switchback.{Learners, Paths}
   alias Switchback.Learners.Scope
-  alias Switchback.Paths.SessionLog
+  alias Switchback.Paths.{SessionLog, StudyDays}
   alias Switchback.Skills.Skill
 
   @today ~D[2026-12-07]
@@ -254,8 +254,6 @@ defmodule Switchback.Paths.ProgressTest do
   end
 
   describe "study-day rules" do
-    alias Switchback.Paths.StudyDays
-
     test "behind counts study days with no session from the first session to yesterday" do
       days = [~D[2026-12-01], ~D[2026-12-02]]
       assert StudyDays.behind(days, @today, [1, 2, 3, 4, 5]) == 2
@@ -337,6 +335,12 @@ defmodule Switchback.Paths.ProgressTest do
       {:ok, plan} = Paths.current(scope)
 
       assert %{step_number: 2, steps: 2} = Paths.today(scope, @today, plan)
+
+      [second] = Paths.path_steps(plan)
+      {:ok, _} = Paths.complete_step(scope, second.step.skill_id)
+      {:ok, plan} = Paths.current(scope)
+
+      assert %{session: nil, step_number: nil} = Paths.today(scope, @today, plan)
     end
   end
 
