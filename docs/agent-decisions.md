@@ -1064,3 +1064,18 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** `test/live/intake_test.exs` L6 sends `CV.instruction(Date.utc_today())`, like the start page.
   - **Why:** the "I treated now as 2025" finding came from that run, so the live re-run must send what the app sends.
   - **How to reverse:** send `CV.instruction()` there.
+
+## TASK-084: import save follow-ups (logging, test wording, Skill profile a11y)
+
+- **The import insert catches every `Exqlite.Error`, on purpose.**
+  - **The call:** `Learners.insert_imported/1` rescues any `Exqlite.Error` (busy, disk full, constraint, a bug in the statement), logs "GitHub import: skills not saved:" plus `Exception.message/1`, and returns `:error`. The redundant `Repo.transaction` around the one `insert_all` is gone: a single statement is already all-or-nothing in SQLite.
+  - **Why:** whatever the cause, the person sees "N skills could not be saved" and the import never crashes the page. The log keeps the cause for the owner. The message is SQLite's text and the statement with `?` placeholders, so no skill name, evidence or other row data reaches the log.
+  - **How to reverse:** narrow the rescue to the expected messages (for example `%Exqlite.Error{message: "database is locked" <> _}`) and let anything else raise.
+- **The mixed "Added N, M could not be saved" result is unreachable, so it has no page test.**
+  - **The call:** no test drives a mix of saved and invalid rows through the page.
+  - **Why:** `Learners.import_profile_skills/2` has one caller, `Intake.save/3`. Its rows come from `Intake.Evidence.build/2` (level 1 to 4, years nil, confidence clamped to 0 to 100, a short evidence sentence) and its skill ids from `Skills.by_names/1`, which returns shared skills only, so every row is visible and valid. CV rows go through the coach's `update_profile` tool, one `Learners.record_profile_skill/3` call per row (`coach/tools.ex`), not this insert. The insert is one statement, so `failed` is 0 or every row. The unit test in `learners_test.exs` still covers a mixed result from validation.
+  - **How to reverse:** if a new import source can produce invalid rows, add the page test then.
+- **The folded Years and Last used columns leave the accessibility tree.**
+  - **The call:** with `data-no-years` (or `data-no-last-used`) on the table, the column's `col`, header and cells get `display: none` instead of width 0 and no padding. Last used got the same fix as Years because it folds the same way. Empty cells read "no years given" and "not known" behind an `aria-hidden` dash.
+  - **Why:** a 0-width column still announced "Years" and a dash in every row. Checked in headless Chromium: with the `col` hidden as well, the Last used header and cell line up at 104 px and Years is absent from the accessibility snapshot. Firefox and WebKit builds for this Playwright version were not installed, so they were not checked.
+  - **How to reverse:** put back `group-data-no-years/skills:w-0` on the `col` and `:px-0` on the header and cells (same for last used).

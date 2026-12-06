@@ -3,6 +3,8 @@ defmodule Switchback.Learners do
 
   import Ecto.Query, only: [from: 2]
 
+  require Logger
+
   alias Switchback.Learners.{Goal, GoalSkill, Learner, ProfileSkill, Scope}
   alias Switchback.Repo
   alias Switchback.Skills
@@ -145,7 +147,7 @@ defmodule Switchback.Learners do
   Saves GitHub-import rows (`record_profile_skill/3` attrs, each with `skill_id`) in one write.
 
   Rows the learner confirmed or typed are kept as they are. A row that fails validation is
-  counted in `failed` and the valid rows still go in, in a single transaction: either all of
+  counted in `failed` and the valid rows still go in, in a single statement: either all of
   them are saved or none. Every skill must be one the scope can see, as in `put_profile_skill/3`.
   """
   @spec import_profile_skills(Scope.t(), [map()]) ::
@@ -198,17 +200,16 @@ defmodule Switchback.Learners do
   defp insert_imported(entries) do
     replace = [:level, :years, :last_used_on, :source, :confidence, :evidence, :updated_at]
 
-    case Repo.transaction(fn ->
-           Repo.insert_all(ProfileSkill, entries,
-             on_conflict: {:replace, replace},
-             conflict_target: [:learner_id, :skill_id]
-           )
-         end) do
-      {:ok, _} -> :ok
-      {:error, _} -> :error
-    end
+    Repo.insert_all(ProfileSkill, entries,
+      on_conflict: {:replace, replace},
+      conflict_target: [:learner_id, :skill_id]
+    )
+
+    :ok
   rescue
-    _ in Exqlite.Error -> :error
+    e in Exqlite.Error ->
+      Logger.warning("GitHub import: skills not saved: #{Exception.message(e)}")
+      :error
   end
 
   defp visible_skill_ids(learner_id, ids) do

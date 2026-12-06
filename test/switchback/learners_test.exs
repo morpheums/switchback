@@ -1,6 +1,8 @@
 defmodule Switchback.LearnersTest do
   use Switchback.DataCase, async: false
 
+  import ExUnit.CaptureLog
+
   alias Switchback.Learners
   alias Switchback.Learners.{Learner, Scope}
   alias Switchback.Skills.Skill
@@ -196,6 +198,29 @@ defmodule Switchback.LearnersTest do
       assert %{saved: 1, kept: 0, failed: 1} = Learners.import_profile_skills(scope, rows)
       assert [%{skill_id: id}] = Learners.list_profile(scope)
       assert id == good.id
+    end
+
+    test "a write the database refuses counts every row as failed and logs no row data",
+         %{scope: scope, skills: [first, second | _]} do
+      Repo.query!("""
+      CREATE TRIGGER fail_profile_writes BEFORE INSERT ON profile_skills
+      BEGIN SELECT RAISE(ABORT, 'synthetic write failure'); END
+      """)
+
+      rows = [
+        row(first, %{evidence: "evidence-alpha"}),
+        row(second, %{evidence: "evidence-beta"})
+      ]
+
+      log =
+        capture_log(fn ->
+          assert Learners.import_profile_skills(scope, rows) == %{saved: 0, kept: 0, failed: 2}
+        end)
+
+      assert log =~ "GitHub import: skills not saved: synthetic write failure"
+      refute log =~ "evidence-"
+      refute log =~ first.name
+      assert Learners.list_profile(scope) == []
     end
 
     test "re-importing replaces the rows a previous import wrote", %{
