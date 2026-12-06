@@ -874,3 +874,6 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** fe7a6cd's SQLite-trigger rollback test is not brought back.
   - **Why:** it passes at base, because `replace_goal/3` already wraps the write in `Repo.transaction`, so it can never carry a red run and every gate that sees it would need another override.
   - **How to reverse:** cherry-pick the test from fe7a6cd and record a red-run exception.
+- **Owner (2026-12-06): TASK-067 may move to IMPLEMENTED with the red-run gate off once.**
+  - **The call:** the owner chose "Yes, same way". The audit changes only tests for behaviour the code already has, so each changed test passes at base and no red run can exist. The gate goes off for that one transition and straight back on; the group review still checks every change.
+  - **How to reverse:** none needed; the review verdicts are the record.
