@@ -675,3 +675,11 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - Call: Restore puts the step order back and does not restore waivers. Why: waivers are insisted skips the learner chose against a later plan, and bringing them back could hide steps the learner now needs. Reverse: pass the old version's waivers to `Learners.set_order/3` in `Paths.restore_version/2`.
 - Call: a restore that would change nothing stores nothing and returns `{:error, :no_change}`. Why: a version that equals its parent adds noise and a false "Restored" row. Reverse: drop the `:no_change` branch.
 - Call: `Paths.list_versions/2` shows 20 versions by default (`limit:` overrides). Why: the popover has to stay short, and one extra row is read so the oldest shown still has its diff. Reverse: change `@default_history`.
+
+## TASK-054: calendar export
+
+- Call: events are all-day (`DTSTART;VALUE=DATE`), with the minutes named in the description. Why: the schedule knows dates and minutes, not a time of day, and inventing one would put false times in the learner's calendar. Reverse: add a start time to `Calendar.event/5` and use DTSTART with DURATION.
+- Call: UID is `skill-<skill id>-<session number>@switchback`. Why: stable across exports and carries nothing about the learner. A schedule that shifts keeps the UIDs, so a re-import updates the events. Reverse: change the UID line in `Calendar.event/5`.
+- Call: `to_ics/3` takes the learner's minutes and the DTSTAMP time as arguments. Why: the plan does not hold minutes, and the module stays pure with no clock.
+- Call: a visitor with no learner goes to `/`, a learner with no goal to `/goal`. Why: the same places the live pages send them. Reverse: change the two redirects in `CalendarController`.
+- Call: the link sits in the budget drawer (UX-27 and UX-42 say so), as `#calendar-export` in `path_live.ex`.
