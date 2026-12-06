@@ -62,6 +62,8 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
 - **Nazgul records** (plan, tasks, reviews) are not in git. Copy what judges should see into `docs/` after checking for paths.
 - **Search the repo** by hand for the home path, email and key patterns (design 15).
 - **Folder paths in history:** two earlier commits of this file (80b7732 and a2ce360) name two folders under your home folder by their tilde path. No username or full path is in them, but they show your folder layout. The current file no longer has them. History cannot be rewritten (hackathon rule), so decide whether that is acceptable before going public.
+- **Main holds the build:** the feature branch is merged into `main` with a plain merge commit (no squash), and `main` is the default branch judges see.
+- **Fresh clone:** clone into a new folder, follow only the README (`mix setup`, `mix phx.server`) with no key, and open the app.
 - **Cut the video** (under 3 minutes, every row of design section 11).
 - **Make the repo public** (`gh repo edit --visibility public --accept-visibility-change-consequences`). It is private now and the build never changes that.
 - **Submit.**
