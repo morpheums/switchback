@@ -3,8 +3,12 @@ import Config
 # Runtime config: runs for every environment, including releases.
 
 # Dev only, so tests can never pick up a real key from .env.
-if config_env() == :dev and Code.ensure_loaded?(Switchback.DotEnv) do
-  Switchback.DotEnv.load(Path.expand("../.env", __DIR__))
+if config_env() == :dev do
+  env_file = Path.expand("../.env", __DIR__)
+
+  with {:error, reason} <- Switchback.DotEnv.load(env_file) do
+    raise "could not read #{env_file}: #{:file.format_error(reason)}"
+  end
 end
 
 config :switchback, :anthropic_api_key, System.get_env("ANTHROPIC_API_KEY")

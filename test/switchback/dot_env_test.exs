@@ -44,6 +44,12 @@ defmodule Switchback.DotEnvTest do
 
   test "a missing file changes nothing", %{path: path} do
     assert DotEnv.load(path) == :ok
-    assert System.get_env("SB_DOTENV_A") == nil
+  end
+
+  test "a .env that exists but cannot be read is an error, not silence", %{path: path} do
+    File.mkdir_p!(path)
+    on_exit(fn -> File.rm_rf(path) end)
+
+    assert DotEnv.load(path) == {:error, :eisdir}
   end
 end

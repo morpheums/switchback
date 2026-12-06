@@ -18,8 +18,11 @@ defmodule Switchback.DotEnv do
     |> Map.new()
   end
 
-  @doc "Sets every variable from `path` the shell has not already set. A missing file does nothing."
-  @spec load(Path.t()) :: :ok
+  @doc """
+  Sets every variable from `path` the shell has not already set. A missing file
+  does nothing; a file that exists but cannot be read is returned as an error.
+  """
+  @spec load(Path.t()) :: :ok | {:error, File.posix()}
   def load(path) do
     case File.read(path) do
       {:ok, text} ->
@@ -29,8 +32,11 @@ defmodule Switchback.DotEnv do
 
         :ok
 
-      {:error, _} ->
+      {:error, :enoent} ->
         :ok
+
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 
