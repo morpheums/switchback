@@ -1086,3 +1086,9 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **Why:** a stricter check on working behaviour cannot fail at base; demanding a red would mean inventing one. The owner chose a standing rule over asking per task.
 - **First use, TASK-084:** `test/switchback_web/live/import_test.exs` passed 11/11 at 9bb20e7. The tightening pins the full "3 skills could not be saved." wording and the count, and gives the outside-catalogue test a real outside-catalogue repo.
 - **How to reverse:** require a red for every changed test file again, and split pure tightening into its own task with no gate.
+
+## The app is centred at a 1600 px cap (owner decision 2026-12-06, TASK-085)
+
+- **The call:** the frame, and the shell contents inside it, sit in one box of `--frame-max: 1600px`, centred. Shell fill and banner fills stay full width; banner contents, the toast and the account menu align to the frame through `--gutter`. The drawer and flash group stay at the window edge.
+- **Why:** on wide windows columns drifted apart, and the coach must stay next to the work it answers. 1600 rather than 1440 so a 1440 window has no gutter and tables keep 160 px more room.
+- **How to reverse:** set `--frame-max` to `none`-equivalent (a very large value such as `100vw`) in `assets/css/app.css`; the rest follows from the token.

@@ -19,7 +19,7 @@ The owner, on the route rows (3.13): "This design is the way, love it, this is w
 7. **States by shape and fill as well as colour.** Test: in greyscale, every state still reads.
 8. **Every number agrees** with the others on the screen, and totals add up. Test: sum the column and compare it with the lede.
 9. **No boxes around secondary matter.** It sits on the endpaper; only the hero is a white page. Test: one card per screen (on Start, the three option cards, which together are its hero), plus popovers and state notices.
-10. **Text left-aligned and short;** one line where one line will do. Test: no data cell wraps at 1440 px.
+10. **Text left-aligned and short;** one line where one line will do. Test: no data cell wraps at 1440 px or 1920 px (the same layout at 2560 px, with gutters).
 
 ## 0. Direction: a technical book
 
@@ -147,6 +147,7 @@ Spacing keeps Tailwind's `--spacing: 0.25rem`. The reference uses 2 to 64 px in 
   --shell-h: 56px;
   --coach-w: 360px;   /* 336px at 1366px and below; drawer under 1180px */
   --rail-w: 52px;
+  --frame-max: 1600px;  /* the one box the shell contents, work area and coach sit in */
   --z-sticky: 10; --z-shell: 20; --z-tip: 30; --z-drawer: 35; --z-pop: 40;
 }
 ```
@@ -252,8 +253,8 @@ Recheck the shipped pages with a real contrast tool (see owner-todo).
 
 ## 2. Layout
 
-- **Body.** On `ground`. The shell is sticky at the top.
-- **Frame.** Grid `minmax(0,1fr) var(--coach-w)`; folded, `minmax(0,1fr) var(--rail-w)`. The coach column stretches the full page height in `coach`. Its inner box is sticky under the shell, at viewport height. On Start the frame is one column: no coach, no rail, no drawer toggle.
+- **Body.** On `ground`. The shell is sticky at the top. Its fill and bottom rule run the full window width. Its contents sit in the frame box.
+- **Frame.** One box, `max-width: var(--frame-max)` (1600 px), centred with `margin-inline: auto`, holding the shell contents, the work area and the coach. Grid `minmax(0,1fr) var(--coach-w)`; folded, `minmax(0,1fr) var(--rail-w)`. The cap sits on the container, so the fold animation is unaffected. The coach column stretches the full page height in `coach`, with its left rule. Its inner box is sticky under the shell, at viewport height. No ancestor of the frame may set `overflow`. Wider than the cap, the gutters stay `ground`. The toast anchors at the frame's bottom-left. The drawer stays at the window's right edge. On Start the frame is one column in the same box: no coach, no rail, no drawer toggle.
 - **Main.**
   - Padding `18px var(--pad) 56px`; a flex column with a 20 px gap.
   - Order: running head, optional banner, chapter head, hero card, secondary cards.
