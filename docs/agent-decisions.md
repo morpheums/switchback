@@ -958,3 +958,9 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **L4 starts from a written interview question** instead of a first coach turn that asks it, to save model calls under the cap. The answer turn is the one that must write the profile.
   - **The missing-key unit test runs `mix switchback.live` as a child with `ANTHROPIC_API_KEY` unset,** so the test never reads, stores or restores whatever key the shell holds.
   - **The CV test uses an inline synthetic CV and copies the start page's CV instruction,** which is private to `StartLive`. Reverse: make the instruction public and call it.
+
+## TASK-073 evidence gate (owner decision, 2026-12-06)
+
+- **The call:** the owner chose "the real run is the evidence" for the live files (`test/live/coach_test.exs`, `test/live/intake_test.exs`) and `test/test_helper.exs`. `guards.red_run_evidence` was switched off for TASK-073's one move to IMPLEMENTED, then straight back on, as with TASK-067.
+- **Why:** at base these files can only fail because the live harness does not exist there, which says nothing about behaviour. The coordinator ran `mix switchback.live` against the real API on 2026-12-06 (owner's instruction): 7 PASS, 0 FAIL, 0 UNAVAILABLE, no key-shaped text in the artifacts.
+- **How to reverse:** capture red runs for the three files and replace the note in the task.
