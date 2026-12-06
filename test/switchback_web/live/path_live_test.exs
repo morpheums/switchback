@@ -356,6 +356,29 @@ defmodule SwitchbackWeb.PathLiveTest do
       assert has_element?(view, "#budget-minutes-error", "Enter 10 to 240 minutes.")
     end
 
+    test "an unsaved Other entry and its error survive a plan change in the same tab", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      docker = skills["Docker"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+      view |> element("#budget-toggle") |> render_click()
+      view |> form("#budget-form", %{"budget" => %{"minutes" => "other"}}) |> render_change()
+
+      view
+      |> form("#budget-form", %{"budget" => %{"minutes" => "other", "other" => "300"}})
+      |> render_change()
+
+      view |> element("#open-#{docker}") |> render_click()
+      view |> element("#move-up-#{docker}") |> render_click()
+
+      assert Enum.at(step_ids(view), -2) == docker
+      assert has_element?(view, "#budget-other[value='300'][aria-invalid=true]")
+      assert has_element?(view, "#budget-minutes-error", "Enter 10 to 240 minutes.")
+    end
+
     test "a budget event with no minutes changes nothing and does not crash", %{
       conn: conn,
       scope: scope,

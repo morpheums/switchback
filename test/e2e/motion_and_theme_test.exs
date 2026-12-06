@@ -3,6 +3,16 @@ defmodule SwitchbackWeb.E2E.MotionAndThemeTest do
 
   @bar "#schedule-plot button[data-step]"
 
+  # Painting both colours on a canvas compares rgb pixels, whatever form each colour is serialised in.
+  @body_and_ground_rgb """
+  (() => {
+    const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+    const rgb = (c) => { ctx.clearRect(0, 0, 1, 1); ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); return Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)); };
+    const root = getComputedStyle(document.documentElement);
+    return [rgb(getComputedStyle(document.body).backgroundColor), rgb(root.getPropertyValue('--color-ground').trim())];
+  })()
+  """
+
   defp computed(conn, script) do
     test = self()
     evaluate(conn, script, &send(test, {:computed, &1}))
@@ -34,13 +44,9 @@ defmodule SwitchbackWeb.E2E.MotionAndThemeTest do
     assert computed(conn, "getComputedStyle(document.querySelector('#{@bar}')).animationName") ==
              "none"
 
-    ground =
-      computed(
-        conn,
-        "getComputedStyle(document.documentElement).getPropertyValue('--color-ground')"
-      )
+    [body, ground] = computed(conn, @body_and_ground_rgb)
 
-    assert computed(conn, "getComputedStyle(document.body).backgroundColor") ==
-             String.trim(ground)
+    assert body == ground
+    assert Enum.min(body) > 200
   end
 end

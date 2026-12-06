@@ -67,12 +67,20 @@ defmodule SwitchbackWeb.E2E.FailureRowsTest do
     put_coach_key("test-key-not-real")
     test = self()
 
-    Req.Test.stub(Switchback.Coach.Anthropic, fn _conn ->
-      send(test, {:in_flight, self()})
-      ref = Process.monitor(test)
+    held = Fixture.tool_use([{"set_time_budget", %{"minutes_per_day" => 30, "weekdays" => [1]}}])
 
-      receive do
-        {:DOWN, ^ref, :process, _, _} -> exit(:shutdown)
+    Req.Test.stub(Switchback.Coach.Anthropic, fn conn ->
+      # The stub runs in the run's own process, so a run that outlives Stop finishes with "Done."
+      if Process.put(:row12_released, true) do
+        Req.Test.json(conn, Fixture.text("Done."))
+      else
+        send(test, {:in_flight, self()})
+
+        receive do
+          :release -> Req.Test.json(conn, held)
+        after
+          10_000 -> exit(:shutdown)
+        end
       end
     end)
 
@@ -91,6 +99,7 @@ defmodule SwitchbackWeb.E2E.FailureRowsTest do
     |> assert_has("#coach-notice", text: "Stopped.")
     |> assert_has("#coach-input:not([disabled])")
 
+    send(task, :release)
     assert_receive {:DOWN, ^ref, :process, ^task, _}, 5_000
     assert Learners.get_learner(scope.learner.id).minutes_per_day == 20
 
