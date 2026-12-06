@@ -23,12 +23,11 @@ defmodule Switchback.Learners do
   Deletes a learner made for an import that failed, with everything it saved. Refuses a learner
   that has a goal, so a person who has started is never removed.
   """
-  @spec discard_unstarted(Scope.t()) :: :ok | {:error, :has_goal}
+  @spec discard_unstarted(Scope.t()) :: :ok | {:error, :has_goal | Ecto.Changeset.t()}
   def discard_unstarted(%Scope{learner: %Learner{} = learner} = scope) do
     case get_goal(scope) do
       nil ->
-        _ = Repo.delete(learner, allow_stale: true)
-        :ok
+        with {:ok, _} <- Repo.delete(learner, allow_stale: true), do: :ok
 
       %Goal{} ->
         {:error, :has_goal}

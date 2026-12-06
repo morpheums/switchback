@@ -245,7 +245,15 @@ defmodule SwitchbackWeb.StartLive do
     assign(socket, github_run: nil, github_error: message, github_invalid: invalid?)
   end
 
-  defp discard(learner), do: Learners.discard_unstarted(Scope.for_learner(learner))
+  defp discard(learner) do
+    case Learners.discard_unstarted(Scope.for_learner(learner)) do
+      :ok ->
+        :ok
+
+      {:error, reason} ->
+        Logger.warning("Could not discard an unstarted learner: #{inspect(reason)}")
+    end
+  end
 
   defp start_github(socket, name) do
     with true <- Intake.valid_username?(name) || {:invalid, name},
@@ -325,7 +333,7 @@ defmodule SwitchbackWeb.StartLive do
 
   defp prepare_read(socket, name, bytes) do
     with {:ok, prepared} <- CV.prepare(name, bytes),
-         {:ok, learner} <- create_reader() do
+         {:ok, learner} <- Learners.create_learner() do
       start_read(socket, name, byte_size(bytes), prepared.document, learner)
     else
       {:error, reason} -> assign(socket, cv_error: cv_failure(reason, name))
@@ -357,16 +365,6 @@ defmodule SwitchbackWeb.StartLive do
       supervisor: Switchback.TaskSupervisor
     )
   end
-
-  defp create_reader do
-    case Learners.create_learner() do
-      {:ok, learner} -> {:ok, learner}
-      {:error, _changeset} -> {:error, :not_started}
-    end
-  end
-
-  defp cv_failure(:not_started, name),
-    do: "#{name} could not be started. Try again, or pick skills by hand."
 
   defp cv_failure(:unreadable, name),
     do: "#{name} could not be read. Export it as PDF and choose it again."

@@ -27,6 +27,27 @@ defmodule Switchback.LearnersTest do
     assert Scope.for_learner(nil) == nil
   end
 
+  describe "discard_unstarted/1" do
+    test "deletes a learner with no goal", %{learner: learner, scope: scope} do
+      assert :ok = Learners.discard_unstarted(scope)
+      assert Learners.get_learner(learner.id) == nil
+    end
+
+    test "refuses a learner who has a goal and keeps them", %{learner: learner, scope: scope} do
+      skill = Repo.insert!(%Skill{name: "Elixir", slug: "elixir", kind: :tool, base_hours: 10.0})
+
+      {:ok, _} =
+        Learners.set_goal(scope, %{
+          kind: :role,
+          title: "Backend",
+          skills: [%{skill_id: skill.id, target_level: 3}]
+        })
+
+      assert {:error, :has_goal} = Learners.discard_unstarted(scope)
+      assert Learners.get_learner(learner.id)
+    end
+  end
+
   test "refresh_learner/1 reads the learner's current row, not the scope's copy", %{scope: scope} do
     {:ok, _} = Learners.set_time_budget(scope, %{minutes_per_day: 45, weekdays: [2]})
 

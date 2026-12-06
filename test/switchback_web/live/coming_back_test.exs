@@ -96,7 +96,7 @@ defmodule SwitchbackWeb.ComingBackTest do
       assert has_element?(landed, "#progress-heading")
     end
 
-    test "when the clipboard write fails the popover holds the same link to copy by hand",
+    test "the popover keeps a hidden failure notice and a field holding the same link as the copy control",
          %{conn: conn, scope: scope, skill: skill} do
       set_goal(scope, skill)
       {:ok, view, _html} = live(conn, ~p"/progress")

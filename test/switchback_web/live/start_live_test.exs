@@ -382,33 +382,46 @@ defmodule SwitchbackWeb.StartLiveTest do
     test "a retry shows in the card as it does in the coach, and clears once the read moves on",
          %{conn: conn} do
       test = self()
+      elixir = elixir_skill()
+      calls = :counters.new(1, [])
 
       Req.Test.stub(Switchback.Coach.Anthropic, fn conn ->
-        send(test, {:in_flight, self()})
+        :counters.add(calls, 1, 1)
 
-        receive do
-          :release -> Req.Test.json(conn, Fixture.text("Done."))
+        case :counters.get(calls, 1) do
+          1 ->
+            conn |> Plug.Conn.put_status(500) |> Req.Test.json(Fixture.error("api_error", "boom"))
+
+          2 ->
+            send(test, {:in_flight, self()})
+
+            receive do
+              :release ->
+                input = %{
+                  "action" => "set",
+                  "skill_id" => elixir.id,
+                  "level" => 4,
+                  "years" => 5.0
+                }
+
+                Req.Test.json(conn, Fixture.tool_use([{"update_profile", input}]))
+            end
+
+          _ ->
+            Req.Test.json(conn, Fixture.text("Done."))
         end
       end)
 
       view = mount_start(conn)
       choose(view, "ana-cv.txt", "Elixir")
       read_cv(view)
+
       assert_receive {:in_flight, request}
-
-      %{read: %{ref: ref}} = :sys.get_state(view.pid).socket.assigns
-      error = %Switchback.Coach.Error{kind: :server}
-      send(view.pid, {:coach_progress, ref, {:retrying, error, 1, 0}})
-      send(view.pid, {:coach_progress, ref, {:tool, "update_profile", :ok}})
-      _ = :sys.get_state(view.pid)
-      refute has_element?(view, "#start-cv-retry")
-
-      send(view.pid, {:coach_progress, ref, {:retrying, error, 2, 0}})
-      assert render(view) =~ "start-cv-retry"
-      assert has_element?(view, "#start-cv-progress #start-cv-retry", "Retrying (2 of")
+      assert has_element?(view, "#start-cv-progress #start-cv-retry", "Retrying (1 of")
 
       send(request, :release)
       render_async(view)
+      refute has_element?(view, "#start-cv-retry")
     end
 
     test "a read that fails keeps the person on Start with the message in the card", %{
@@ -467,6 +480,23 @@ defmodule SwitchbackWeb.StartLiveTest do
       assert length(rows) == 3
       assert Enum.all?(rows, &(&1.source == :github and not &1.confirmed))
       assert learner.home_stack == "JavaScript (Node.js)"
+    end
+
+    test "the count of repos read leaves out a repo that was skipped", %{conn: conn} do
+      Fx.stub(
+        tree: fn conn, name ->
+          if name == "beta-ui",
+            do: conn |> Plug.Conn.put_status(404) |> Req.Test.json(%{"message" => "Not Found"}),
+            else: Req.Test.json(conn, Fx.tree(["package.json", "src/app.js"]))
+        end
+      )
+
+      view = mount_live(conn, ~p"/")
+
+      view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
+      render_async(view)
+
+      assert has_element?(view, "#start-github-progress", "Read 1 repos")
     end
 
     test "an unknown user marks the field, names the fix and offers another try", %{conn: conn} do

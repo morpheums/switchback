@@ -1,14 +1,16 @@
 defmodule SwitchbackWeb.CalendarController do
   use SwitchbackWeb, :controller
 
-  alias Switchback.{Calendar, Paths}
+  alias Switchback.{Calendar, Clock, Learners, Paths}
 
   def show(%{assigns: %{current_scope: nil}} = conn, _params), do: redirect(conn, to: ~p"/")
 
   def show(%{assigns: %{current_scope: scope}} = conn, _params) do
     case Paths.current(scope) do
       {:ok, plan} ->
-        ics = Calendar.to_ics(plan, scope.learner.minutes_per_day, DateTime.utc_now(:second))
+        minutes = Learners.refresh_learner(scope).minutes_per_day
+        now = DateTime.add(DateTime.utc_now(:second), Clock.offset(), :day)
+        ics = Calendar.to_ics(plan, minutes, now)
 
         conn
         |> put_resp_content_type("text/calendar")

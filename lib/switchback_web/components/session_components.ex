@@ -1,13 +1,6 @@
 defmodule SwitchbackWeb.SessionComponents do
   @moduledoc "Today's session as the continue field: the full field on Progress check and Learning path, a link to it elsewhere."
-  use Phoenix.Component
-
-  import SwitchbackWeb.CoreComponents
-
-  use Phoenix.VerifiedRoutes,
-    endpoint: SwitchbackWeb.Endpoint,
-    router: SwitchbackWeb.Router,
-    statics: SwitchbackWeb.static_paths()
+  use SwitchbackWeb, :html
 
   @doc "A date as `Sat 5 Dec`."
   @spec short_date(Date.t()) :: String.t()
@@ -68,7 +61,7 @@ defmodule SwitchbackWeb.SessionComponents do
     ~H"""
     <.continue_field title={@title}>
       <p id="session-meta" class="-mt-3 basis-full text-small text-on-primary-muted">
-        {@meta} · {@minutes} minutes · step 1 of {@today.steps}
+        {@meta} · {@minutes} minutes · step {@today.step_number} of {@today.steps}
       </p>
       <%= cond do %>
         <% @error? -> %>

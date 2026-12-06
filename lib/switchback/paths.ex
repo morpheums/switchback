@@ -290,8 +290,8 @@ defmodule Switchback.Paths do
 
   @doc "The finish date at the other daily budget (40 minutes, or 20 when the budget is 40), or nil without a goal."
   @spec alternative_budget(Scope.t()) :: %{minutes: pos_integer(), finish: Date.t() | nil} | nil
-  def alternative_budget(%Scope{learner: learner} = scope) do
-    minutes = if learner.minutes_per_day == 40, do: 20, else: 40
+  def alternative_budget(%Scope{} = scope) do
+    minutes = if Learners.refresh_learner(scope).minutes_per_day == 40, do: 20, else: 40
 
     case preview(scope, %{minutes_per_day: minutes}) do
       {:ok, plan} -> %{minutes: minutes, finish: plan.finish_date}
@@ -446,7 +446,8 @@ defmodule Switchback.Paths do
   behind, the next session date and, once nothing is left to learn, the finished summary.
   """
   @spec progress(Scope.t(), Date.t(), Plan.t()) :: map()
-  def progress(%Scope{learner: learner} = scope, %Date{} = today, %Plan{} = plan) do
+  def progress(%Scope{} = scope, %Date{} = today, %Plan{} = plan) do
+    learner = Learners.refresh_learner(scope)
     minutes = learner.minutes_per_day
     weekdays = learner.weekdays
     days = session_days(scope)
@@ -476,6 +477,7 @@ defmodule Switchback.Paths do
 
   `session` is nil once nothing is left to learn. `day_off?` is true on a day that is not a
   study day, or before the first step starts, and `next_session` is the next study day.
+  `step_number` is the current step's place among all `steps` of the path, finished ones included.
   """
   @spec today(Scope.t(), Date.t()) :: map() | nil
   def today(%Scope{} = scope, %Date{} = today) do
@@ -486,7 +488,9 @@ defmodule Switchback.Paths do
   end
 
   @spec today(Scope.t(), Date.t(), Plan.t()) :: map()
-  def today(%Scope{learner: learner} = scope, %Date{} = today, %Plan{} = plan) do
+  def today(%Scope{} = scope, %Date{} = today, %Plan{} = plan) do
+    learner = Learners.refresh_learner(scope)
+
     session =
       case plan_state(scope, today, plan) do
         {:ok, state} -> progress_session(state, learner.minutes_per_day)
@@ -501,12 +505,18 @@ defmodule Switchback.Paths do
 
     %{
       session: session,
-      steps: length(path_steps(plan)),
+      steps: length(plan.schedule.steps),
+      step_number: step_number(plan, session),
       day_off?:
         session != nil and not (started? and StudyDays.study_day?(today, learner.weekdays)),
       next_session: StudyDays.next_session(today, learner.weekdays)
     }
   end
+
+  defp step_number(_plan, nil), do: nil
+
+  defp step_number(plan, %{step: %{skill_id: id}}),
+    do: 1 + Enum.find_index(plan.schedule.steps, &(&1.step.skill_id == id))
 
   defp progress_session(state, minutes) do
     done = div(state.logged_minutes, minutes)
