@@ -94,3 +94,9 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
   - The CV-never-stored test reads Plug.Upload internals; recheck it when Plug is upgraded.
 - DESIGN.md contrast figures were spot-checked, not computed; a real audit of the shipped pages is still worth doing.
 - Two empty folders sit beside this project's folder, left by an earlier unquoted path with a space in it: one named for the first word of the parent folder's name, and one with the space written as `%20`. Delete them if they are yours; the build may not write outside this folder.
+- Observability audit (post-loop), none blocking; no key, token, prompt or reply reaches a log or event:
+  - Group 3's resume-token concern is checked and clear: Phoenix 1.8 logs `request_path` without the query string, and `filter_parameters` (`"token"`, substring match) masks `token` and `cv_token` params.
+  - Coach-loop stops (`:refusal`, `:truncated`, `:loop_cap`, `:deadline`, `:crashed`) emit no event or log outside the CV read in `StartLive`; emit `[:switchback, :coach, :failure]` (or a stop event) from `Coach.Loop` so the dashboard counts them. HTTP failures that stop are logged at `:warning`, not `:error`.
+  - GitHub calls are spanned (`[:switchback, :github, :request]`) but `SwitchbackWeb.Telemetry` has no GitHub metric, and Req's own GitHub retry (`max_retries: 1`) is uncounted.
+  - `lib/switchback/github.ex:84` logs `inspect(reason)` of a cache-write error; a changeset there would print the GitHub username and repo payload. Log only a tag.
+  - Dev only: the default `:debug` level prints Ecto query params (display names, skills, GitHub cache payloads) and Req redirect URLs naming GitHub accounts; LiveView 1.2's crash report prints full socket assigns. Keep these terminals out of recordings.
