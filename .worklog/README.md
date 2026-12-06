@@ -184,7 +184,7 @@ The first command should list the commits for that decision. The second should s
 - **Context:** design 4 has role templates and stack templates as separate goals. I wanted "Backend engineer · Elixir", not a generic backend role.
 - **Choice:** a role template plus a stack template from the same JSON, no new skill data. Skills are the union, once each, at the higher target level. Choosing a role offers the stack; "Any stack" keeps the plain role. The coach's set_goal takes the same pair.
 - **Why:** a role says what you do and the stack says where. The goal stores the stack as its target, so the distance badge and the gap work unchanged.
-- **Commits:**
+- **Commits:** 376e03d
 
 ## Anything else
 

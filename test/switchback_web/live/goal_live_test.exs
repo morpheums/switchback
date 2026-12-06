@@ -89,6 +89,17 @@ defmodule SwitchbackWeb.GoalLiveTest do
     assert has_element?(view, "#distance-slot [data-distance=far]")
   end
 
+  test "with no saved goal, picking the stack sends focus on to the next step", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/goal")
+    assert has_element?(view, "#focus-listener")
+
+    pick_role(view, "backend-engineer", "stack-elixir")
+
+    refute has_element?(view, "#stack-step")
+    assert has_element?(view, "#to-gap")
+    assert_push_event(view, "sb:focus", %{to: "#to-gap"})
+  end
+
   test "changing a target level persists", %{conn: conn, scope: scope, skills: skills} do
     {:ok, view, _html} = live(conn, ~p"/goal")
     pick_role(view, "backend-engineer")
