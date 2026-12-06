@@ -6,7 +6,7 @@ defmodule SwitchbackWeb.PathHistoryTest do
   alias Switchback.{Learners, Paths}
   alias Switchback.Learners.Scope
   alias Switchback.Repo
-  alias Switchback.Skills.Skill
+  alias Switchback.Skills.{Prerequisite, Skill}
 
   setup %{conn: conn} do
     {:ok, learner} = Learners.create_learner()
@@ -103,6 +103,46 @@ defmodule SwitchbackWeb.PathHistoryTest do
                original
 
       assert length(Paths.list_versions(scope)) == 3
+    end
+
+    test "an insisted waiver survives a restore to an order that still breaks its edge", %{
+      scope: scope,
+      skills: %{"Docker" => docker}
+    } do
+      [otp, rabbit] =
+        for name <- ["OTP", "RabbitMQ"] do
+          Repo.insert!(%Skill{
+            name: name,
+            slug: String.downcase(name),
+            kind: :tool,
+            base_hours: 10.0
+          })
+        end
+
+      Repo.insert!(%Prerequisite{
+        skill_id: rabbit.id,
+        requires_id: otp.id,
+        strength: :recommended
+      })
+
+      {:ok, _} =
+        Learners.set_goal(scope, %{
+          kind: :role,
+          title: "Messaging",
+          skills: for(s <- [otp, rabbit, docker], do: %{skill_id: s.id, target_level: 3})
+        })
+
+      {:ok, %{plan: plan}} = Paths.current_with_version(scope)
+      position = Enum.find_index(plan.steps, &(&1.skill_id == otp.id)) + 1
+      {:ok, _} = Paths.reorder(scope, rabbit.id, position, true)
+      {:ok, _} = Paths.current_with_version(scope)
+      {:ok, _} = Paths.reorder(scope, docker.id, 3)
+      {:ok, _} = Paths.current_with_version(scope)
+      assert Learners.get_learner(scope.learner.id).order_waivers == [[rabbit.id, otp.id]]
+
+      assert {:ok, %{cause: "Restored v2"}} = Paths.restore_version(scope, 2)
+
+      assert Learners.get_learner(scope.learner.id).order_waivers == [[rabbit.id, otp.id]]
     end
 
     test "restoring the current version stores nothing", %{scope: scope} do

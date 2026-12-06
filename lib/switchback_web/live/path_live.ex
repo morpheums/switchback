@@ -149,10 +149,16 @@ defmodule SwitchbackWeb.PathLive do
          {:ok, _version} <- Paths.restore_version(socket.assigns.current_scope, number) do
       {:noreply, load(socket)}
     else
+      {:error, :no_change} ->
+        {:noreply, put_flash(socket, :info, "That is already your path. Nothing changed.")}
+
       _ ->
         {:noreply, put_flash(socket, :error, "Could not restore that version. Nothing changed.")}
     end
   end
+
+  def handle_event("restore_version", _params, socket),
+    do: {:noreply, put_flash(socket, :error, "Could not restore that version. Nothing changed.")}
 
   def handle_event("toggle_budget", _params, socket) do
     {:noreply, assign(socket, budget_open?: !socket.assigns.budget_open?)}
@@ -329,9 +335,9 @@ defmodule SwitchbackWeb.PathLive do
   defp history_note(_version, nil), do: "First path from the gap analysis."
 
   defp history_note(%{cause: "Restored " <> _ = cause}, diff),
-    do: "#{cause}. #{change_text(diff, %{})}"
+    do: "#{cause}. #{change_text(diff, %{})} By you."
 
-  defp history_note(_version, diff), do: change_text(diff, %{})
+  defp history_note(_version, diff), do: "#{change_text(diff, %{})} By you."
 
   # The finish date at another daily budget, for the note in the drawer.
   defp alternative(scope) do
@@ -558,7 +564,7 @@ defmodule SwitchbackWeb.PathLive do
               class="flex flex-wrap items-baseline gap-x-3 py-2"
             >
               <b class="font-semibold">v{entry.number}<span :if={entry.current?}> · current</span></b>
-              <span class="min-w-0 flex-1 text-ink-2">{entry.note} By you.</span>
+              <span class="min-w-0 flex-1 text-ink-2">{entry.note}</span>
               <.button
                 :if={!entry.current?}
                 id={"restore-#{entry.number}"}

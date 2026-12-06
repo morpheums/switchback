@@ -197,7 +197,9 @@ defmodule Switchback.Paths do
       end)
 
     with {:ok, version} <- result do
-      Phoenix.PubSub.broadcast(Switchback.PubSub, topic(scope), {:plan_changed, version})
+      unless Repo.in_transaction?(),
+        do: Phoenix.PubSub.broadcast(Switchback.PubSub, topic(scope), {:plan_changed, version})
+
       {:ok, version}
     end
   end
@@ -227,11 +229,10 @@ defmodule Switchback.Paths do
     versions = recent_versions(scope, limit + 1)
 
     versions
+    |> Enum.chunk_every(2, 1, [nil])
     |> Enum.take(limit)
     |> Enum.with_index()
-    |> Enum.map(fn {version, index} ->
-      previous = Enum.at(versions, index + 1)
-
+    |> Enum.map(fn {[version, previous], index} ->
       %{
         version: version,
         diff: previous && Diff.between(previous.snapshot, version.snapshot),
@@ -245,7 +246,8 @@ defmodule Switchback.Paths do
 
   The new version's cause is `"Restored v<number>"`. `{:error, :no_change}` when the path
   already matches, `{:error, :not_found}` when the learner has no such version. Steps no
-  longer in the goal are dropped from the order, and insisted waivers are not restored.
+  longer in the goal are dropped from the order. The learner's current insisted waivers are
+  kept for the edges the restored order still breaks.
   """
   @spec restore_version(Scope.t(), pos_integer()) ::
           {:ok, PlanVersion.t()} | {:error, :not_found | :no_change | :no_goal | term()}
@@ -266,9 +268,31 @@ defmodule Switchback.Paths do
   defp apply_restore(_scope, _ids, true, _number), do: {:error, :no_change}
 
   defp apply_restore(scope, ids, false, number) do
-    with {:ok, _learner} <- Learners.set_order(scope, ids, []),
-         {:ok, %{version: version}} <- sync(scope, "Restored v#{number}"),
-         do: {:ok, version}
+    result =
+      Repo.transaction(fn ->
+        with {:ok, inputs} <- inputs(scope),
+             waivers = restored_waivers(inputs, ids),
+             {:ok, _learner} <-
+               Learners.set_order(scope, ids, Enum.map(waivers, &Tuple.to_list/1)),
+             {:ok, %{version: version}} <- sync(scope, "Restored v#{number}") do
+          version
+        else
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
+
+    with {:ok, version} <- result do
+      Phoenix.PubSub.broadcast(Switchback.PubSub, topic(scope), {:plan_changed, version})
+      {:ok, version}
+    end
+  end
+
+  defp restored_waivers(inputs, ids) do
+    live =
+      Planner.live_waivers(inputs.prefs.order_waivers, ids, inputs.graph)
+
+    broken = Planner.broken_edges(ids, inputs.graph)
+    Enum.filter(live, &(&1 in broken))
   end
 
   @doc "Subscribes the caller to `{:plan_changed, version}` for this learner."
@@ -530,7 +554,7 @@ defmodule Switchback.Paths do
   defp topic(%Scope{learner: %{id: id}}), do: "learner:#{id}:plan"
 
   defp store_if_changed(scope, plan, cause, attempts) do
-    [latest, previous] = recent_pair(scope)
+    [latest, previous] = scope |> recent_versions(2) |> Enum.chunk_every(2, 1, [nil]) |> pair()
 
     if latest && PlanVersion.comparable(plan) == PlanVersion.comparable(latest.snapshot) do
       {latest, previous}
@@ -564,13 +588,8 @@ defmodule Switchback.Paths do
     |> Enum.map(&PlanVersion.restore/1)
   end
 
-  defp recent_pair(scope) do
-    case recent_versions(scope, 2) do
-      [latest, previous] -> [latest, previous]
-      [latest] -> [latest, nil]
-      [] -> [nil, nil]
-    end
-  end
+  defp pair([]), do: [nil, nil]
+  defp pair([first | _]), do: first
 
   defp current_step(plan), do: Enum.find(plan.steps, &(&1.held_level < &1.target_level))
 
