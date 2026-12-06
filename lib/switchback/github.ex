@@ -59,21 +59,38 @@ defmodule Switchback.GitHub do
   @spec fetch(term(), keyword()) :: {:ok, result()} | {:error, error()}
   def fetch(username, opts \\ []) do
     with {:ok, name} <- validate_username(username) do
-      cond do
-        own_account?(name) -> import_live(name, :own, opts)
-        payload = GitHubCache.get(name) -> {:ok, build(payload, [], true)}
-        true -> import_live(name, :public, opts)
-      end
+      if own_account?(name), do: import_live(name, :own, opts), else: public(name, opts)
+    end
+  end
+
+  defp public(name, opts) do
+    case GitHubCache.get(name) do
+      nil -> import_live(name, :public, opts)
+      payload -> {:ok, build(payload, [], true)}
     end
   end
 
   defp own_account?(name) do
-    with token when is_binary(token) and token != "" <- config()[:token],
-         {:ok, %{"login" => login}} when is_binary(login) <-
-           get_json(:viewer, @api <> "/user", :api) do
-      String.downcase(login) == name
-    else
+    case config()[:token] do
+      token when is_binary(token) and token != "" -> token_owner?(name)
       _ -> false
+    end
+  end
+
+  defp token_owner?(name) do
+    case get_json(:viewer, @api <> "/user", :api) do
+      {:ok, %{"login" => login}} when is_binary(login) ->
+        String.downcase(login) == name
+
+      {:ok, _} ->
+        false
+
+      {:error, _} = error ->
+        Logger.warning(
+          "GitHub token check failed (#{outcome(error)}); importing public repos only"
+        )
+
+        false
     end
   end
 

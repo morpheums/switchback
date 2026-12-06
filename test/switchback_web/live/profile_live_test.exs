@@ -67,6 +67,8 @@ defmodule SwitchbackWeb.ProfileLiveTest do
     assert has_element?(view, "#thin-import-notice")
     view |> element("#thin-import-edit") |> render_click()
     assert has_element?(view, "#toggle-#{js.id}[aria-expanded=true]")
+    levels = "#levels-#{js.id}"
+    assert_push_event(view, "sb:focus", %{to: ^levels})
 
     one_each =
       for lang <- ~w(Elixir Rust Ruby Python Shell),

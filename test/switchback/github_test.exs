@@ -27,6 +27,14 @@ defmodule Switchback.GitHubTest do
     end
   end
 
+  defp raw_headers(acc \\ []) do
+    receive do
+      {:headers, "raw.githubusercontent.com", _path, auth, _accept} -> raw_headers([auth | acc])
+    after
+      0 -> acc
+    end
+  end
+
   defp by_name(result, name), do: Enum.find(result.repos, &(&1["name"] == name))
 
   describe "import" do
@@ -141,6 +149,14 @@ defmodule Switchback.GitHubTest do
       hidden = by_name(result, "hidden-svc")
       assert hidden["private"] == true
       assert %{"package.json" => _} = hidden["manifests"]
+
+      assert_received {:headers, "api.github.com",
+                       "/repos/#{@user}/hidden-svc/contents/package.json", ["Bearer " <> @token],
+                       ["application/vnd.github.raw+json"]}
+
+      raw_auth = raw_headers()
+      assert raw_auth != []
+      assert Enum.all?(raw_auth, &(&1 == []))
       assert Signals.collect(result.repos)["React.js"].repos == 2
     end
 
@@ -153,6 +169,18 @@ defmodule Switchback.GitHubTest do
       assert {"api.github.com", "/users/#{@user}/repos"} in hits
       refute {"api.github.com", "/user/repos"} in hits
       refute by_name(result, "hidden-svc")
+    end
+
+    test "a token GitHub refuses falls back to the public listing and says so without the token" do
+      put_token(@token)
+      Fx.stub(own_repos: own_repos())
+
+      {{:ok, result}, log} = with_log(fn -> GitHub.fetch(@user) end)
+      hits = drain_hits()
+      assert {"api.github.com", "/users/#{@user}/repos"} in hits
+      refute by_name(result, "hidden-svc")
+      assert log =~ "GitHub token check failed"
+      refute log =~ @token
     end
 
     test "without a token the import keeps the public listing and never asks who it is" do
