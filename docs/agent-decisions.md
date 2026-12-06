@@ -1045,10 +1045,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
 
 ## TASK-081: estimate, then confirm (D18)
 
-- **The `confirmed` column already existed, so the migration only confirms old rows.**
-  - **The call:** `profile_skills.confirmed` has been there since the first migration and already drives the "Inferred" mark and Confirm. The new migration runs `UPDATE profile_skills SET confirmed = 1` and its `down` does nothing. The page label is now "Estimate"; the `data-inferred` attribute keeps its name so the import tests, outside this task's files, still match.
-  - **Why:** a second state column would hold the same fact twice. Which rows were estimates before `up` cannot be recovered, so `down` leaves the data as it is and the column in place.
-  - **How to reverse:** drop `confirmed`'s use again and delete the migration file; no row needs restoring.
+- **No migration: the `confirmed` column and its meaning predate D18.**
+  - **The call:** `profile_skills.confirmed` has been there since migration 20261205175552 (default false) and already drives the "Estimate" mark and Confirm; imports were already saved unconfirmed. So this task adds no migration. The `data-inferred` attribute keeps its name so the import tests, outside this task's files, still match.
+  - **Why:** a blanket `UPDATE profile_skills SET confirmed = 1` would turn every existing imported estimate into a confirmed level without the person doing anything, the silent change D18 forbids.
+  - **How to reverse:** add a data migration if old rows ever need a different state.
 - **Hand-typed and hand-edited levels.**
   - **The call:** adding a skill on Skill profile now saves an estimate. Editing the level or years of an existing row keeps its state: an estimate stays one until Confirm, a confirmed row stays confirmed. Taking a refusal route or finishing a step still saves confirmed, since the person did that on purpose.
   - **Why:** the owner said a hand-typed level starts as an estimate; editing is the person working on a row that is already theirs.
