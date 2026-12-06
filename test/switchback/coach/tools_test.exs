@@ -198,6 +198,40 @@ defmodule Switchback.Coach.ToolsTest do
     assert_receive {:plan_changed, _version}
   end
 
+  test "a tool that changes nothing writes no new plan version", %{scope: scope, elixir: elixir} do
+    goal(scope, [elixir])
+    {:ok, %{version: version}} = Switchback.Paths.current_with_version(scope)
+    :ok = Switchback.Paths.subscribe(scope)
+
+    same = %{"minutes_per_day" => 20, "weekdays" => [1, 2, 3, 4, 5]}
+    assert {:ok, _} = Tools.dispatch(scope, "set_time_budget", same)
+
+    assert {:ok, %{version: ^version}} = Switchback.Paths.current_with_version(scope)
+    assert [_one] = Switchback.Paths.history(scope)
+    refute_received {:plan_changed, _}
+  end
+
+  test "a failed plan-version write after the commit still returns the tool's result", %{
+    scope: scope,
+    elixir: elixir
+  } do
+    goal(scope, [elixir])
+
+    Repo.query!(
+      "CREATE TRIGGER refuse_versions BEFORE INSERT ON plan_versions BEGIN SELECT RAISE(ABORT, 'disk full'); END"
+    )
+
+    input = %{"minutes_per_day" => 45, "weekdays" => [1, 3]}
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:ok, %{minutes_per_day: 45}} = Tools.dispatch(scope, "set_time_budget", input)
+      end)
+
+    assert log =~ "plan version not stored"
+    assert Learners.get_learner(scope.learner.id).minutes_per_day == 45
+  end
+
   test "reorder refuses against a hard prerequisite with the chain", %{
     scope: scope,
     elixir: elixir,

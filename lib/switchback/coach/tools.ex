@@ -7,10 +7,12 @@ defmodule Switchback.Coach.Tools do
   alias Switchback.{Clock, Intake, Learners, Paths, Skills}
   alias Switchback.Learners.{Learner, Scope}
 
+  require Logger
+
   @names ~w(read_overview search_skills update_profile set_goal adjust_goal add_custom_skill
             reorder set_time_budget record_progress offer_replies import_from_github)
 
-  # After the commit, a new plan version is stored and broadcast so open pages redraw.
+  # After the commit a changed plan is stored and broadcast; Paths.reorder itself stores no version.
   @plan_inputs ~w(update_profile set_goal adjust_goal add_custom_skill reorder set_time_budget)
 
   @max_query 80
@@ -118,7 +120,9 @@ defmodule Switchback.Coach.Tools do
   end
 
   @doc """
-  Runs one tool call for the scope's learner in a single transaction.
+  Runs one tool call for the scope's learner in one transaction. After it commits, a tool that
+  can change the plan stores and broadcasts a new plan version if the plan differs; that write
+  is separate, and its failure is logged without undoing the tool.
 
   Returns `{:ok, result}` with a small JSON-friendly map, or `{:error, message}` for the model.
   """
@@ -140,12 +144,19 @@ defmodule Switchback.Coach.Tools do
   defp transact(scope, name, input, opts) do
     case Learners.transaction(scope, fn -> run(name, scope, input, opts) end) do
       {:ok, value} ->
-        if name in @plan_inputs, do: Paths.current_with_version(scope)
+        if name in @plan_inputs, do: store_plan_version(scope, name)
         {:ok, value}
 
       {:error, reason} ->
         {:error, message(reason)}
     end
+  end
+
+  defp store_plan_version(scope, name) do
+    Paths.current_with_version(scope)
+  rescue
+    error ->
+      Logger.warning("coach #{name}: plan version not stored: #{Exception.message(error)}")
   end
 
   # `:source` labels the skills update_profile saves; a CV read passes :cv and wins over the model.
