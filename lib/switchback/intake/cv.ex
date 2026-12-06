@@ -19,6 +19,10 @@ defmodule Switchback.Intake.CV do
   @spec instruction() :: String.t()
   def instruction, do: @instruction
 
+  @doc "The instruction after a line with `today`, so the coach counts a role \"to now\" to that date."
+  @spec instruction(Date.t()) :: String.t()
+  def instruction(today), do: "Today: #{Date.to_iso8601(today)}\n" <> @instruction
+
   @doc "The kind of CV file by its extension, or nil when it is not supported."
   @spec kind(String.t()) :: kind() | nil
   def kind(name) do

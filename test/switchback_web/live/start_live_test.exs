@@ -125,7 +125,8 @@ defmodule SwitchbackWeb.StartLiveTest do
       assert has_element?(view, "#start-cv-choose")
     end
 
-    test "a PDF goes to the coach as a base64 document block", %{conn: conn} do
+    test "a PDF goes to the coach as a base64 document block, with today's date before the instruction",
+         %{conn: conn} do
       stub_requests(self())
       view = mount_start(conn)
       choose(view, "ana-cv.pdf", "%PDF-1.4 sample")
@@ -135,7 +136,8 @@ defmodule SwitchbackWeb.StartLiveTest do
       assert %{"type" => "document", "source" => source} = document
       assert source["media_type"] == "application/pdf"
       assert source["data"] == Base.encode64("%PDF-1.4 sample")
-      assert instruction == %{"type" => "text", "text" => CV.instruction()}
+      dated = "Today: #{Date.utc_today()}\n" <> CV.instruction()
+      assert instruction == %{"type" => "text", "text" => dated}
       render_async(view, @await)
     end
 

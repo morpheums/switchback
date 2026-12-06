@@ -2,10 +2,11 @@ defmodule SwitchbackWeb.CoachLive do
   @moduledoc """
   The coach panel. Rendered sticky from `Layouts.app`, so it keeps its process
   and any running task while the person moves between pages. A page change shows a divider
-  with that page's starters, and every message sent goes with a line naming the page.
+  with that page's starters, and every message sent goes with a line naming the page and today.
   """
   use SwitchbackWeb, :live_view
 
+  alias Switchback.Clock
   alias Switchback.Coach
   alias Switchback.Coach.Error
   alias Switchback.Coach.Retry
@@ -157,7 +158,7 @@ defmodule SwitchbackWeb.CoachLive do
       id: "t#{count}",
       current: true,
       user: text,
-      sent: CoachPage.line(socket.assigns.page) <> text,
+      sent: CoachPage.line(socket.assigns.page, Clock.today()) <> text,
       lines: [],
       working: true,
       error: nil,

@@ -109,6 +109,7 @@ defmodule SwitchbackWeb.E2E.FailureRowsTest do
     |> say("Again")
     |> assert_has("#coach-turn [data-role=coach]", text: "Ok.")
 
-    assert %{"messages" => [%{"content" => "[Page: Skill profile]\nAgain"}]} = last_request()
+    again = "[Page: Skill profile · Today: #{Date.utc_today()}]\nAgain"
+    assert %{"messages" => [%{"content" => ^again}]} = last_request()
   end
 end

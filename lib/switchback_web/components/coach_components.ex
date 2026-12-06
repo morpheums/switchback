@@ -366,7 +366,7 @@ defmodule SwitchbackWeb.CoachComponents do
       />
       <div :if={@turn.text not in [nil, ""]} data-role="coach" class="text-[13.5px] leading-normal">
         <span class="mb-0.5 block text-caption font-semibold text-ink-2">AI coach</span>
-        <p class="max-w-[40ch]">{@turn.text}</p>
+        <p class="max-w-[40ch] whitespace-pre-line">{@turn.text}</p>
         <p
           :if={@turn.chosen}
           id={dom(@turn, "answered")}

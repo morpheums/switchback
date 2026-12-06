@@ -85,13 +85,33 @@ defmodule Switchback.Coach.LoopTest do
     assert_received {:coach_progress, ^ref, {:tool, "nope", :error}}
   end
 
-  test "a final reply with offered replies returns them", %{scope: scope, ref: ref} do
-    script([
-      Fixture.tool_use([{"offer_replies", %{"replies" => ["Yes", "No"]}}]),
-      Fixture.text("Which?")
-    ])
+  test "the reply text is every assistant message's text from the run, so a question asked before the last message survives",
+       %{scope: scope, ref: ref} do
+    said = fn text -> [%{"type" => "text", "text" => text}] end
 
-    assert {:ok, %{replies: ["Yes", "No"], text: "Which?"}} = run(scope, ref)
+    steps = [
+      Fixture.tool_use([{"search_skills", %{"query" => "postgres"}}], said.("Found PostgreSQL.")),
+      Fixture.tool_use(
+        [{"offer_replies", %{"replies" => ["Yes", "No"]}}],
+        said.("Which did you build?")
+      ),
+      %{Fixture.message() | "content" => []}
+    ]
+
+    script(steps)
+
+    history = [
+      %{"role" => "user", "content" => "Earlier"},
+      %{"role" => "assistant", "content" => "Ok."}
+    ]
+
+    assert {:ok, result} = run(scope, ref, [], history)
+    assert result.text == "Found PostgreSQL.\n\nWhich did you build?"
+    assert result.replies == ["Yes", "No"]
+
+    assistants = for %{"role" => "assistant", "content" => c} <- result.history, do: c
+    assert assistants == ["Ok." | Enum.map(steps, & &1["content"])]
+    assert Enum.take(result.history, 3) == history ++ [%{"role" => "user", "content" => "Hello"}]
   end
 
   test "a refused move offers its routes as replies, the same ones the page shows", %{
