@@ -257,38 +257,6 @@ defmodule SwitchbackWeb.CoreComponents do
     ]
   end
 
-  @words %{close: "Close", medium: "Medium", far: "Far"}
-  @segments %{close: 1, medium: 2, far: 3}
-
-  @doc "The distance meter: three segments, the word, and what it costs in time (UX-38)."
-  attr :distance, :atom, required: true, values: [:close, :medium, :far]
-  attr :effect, :boolean, default: true
-
-  def distance_meter(assigns) do
-    assigns =
-      assign(assigns,
-        word: @words[assigns.distance],
-        filled: @segments[assigns.distance],
-        extra: round((Switchback.Tiers.factor(assigns.distance) - 1) * 100)
-      )
-
-    ~H"""
-    <span data-distance={@distance} class="inline-flex items-center gap-x-2 text-small text-muted">
-      <span aria-hidden="true" class="flex gap-0.5">
-        <span
-          :for={n <- 1..3}
-          class={[
-            "block h-1.5 w-3.5 rounded-[2px]",
-            if(n <= @filled, do: "bg-ink-2", else: "bg-line-strong")
-          ]}
-        />
-      </span>
-      <b class="font-semibold text-ink">{@word}</b>
-      <span :if={@effect and @extra > 0}>· about {@extra}% more time than a stack you know</span>
-    </span>
-    """
-  end
-
   @doc """
   Renders an input with label and error messages.
 
