@@ -90,6 +90,18 @@ Each row of the failure table in the design (section 5.7) has tests. Names are a
 
 ## Extensions
 
+Five extensions from the design (section 10) are built. The three optional ones are not.
+
+| Extension | Built | Where |
+|---|---|---|
+| Stack distance badge and effect, from the kit's tiers table | Yes | `lib/switchback/tiers.ex`, the badge on Goal and the running head (`lib/switchback_web/components/distance_badge.ex`) |
+| Path history with a diff per version | Yes | `lib/switchback/paths*`, `lib/switchback/planning/diff.ex`, the history list and Restore on Learning path |
+| Calendar export of the sessions (`.ics`) | Yes | `GET /path.ics`, `lib/switchback/calendar.ex`, the download in the budget drawer |
+| JSON API for profile, gap and path | Yes | `GET /api/profile`, `/api/gap`, `/api/path`, with the resume token as a bearer token (`lib/switchback_web/controllers/api_controller.ex`) |
+| Coach metrics in Phoenix LiveDashboard | Yes, dev only | `/dev/dashboard`, fed by the coach telemetry events (`lib/switchback_web/telemetry.ex`) |
+| Goal from a target repository | No | |
+| Twenty-minute focus timer | No | |
+| Streaming coach replies | No | |
 
 ## Icons
 

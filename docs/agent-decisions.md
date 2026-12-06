@@ -862,3 +862,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** `<.action_error>` on Goal, Gap, Path, Profile and Progress stays at the top of its card, not between an input and a button.
   - **Why:** DESIGN §3.29.2 places a failure between the input and its button only when reading GitHub or a CV, and Start already does this. The other errors report row and card actions, which have no input and button pair.
   - **How to reverse:** move each `<.action_error>` next to the control that triggered it.
+- **TASK-060: the owner list is regrouped, and finished or agent-doable items are gone.**
+  - **The call:** `docs/owner-todo.md` now has six groups (unblock, keyed server, browser looks, decisions, before public, plugin notes). The per-task "look at" items are merged into one browser list. The TASK-063 rule question is dropped because that task is in review, not waiting on an override.
+  - **Why:** a hackathon owner needs one pass through it, and 200 lines of per-task notes hid the one blocking item.
+  - **How to reverse:** `git show a2ce360:docs/owner-todo.md` holds the previous list.
