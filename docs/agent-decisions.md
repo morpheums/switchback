@@ -836,3 +836,21 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **TASK-059 pass 3b: Progress rows pin through a button, and the step list shares Path's roving code.**
   - **The call:** each Progress row's name is a button (`#pin-<id>`) that patches `?step=N`; pinned bars carry `data-pinned` and the other rows dim. Path's step list got `data-step-button` on the chevron buttons, one tab stop (the pinned step, else the first), and the `.ConnectedViews` `roam` now handles both the bars (left/right/up/down) and the list (up/down). A server patch resets tabindex to the rendered stop; kept because the bars already work that way.
   - **How to reverse:** remove `data-step-button` and the second selector in `roam`.
+- **TASK-059 pass 3c: action failures are one inline `action_error`, cleared by the next event.**
+  - **The call:** `SwitchbackWeb.ActionError` (an `on_mount` hook on Goal, Gap, Profile, Path and Progress) holds one `action_error` assign, cleared before every event; `<.action_error>` renders it as a `role="alert"` row in the card that started the action. Every `put_flash(:error)` on those pages moved there, including Undo. Success and "already there" notices stay toasts and flashes.
+  - **How to reverse:** swap `ActionError.fail/2` back to `put_flash(:error, ...)` and delete the component.
+- **TASK-059 pass 3c: hook-written tabindex stays server-rendered, and the hook repaints after a patch.**
+  - **The call:** LiveView 1.2 re-renders the server's attribute values on every patch of the element, so a roving `tabindex` a hook wrote is reset to the server tab stop (`phx-update="ignore"` would instead freeze the pressed state and the tab stop the tests assert, and `JS.ignore_attributes` would hide server changes). The resetting is sound as a baseline. Path's `.ConnectedViews` now remembers the roved position and reapplies it in `updated()`, as `.RouteRows` already did; the days toolbar keeps the server's tab stop on purpose, since a toggle moves it.
+  - **How to reverse:** drop `settle()` and `updated()` from `.ConnectedViews`.
+- **TASK-059 pass 3c: the account popover is `phx-update="ignore"`, and a failed copy shows the link.**
+  - **The call:** `.Account` owns the toast, the dialog and the popover, so `#account-wrap` is ignored after the first render; the name and resume link are fixed for a page's life, which is fine. A failed clipboard write keeps the popover open, shows `#copy-failed` and selects a read-only field holding the same link.
+  - **How to reverse:** remove the attribute and `#copy-failed`.
+- **TASK-059 pass 3c: the 15 px button, 13.5 px coach prose and 10 px popover radius stay literal.**
+  - **The call:** DESIGN section 3 names them as literals, so only the two oklch values moved to tokens (`--shadow-lift`, and `color-mix` on `--color-primary` for the hatch).
+  - **How to reverse:** inline the old values.
+- **TASK-059 pass 3c: a refused move offers its routes as the coach's replies.**
+  - **The call:** `Loop.offered/3` turns a refused `reorder` result's route labels into reply buttons (up to 4, 60 characters) unless the model offered its own, so the panel shows the page's routes.
+  - **How to reverse:** delete the `"reorder"` clause of `offered/3`.
+- **TASK-059 pass 3c: the Start CV card shows the retry label in its progress list.**
+  - **The call:** a `:retrying` coach event adds "Retrying (n of m)" as the last line (`#start-cv-retry`), cleared by the next tool tick.
+  - **How to reverse:** remove the `:retrying` clause and `retry` key in `start_live.ex`.

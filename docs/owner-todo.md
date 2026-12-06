@@ -192,3 +192,6 @@ CLAUDE.md says never to set an API key. To reach the coach's "ready" state, the 
 
 ## TASK-059 pass 3b: check in a browser
 - Learning path: Tab into the Steps list lands on one step's chevron button; Up, Down, Home and End move focus between steps. Also check that the coach panel starts as the 52 px rail with no key set (and stays open once you unfold it), and that Goal shows the trail under the Skill profile tab. JS behaviour is not covered by the LiveView tests.
+
+## TASK-059 pass 3c: check in a browser
+- Account menu: deny clipboard access (or open over plain http), choose "Copy resume link", and check that the popover stays open with "Could not copy" and the link selected. Also check that Path's arrow-key position survives a patch (budget toggle) and that a failed Undo shows its message inside the card.
