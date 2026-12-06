@@ -648,7 +648,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
 
 - Call: the meter from TASK-015 moved into `SwitchbackWeb.DistanceBadge.badge/1`, which states the effect as "x1.25 hours" read from `Tiers.factor/1`, the same source `Estimate` uses. The design text says "x1.4"; the real far factor is 1.25, so the badge shows 1.25.
 - Why: one source for the number on screen and in the estimate.
-- Left in place: the old `distance_meter` in `core_components.ex` is now unused. That file is outside the task's scope and the guard would not allow touching it. Delete it in a later task.
+- Left in place at first: the old `distance_meter` in `core_components.ex` was unused, and that file was outside this task's scope. It was deleted in TASK-057 (8c726ca).
 - Reverse: point `goal_live.ex` and `layouts.ex` back at `<.distance_meter>`.
 - **Coordinator: TASK-045's round-2 file list is widened to `learners.ex`, `learners_test.exs` and `start_controller.ex`.**
   - **The call:** I added these three files to TASK-045's `Files modified` myself, after its implementer stopped at the scope guard as told.

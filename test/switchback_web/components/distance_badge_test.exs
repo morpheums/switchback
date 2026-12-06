@@ -4,14 +4,13 @@ defmodule SwitchbackWeb.DistanceBadgeTest do
   import Phoenix.Component
   import Phoenix.LiveViewTest
 
-  alias Switchback.Tiers
   alias SwitchbackWeb.DistanceBadge
 
-  defp badge(distance, effect \\ true) do
-    assigns = %{distance: distance, effect: effect}
+  defp badge(distance) do
+    assigns = %{distance: distance}
 
     ~H"""
-    <DistanceBadge.badge distance={@distance} effect={@effect} />
+    <DistanceBadge.badge distance={@distance} />
     """
     |> rendered_to_string()
     |> LazyHTML.from_fragment()
@@ -34,14 +33,4 @@ defmodule SwitchbackWeb.DistanceBadgeTest do
     end
   end
 
-  test "the stated multiplier is the one the estimate applies" do
-    for distance <- [:close, :medium, :far] do
-      stated = badge(distance) |> text("[data-effect]")
-      assert stated =~ "x#{Tiers.factor(distance)} hours"
-    end
-  end
-
-  test "the effect can be left out" do
-    assert count(badge(:far, false), "[data-effect]") == 0
-  end
 end

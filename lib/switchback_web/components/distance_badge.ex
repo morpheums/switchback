@@ -8,7 +8,6 @@ defmodule SwitchbackWeb.DistanceBadge do
   @segments %{close: 1, medium: 2, far: 3}
 
   attr :distance, :atom, required: true, values: [:close, :medium, :far]
-  attr :effect, :boolean, default: true
 
   def badge(assigns) do
     assigns =
@@ -30,7 +29,7 @@ defmodule SwitchbackWeb.DistanceBadge do
         />
       </span>
       <b class="font-semibold text-ink">{@word}</b>
-      <span :if={@effect} data-effect>· x{@factor} hours</span>
+      <span data-effect>· x{@factor} hours</span>
     </span>
     """
   end

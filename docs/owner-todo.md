@@ -176,3 +176,7 @@ CLAUDE.md says never to set an API key. To reach the coach's "ready" state, the 
 ## Cast the recorded sample learner (impeccable critique, TASK-057)
 - Gap analysis only shows "what you can skip" when the learner holds a skill with a transfer into the goal. A TypeScript developer with only Node.js, SQL and PostgreSQL shows no saving for the Elixir goal, because the overlay has no transfer from those skills. For the recording, use a learner with Express.js and React.js: the overlay has Express.js to Phoenix and React.js to LiveView.
 - Rule question: should `priv/data/skill_overlay.json` gain an SQL/PostgreSQL to Ecto transfer, with a note? That adds a claim, so it is your call.
+
+## Distance badge decisions (TASK-052)
+- Effect wording: the badge reads "x1.25 hours" (from `Tiers.factor/1`). UX-38 in docs/design/improvements.md says only "the distance meter" and states no wording, and the review remembered it as "about 25% more time". Which wording do you want: "x1.25 hours" or a plain percentage?
+- Restore placement: UX-45 says "The path-changed banner is one line; "What changed" opens the diff, the why and Restore." The build (TASK-053) shows an inline history list with Restore buttons, not Restore in the banner and not a popover. Is that acceptable?
