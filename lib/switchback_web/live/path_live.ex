@@ -792,6 +792,13 @@ defmodule SwitchbackWeb.PathLive do
       <p :if={@alternative} id="budget-note" class="self-center text-small text-ink-2">
         At {@alternative.minutes} minutes a day you would finish on <b class="font-semibold text-ink">{date(@alternative.finish)}</b>.
       </p>
+      <.link
+        id="calendar-export"
+        href={~p"/path.ics"}
+        class="col-span-full w-fit text-small font-medium text-ink-2 underline underline-offset-2 transition-colors duration-150 hover:text-ink"
+      >
+        Add the sessions to your calendar (.ics)
+      </.link>
       <p
         id="days-message"
         role="status"

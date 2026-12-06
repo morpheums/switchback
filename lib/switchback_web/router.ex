@@ -17,12 +17,21 @@ defmodule SwitchbackWeb.Router do
     plug :accepts, ["json"]
   end
 
+  scope "/api", SwitchbackWeb do
+    pipe_through :api
+
+    get "/profile", ApiController, :profile
+    get "/gap", ApiController, :gap
+    get "/path", ApiController, :path
+  end
+
   scope "/", SwitchbackWeb do
     pipe_through :browser
 
     post "/start", StartController, :create
     get "/resume", ResumeController, :show
     delete "/start-over", ResumeController, :start_over
+    get "/path.ics", CalendarController, :show
 
     # Every page joins this one live_session so the sticky coach survives navigation.
     live_session :learner, on_mount: [{SwitchbackWeb.LearnerAuth, :mount_scope}] do

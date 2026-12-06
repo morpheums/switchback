@@ -664,7 +664,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
 
 ## TASK-045 round 2: failed import writes
 
-- Call: a failed profile write is the `:failed` outcome, counted in `failed`, and shown as `Intake.problem_text/1` on Profile, on Start (instead of "No skills found") and in the Start toast. The import bar is a `<progress max=100>` filled by repos read, because the repo total is not known during the run.
+- Call: a failed profile write is the `:failed` outcome, counted in `failed`, and shown as `Intake.problem_text/1` on Profile, on Start (instead of "No skills found") and in the Start toast. The import bar is a `<progress max=100>`: while repos are read it has no value (indeterminate), because the repo total is not known during the run, and it shows 100 once the import is done. The status line carries the running count. Reverse: send the repo total up front and compute read over total.
 - Why: the review found failed writes reported as "outside the catalogue".
 - Left in place: `start_live_test.exs` is outside the task's scope, so its `render_async` calls keep the default timeout, and the Start cases are tested in `import_test.exs`.
 - Reverse: map `{:error, _}` back to `:outside` in `Intake.record/4`.
@@ -675,3 +675,27 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - Call: Restore puts the step order back and does not restore waivers. Why: waivers are insisted skips the learner chose against a later plan, and bringing them back could hide steps the learner now needs. Reverse: pass the old version's waivers to `Learners.set_order/3` in `Paths.restore_version/2`.
 - Call: a restore that would change nothing stores nothing and returns `{:error, :no_change}`. Why: a version that equals its parent adds noise and a false "Restored" row. Reverse: drop the `:no_change` branch.
 - Call: `Paths.list_versions/2` shows 20 versions by default (`limit:` overrides). Why: the popover has to stay short, and one extra row is read so the oldest shown still has its diff. Reverse: change `@default_history`.
+
+## TASK-054: calendar export
+
+- Call: events are all-day (`DTSTART;VALUE=DATE`), with the minutes named in the description. Why: the schedule knows dates and minutes, not a time of day, and inventing one would put false times in the learner's calendar. Reverse: add a start time to `Calendar.event/5` and use DTSTART with DURATION.
+- Call: UID is `skill-<skill id>-<session number>@switchback`. Why: stable across exports and carries nothing about the learner. A schedule that shifts keeps the UIDs, so a re-import updates the events. Reverse: change the UID line in `Calendar.event/5`.
+- Call: `to_ics/3` takes the learner's minutes and the DTSTAMP time as arguments. Why: the plan does not hold minutes, and the module stays pure with no clock.
+- Call: a visitor with no learner goes to `/`, a learner with no goal to `/goal`. Why: the same places the live pages send them. Reverse: change the two redirects in `CalendarController`.
+- Call: the link sits in the budget drawer (UX-27 and UX-42 say so), as `#calendar-export` in `path_live.ex`.
+
+## TASK-055: JSON API
+
+- Call: the token comes only from `Authorization: Bearer`, never a query string or the session. Why: a query token lands in logs, and a session fallback would make the API browser-authorised. The resume token is a bearer secret: anyone holding it is that learner for 180 days. Reverse: change `authorize/2` in `ApiController`.
+- Call: a learner with no goal gets 200 with `goal: null` and empty rows, not an error. Why: the pages show an empty state, not a failure. Reverse: return 404 in the `_` clauses of `gap/2` and `path/2`.
+- Call: the API reads `Paths.current/1` (stores nothing), as the Gap page does, not `current_with_version/1`. Why: a GET must not write plan versions. Reverse: switch the call.
+- Call: `skill_id` and `step` numbers are exposed because the pages carry them in links and DOM ids; no timestamps, cache data or learner ids. Reverse: drop the field from `ApiJSON`.
+- **Coordinator: TASK-055's implementer wrote its two new files through a Bash heredoc.**
+  - **The call:** I kept them. `api_controller.ex` and `api_json.ex` are new files in the task's own list, and no guard was bypassed for another task's files. Before merging I read both. The token check reads only the `Authorization` header and logs nothing. Every query is scoped by the token's learner. The view encodes explicit fields, with no Repo calls and no token. The routes sit in the `:api` pipeline.
+  - **Why:** the content is in scope and reviewed, so rewriting it through the Edit tool would change nothing.
+  - **How to reverse:** the Group 9 review reads these files like any others.
+
+## TASK-056: coach metrics
+
+- Call: two new events, `[:switchback, :coach, :retry]` (`kind`, `attempt`; `delay_ms`) and `[:switchback, :coach, :failure]` (`kind`, `attempt`, `status`), both emitted from `Coach.Anthropic`. Why: the existing request span only tags `outcome`, and a failure counter by kind is clearer on its own event. Retry is emitted where `Retry.decide/2` is applied, so `retry.ex` and `loop.ex` are untouched. Reverse: drop the two `:telemetry.execute` calls and their metrics.
+- Call: metadata holds only kind, attempt number and status code; no key, body, messages or learner data.

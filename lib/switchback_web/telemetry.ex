@@ -9,11 +9,7 @@ defmodule SwitchbackWeb.Telemetry do
   @impl true
   def init(_arg) do
     children = [
-      # Telemetry poller will execute the given period measurements
-      # every 10_000ms. Learn more here: https://telemetry-metrics.hexdocs.pm
       {:telemetry_poller, measurements: periodic_measurements(), period: 10_000}
-      # Add reporters as children of your supervision tree.
-      # {Telemetry.Metrics.ConsoleReporter, metrics: metrics()}
     ]
 
     Supervisor.init(children, strategy: :one_for_one)
@@ -21,7 +17,6 @@ defmodule SwitchbackWeb.Telemetry do
 
   def metrics do
     [
-      # Phoenix Metrics
       summary("phoenix.endpoint.start.system_time",
         unit: {:native, :millisecond}
       ),
@@ -51,8 +46,6 @@ defmodule SwitchbackWeb.Telemetry do
         tags: [:event],
         unit: {:native, :millisecond}
       ),
-
-      # Database Metrics
       summary("switchback.repo.query.total_time",
         unit: {:native, :millisecond},
         description: "The sum of the other measurements"
@@ -74,20 +67,28 @@ defmodule SwitchbackWeb.Telemetry do
         description:
           "The time the connection spent waiting before being checked out for the query"
       ),
-
-      # VM Metrics
       summary("vm.memory.total", unit: {:byte, :kilobyte}),
       summary("vm.total_run_queue_lengths.total"),
       summary("vm.total_run_queue_lengths.cpu"),
-      summary("vm.total_run_queue_lengths.io")
+      summary("vm.total_run_queue_lengths.io"),
+      summary("switchback.coach.request.duration",
+        event_name: "switchback.coach.request.stop",
+        tags: [:outcome],
+        unit: {:native, :millisecond}
+      ),
+      counter("switchback.coach.request.count",
+        event_name: "switchback.coach.request.stop",
+        tags: [:outcome]
+      ),
+      counter("switchback.coach.retry.count", tags: [:kind]),
+      summary("switchback.coach.retry.delay_ms", tags: [:kind], unit: :millisecond),
+      counter("switchback.coach.failure.count", tags: [:kind])
     ]
   end
 
   defp periodic_measurements do
     [
-      # A module, function and arguments to be invoked periodically.
-      # This function must call :telemetry.execute/3 and a metric must be added above.
-      # {SwitchbackWeb, :count_users, []}
+      # Add :telemetry.execute/3 callers here and a metric in metrics/0.
     ]
   end
 end
