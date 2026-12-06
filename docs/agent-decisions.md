@@ -694,3 +694,8 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** I kept them. `api_controller.ex` and `api_json.ex` are new files in the task's own list, and no guard was bypassed for another task's files. Before merging I read both. The token check reads only the `Authorization` header and logs nothing. Every query is scoped by the token's learner. The view encodes explicit fields, with no Repo calls and no token. The routes sit in the `:api` pipeline.
   - **Why:** the content is in scope and reviewed, so rewriting it through the Edit tool would change nothing.
   - **How to reverse:** the Group 9 review reads these files like any others.
+
+## TASK-056: coach metrics
+
+- Call: two new events, `[:switchback, :coach, :retry]` (`kind`, `attempt`; `delay_ms`) and `[:switchback, :coach, :failure]` (`kind`, `attempt`, `status`), both emitted from `Coach.Anthropic`. Why: the existing request span only tags `outcome`, and a failure counter by kind is clearer on its own event. Retry is emitted where `Retry.decide/2` is applied, so `retry.ex` and `loop.ex` are untouched. Reverse: drop the two `:telemetry.execute` calls and their metrics.
+- Call: metadata holds only kind, attempt number and status code; no key, body, messages or learner data.
