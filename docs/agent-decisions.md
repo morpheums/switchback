@@ -668,3 +668,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - Why: the review found failed writes reported as "outside the catalogue".
 - Left in place: `start_live_test.exs` is outside the task's scope, so its `render_async` calls keep the default timeout, and the Start cases are tested in `import_test.exs`.
 - Reverse: map `{:error, _}` back to `:outside` in `Intake.record/4`.
+
+## TASK-053: path history
+
+- Call: every history row ends "By you.". Why: the only author of a version today is the learner, and UX-28 asks rows to say who. Reverse: drop the sentence in `path_live.ex`, or add a `by` field to `plan_versions` when another author exists.
+- Call: Restore puts the step order back and does not restore waivers. Why: waivers are insisted skips the learner chose against a later plan, and bringing them back could hide steps the learner now needs. Reverse: pass the old version's waivers to `Learners.set_order/3` in `Paths.restore_version/2`.
+- Call: a restore that would change nothing stores nothing and returns `{:error, :no_change}`. Why: a version that equals its parent adds noise and a false "Restored" row. Reverse: drop the `:no_change` branch.
+- Call: `Paths.list_versions/2` shows 20 versions by default (`limit:` overrides). Why: the popover has to stay short, and one extra row is read so the oldest shown still has its diff. Reverse: change `@default_history`.

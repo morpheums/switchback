@@ -4,7 +4,7 @@ defmodule SwitchbackWeb.PathLive do
 
   alias Switchback.{Clock, Learners, Paths, Skills}
   alias Switchback.Learners.Scope
-  alias Switchback.Planning.{Diff, Layout}
+  alias Switchback.Planning.Layout
   alias SwitchbackWeb.Params
 
   import SwitchbackWeb.PlanComponents
@@ -142,6 +142,16 @@ defmodule SwitchbackWeb.PathLive do
 
   def handle_event("toggle_history", _params, socket) do
     {:noreply, assign(socket, history_open?: !socket.assigns.history_open?)}
+  end
+
+  def handle_event("restore_version", %{"number" => number}, socket) do
+    with {number, ""} <- Integer.parse(number),
+         {:ok, _version} <- Paths.restore_version(socket.assigns.current_scope, number) do
+      {:noreply, load(socket)}
+    else
+      _ ->
+        {:noreply, put_flash(socket, :error, "Could not restore that version. Nothing changed.")}
+    end
   end
 
   def handle_event("toggle_budget", _params, socket) do
@@ -310,23 +320,18 @@ defmodule SwitchbackWeb.PathLive do
     end
   end
 
-  # Each stored version with what it changed from the one before.
   defp history(scope) do
-    versions = Paths.versions(scope)
-
-    versions
-    |> Enum.with_index()
-    |> Enum.map(fn {version, index} ->
-      previous = Enum.at(versions, index + 1)
-
-      note =
-        if previous,
-          do: change_text(Diff.between(previous.snapshot, version.snapshot), %{}),
-          else: "First path from the gap analysis."
-
-      %{number: version.number, note: note, current?: index == 0}
-    end)
+    for %{version: version, diff: diff, current?: current?} <- Paths.list_versions(scope) do
+      %{number: version.number, note: history_note(version, diff), current?: current?}
+    end
   end
+
+  defp history_note(_version, nil), do: "First path from the gap analysis."
+
+  defp history_note(%{cause: "Restored " <> _ = cause}, diff),
+    do: "#{cause}. #{change_text(diff, %{})}"
+
+  defp history_note(_version, diff), do: change_text(diff, %{})
 
   # The finish date at another daily budget, for the note in the drawer.
   defp alternative(scope) do
@@ -553,7 +558,18 @@ defmodule SwitchbackWeb.PathLive do
               class="flex flex-wrap items-baseline gap-x-3 py-2"
             >
               <b class="font-semibold">v{entry.number}<span :if={entry.current?}> · current</span></b>
-              <span class="text-ink-2">{entry.note}</span>
+              <span class="min-w-0 flex-1 text-ink-2">{entry.note} By you.</span>
+              <.button
+                :if={!entry.current?}
+                id={"restore-#{entry.number}"}
+                type="button"
+                variant="small"
+                phx-click="restore_version"
+                phx-value-number={entry.number}
+                aria-label={"Restore version #{entry.number}"}
+              >
+                Restore
+              </.button>
             </li>
           </ol>
           <.budget_drawer
