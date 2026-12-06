@@ -105,7 +105,8 @@ Checked by reading the code and each task's notes on 2026-12-05. Nothing here wa
 | UX-5, UX-24, UX-29, UX-30 | Built | TASK-027, TASK-032 |
 | UX-6 to UX-8, UX-32, UX-43 | Built | TASK-031 |
 | UX-9, UX-26 | Built | TASK-033. Wiring the Progress charts to the pinned step is deferred to TASK-059 (`path_live.ex` and the charts are under review) |
-| UX-10, UX-15, UX-58, UX-59 | Built | TASK-013, TASK-045 |
+| UX-10, UX-58, UX-59 | Built | TASK-013, TASK-045 |
+| UX-15 | Built | TASK-045, round 2: the thin bar `#import-bar`, the repo list `#import-repos`, and a live region `#import-summary` that holds only the summary. Round 1 had marked it built without the bar. |
 | UX-11, UX-52 | Built | TASK-015; the distance meter is built (TASK-052) |
 | UX-12, UX-13, UX-48, UX-55 | Superseded | By route rows (UX-55, UX-56): TASK-030, TASK-022 |
 | UX-14, UX-53 | Built | TASK-022 |
