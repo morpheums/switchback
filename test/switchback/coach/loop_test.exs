@@ -117,6 +117,23 @@ defmodule Switchback.Coach.LoopTest do
     assert_received {:coach_progress, ^ref, {:retrying, %Error{kind: :rate_limited}, 1, _}}
   end
 
+  test "a retry never sleeps past the run's deadline", %{scope: scope, ref: ref} do
+    test = self()
+
+    Req.Test.expect(Anthropic, fn conn ->
+      conn
+      |> Plug.Conn.put_resp_header("retry-after", "30")
+      |> Plug.Conn.put_status(429)
+      |> Req.Test.json(Fixture.error("rate_limit_error", "slow"))
+    end)
+
+    Req.Test.expect(Anthropic, fn conn -> Req.Test.json(conn, Fixture.text("Back.")) end)
+
+    run(scope, ref, deadline_ms: 5_000, sleep: fn ms -> send(test, {:slept, ms}) end)
+
+    assert_received {:slept, 5_000}
+  end
+
   test "failure row 7: a malformed reply runs no tool", %{scope: scope, ref: ref} do
     before = custom_skills()
 

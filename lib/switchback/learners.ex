@@ -132,6 +132,15 @@ defmodule Switchback.Learners do
   end
 
   @doc """
+  Runs `fun` in one transaction. It returns `{:ok, value}` or `{:error, reason}`, and an error
+  rolls back everything `fun` wrote.
+  """
+  @spec transaction(Scope.t(), (-> {:ok, term()} | {:error, term()})) ::
+          {:ok, term()} | {:error, term()}
+  def transaction(%Scope{learner: %Learner{}}, fun) when is_function(fun, 0),
+    do: Repo.transact(fun)
+
+  @doc """
   Saves GitHub-import rows (`record_profile_skill/3` attrs, each with `skill_id`) in one write.
 
   Rows the learner confirmed or typed are kept as they are. A row that fails validation is

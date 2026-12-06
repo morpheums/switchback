@@ -783,3 +783,19 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **TASK-059 pass 2a: kit skill names are unique among shared skills only.**
   - **The call:** a partial unique index on `skills(name) WHERE learner_id IS NULL`; a custom skill may reuse a kit name. The seed has no duplicate names.
   - **How to reverse:** roll back migration `UniqueSharedSkillName`.
+- **TASK-059 pass 2a: the retry label counts retries for every kind.**
+  - **The call:** `Coach.Retry.label/2` gives "Retrying (n of budget)" with `Retry.max_retries/1` as the budget, so a 429 reads "n of 3", a 500 "n of 2" and a timeout "n of 1". The web layer holds no numbers. This replaces the mixed count in the earlier "Retry label" call.
+  - **Why:** a 429 counted retries while the others counted tries, so "2 of 3" meant different things.
+  - **How to reverse:** restore the three `retry_label/2` clauses in `coach_live.ex`.
+- **TASK-059 pass 2a: a retry sleep is capped by the run's remaining time.**
+  - **The call:** `Loop` passes `:remaining` to `Anthropic`, which sleeps `min(delay, remaining)`. The next turn check then ends the run with the deadline error.
+  - **How to reverse:** drop `bounded/2` in `anthropic.ex`.
+- **TASK-059 pass 2a: `Coach.Demo` keeps `:persistent_term`.**
+  - **The call:** left as is. The module exists only in dev and test; the switches are set by a click and read on every request from any process, which `:persistent_term` serves with no process hop or table owner. The global GC cost of a write does not matter at a few writes per demo.
+  - **How to reverse:** hold the two switches in an `Agent` started under the application supervisor in dev.
+- **TASK-059 pass 2a: dev-only no-key bypass for the scripted stand-in.**
+  - **The call:** design section 9 says the stand-in fills the coach panel without a key. `config/dev.exs` sets `:coach_demo_active` to `{Demo, :active?}`; with no key and a fault or the stand-in on, `Anthropic` uses a placeholder key (never sent: the plugin answers first) and `Coach.status/0` is `:ready`. With both switches off, no key still refuses. Test and prod config do not set it (tested).
+  - **How to reverse:** delete the `:coach_demo_active` line from `config/dev.exs`.
+- **TASK-059 pass 2a: `Learners.transaction/2` wraps the coach tool transaction.**
+  - **The call:** `Coach.Tools` runs each tool through `Learners.transaction/2`, so no `Repo` call is left outside a context. `skills/1` in `start_live.ex` now calls `StartController.skills/1`, and the two `coach_run_opts` reads share `Coach.run_opts/0`. `Skills.graph/1` filters edges with subqueries.
+  - **How to reverse:** inline `Repo.transact` in `Tools.transact/4`.

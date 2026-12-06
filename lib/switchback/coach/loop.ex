@@ -147,6 +147,7 @@ defmodule Switchback.Coach.Loop do
     state.opts
     |> Keyword.take([:api_key, :sleep])
     |> Keyword.put(:notify, &progress(state, &1))
+    |> Keyword.put(:remaining, fn -> state.stop_at - state.now.() end)
     |> Keyword.put(
       :receive_timeout,
       min(remaining, Keyword.get(state.opts, :receive_timeout, remaining))

@@ -80,4 +80,18 @@ defmodule Switchback.Coach.RetryTest do
     kind = Process.get(:no_such_key, :bogus)
     assert_raise FunctionClauseError, fn -> Error.new(kind) end
   end
+
+  test "the budgets the retry label counts against are the ones decide/2 enforces" do
+    for kind <- [:rate_limited, :server, :timeout, :connection] do
+      budget = Retry.max_retries(kind)
+      assert {:retry, _} = Retry.decide(err(kind), budget - 1)
+      assert Retry.decide(err(kind), budget) == :stop
+    end
+  end
+
+  test "the retry label counts retries against the budget for every kind" do
+    assert Retry.label(err(:rate_limited), 2) == "Retrying (2 of 3)"
+    assert Retry.label(err(:server), 1) == "Retrying (1 of 2)"
+    assert Retry.label(err(:timeout), 1) == "Retrying (1 of 1)"
+  end
 end

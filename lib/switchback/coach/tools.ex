@@ -4,7 +4,7 @@ defmodule Switchback.Coach.Tools do
   as the buttons. The learner always comes from the scope, never from the model's input.
   """
 
-  alias Switchback.{Clock, Intake, Learners, Paths, Repo, Skills}
+  alias Switchback.{Clock, Intake, Learners, Paths, Skills}
   alias Switchback.Learners.{Learner, Scope}
 
   @names ~w(read_overview search_skills update_profile set_goal adjust_goal add_custom_skill
@@ -124,27 +124,14 @@ defmodule Switchback.Coach.Tools do
   def dispatch(_scope, _name, _input, _opts), do: {:error, "no learner in this session"}
 
   defp transact(scope, name, input, opts) do
-    result =
-      Repo.transaction(fn ->
-        case run(name, scope, input, opts) do
-          {:ok, value} -> value
-          {:error, reason} -> Repo.rollback(reason)
-        end
-      end)
-
-    case result do
+    case Learners.transaction(scope, fn -> run(name, scope, input, opts) end) do
       {:ok, value} -> {:ok, value}
       {:error, reason} -> {:error, message(reason)}
     end
   end
 
   # `:source` labels the skills update_profile saves; a CV read passes :cv and wins over the model.
-  defp run("update_profile", scope, %{"action" => "set"} = input, opts),
-    do: set_profile(scope, input, source(Keyword.get(opts, :source), input["basis"]))
-
-  defp run(name, scope, input, _opts), do: run(name, scope, input)
-
-  defp run("read_overview", scope, _input) do
+  defp run("read_overview", scope, _input, _opts) do
     learner = Learners.refresh_learner(scope)
     goal = Learners.get_goal(scope)
 
@@ -157,7 +144,7 @@ defmodule Switchback.Coach.Tools do
      }}
   end
 
-  defp run("search_skills", scope, input) do
+  defp run("search_skills", scope, input, _opts) do
     with {:ok, query} <- text(input, "query", @max_query) do
       skills =
         for s <- Skills.search(scope, query, 10),
@@ -167,9 +154,9 @@ defmodule Switchback.Coach.Tools do
     end
   end
 
-  defp run("update_profile", scope, input) do
+  defp run("update_profile", scope, input, opts) do
     case input["action"] do
-      "set" -> set_profile(scope, input, source(nil, input["basis"]))
+      "set" -> set_profile(scope, input, source(Keyword.get(opts, :source), input["basis"]))
       "remove" -> with_skill(scope, input, &remove_profile(scope, &1))
       "confirm" -> with_skill(scope, input, &confirm_profile(scope, &1))
       "confirm_all" -> {:ok, %{status: "confirmed", confirmed: Learners.confirm_all(scope)}}
@@ -177,14 +164,14 @@ defmodule Switchback.Coach.Tools do
     end
   end
 
-  defp run("set_goal", scope, input) do
+  defp run("set_goal", scope, input, _opts) do
     with {:ok, attrs} <- goal_attrs(input),
          {:ok, goal} <- Learners.set_goal(scope, attrs) do
       {:ok, %{status: "saved", title: goal.title}}
     end
   end
 
-  defp run("adjust_goal", scope, input) do
+  defp run("adjust_goal", scope, input, _opts) do
     case input["action"] do
       "add" -> with_skill(scope, input, &add_goal_skill(scope, &1, input["target_level"]))
       "remove" -> with_skill(scope, input, &remove_goal_skill(scope, &1))
@@ -192,7 +179,7 @@ defmodule Switchback.Coach.Tools do
     end
   end
 
-  defp run("add_custom_skill", scope, input) do
+  defp run("add_custom_skill", scope, input, _opts) do
     with {:ok, name} <- text(input, "name", 120),
          {:ok, category} <- optional_text(input, "category", 80),
          attrs = %{
@@ -206,7 +193,7 @@ defmodule Switchback.Coach.Tools do
     end
   end
 
-  defp run("reorder", scope, input) do
+  defp run("reorder", scope, input, _opts) do
     with {:ok, id} <- parse_id(input["skill_id"]),
          {:ok, skill} <- Skills.fetch_skill(scope, id),
          {:ok, position} <- position(input["position"]) do
@@ -216,7 +203,7 @@ defmodule Switchback.Coach.Tools do
     end
   end
 
-  defp run("set_time_budget", scope, input) do
+  defp run("set_time_budget", scope, input, _opts) do
     with :ok <- check_list(input["weekdays"], 7, "weekdays"),
          attrs = %{minutes_per_day: input["minutes_per_day"], weekdays: input["weekdays"]},
          {:ok, learner} <- Learners.set_time_budget(scope, attrs) do
@@ -225,7 +212,7 @@ defmodule Switchback.Coach.Tools do
     end
   end
 
-  defp run("record_progress", scope, input) do
+  defp run("record_progress", scope, input, _opts) do
     with {:ok, id} <- parse_id(input["skill_id"]),
          {:ok, minutes} <- minutes(input["minutes"]),
          {:ok, _row} <- Paths.record_minutes(scope, id, minutes, Clock.today()) do
@@ -233,7 +220,7 @@ defmodule Switchback.Coach.Tools do
     end
   end
 
-  defp run("offer_replies", _scope, input) do
+  defp run("offer_replies", _scope, input, _opts) do
     replies = input["replies"]
 
     with :ok <- check_list(replies, @max_replies, "replies"),

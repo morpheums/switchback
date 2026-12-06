@@ -45,6 +45,10 @@ if Mix.env() in [:dev, :test] do
       set_scripted(false)
     end
 
+    @doc "True when a fault is set or the stand-in is on, so a request needs no real key."
+    @spec active?() :: boolean()
+    def active?, do: fault() != nil or scripted?()
+
     @doc "Req plugin entry point."
     @spec attach(Req.Request.t()) :: Req.Request.t()
     def attach(request), do: Req.Request.prepend_request_steps(request, switchback_demo: &step/1)

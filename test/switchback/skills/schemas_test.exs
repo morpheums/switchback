@@ -6,7 +6,9 @@ defmodule Switchback.Skills.SchemasTest do
   @skill %{name: "Elixir", slug: "elixir", kind: :language, base_hours: 40}
 
   defp skill!(attrs \\ %{}) do
-    attrs = Map.merge(@skill, Map.new(attrs))
+    given = Map.new(attrs)
+    attrs = Map.merge(@skill, given)
+    attrs = if Map.has_key?(given, :name), do: attrs, else: %{attrs | name: attrs.slug}
     %Skill{} |> Skill.seed_changeset(attrs) |> Repo.insert!()
   end
 
@@ -42,7 +44,7 @@ defmodule Switchback.Skills.SchemasTest do
 
     test "slug uniqueness ignores case because the slug is lowercased" do
       skill!()
-      cs = Skill.changeset(%Skill{}, %{@skill | slug: "ELIXIR"})
+      cs = Skill.changeset(%Skill{}, %{@skill | slug: "ELIXIR", name: "Elixir Two"})
       assert {:error, cs} = Repo.insert(cs)
       assert errors_on(cs).slug != []
     end

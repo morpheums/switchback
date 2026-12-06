@@ -61,6 +61,8 @@ defmodule SwitchbackWeb.StartController do
     end
   end
 
-  defp skills(1), do: "1 skill"
-  defp skills(n), do: "#{n} skills"
+  @doc "The count with its noun, for the hand-off messages."
+  @spec skills(non_neg_integer()) :: String.t()
+  def skills(1), do: "1 skill"
+  def skills(n), do: "#{n} skills"
 end

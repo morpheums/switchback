@@ -53,12 +53,16 @@ defmodule Switchback.Skills do
   @spec graph(Scope.t() | nil) :: Graph.t()
   def graph(scope) when is_nil(scope) or is_struct(scope, Scope) do
     skills = Repo.all(visible_skills(scope))
-    ids = MapSet.new(skills, & &1.id)
+    ids = visible_skills(scope) |> select([s], s.id)
 
     prerequisites =
-      Repo.all(Prerequisite) |> Enum.filter(&(&1.skill_id in ids and &1.requires_id in ids))
+      Repo.all(
+        from p in Prerequisite,
+          where: p.skill_id in subquery(ids) and p.requires_id in subquery(ids)
+      )
 
-    transfers = Repo.all(Transfer) |> Enum.filter(&(&1.from_id in ids and &1.to_id in ids))
+    transfers =
+      Repo.all(from t in Transfer, where: t.from_id in subquery(ids) and t.to_id in subquery(ids))
 
     %Graph{
       skills: Map.new(skills, &{&1.id, &1}),
@@ -95,8 +99,9 @@ defmodule Switchback.Skills do
   def create_custom_skill(%Scope{learner: %{id: learner_id}} = scope, attrs) when is_map(attrs) do
     {required, attrs} = Map.pop(attrs, :prerequisites, [])
     base = attrs |> Map.get(:name, "") |> to_string() |> slugify()
-    attrs = Map.put(attrs, :slug, "mine-#{learner_id}-#{base}")
-    changeset = Skill.changeset(%Skill{learner_id: learner_id}, attrs)
+
+    changeset =
+      Skill.custom_changeset(%Skill{learner_id: learner_id}, attrs, "mine-#{learner_id}-#{base}")
 
     Repo.transact(fn ->
       with {:ok, skill} <- Repo.insert(changeset),

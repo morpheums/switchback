@@ -328,7 +328,7 @@ defmodule SwitchbackWeb.StartLive do
     ref = make_ref()
     scope = Scope.for_learner(learner)
     message = [document, %{"type" => "text", "text" => @instruction}]
-    opts = [ref: ref, caller: self(), source: :cv] ++ run_opts()
+    opts = [ref: ref, caller: self(), source: :cv] ++ Coach.run_opts()
 
     socket
     |> assign(
@@ -348,8 +348,6 @@ defmodule SwitchbackWeb.StartLive do
       supervisor: Switchback.TaskSupervisor
     )
   end
-
-  defp run_opts, do: Application.get_env(:switchback, :coach_run_opts, [])
 
   defp create_reader do
     case Learners.create_learner() do
@@ -409,14 +407,11 @@ defmodule SwitchbackWeb.StartLive do
 
   defp kind_label(name), do: name |> CV.kind() |> to_string() |> String.upcase()
 
-  defp skills(1), do: "1 skill"
-  defp skills(n), do: "#{n} skills"
-
   # Each stage of the read, finished except the last while the read runs.
   defp progress_lines(read) do
     lines =
       [{"Read #{read.file}", true}] ++
-        if(read.found > 0, do: [{"Found #{skills(read.found)}", true}], else: []) ++
+        if(read.found > 0, do: [{"Found #{StartController.skills(read.found)}", true}], else: []) ++
         if(read.checking?, do: [{"Checking them against the skill graph…", false}], else: [])
 
     last = length(lines) - 1
