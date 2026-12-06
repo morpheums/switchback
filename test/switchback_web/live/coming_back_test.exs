@@ -46,6 +46,21 @@ defmodule SwitchbackWeb.ComingBackTest do
       assert has_element?(view, "#done-today")
     end
 
+    test "coming back on a day off lands on Progress check offering Study anyway", %{
+      conn: conn,
+      scope: scope,
+      skill: skill
+    } do
+      set_goal(scope, skill)
+      days = Enum.reject(1..7, &(&1 == Date.day_of_week(Clock.today())))
+      {:ok, _} = Learners.set_time_budget(scope, %{weekdays: days})
+
+      {:ok, view, _html} = conn |> live(~p"/") |> follow_redirect(conn)
+
+      assert has_element?(view, "#study-anyway")
+      refute has_element?(view, "#done-today")
+    end
+
     test "a learner without a goal sees Start", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/")
       assert has_element?(view, "#start-heading")
