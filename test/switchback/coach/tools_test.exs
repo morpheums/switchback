@@ -113,6 +113,27 @@ defmodule Switchback.Coach.ToolsTest do
     assert Learners.get_goal(scope).template_key == slug
   end
 
+  test "set_goal combines a role with a stack template", %{scope: scope, elixir: elixir} do
+    input = %{"template" => "backend-engineer", "stack" => "stack-elixir"}
+
+    assert {:ok, %{status: "saved", title: "Backend engineer · Elixir"}} =
+             Tools.dispatch(scope, "set_goal", input)
+
+    assert %{template_key: "backend-engineer+stack-elixir", target_stack: "Learn Elixir"} =
+             Learners.get_goal(scope)
+
+    assert elixir.id in Enum.map(Learners.list_goal_skills(scope), & &1.skill_id)
+  end
+
+  test "set_goal refuses an unknown stack and keeps the old goal", %{scope: scope, elixir: elixir} do
+    goal(scope, [elixir])
+    input = %{"template" => "backend-engineer", "stack" => "stack-cobol"}
+
+    assert {:error, message} = Tools.dispatch(scope, "set_goal", input)
+    assert message =~ "unknown stack template"
+    assert Learners.get_goal(scope).title == "Ship"
+  end
+
   test "set_goal from explicit skills", %{scope: scope, elixir: elixir} do
     input = %{
       "kind" => "project",

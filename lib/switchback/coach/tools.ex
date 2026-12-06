@@ -51,9 +51,20 @@ defmodule Switchback.Coach.Tools do
       ),
       spec(
         "set_goal",
-        "Replace the learner's goal with a template slug, or with kind, title and skills.",
+        "Replace the learner's goal with a template slug, a role template plus a stack " <>
+          "template, or kind, title and skills.",
         %{
-          template: nullable("string", "Goal template slug."),
+          template:
+            nullable(
+              "string",
+              "Role template (#{template_slugs(:role)}) or stack template (#{template_slugs(:stack)})."
+            ),
+          stack:
+            nullable(
+              "string",
+              "Stack template to combine with a role template, as in Backend engineer · Elixir; " <>
+                "null for any stack."
+            ),
           kind: nullable("string", "role, project or stack."),
           title: nullable("string", "Goal title."),
           target_stack: nullable("string", "Stack the goal targets."),
@@ -318,10 +329,20 @@ defmodule Switchback.Coach.Tools do
     end
   end
 
-  defp goal_attrs(%{"template" => slug}) when is_binary(slug) and slug != "" do
-    if String.length(slug) <= 80,
-      do: {:ok, %{template: slug}},
-      else: {:error, "template too long"}
+  defp goal_attrs(%{"template" => slug} = input) when is_binary(slug) and slug != "" do
+    cond do
+      String.length(slug) > 80 ->
+        {:error, "template too long"}
+
+      input["stack"] in [nil, ""] ->
+        {:ok, %{template: slug}}
+
+      stack_slug?(input["stack"]) ->
+        {:ok, %{template: slug, stack: input["stack"]}}
+
+      true ->
+        {:error, "unknown stack template; stacks are: " <> template_slugs(:stack)}
+    end
   end
 
   defp goal_attrs(input) do
@@ -331,6 +352,14 @@ defmodule Switchback.Coach.Tools do
       {:ok, %{kind: input["kind"], title: title, target_stack: stack, skills: skills}}
     end
   end
+
+  defp stack_slug?(slug) when is_binary(slug),
+    do: match?(%{kind: :stack}, Skills.get_template(slug))
+
+  defp stack_slug?(_slug), do: false
+
+  defp template_slugs(kind),
+    do: for(%{kind: ^kind, slug: slug} <- Skills.list_templates(), do: slug) |> Enum.join(", ")
 
   defp goal_rows(nil), do: {:ok, []}
 

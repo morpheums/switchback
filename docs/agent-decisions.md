@@ -898,3 +898,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** Phoenix's own `--open` flag on the alias's `phx.server` step. `mix phx.server` alone opens nothing.
   - **Why:** the owner asked for it. It opens a tab on every `mix dev`; on the very first run the catalogue may still be seeding for a moment, so a reload shows it.
   - **How to reverse:** drop `--open` from the `dev` alias in `mix.exs`.
+- **TASK-071 (owner decision, 2026-12-06): a role goal can name its stack (D13).**
+  - **The call:** "Backend engineer · Elixir" is the role template's skills plus the stack template's, de-duplicated with the higher target level winning. On Goal a role opens a stack step ("Any stack" keeps today's role goal); the coach's `set_goal` takes `template` plus `stack`. The goal stores `role+stack` as its template key and the stack template's name as its target stack, so the distance badge and planner treat it as they treat a stack goal. Plain stack templates stay pickable on their own.
+  - **Why:** the owner chose it; design 4 offered roles and stacks only as separate goals. Storing the target stack reuses the distance rule unchanged. The tool spec now lists the template slugs, since the coach had no other way to learn them; an unknown stack is refused with the valid list and nothing changes.
+  - **How to reverse:** revert the TASK-071 commit; saved goals keep working, as their template key is only used to mark the chosen button.
