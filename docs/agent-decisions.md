@@ -741,3 +741,22 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** TASK-067 is parked as BLOCKED. TASK-058 no longer depends on it. TASK-058's file list now names directories (`lib/switchback`, `test/switchback`, `test/switchback_web`) plus the four web files its carried items touch.
   - **Why:** the file-scope guard applies the lowest-numbered IN_PROGRESS task's scope. TASK-062 waits on the owner (docs/owner-todo.md), so no task numbered above 062 can write files, and TASK-067 was blocked on its first write. TASK-058 and 059 are numbered below it. Running the audit last also means it covers the tests 058 and 059 add.
   - **How to reverse:** once the owner moves TASK-062, put TASK-067 back to READY and restore the dependency.
+- **TASK-058 pass 1: one session log per skill per day, enforced by a unique index.**
+  - **The call:** `session_logs` gets a unique index on `(learner_id, skill_id, on)`. `record_session/2` inserts with `on_conflict: :nothing` and returns the existing row. The migration first deletes duplicate rows, keeping the oldest.
+  - **Why:** a double click inserted two rows, and a check in code alone still races.
+  - **How to reverse:** roll back `20261206015601_unique_session_log_per_day` and drop the conflict options in `Paths.record_session/2`.
+- **TASK-058 pass 1: version storing is one immediate transaction with no retry.**
+  - **The call:** `store_if_changed` reads the latest version and inserts inside one `mode: :immediate` transaction, and `store_version/4` takes `broadcast: false` for callers that broadcast after their own commit. `store_or_retry` and the `in_transaction?` check are gone.
+  - **Why:** the retry ran inside `restore_version`'s transaction after a rollback had tainted it, and SQLite's write lock taken at BEGIN makes the number race impossible.
+  - **How to reverse:** restore the retry loop and the `Repo.in_transaction?/0` check from `fab10b2`.
+- **TASK-058 pass 1: the schedule's aria sentence and summary stay in `schedule_view.ex`.**
+  - **The call:** the copy is a deliberate part of the pure module, not moved to the component.
+  - **Why:** it is built from the same numbers as the bars and is tested without rendering; the component only places pixels.
+  - **How to reverse:** move `sentence/4` and `summary/3` into `schedule_chart.ex` and read the raw numbers from `ScheduleView`.
+- **TASK-058 pass 1: `Learners.get_learner/1` stays for auth only; `refresh_learner/1` reads the learner for everything else.**
+  - **The call:** callers that held a scope read the learner through the scope-taking function. The bare-id function remains for the cookie and token paths and for tests.
+  - **Why:** rule 4 says contexts take a scope; sign-in cannot have one yet.
+  - **How to reverse:** point the callers back at `get_learner/1`.
+- **TASK-058 pass 1: `list_profile` keeps its `:skill` preload.**
+  - **The call:** left as is. The API JSON view and the coach `read_overview` tool read `row.skill`; only the planner ignores it.
+  - **How to reverse:** drop the preload and load the skill in those two callers.
