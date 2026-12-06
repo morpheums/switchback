@@ -195,3 +195,11 @@ CLAUDE.md says never to set an API key. To reach the coach's "ready" state, the 
 
 ## TASK-059 pass 3c: check in a browser
 - Account menu: deny clipboard access (or open over plain http), choose "Copy resume link", and check that the popover stays open with "Could not copy" and the link selected. Also check that Path's arrow-key position survives a patch (budget toggle) and that a failed Undo shows its message inside the card.
+
+## Numbering question: step numbers after a step is finished (TASK-059)
+- Progress check's session line says "step 2 of 4" once step 1 is finished, counting the whole path.
+- The step badges on Gap, Learning path and Progress check, and `?step=N`, number only the open steps, so the same step is badge 1 there.
+- Choose one:
+  1. Keep the badges stable (finished steps keep their numbers).
+  2. Make the session line count open steps (it would then always say step 1).
+  3. Leave it as it is.

@@ -854,3 +854,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **TASK-059 pass 3c: the Start CV card shows the retry label in its progress list.**
   - **The call:** a `:retrying` coach event adds "Retrying (n of m)" as the last line (`#start-cv-retry`), cleared by the next tool tick.
   - **How to reverse:** remove the `:retrying` clause and `retry` key in `start_live.ex`.
+- **Coordinator: the session line counts the whole path, and the badges count open steps (TASK-059, rework 1).**
+  - **The call:** keep "step N of all steps" in the session field, which `Paths.today/3` returns as `step_number`.
+  - **Why:** counting open steps always gives "step 1". The other fix, renumbering the badges, would change Gap, Path, Progress and `?step=`, so it went to the owner as a question (see docs/owner-todo.md). A task cannot go from IMPLEMENTED back to IN_PROGRESS, so a change now would cost a review round.
+  - **How to reverse:** in `Paths.today/3`, set `step_number` to 1 and `steps` to `length(path_steps(plan))`.
