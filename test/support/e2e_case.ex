@@ -8,10 +8,16 @@ defmodule SwitchbackWeb.E2ECase do
 
   import ExUnit.Callbacks, only: [on_exit: 1]
 
+  alias Switchback.{Learners, Repo}
+  alias Switchback.Learners.Scope
+  alias Switchback.Skills.Skill
+
   defmacro __using__(_opts) do
     quote do
       use PhoenixTest.Playwright.Case, async: false
       use SwitchbackWeb, :verified_routes
+
+      import SwitchbackWeb.E2ECase, only: [sign_in: 2, learner_with_goal: 1, put_coach_key: 1]
 
       @moduletag :e2e
 
@@ -37,6 +43,44 @@ defmodule SwitchbackWeb.E2ECase do
     serve_endpoint()
     {:ok, _} = PhoenixTest.Playwright.Supervisor.start_link()
     Application.put_env(:phoenix_test, :base_url, SwitchbackWeb.Endpoint.url())
+  end
+
+  @doc "Signs the browser in as the scope's learner through a resume link."
+  def sign_in(conn, %Scope{} = scope) do
+    token = Learners.sign_resume_token(scope, SwitchbackWeb.Endpoint)
+    PhoenixTest.visit(conn, "/resume?token=#{token}")
+  end
+
+  @doc "A learner with a goal of `skills` (name to target level), each skill new to the catalogue."
+  def learner_with_goal(skills) do
+    {:ok, learner} = Learners.create_learner()
+    scope = Scope.for_learner(learner)
+
+    rows =
+      for {name, level} <- skills do
+        slug = name |> String.downcase() |> String.replace(~r/[^a-z0-9]+/, "-")
+        skill = Repo.insert!(%Skill{name: name, slug: slug, kind: :tool, base_hours: 10.0})
+        %{skill_id: skill.id, target_level: level}
+      end
+
+    {:ok, _} = Learners.set_goal(scope, %{kind: :role, title: "Backend developer", skills: rows})
+    scope
+  end
+
+  @doc "Sets the coach's API key for this test (nil turns the coach off); retries do not sleep."
+  def put_coach_key(key) do
+    previous = Application.get_all_env(:switchback)
+    Application.put_env(:switchback, :anthropic_api_key, key)
+    Application.put_env(:switchback, :coach_run_opts, sleep: fn _ -> :ok end)
+
+    on_exit(fn ->
+      for name <- [:anthropic_api_key, :coach_run_opts] do
+        case Keyword.fetch(previous, name) do
+          {:ok, value} -> Application.put_env(:switchback, name, value)
+          :error -> Application.delete_env(:switchback, name)
+        end
+      end
+    end)
   end
 
   @doc "Shares `Req.Test` stubs with every process for this test."

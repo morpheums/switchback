@@ -922,3 +922,15 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** the coach and GitHub clients already merge `req_options: [plug: {Req.Test, ...}]` in test. `E2ECase` sets `Req.Test.set_req_test_to_shared/0` per test, so the LiveView process the browser drives finds the test's stub. `CoachScript.script/1` gains a `{:transport_error, reason}` step for timeouts.
   - **Why:** private-mode stubs are found only through `$callers` and allowances, which a browser-driven LiveView does not have. Shared mode reaches every process and suits `async: false`; no new seam in product code.
   - **How to reverse:** drop `share_stubs/1` and allow each LiveView pid with `Req.Test.allow/3` instead.
+- **TASK-072: coach tools that change plan inputs broadcast the new plan.**
+  - **The call:** after a committed `update_profile`, `set_goal`, `adjust_goal`, `add_custom_skill`, `reorder` or `set_time_budget`, `Coach.Tools` calls `Paths.current_with_version/1`, which stores and broadcasts a version only when the plan changed. Found by journey E7: a coach reorder never reached the open Learning path, against design 4 ("the page updates live while the coach works") and 8. Goal and Skill profile do not subscribe yet, so they still show a coach change on the next visit.
+  - **Why:** one call after the commit reuses the pages' own sync; no new message type.
+  - **How to reverse:** drop `@plan_inputs` and the `if` in `transact/4` of `lib/switchback/coach/tools.ex`.
+- **TASK-072: Learning path refreshes the learner on `:plan_changed`.**
+  - **The call:** the handler reloads the learner into `current_scope` and rebuilds the budget form. Found by journey E4: a second tab redrew the plan but kept the old "minutes a day".
+  - **Why:** the page states the budget from the scope, which only its own saves refreshed.
+  - **How to reverse:** restore the one-line `handle_info/2` in `path_live.ex`.
+- **TASK-072: E8 asserts the look stays light under a dark preference.**
+  - **The call:** the design has no dark theme; the generator's root script still tags `html[data-theme=dark]`. E8 asserts that tag and that the page background stays the light ground token, and that reduced motion stops the schedule bars' draw-in (with a control test that they animate otherwise).
+  - **Why:** assert what the CSS and JS implement, not a theme the design never asked for.
+  - **How to reverse:** if a dark theme is added, change the background assertion to the dark token.

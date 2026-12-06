@@ -1,0 +1,105 @@
+defmodule SwitchbackWeb.E2E.FailureRowsTest do
+  use SwitchbackWeb.E2ECase
+
+  import Switchback.CoachScript
+
+  alias Switchback.Fixtures.Anthropic, as: Fixture
+  alias Switchback.Learners
+  alias Switchback.Learners.Scope
+
+  @moduletag :capture_log
+
+  setup do
+    {:ok, learner} = Learners.create_learner()
+    %{scope: Scope.for_learner(learner)}
+  end
+
+  defp say(conn, text), do: conn |> type("#coach-input", text) |> press("#coach-input", "Enter")
+
+  test "failure row 1: with no key the coach says it is off, and Goal still works by hand", %{
+    conn: conn,
+    scope: scope
+  } do
+    put_coach_key(nil)
+
+    conn
+    |> sign_in(scope)
+    |> visit(~p"/goal")
+    |> assert_has(".phx-connected #manual-title")
+    |> assert_has("html[data-coach=folded] #coach-rail-open")
+    |> click("#coach-rail-open")
+    |> assert_has("#coach-off", text: "AI coach is off: ANTHROPIC_API_KEY is not set.")
+    |> assert_has("#coach-input[disabled]")
+    |> type("#manual-title", "Platform work")
+    |> click("#manual-submit")
+    |> assert_has("#goal-title", text: "Platform work")
+
+    assert %{title: "Platform work"} = Learners.get_goal(scope)
+  end
+
+  test "failure row 6: a timeout after its one retry offers Try again, which then answers", %{
+    conn: conn,
+    scope: scope
+  } do
+    put_coach_key("test-key-not-real")
+
+    script([
+      {:transport_error, :timeout},
+      {:transport_error, :timeout},
+      Fixture.text("Back now.")
+    ])
+
+    conn
+    |> sign_in(scope)
+    |> visit(~p"/profile")
+    |> assert_has(".phx-connected #coach-input:not([disabled])")
+    |> say("Hi")
+    |> assert_has("#coach-notice", text: "Timed out after one retry.")
+    |> click("#coach-notice-action")
+    |> assert_has("#coach-turn [data-role=coach]", text: "Back now.")
+    |> refute_has("#coach-notice")
+  end
+
+  test "failure row 12: Stop cancels a held run and nothing half-finished is kept", %{
+    conn: conn,
+    scope: scope
+  } do
+    put_coach_key("test-key-not-real")
+    test = self()
+
+    Req.Test.stub(Switchback.Coach.Anthropic, fn _conn ->
+      send(test, {:in_flight, self()})
+      ref = Process.monitor(test)
+
+      receive do
+        {:DOWN, ^ref, :process, _, _} -> exit(:shutdown)
+      end
+    end)
+
+    conn =
+      conn
+      |> sign_in(scope)
+      |> visit(~p"/profile")
+      |> assert_has(".phx-connected #coach-input:not([disabled])")
+      |> say("Make it 30 minutes a day.")
+
+    assert_receive {:in_flight, task}, 5_000
+    ref = Process.monitor(task)
+
+    conn
+    |> click("#coach-stop")
+    |> assert_has("#coach-notice", text: "Stopped.")
+    |> assert_has("#coach-input:not([disabled])")
+
+    assert_receive {:DOWN, ^ref, :process, ^task, _}, 5_000
+    assert Learners.get_learner(scope.learner.id).minutes_per_day == 20
+
+    script([Fixture.text("Ok.")])
+
+    conn
+    |> say("Again")
+    |> assert_has("#coach-turn [data-role=coach]", text: "Ok.")
+
+    assert %{"messages" => [%{"content" => "Again"}]} = last_request()
+  end
+end
