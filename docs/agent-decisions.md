@@ -1069,6 +1069,14 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** with no key each estimate row shows its own Confirm (`confirm-row-ID`) beside the Estimate mark; the one in the opened detail row stays.
   - **Why:** failure row 1 says the person confirms by hand, and the detail row hides it until opened.
   - **How to reverse:** remove the `:if={!@entry.confirmed and !@coach?}` button.
+- **`mix switchback.live` takes test paths with a line number (coordinator, pulled forward from TASK-078).**
+  - **The call:** a path such as `test/live/coach_test.exs:105` runs only that case, passing `--include live:selected` (an include no tag matches) so `LiveCase.included?/0` still starts the key check and the call cap. A path without a line is refused, since it would run nothing. No path runs every live case, as before.
+  - **Why:** with L7, eight live cases no longer fit one 20-call run. The full run passed 7 of 8 and L7 was UNAVAILABLE when the cap ran out mid-turn. Run alone, L7 passed in 15 s.
+  - **How to reverse:** drop `selection/1` and pass `--only live` again; TASK-078 may still split the cap per case instead.
+- **Evidence gate for this task's one IMPLEMENTED move.**
+  - **The call:** under the owner's live-files rule, the coordinator's real runs after the merge are the evidence for `test/live/coach_test.exs`. The owner ran them, because the auto-mode classifier refused the agent both the live run and the gate switch: `mix switchback.live` (7 PASS, 1 UNAVAILABLE, no key-shaped text in the artifacts), then `mix switchback.live test/live/coach_test.exs:105` (L7 PASS, no key-shaped text). The owner then switched `guards.red_run_evidence` off for the one IN_PROGRESS → IMPLEMENTED move and straight back on; the diagnostic and the `red_run_missing` event still fired.
+  - **Also flagged:** `test/switchback/learners/confirm_existing_migration_test.exs`. The gate reads each commit's diff, and that test was added in d0efc74 and deleted in b1dd570 with the migration it tested, so the task's net change holds no such file.
+  - **How to reverse:** none needed; the gate is back on.
 
 ## Live test files and the evidence gate (owner standing rule, 2026-12-06)
 
