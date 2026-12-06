@@ -51,3 +51,8 @@ nazgul/
 
 # Nazgul task worktrees, kept inside the project folder
 /.worktrees/
+
+# Local secrets. Only the empty template is tracked.
+/.env
+/.env.*
+!/.env.example

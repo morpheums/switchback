@@ -29,6 +29,8 @@ All are optional. The app runs with none of them set.
 
 The app reads them in `config/runtime.exs`. Tests never need a key: they stub HTTP with `Req.Test`.
 
+To keep them in a file, copy `.env.example` to `.env` (git-ignored), fill it in, and load it into the shell that starts the server: `set -a; source .env; set +a && mix phx.server`. direnv works too. Never put a value in `.env.example`.
+
 When `ANTHROPIC_API_KEY` is set, the dev-only Tidewave endpoint (`/tidewave`) answers 403, so a coding agent cannot read the key through it.
 
 ## What the LLM is for
