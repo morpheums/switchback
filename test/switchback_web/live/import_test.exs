@@ -68,8 +68,15 @@ defmodule SwitchbackWeb.ImportTest do
 
       html = view |> form("#github-import-form", %{"username" => @user}) |> render_submit()
       assert busy?(html, "#github-import-submit")
+
+      bar = html |> LazyHTML.from_fragment() |> LazyHTML.query("#import-bar")
+      assert [_] = Enum.to_list(bar)
+      assert LazyHTML.attribute(bar, "value") == []
+
       render_async(view, 2_000)
 
+      assert has_element?(view, "#import-bar[value='100']")
+      assert has_element?(view, "#import-summary[role=status]")
       assert has_element?(view, "#import-repos #import-repo-alpha-api")
       assert has_element?(view, "#import-repos #import-repo-beta-ui")
       refute has_element?(view, "#import-repo-gamma-fork")
@@ -123,7 +130,7 @@ defmodule SwitchbackWeb.ImportTest do
       view |> form("#github-import-form", %{"username" => @user}) |> render_submit()
       render_async(view, 2_000)
 
-      assert has_element?(view, "#import-line #import-bar[aria-hidden=true][value='2']")
+      assert has_element?(view, "#import-line #import-bar[aria-hidden=true][value='100']")
       assert has_element?(view, "#import-summary[role=status]", "Read 2 of 2 repos")
       refute has_element?(view, "#import-line[role=status]")
       refute has_element?(view, "#import-problem")
