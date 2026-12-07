@@ -45,4 +45,19 @@ defmodule Switchback.EvalScore do
   defp ratio(_hits, 0, 0), do: 1.0
   defp ratio(_hits, 0, _other), do: 0.0
   defp ratio(hits, total, _other), do: hits / total
+
+  @doc """
+  Counts verdicts that match. `pairs` holds `{expected, recorded}`; a nil `recorded` (no check
+  was written) never agrees.
+  """
+  @spec agreement([{atom(), atom() | nil}]) :: %{
+          agree: non_neg_integer(),
+          total: non_neg_integer()
+        }
+  def agreement(pairs) do
+    %{
+      agree: Enum.count(pairs, fn {expected, recorded} -> expected == recorded end),
+      total: length(pairs)
+    }
+  end
 end

@@ -9,8 +9,10 @@ defmodule Mix.Tasks.Switchback.Live do
   Reads `.env` (or `PATH`) through `Switchback.DotEnv`, so a variable already set in the shell
   wins, and stops with a plain message when `ANTHROPIC_API_KEY` is empty. Then runs
   `mix test --only live` in the test environment. Each case may make 8 model calls and the run
-  at most 104: the worst case is 13 cases at 8 calls (7 coach cases and the 6 extraction
-  documents, one bad-key case making 1), so no case starves another. Artifacts go to `_build/live/`; afterwards, even when
+  at most 168: the worst case is 21 cases at 8 calls (7 coach cases, the 6 extraction documents
+  and the 8 grading cases, one bad-key case making 1), so no case starves another. A typical
+  case makes 2 to 4 calls (the work, then the closing reply), so a full run is about 50 to 70.
+  Artifacts go to `_build/live/`; afterwards, even when
   a test failed, they are scanned, and the run fails if any holds key-shaped text or the text of
   `ANTHROPIC_API_KEY` or `GITHUB_TOKEN`. The run exits non-zero on any FAIL or UNAVAILABLE.
   The GitHub import test reads the account from `E2E_GITHUB_USER` and is skipped without it.
@@ -25,7 +27,7 @@ defmodule Mix.Tasks.Switchback.Live do
   @key_prefix "sk-ant-"
   @secret_vars [@key_var, "GITHUB_TOKEN"]
   @case_budget 8
-  @run_ceiling 104
+  @run_ceiling 168
 
   @impl Mix.Task
   def run(args) do

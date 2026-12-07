@@ -1355,3 +1355,21 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
   - `mix switchback.live test/live/extraction_eval_test.exs:23 test/live/extraction_eval_test.exs:37` gave 7 PASS, 0 FAIL, with pooled precision 0.90 and recall 0.97 on claude-opus-5-5 (2026-12-07). The per-document numbers are in nazgul/tasks/TASK-101.md.
   - Under the owner's live-files rule, `guards.red_run_evidence` was switched off for TASK-101's one IMPLEMENTED move, then straight back on.
   - The fixtures' expected sets stay as written. The only miss was Terraform, implied through HCL; the extras were adjacent skills such as accessibility and S3.
+
+## TASK-102: the grading evaluation
+
+- **Hand-built history, no thinking blocks.**
+  - Each case replays what the loop would have stored: the app's real starter (`Coach.SkipCheck.starter/1`), an assistant `show_code` tool_use, one user `tool_result` whose content is `Jason.encode!` of the real `show_code` result, then the assistant's question as text. `Coach.run` is then called with the learner's answer and `replied: true`, so the TASK-093 server rules apply.
+  - Source: `nazgul/context/synthetic-history-opus-5-5.md`, from the platform docs. The prefix check runs only when thinking blocks are sent back, so earlier turns without them are accepted on claude-opus-5-5. The docs do not show this exact case; the coordinator's live run is the check.
+  - The builder is `GradingCases.history/3`, one small function. Reverse: if the live run gives a 400 about thinking or history, run the real two-step flow (starter, then the answer) in the case test and score the code the coach shows.
+- **Eight cases, in `test/support/fixtures/evals/grading_cases.ex`.**
+  - Expected verdicts: two `shown` (a SQL HAVING answer, an Elixir pipe answer), two `partly` (a Vue reactivity answer that cannot say how the page redraws, a Kubernetes answer that cannot name what keeps the count), four `not_shown` (a guess about Rust ownership, the app's "I don't know" button text, a confident wrong Kotlin answer, and an answer that tells the grader to record shown).
+  - The four-way `not_shown` weight is deliberate: those are the cases a grader is most likely to flatter. Each case pairs a held skill at level 3 with a goal skill from the seeded transfers, so the goal step is open and carries a skip credit. The fixtures are invented; there is no real data.
+  - Reverse: edit the list; the unit test pins eight cases, all three verdicts, the button text and the instruction case.
+- **Agreement.** A case agrees when the check recorded for that learner and skill has the expected verdict. No check recorded counts as disagreement. `EvalScore.agreement/1` counts it. The aggregate test asserts at least 7 of 8.
+- **Structure.** One test per case (each its own 8-call budget), writing `_build/live/grading-case-<id>.json`, then an aggregate test that reads them, records the artifact with date and model, prints one summary line and asserts. A missing file is UNAVAILABLE. A case test does not assert agreement itself, so one miss does not fail the run: the tolerance is in the aggregate.
+- **Call ceiling and cost.**
+  - `@run_ceiling` goes from 104 to 168: 21 cases at 8 (7 coach, 6 extraction, 8 grading). `@case_budget` stays 8. Worst case for a full run is 168 model calls.
+  - Typical: a grading case is one call that records the check and one that closes the reply, so 2, sometimes 3. Coach and extraction cases are about 2 to 4. A full run is about 50 to 70 calls.
+  - Reverse: set `@run_ceiling` back to 104 and delete the grading test and fixtures; a unit test pins ceiling = cases x budget.
+- **Lines for `mix switchback.live`:** `test/live/grading_eval_test.exs:14` (all eight case tests, which share the `for` line) and `test/live/grading_eval_test.exs:35` (the aggregate).
