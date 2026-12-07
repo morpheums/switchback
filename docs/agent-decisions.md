@@ -1924,3 +1924,23 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - So `guards.red_run_evidence` was set to false for the one IN_PROGRESS → IMPLEMENTED move, then back to true, which was checked.
 
   This follows the owner's standing order of 2026-12-07. To reverse: move the task back and capture the e2e file another way.
+
+## TASK-115: Finish review and DESIGN.md (2026-12-08)
+- **The coordinator widened TASK-115's Files modified at claim** with these files the fix batch touches:
+  - `goal_chooser.ex`, `skill_search.ex`, `format.ex` and `progress_view.ex`;
+  - `planning/layout.ex` and `paths.ex`, which carry the estimate flag that Gap's and Path's rows need for the Estimate tag;
+  - `skills.ex`;
+  - the domain test globs.
+
+  To reverse: drop the paths.
+- **The known mockup differences and the comp audit items are fixed before the first finish review, not after it.**
+  - The coordinator listed these differences while comparing each restyle chunk with the approved shots. The owner had already approved the mockups, so the fixes need no review to decide them.
+  - Fixing them first lets the review judge the closest build and keeps its one correction round for what only the review finds.
+  - The fixes run in four chunks: profile and editor, Goal, Gap, then Path and Progress.
+
+  To reverse: nothing to undo. The review still gets exactly one correction round.
+- **The captures and the review use the agent's own server on :4010, from this task worktree's copied dev database, migrated and seeded.**
+  - The owner's server on :4000 is never restarted or touched.
+  - The main tree's dev database was one migration behind (20261207152844). The owner's `mix dev` runs migrations, so their next start catches it up.
+
+  To reverse: run the captures against :4000 after the owner restarts it.
