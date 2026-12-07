@@ -94,6 +94,7 @@ defmodule Switchback.Planning.PlanningPropertyTest do
         args ++ [%{skip_checks: %{1 => %{verdict: verdict, source: :coach}}}, @today]
       )
 
+    assert [%{skip_credit: %{basis: "checked"}}] = checked.gap_items
     {plain.estimates[1].total, checked.estimates[1].total}
   end
 
