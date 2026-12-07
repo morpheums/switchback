@@ -289,6 +289,71 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
   }
 }
 
+/* Skill profile: the level control is five real radios drawn as stops on the family line. */
+.level-choice { --colw: 96px; }
+.level-track { position: absolute; left: calc(var(--colw) / 2 - 8px); right: calc(var(--colw) / 2 - 8px); top: 14px; height: 6px; border-radius: 3px; }
+.level-track::before { content: ""; position: absolute; inset: 1.5px 0; border-radius: 3px; background: var(--color-line-strong); }
+.level-track > span { position: absolute; left: 0; top: 0; height: 6px; border-radius: 3px; background: var(--line); width: calc((var(--sel) - 1) * var(--colw) + 8px); transition: width 320ms var(--ease-out); }
+.level-choice:not([data-chosen]) .level-track > span { display: none; }
+.level-opts { position: relative; display: grid; grid-template-columns: repeat(5, var(--colw)); }
+.level-opt { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 4px; cursor: pointer; }
+.level-stop { position: relative; display: grid; place-items: center; width: 26px; height: 26px; }
+.level-stop::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--color-page); border: 2px solid var(--color-line-graph); transition: width 220ms var(--ease-out), height 220ms var(--ease-out), border-color var(--dur-fast) var(--ease-out), scale 220ms var(--ease-out); }
+.level-opt[data-state="passed"] .level-stop::before { width: 6px; height: 6px; border: 0; }
+.level-opt[data-state="chosen"] .level-stop::before { width: 24px; height: 24px; border: 4px solid var(--line); box-shadow: 0 1px 3px oklch(0.2 0.006 256 / 0.22); }
+.level-opt[data-state="chosen"] .level-stop::after { content: ""; position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.level-opt[data-state="ahead"]:hover .level-stop::before { border-color: var(--color-muted); scale: 1.15; }
+.level-pill { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 11px; border-radius: 16px; border: 1px solid var(--color-line-strong); background: var(--color-page); font-size: 14.5px; color: var(--color-ink-2); white-space: nowrap; transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
+.level-opt:hover .level-pill { border-color: var(--color-line-graph); background: var(--color-sunken); }
+.level-opt[data-state="chosen"] .level-pill { border: 2px solid var(--line); padding: 0 10px; color: var(--color-ink); font-weight: var(--font-weight-semibold); background: var(--color-page); }
+.level-opt:has(input:focus-visible) .level-pill { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+
+/* The chosen level's rubric line shows; hovering another option previews its line instead. */
+.sb-editor [data-rubric] { display: none; }
+.sb-editor [data-rubric][data-chosen] { display: block; }
+.sb-editor:has(.level-opt:hover) [data-rubric][data-chosen] { display: none; }
+.sb-editor:has(.level-opt[data-n="1"]:hover) [data-rubric="1"],
+.sb-editor:has(.level-opt[data-n="2"]:hover) [data-rubric="2"],
+.sb-editor:has(.level-opt[data-n="3"]:hover) [data-rubric="3"],
+.sb-editor:has(.level-opt[data-n="4"]:hover) [data-rubric="4"],
+.sb-editor:has(.level-opt[data-n="5"]:hover) [data-rubric="5"] { display: block; }
+
+/* The open row and its editor read as one white container, lifted off the table. */
+#skills-table tr[data-row] > * { transition: background-color var(--dur-fast) var(--ease-out); }
+#skills-table tr[data-row]:not([data-open]):hover > * { background: oklch(0.985 0.001 258); }
+#skills-table tr[data-family] + tr[data-row]:not([data-open]) > * { border-top-color: transparent; }
+#skills-table tr[data-open] > *, #skills-table tr[data-open] + tr[data-detail] > td { background: var(--color-page); visibility: visible; }
+#skills-table tr[data-open] > * { border-top: 1.5px solid var(--color-shell); }
+#skills-table tr[data-open] > :first-child { border-left: 1.5px solid var(--color-shell); border-top-left-radius: 10px; }
+#skills-table tr[data-open] > :last-child { border-right: 1.5px solid var(--color-shell); border-top-right-radius: 10px; }
+#skills-table tr[data-open] + tr[data-detail] > td { border: 1.5px solid var(--color-shell); border-top: 0; border-radius: 0 0 10px 10px; box-shadow: var(--shadow-lift); }
+#skills-table tr[data-open] + tr[data-detail] + tr[data-row]:not([data-open]) > * { border-top-color: transparent; }
+
+@media (max-width: 760px) {
+  .level-choice { --colw: calc((100vw - 92px) / 5); }
+  .level-pill { flex-direction: column; height: auto; width: calc(var(--colw) - 6px); padding: 5px 0; gap: 0; border-radius: 10px; font-size: 13.5px; line-height: 1.15; }
+  .level-opt[data-state="chosen"] .level-pill { padding: 4px 0; }
+
+  #skills-table, #skills-table > tbody, #skills-table tr, #skills-table td, #skills-table th { display: block; }
+  #skills-table > tbody[hidden], #skills-table tr[hidden], #skills-table > colgroup { display: none; }
+  #skills-table > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #skills-table tr[data-row] { display: flex; flex-wrap: wrap; align-items: center; padding: 10px 6px 12px 10px; border-top: 1px solid var(--color-line); }
+  #skills-table tr[data-family] + tr[data-row]:not([data-open]) { border-top-color: transparent; }
+  #skills-table tr[data-row] > :is(*, :first-child, :last-child) { height: auto; padding: 0; border: 0; border-radius: 0; background: transparent; }
+  #skills-table [data-cell="skill"] { order: 1; flex: 1 1 0; min-width: 0; }
+  #skills-table [data-cell="toggle"] { order: 2; }
+  #skills-table [data-cell="level"] { order: 3; flex-basis: 100%; margin: 4px 0 6px 31px; }
+  #skills-table [data-cell="source"] { order: 4; margin-left: 31px; }
+  #skills-table :is([data-cell="source"], [data-cell="years"], [data-cell="last"]) { width: auto; font-size: 14.5px; color: var(--color-muted); }
+  #skills-table [data-cell="years"] { order: 5; }
+  #skills-table [data-cell="last"] { order: 6; }
+  #skills-table [data-cell="years"]::before { content: "·"; margin: 0 7px; }
+  #skills-table [data-cell="last"]::before { content: "· Last used"; margin: 0 5px 0 7px; }
+  #skills-table:is([data-no-years]) [data-cell="years"], #skills-table:is([data-no-last-used]) [data-cell="last"] { display: none; }
+  #skills-table tr[data-open] { border: 1.5px solid var(--color-shell); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--color-page); }
+  #skills-table tr[data-open] + tr[data-detail] > td { padding-top: 0; }
+}
+
 .meter-l1 { --meter: var(--color-level-1); }
 .meter-l2 { --meter: var(--color-level-2); }
 .meter-l3 { --meter: var(--color-level-3); }

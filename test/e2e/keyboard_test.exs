@@ -1,6 +1,8 @@
 defmodule SwitchbackWeb.E2E.KeyboardTest do
   use SwitchbackWeb.E2ECase
 
+  alias Switchback.Learners
+
   defp ids(conn, selector) do
     test = self()
     script = "s => Array.from(document.querySelectorAll(s)).map(el => el.id)"
@@ -56,5 +58,42 @@ defmodule SwitchbackWeb.E2E.KeyboardTest do
     |> press("##{first}", "End")
     |> assert_has("##{third}:focus")
     |> assert_has("##{third}[tabindex='0']")
+  end
+
+  test "E3: on Skill profile the rows are one tab stop; arrows walk them, Enter opens the editor, Escape cancels",
+       %{conn: conn} do
+    scope = learner_with_goal([{"Elixir", 3}, {"Docker", 3}, {"Git", 3}])
+
+    for %{skill_id: id} <- Learners.list_goal_skills(scope),
+        do: {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: id, level: 2}, confirm: true)
+
+    conn =
+      conn
+      |> sign_in(scope)
+      |> visit(~p"/profile")
+      |> assert_has(".phx-connected #skill-rows [data-row-button][tabindex='0']")
+
+    [first, second, third] = ids(conn, "#skills-table [data-row-button]")
+    id = String.replace_prefix(first, "toggle-", "")
+
+    conn
+    |> assert_has("##{second}[tabindex='-1']")
+    |> press("##{first}", "ArrowDown")
+    |> assert_has("##{second}:focus")
+    |> assert_has("##{first}[tabindex='-1']")
+    |> press("##{second}", "End")
+    |> assert_has("##{third}:focus")
+    |> press("##{third}", "Home")
+    |> assert_has("##{first}:focus")
+    |> press("##{first}", "Enter")
+    |> assert_has("##{first}[aria-expanded=true]")
+    |> assert_has("#level-#{id}-2:focus")
+    |> press("#level-#{id}-2", "ArrowRight")
+    |> assert_has("#unsaved-#{id}")
+    |> press("#level-#{id}-3", "Escape")
+    |> assert_has("##{first}[aria-expanded=false]")
+    |> assert_has("##{first}:focus")
+
+    assert Enum.all?(Learners.list_profile(scope), &(&1.level == 2))
   end
 end

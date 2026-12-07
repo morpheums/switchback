@@ -1,5 +1,5 @@
 defmodule SwitchbackWeb.Undo do
-  @moduledoc "The remove-with-Undo toast shared by Goal, Gap analysis and Skill profile."
+  @moduledoc "The toast with Undo shared by Goal, Gap analysis and Skill profile: a removal, or a saved row."
   import Phoenix.Component, only: [assign: 2]
 
   alias Switchback.Learners
@@ -10,6 +10,7 @@ defmodule SwitchbackWeb.Undo do
           {:restore_goal, pos_integer(), pos_integer()}
           | {:drop_goal, pos_integer()}
           | {:restore_profile, Switchback.Learners.ProfileSkill.t()}
+          | {:revert_profile, Switchback.Learners.ProfileSkill.t()}
           | {:restore_skip_check, Switchback.Learners.SkipCheck.t()}
 
   @doc "Puts a toast on the socket that undoes `action` when the learner clicks Undo."
@@ -37,6 +38,7 @@ defmodule SwitchbackWeb.Undo do
 
   defp run(scope, {:drop_goal, skill_id}), do: Learners.remove_goal_skill(scope, skill_id)
   defp run(scope, {:restore_profile, row}), do: Learners.restore_profile_skill(scope, row)
+  defp run(scope, {:revert_profile, row}), do: Learners.revert_profile_skill(scope, row)
 
   defp run(scope, {:restore_skip_check, row}), do: Paths.restore_skip_check(scope, row)
 end

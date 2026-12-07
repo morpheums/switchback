@@ -4,13 +4,17 @@ defmodule SwitchbackWeb.ProfileComponents do
   the level rubric.
 
   The host LiveView handles `"import_change"`, `"import_submit"`, `"edit_levels"`, `"search"`,
-  `"add"`, `"add_result"`, `"update_row"`, `"confirm"`, `"toggle"` and `"remove"`.
+  `"add"`, `"add_result"`, `"confirm"` and `"toggle"`, plus the editor's events (`SkillEditor`).
   """
   use SwitchbackWeb, :html
 
   import SwitchbackWeb.SessionComponents, only: [today_link: 1]
 
+  import SwitchbackWeb.LevelLine, only: [level_line: 1, family_fill: 1]
+  import SwitchbackWeb.SkillEditor, only: [skill_editor: 1, level_choice: 1]
+
   alias Switchback.Intake
+  alias SwitchbackWeb.ProfileEditor
 
   @sources %{
     manual: {"By hand", "hero-hand-raised"},
@@ -56,36 +60,38 @@ defmodule SwitchbackWeb.ProfileComponents do
           minutes={@current_scope.learner.minutes_per_day}
         />
         <.continue_field
-          :if={@marks.ribbon != :progress and @check_levels?}
-          id="check-levels-field"
-          title="Next: check your levels"
-          meta="The coach asks a few questions and sets a level only when you confirm it."
+          :if={@marks.ribbon != :progress and @total == 0}
+          title="First: add a skill"
+          meta="Search for one below, then pick its level."
+        >
+          <.button id="to-goal" navigate={~p"/goal"} class="!h-10 !px-4 !text-base">
+            Skip to Goal &amp; gap
+          </.button>
+        </.continue_field>
+        <.continue_field
+          :if={@marks.ribbon != :progress and @total > 0}
+          title="Next: set your goal"
+          meta={
+            if(@check_levels?,
+              do:
+                "The coach can check your estimates first, and sets a level only when you confirm it.",
+              else: "Estimates can be confirmed any time."
+            )
+          }
         >
           <.button
+            :if={@check_levels?}
             id="check-levels"
             type="button"
-            variant="go"
+            class="!h-10 !px-4 !text-base"
             phx-click="check_levels"
             data-coach-action="unfold"
             data-coach-drawer
           >
-            Check my levels with the coach <.icon name="hero-sparkles" class="size-3.5" />
+            <.icon name="hero-sparkles" class="size-4 text-muted" /> Check my levels with the coach
           </.button>
-          <.link
-            id="to-goal"
-            navigate={~p"/goal"}
-            class="text-small text-ink-2 underline decoration-line-graph underline-offset-3 hover:text-ink hover:decoration-ink"
-          >
-            Continue to Goal
-          </.link>
-        </.continue_field>
-        <.continue_field
-          :if={@marks.ribbon != :progress and not @check_levels?}
-          title="Next: set your goal"
-          meta="Your profile is enough to start. Estimates can be confirmed any time."
-        >
           <.button id="to-goal" navigate={~p"/goal"} variant="go">
-            Continue to Goal <.icon name="hero-arrow-right" class="size-3.5" />
+            Continue to Goal &amp; gap <.icon name="hero-arrow-right" class="size-4" />
           </.button>
         </.continue_field>
       </:field>
@@ -297,13 +303,16 @@ defmodule SwitchbackWeb.ProfileComponents do
   attr :searched?, :boolean, required: true
   attr :results?, :boolean, required: true
   attr :results, :any, required: true, doc: "the :results stream"
+  attr :adding, :map, default: nil, doc: "the picked skill waiting for its level"
 
   def add_panel(assigns) do
+    assigns = assign(assigns, line: assigns.adding && ProfileEditor.add_form(assigns.adding))
+
     ~H"""
     <div
       id="add-skill-panel"
       hidden={@total > 0 and not @add_open?}
-      class="mx-5 mb-3.5 rounded-md bg-sunken px-4 py-3.5"
+      class="mx-5 mb-3.5 rounded-md border border-line-strong bg-sunken px-4 py-3.5"
     >
       <.form
         id="add-skill-form"
@@ -318,10 +327,11 @@ defmodule SwitchbackWeb.ProfileComponents do
           type="search"
           label="Add a skill"
           placeholder="Search skills, for example Elixir"
-          autofocus={@add_open?}
+          autofocus={@add_open? or @total == 0}
           phx-debounce="150"
           wrapper_class="mb-0"
-          class="block h-9 w-full max-w-md rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
+          label_class="mb-1 block text-caption font-semibold text-muted"
+          class="block h-9.5 w-full max-w-md rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-line-graph focus:border-ink focus:shadow-input-focus focus:outline-none"
         />
       </.form>
       <p :if={@searched? and not @results?} id="search-empty" class="mt-1.5 text-small text-muted">
@@ -345,6 +355,64 @@ defmodule SwitchbackWeb.ProfileComponents do
           </.button>
         </li>
       </ul>
+      <.form
+        :if={@adding}
+        for={@line}
+        id={@line.id}
+        phx-change="add_change"
+        phx-submit="add_save"
+        class="mt-3 grid gap-3 rounded-md border border-line-strong bg-page px-4 py-3.5 shadow-card"
+      >
+        <p class="flex items-center gap-2.5 text-base font-semibold text-ink">
+          <.skill_icon icon={@adding.skill.icon} kind={@adding.skill.kind} size={20} />
+          {@adding.skill.name}
+        </p>
+        <.level_choice
+          id="add"
+          name={@line[:level].name}
+          label={@adding.skill.name}
+          level={@adding.level}
+          kind={@adding.skill.kind}
+        />
+        <div class="flex flex-wrap items-end gap-3">
+          <label for="add-years" class="flex flex-col gap-1 text-caption font-semibold text-muted">
+            <span>Years <span class="font-medium">(optional)</span></span>
+            <input
+              id="add-years"
+              type="number"
+              name={@line[:years].name}
+              value={@line[:years].value}
+              min="0"
+              max="80"
+              step="0.5"
+              inputmode="decimal"
+              class="h-9.5 w-20 rounded-md border border-line-strong bg-page px-2.5 text-right text-base text-ink tabular-nums hover:border-line-graph focus:border-ink focus:shadow-input-focus focus:outline-none"
+            />
+          </label>
+          <span class="ml-auto flex flex-wrap items-center gap-2.5">
+            <span :if={!@adding.level} id="add-reason" class="text-small text-ink-2">
+              Pick a level first
+            </span>
+            <.button
+              id="add-cancel"
+              type="button"
+              phx-click="add_cancel"
+              class="!h-10 !px-4 !text-base"
+            >
+              Cancel
+            </.button>
+            <button
+              id="add-save"
+              type="submit"
+              disabled={!@adding.level}
+              aria-describedby={!@adding.level && "add-reason"}
+              class="inline-flex h-10 cursor-pointer items-center justify-center rounded-md border border-shell bg-shell px-4 text-base font-semibold whitespace-nowrap text-white transition-colors duration-(--dur-fast) hover:bg-shell-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:border-line-strong disabled:bg-sunken disabled:text-muted"
+            >
+              Add {@adding.skill.name}
+            </button>
+          </span>
+        </div>
+      </.form>
     </div>
     """
   end
@@ -356,57 +424,37 @@ defmodule SwitchbackWeb.ProfileComponents do
   attr :counts, :map, required: true
   attr :streams, :any, required: true
   attr :family_names, :map, required: true
-  attr :level_names, :list, required: true
-  attr :coach?, :boolean, default: true
 
   def skills_table(assigns) do
     ~H"""
-    <div class="relative overflow-x-auto px-5 pb-4.5">
+    <div id="skill-rows" phx-hook=".SkillRows" class="relative overflow-x-auto px-3 pb-1">
       <.focus_listener />
       <table
         id="skills-table"
         hidden={@total == 0}
         data-no-years={@no_years?}
         data-no-last-used={@no_last_used?}
-        class="group/skills w-full min-w-190 table-fixed border-collapse text-small"
+        class="group/skills w-full min-w-190 table-fixed border-separate border-spacing-0 text-small max-[760px]:min-w-0"
       >
         <caption class="sr-only">
           Your skills by family: source, level, years and when last used.
         </caption>
         <colgroup>
+          <col style="width: 52px" />
           <col style="width: 24%" />
-          <col style="width: 18%" />
+          <col style="width: 17%" />
           <col />
-          <col class="w-18 group-data-no-years/skills:w-0" />
-          <col class="w-26 group-data-no-last-used/skills:w-0" />
-          <col style="width: 48px" />
+          <col class="w-19 group-data-no-years/skills:w-0" />
+          <col class="w-32 group-data-no-last-used/skills:w-0" />
         </colgroup>
         <thead>
           <tr class="text-caption font-label text-muted">
+            <th scope="col" class={th_class()}><span class="sr-only">Edit</span></th>
             <th scope="col" class={[th_class(), "text-left"]}>Skill</th>
             <th scope="col" class={[th_class(), "text-left"]}>Source</th>
             <th scope="col" class={[th_class(), "text-left"]}>Level</th>
-            <th
-              scope="col"
-              class={[
-                th_class(),
-                "text-right",
-                hide_years()
-              ]}
-            >
-              Years
-            </th>
-            <th
-              scope="col"
-              class={[
-                th_class(),
-                "text-right",
-                hide_last_used()
-              ]}
-            >
-              Last used
-            </th>
-            <th scope="col" class={th_class()}><span class="sr-only">Details</span></th>
+            <th scope="col" class={[th_class(), "text-right", hide_years()]}>Years</th>
+            <th scope="col" class={[th_class(), "pl-9 text-left", hide_last_used()]}>Last used</th>
           </tr>
         </thead>
         <tbody
@@ -420,12 +468,44 @@ defmodule SwitchbackWeb.ProfileComponents do
             id={dom_id}
             entry={entry}
             family_names={@family_names}
-            level_names={@level_names}
-            coach?={@coach?}
           />
         </tbody>
       </table>
     </div>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".SkillRows">
+      export default {
+        buttons() { return Array.from(this.el.querySelectorAll("[data-row-button]")) },
+        stop(button) {
+          this.current = button.id
+          this.buttons().forEach(b => b.setAttribute("tabindex", b === button ? "0" : "-1"))
+        },
+        rove() {
+          const keep = (this.current && document.getElementById(this.current)) || this.buttons()[0]
+          if (keep) this.stop(keep)
+        },
+        mounted() {
+          this.rove()
+          this.el.addEventListener("focusin", e => {
+            if (e.target.matches("[data-row-button]")) this.stop(e.target)
+          })
+          this.el.addEventListener("keydown", e => {
+            if (e.key === "Escape" && e.target.closest("[data-editor]")) {
+              e.preventDefault()
+              return this.pushEvent("cancel", {})
+            }
+            const buttons = this.buttons()
+            const at = buttons.indexOf(e.target)
+            const next = {ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: buttons.length - 1}[e.key]
+            if (at < 0 || next === undefined) return
+            e.preventDefault()
+            const target = buttons[Math.max(0, Math.min(next, buttons.length - 1))]
+            this.stop(target)
+            target.focus()
+          })
+        },
+        updated() { this.rove() }
+      }
+    </script>
     """
   end
 
@@ -434,7 +514,7 @@ defmodule SwitchbackWeb.ProfileComponents do
 
   def level_rubric(assigns) do
     ~H"""
-    <div class="px-5 pb-4.5">
+    <div class="border-t border-line-strong px-4.5 py-2">
       <.button
         id="level-rubric-toggle"
         type="button"
@@ -447,13 +527,17 @@ defmodule SwitchbackWeb.ProfileComponents do
           |> JS.toggle_attribute({"aria-expanded", "true", "false"})
         }
       >
-        What the levels mean
+        <.icon name="hero-book-open-micro" class="size-3.5 text-muted" /> What the levels mean
         <.icon
           name="hero-chevron-down-micro"
           class="size-3.5 transition-transform duration-200 group-aria-expanded:rotate-180"
         />
       </.button>
-      <div id="level-rubric" hidden class="mt-2 overflow-x-auto rounded-md bg-sunken px-4 py-3.5">
+      <div
+        id="level-rubric"
+        hidden
+        class="mt-2 mb-2.5 overflow-x-auto rounded-md border border-line-strong bg-page px-4 py-3"
+      >
         <table class="w-full min-w-160 table-fixed border-collapse text-small">
           <caption class="sr-only">
             What each level means: years, what was built, how recent.
@@ -473,11 +557,7 @@ defmodule SwitchbackWeb.ProfileComponents do
             </tr>
           </thead>
           <tbody>
-            <tr
-              :for={level <- @rubric}
-              id={"rubric-#{level.level}"}
-              class="scroll-mt-24 target:bg-page"
-            >
+            <tr :for={level <- @rubric} id={"rubric-#{level.level}"}>
               <th scope="row" class={[rubric_td(), "font-semibold text-ink"]}>
                 {level.level} · {level.name}
               </th>
@@ -493,14 +573,7 @@ defmodule SwitchbackWeb.ProfileComponents do
     """
   end
 
-  # The anchor jumps to the line, so the folded rubric opens first.
-  defp open_rubric do
-    JS.remove_attribute("hidden", to: "#level-rubric")
-    |> JS.set_attribute({"aria-expanded", "true"}, to: "#level-rubric-toggle")
-  end
-
-  defp td_wrapping, do: "h-12 overflow-hidden border-b border-line px-3 align-middle"
-  defp td, do: [td_wrapping(), "truncate whitespace-nowrap"]
+  defp td, do: "h-12 truncate border-t border-line px-3 align-middle whitespace-nowrap"
 
   defp hide_years,
     do:
@@ -512,21 +585,48 @@ defmodule SwitchbackWeb.ProfileComponents do
 
   defp rubric_td, do: "border-b border-line px-3 py-2.5 text-left align-top text-ink-2"
 
+  @doc "The entry a profile row renders as, open or not."
+  @spec row_entry(Switchback.Learners.ProfileSkill.t(), integer() | nil) :: map()
+  def row_entry(%{skill: skill} = profile_skill, open_id) do
+    %{
+      type: :row,
+      dom: "skill-#{skill.id}",
+      skill_id: skill.id,
+      kind: skill.kind,
+      icon: skill.icon,
+      custom?: not is_nil(skill.learner_id),
+      name: skill.name,
+      level: profile_skill.level,
+      years: profile_skill.years,
+      last_used_on: profile_skill.last_used_on,
+      source: profile_skill.source,
+      evidence: profile_skill.evidence,
+      confirmed: profile_skill.confirmed,
+      open?: open_id == skill.id,
+      draft: nil
+    }
+  end
+
   attr :id, :string, required: true
   attr :entry, :map, required: true
   attr :family_names, :map, required: true
-  attr :level_names, :list, required: true
-  attr :coach?, :boolean, default: true
 
   def entry(%{entry: %{type: :head}} = assigns) do
     ~H"""
-    <tr id={@id}>
+    <tr id={@id} data-family>
       <th
         colspan="6"
         scope="rowgroup"
-        class="h-10 border-b border-line-strong px-3 pt-3 text-left align-bottom text-small font-semibold text-ink-2"
+        class="h-11 px-3 pt-2 text-left align-middle text-small font-medium text-muted"
       >
-        {@family_names[@entry.kind]}<span class="ml-1.5 font-normal text-muted">{@entry.count}</span>
+        <span class={[
+          "inline-flex h-6 items-center rounded-[5px] px-2.25 text-small font-bold text-white",
+          family_fill(@entry.kind)
+        ]}>
+          {@family_names[@entry.kind]}
+        </span>
+        <span class="ml-2.5 tabular-nums">{@entry.count}</span>
+        {if @entry.count == 1, do: "skill", else: "skills"}
       </th>
     </tr>
     """
@@ -534,142 +634,102 @@ defmodule SwitchbackWeb.ProfileComponents do
 
   def entry(%{entry: %{type: :row}} = assigns) do
     {source_label, source_icon} = Map.fetch!(@sources, assigns.entry.source)
-    assigns = assign(assigns, source_label: source_label, source_icon: source_icon)
+    years = assigns.entry.years
+    hint = ProfileEditor.suggest(assigns.entry.level, years)
+
+    assigns =
+      assign(assigns,
+        source_label: source_label,
+        source_icon: source_icon,
+        years_text: ProfileEditor.format_years(years),
+        hint:
+          hint &&
+            "#{ProfileEditor.format_years(years)} years usually reads as #{ProfileEditor.level_label(hint)}"
+      )
 
     ~H"""
-    <tr id={@id} class={@entry.open? && "[&>*]:border-b-transparent [&>*]:bg-sunken"}>
-      <th scope="row" class={[td(), "text-left font-normal"]}>
-        <span class="flex items-center gap-2">
-          <.skill_icon icon={@entry.icon} kind={@entry.kind} custom={@entry.custom?} />
-          <span class="truncate text-base font-semibold text-ink" title={@entry.name}>
+    <tr id={@id} data-row data-open={@entry.open?} class="group/row">
+      <td data-cell="toggle" class={[td(), "pr-0 pl-2.5"]}>
+        <button
+          id={"toggle-#{@entry.skill_id}"}
+          type="button"
+          data-row-button
+          phx-click="toggle"
+          phx-value-id={@entry.skill_id}
+          aria-expanded={to_string(@entry.open?)}
+          aria-controls={"skill-detail-#{@entry.skill_id}"}
+          aria-label={"#{if @entry.open?, do: "Close", else: "Edit"} #{@entry.name}"}
+          class="group inline-grid size-8.5 cursor-pointer place-items-center rounded-md text-muted transition-colors duration-(--dur-fast) hover:bg-sunken hover:text-ink aria-expanded:bg-sunken aria-expanded:text-ink"
+        >
+          <.icon
+            name="hero-chevron-down-micro"
+            class="size-4.5 transition-transform duration-200 group-aria-expanded:rotate-180"
+          />
+        </button>
+      </td>
+      <th scope="row" data-cell="skill" class={[td(), "text-left font-normal"]}>
+        <span class="flex items-center gap-2.75">
+          <.skill_icon icon={@entry.icon} kind={@entry.kind} custom={@entry.custom?} size={20} />
+          <span
+            class="truncate text-[15.5px] font-semibold text-ink group-data-open/row:font-bold"
+            title={@entry.name}
+          >
             {@entry.name}
           </span>
         </span>
       </th>
-      <td class={td()}>
-        <span
-          id={"source-#{@entry.skill_id}"}
-          class="inline-flex h-5.5 items-center gap-1 rounded-full bg-page px-2 text-caption font-label text-ink-2 shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
-        >
-          <span :if={@source_icon} class="inline-flex text-muted">
-            <.icon name={@source_icon} class="size-3" />
-          </span>
+      <td data-cell="source" class={[td(), "text-ink-2"]}>
+        <span id={"source-#{@entry.skill_id}"} class="inline-flex items-center gap-2">
+          <.icon :if={@source_icon} name={@source_icon} class="size-4 text-muted" />
           <span :if={!@source_icon} class="inline-flex text-muted">
-            <.skill_icon icon="github" size={12} />
+            <.skill_icon icon="github" size={16} />
           </span>
           {@source_label}
         </span>
       </td>
-      <td class={[td_wrapping(), "py-1.5"]}>
-        <.form
-          id={@entry.form.id}
-          for={@entry.form}
-          phx-change="update_row"
-          class="flex flex-wrap items-center gap-x-2.5 gap-y-1"
-        >
-          <input type="hidden" name={@entry.form[:skill_id].name} value={@entry.skill_id} />
-          <span id={"levels-label-#{@entry.skill_id}"} class="sr-only">{@entry.name} level</span>
-          <div
-            id={"levels-#{@entry.skill_id}"}
-            role="radiogroup"
-            tabindex="-1"
-            aria-labelledby={"levels-label-#{@entry.skill_id}"}
-            class="flex"
-          >
-            <%= for n <- 1..5 do %>
-              <input
-                type="radio"
-                class="peer sr-only"
-                id={"level-#{@entry.skill_id}-#{n}"}
-                name={@entry.form[:level].name}
-                value={n}
-                checked={@entry.level == n}
-              />
-              <label
-                for={"level-#{@entry.skill_id}-#{n}"}
-                class="flex size-6 cursor-pointer items-center justify-center rounded-xs peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-ink"
-              >
-                <span class="sr-only">{n}, {Enum.at(@level_names, n - 1)}</span>
-                <span
-                  aria-hidden="true"
-                  class={[
-                    "w-5",
-                    meter_cell(
-                      n <= @entry.level,
-                      n <= @entry.level and !@entry.confirmed,
-                      @entry.level
-                    )
-                  ]}
-                />
-              </label>
-            <% end %>
-          </div>
-          <a
-            id={"level-link-#{@entry.skill_id}"}
-            href={"#rubric-#{@entry.level}"}
-            phx-click={open_rubric()}
-            class="text-small text-ink-2 underline decoration-line-strong underline-offset-3 hover:text-ink"
-          >
-            {@entry.level} · {Enum.at(@level_names, @entry.level - 1)}<span class="sr-only">: what this level means</span>
-          </a>
-          <span
-            :if={!@entry.confirmed}
-            data-inferred
-            class="inline-flex h-5 shrink-0 items-center rounded-full border border-dashed border-ink-2 px-1.75 text-tick font-semibold whitespace-nowrap text-ink-2"
-          >
-            Estimate
-          </span>
+      <td data-cell="level" class={[td(), "overflow-visible"]}>
+        <span class="flex items-center gap-x-2.5 gap-y-1.5 max-[760px]:flex-wrap">
+          <.level_line
+            id={"level-line-#{@entry.skill_id}"}
+            level={@entry.level}
+            kind={@entry.kind}
+            estimate={!@entry.confirmed}
+          />
           <.button
-            :if={!@entry.confirmed and !@coach?}
+            :if={!@entry.confirmed}
             id={"confirm-row-#{@entry.skill_id}"}
             type="button"
             variant="small"
+            tabindex="-1"
             phx-click="confirm"
             phx-value-id={@entry.skill_id}
             aria-label={"Confirm #{@entry.name}"}
           >
             Confirm
           </.button>
-        </.form>
+        </span>
       </td>
       <td
         id={"years-cell-#{@entry.skill_id}"}
-        class={[
-          td(),
-          "text-right font-semibold text-ink",
-          hide_years()
-        ]}
+        data-cell="years"
+        class={[td(), "text-right text-[15.5px] text-ink tabular-nums", hide_years()]}
       >
-        <.dash :if={is_nil(@entry.years)} label="no years given" />
-        {@entry.years && format_years(@entry.years)}
+        <span
+          :if={@hint}
+          id={"years-mark-#{@entry.skill_id}"}
+          class="mr-1.5 inline-block size-2 rounded-full bg-partial-edge align-middle"
+          title={@hint}
+        ><span class="sr-only">{@hint}</span></span>
+        <.dash :if={is_nil(@years_text)} label="no years given" />
+        {@years_text}<span :if={@years_text} class="hidden max-[760px]:inline"> yrs</span>
       </td>
       <td
         id={"last-used-cell-#{@entry.skill_id}"}
-        class={[
-          td(),
-          "text-right",
-          hide_last_used()
-        ]}
+        data-cell="last"
+        class={[td(), "pl-9 text-[15.5px] text-ink-2 tabular-nums", hide_last_used()]}
       >
         <.dash :if={is_nil(@entry.last_used_on)} label="not known" />
         {@entry.last_used_on && Calendar.strftime(@entry.last_used_on, "%b %Y")}
-      </td>
-      <td class={[td(), "pr-1 pl-2 text-right"]}>
-        <button
-          id={"toggle-#{@entry.skill_id}"}
-          type="button"
-          phx-click="toggle"
-          phx-value-id={@entry.skill_id}
-          aria-expanded={to_string(@entry.open?)}
-          aria-controls={"skill-detail-#{@entry.skill_id}"}
-          aria-label={"#{if @entry.open?, do: "Close", else: "Open"} #{@entry.name}"}
-          class="group inline-grid size-8 place-items-center rounded-sm text-ink-2 hover:bg-ink/6"
-        >
-          <.icon
-            name="hero-chevron-down-micro"
-            class="size-4 transition-transform duration-200 group-aria-expanded:rotate-180"
-          />
-        </button>
       </td>
     </tr>
     """
@@ -677,82 +737,21 @@ defmodule SwitchbackWeb.ProfileComponents do
 
   def entry(%{entry: %{type: :detail}} = assigns) do
     ~H"""
-    <tr id={@id} hidden={!@entry.open?}>
-      <td colspan="6" class="p-0 pb-2.5">
-        <div class="mx-2 flex flex-wrap items-start gap-x-4.5 gap-y-2 rounded-md bg-sunken px-3 py-2.5 text-small text-ink-2">
-          <div class="basis-full">
-            <.error_summary
-              id={"row-errors-#{@entry.skill_id}"}
-              problems={row_problems(@entry.skill_id, @entry.errors)}
-            />
-          </div>
-          <p :if={@entry.evidence} id={"evidence-#{@entry.skill_id}"} class="py-1.5">
-            <b class="font-semibold text-ink">Evidence:</b> {@entry.evidence}
-          </p>
-          <.input
-            id={"years-#{@entry.skill_id}"}
-            field={@entry.form[:years]}
-            form={@entry.form.id}
-            type="number"
-            label="Years"
-            min="0"
-            max="80"
-            step="0.5"
-            phx-debounce="400"
-            wrapper_class="flex flex-wrap items-center gap-x-1.5 [&>p]:basis-full"
-            label_class="mr-1.5 text-caption text-muted"
-            class="h-7.5 w-16 rounded-sm border border-line-strong bg-page px-2 focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
-          />
-          <.field_error
-            :for={msg <- level_errors(@entry.errors)}
-            id={"level-error-#{@entry.skill_id}"}
-            message={msg}
-          />
-          <span class="ml-auto flex gap-1.5">
-            <.button
-              :if={!@entry.confirmed}
-              id={"confirm-#{@entry.skill_id}"}
-              type="button"
-              variant="small"
-              phx-click="confirm"
-              phx-value-id={@entry.skill_id}
-            >
-              Confirm
-            </.button>
-            <.button
-              id={"remove-#{@entry.skill_id}"}
-              type="button"
-              variant="quiet"
-              class="!h-6.5 !text-caption"
-              phx-click="remove"
-              phx-value-id={@entry.skill_id}
-              aria-label={"Remove #{@entry.name}"}
-            >
-              Remove
-            </.button>
-          </span>
-        </div>
+    <tr id={@id} data-detail hidden={!@entry.open?}>
+      <td colspan="6" class="px-5 pb-3.5 pl-15.5 max-[760px]:px-3.5">
+        <p :if={@entry.evidence} id={"evidence-#{@entry.skill_id}"} class="pb-2 text-small text-ink-2">
+          <b class="font-semibold text-ink">Evidence:</b> {@entry.evidence}
+        </p>
+        <.skill_editor :if={@entry.open? and @entry.draft} entry={@entry} draft={@entry.draft} />
       </td>
     </tr>
     """
   end
 
-  defp level_errors(errors), do: translate_errors(errors, :level)
-
   attr :label, :string, required: true
 
   defp dash(assigns) do
     ~H|<span aria-hidden="true">—</span><span class="sr-only">{@label}</span>|
-  end
-
-  defp format_years(years) when years == trunc(years), do: trunc(years)
-  defp format_years(years), do: years
-
-  @doc "The first error for a row's years and level, each paired with the DOM id of its control."
-  def row_problems(skill_id, errors) do
-    for {field, dom} <- [years: "years-#{skill_id}", level: "levels-#{skill_id}"],
-        message <- Enum.take(translate_errors(errors, field), 1),
-        do: {dom, message}
   end
 
   attr :run, :map, default: nil, doc: "the import under way"

@@ -3,6 +3,7 @@
   "levels": [
     {
       "level": 1,
+      "min_years": 0,
       "name": "Novice",
       "years": "under 1 year",
       "depth": "tried it in tutorials or small experiments",
@@ -10,6 +11,7 @@
     },
     {
       "level": 2,
+      "min_years": 1,
       "name": "Beginner",
       "years": "about 1 to 2 years",
       "depth": "small tasks or a side project, with help",
@@ -17,6 +19,7 @@
     },
     {
       "level": 3,
+      "min_years": 2,
       "name": "Working",
       "years": "about 2 to 4 years",
       "depth": "built and shipped real work with it on your own",
@@ -24,6 +27,7 @@
     },
     {
       "level": 4,
+      "min_years": 4,
       "name": "Strong",
       "years": "about 4 to 7 years",
       "depth": "owned a system or feature end to end, and review others' work",
@@ -31,6 +35,7 @@
     },
     {
       "level": 5,
+      "min_years": 7,
       "name": "Expert",
       "years": "7 years or more",
       "depth": "deep ownership: others rely on you and you decide how it is used",

@@ -9,6 +9,7 @@ defmodule SwitchbackWeb.ProfileLive do
   alias SwitchbackWeb.ActionError
   alias SwitchbackWeb.Params
   alias SwitchbackWeb.ProfileComponents
+  alias SwitchbackWeb.ProfileEditor
   alias SwitchbackWeb.ProfileImport
   alias SwitchbackWeb.Undo
 
@@ -34,7 +35,6 @@ defmodule SwitchbackWeb.ProfileLive do
   }
   @rubric Skills.level_rubric()
   @rubric_note Skills.level_rubric_note()
-  @level_names Skills.level_names()
 
   on_mount {SwitchbackWeb.LearnerAuth, :require_scope}
   on_mount SwitchbackWeb.ActionError
@@ -74,7 +74,8 @@ defmodule SwitchbackWeb.ProfileLive do
         searched?: false,
         goal: Learners.get_goal(socket.assigns.current_scope),
         open_id: nil,
-        row_errors: %{},
+        draft: nil,
+        adding: nil,
         toast: nil,
         order: []
       )
@@ -109,7 +110,7 @@ defmodule SwitchbackWeb.ProfileLive do
   def handle_event("add", %{"add" => %{"q" => q}}, socket) do
     case search(socket, q) do
       [skill | _] ->
-        {:noreply, add_skill(socket, skill)}
+        {:noreply, pick(socket, skill)}
 
       [] ->
         {:noreply, assign(socket, add_form: add_form(q, q: {"No skill matches that name", []}))}
@@ -118,21 +119,43 @@ defmodule SwitchbackWeb.ProfileLive do
 
   def handle_event("add_result", %{"id" => id}, socket) do
     case fetch_skill(socket, id) do
-      {:ok, skill} -> {:noreply, add_skill(socket, skill)}
+      {:ok, skill} -> {:noreply, pick(socket, skill)}
       _ -> {:noreply, ActionError.fail(socket, @unavailable)}
     end
   end
 
+  def handle_event("add_change", %{"add_line" => params}, %{assigns: %{adding: %{}}} = socket),
+    do:
+      {:noreply, assign(socket, adding: ProfileEditor.change_add(socket.assigns.adding, params))}
+
+  def handle_event("add_save", params, %{assigns: %{adding: %{} = adding}} = socket) do
+    %{skill: skill, level: level, years: years} =
+      ProfileEditor.change_add(adding, params["add_line"] || %{})
+
+    attrs = %{skill_id: skill.id, level: level, years: years}
+
+    case level && Learners.put_profile_skill(socket.assigns.current_scope, attrs, confirm: true) do
+      {:ok, _row} ->
+        {:noreply,
+         socket
+         |> assign(add_form: add_form("", []), adding: nil, results?: false, searched?: false)
+         |> stream(:results, [], reset: true)
+         |> load(reset: true)
+         |> push_event("sb:focus", %{to: "#toggle-#{skill.id}"})}
+
+      _ ->
+        {:noreply, ActionError.fail(socket, "That skill could not be added.")}
+    end
+  end
+
+  def handle_event("add_cancel", _params, socket),
+    do: {:noreply, socket |> assign(adding: nil) |> push_event("sb:focus", %{to: "#add-skill-q"})}
+
   def handle_event("toggle", %{"id" => id}, socket) do
     case Params.parse_id(id) do
       {:ok, skill_id} ->
-        previous = socket.assigns.open_id
-        open_id = if previous == skill_id, do: nil, else: skill_id
-
         {:noreply,
-         socket
-         |> assign(open_id: open_id)
-         |> load(only: Enum.reject([previous, skill_id], &is_nil/1))}
+         open_row(socket, if(socket.assigns.open_id == skill_id, do: nil, else: skill_id))}
 
       :error ->
         {:noreply, ActionError.fail(socket, @not_held)}
@@ -140,43 +163,57 @@ defmodule SwitchbackWeb.ProfileLive do
   end
 
   def handle_event("edit_levels", _params, %{assigns: %{first_inferred: id}} = socket)
-      when is_integer(id) do
-    previous = socket.assigns.open_id
-
-    {:noreply,
-     socket
-     |> assign(open_id: id)
-     |> load(only: Enum.reject([previous, id], &is_nil/1))
-     |> push_event("sb:focus", %{to: "#levels-#{id}"})}
-  end
+      when is_integer(id),
+      do: {:noreply, open_row(socket, id)}
 
   def handle_event("edit_levels", _params, socket), do: {:noreply, socket}
 
-  def handle_event("update_row", %{"row" => params}, socket) do
-    scope = socket.assigns.current_scope
+  def handle_event("draft", %{"draft" => params}, %{assigns: %{draft: %{} = draft}} = socket),
+    do: {:noreply, socket |> assign(draft: ProfileEditor.change(draft, params)) |> put_editor()}
 
-    with {:ok, skill_id} <- Params.parse_id(params["skill_id"]),
-         attrs = %{skill_id: skill_id, level: params["level"], years: params["years"]},
-         {:ok, _row} <- write_row(scope, skill_id, attrs) do
-      {:noreply,
-       socket
-       |> assign(row_errors: Map.delete(socket.assigns.row_errors, skill_id))
-       |> load(only: [skill_id])}
-    else
-      {:invalid, skill_id, errors} ->
+  def handle_event("use_level", %{"level" => level}, %{assigns: %{draft: %{} = draft}} = socket) do
+    draft = ProfileEditor.change(draft, %{"level" => level})
+    to = "#level-#{draft.before.skill_id}-#{draft.level}"
+
+    {:noreply,
+     socket |> assign(draft: draft) |> put_editor() |> push_event("sb:focus", %{to: to})}
+  end
+
+  def handle_event("apply", %{"draft" => params}, %{assigns: %{draft: %{} = draft}} = socket) do
+    draft = ProfileEditor.change(draft, params)
+    %{before: before} = draft
+    attrs = ProfileEditor.attrs(draft)
+
+    case Learners.put_profile_skill(socket.assigns.current_scope, attrs, confirm: true) do
+      {:ok, row} ->
         {:noreply,
          socket
-         |> assign(
-           open_id: skill_id,
-           row_errors: Map.put(socket.assigns.row_errors, skill_id, errors)
-         )
-         |> load(only: [skill_id])
-         |> push_event("sb:focus", %{to: first_invalid(skill_id, errors)})}
+         |> close_row()
+         |> Undo.toast(
+           ProfileEditor.saved_text(before.skill.name, row),
+           {:revert_profile, before}
+         )}
+
+      {:error, %Ecto.Changeset{errors: errors}} ->
+        draft = %{draft | errors: errors}
+
+        {:noreply,
+         socket
+         |> assign(draft: draft)
+         |> put_editor()
+         |> push_event("sb:focus", %{to: ProfileEditor.first_invalid(draft)})}
 
       _ ->
-        {:noreply, ActionError.fail(socket, "That level or number of years was not valid.")}
+        {:noreply, ActionError.fail(socket, @not_held)}
     end
   end
+
+  def handle_event("cancel", _params, %{assigns: %{draft: %{}}} = socket),
+    do: {:noreply, close_row(socket)}
+
+  def handle_event(event, _params, socket)
+      when event in ~w(draft use_level apply cancel add_change add_save),
+      do: {:noreply, socket}
 
   def handle_event("confirm", %{"id" => id}, socket) do
     scope = socket.assigns.current_scope
@@ -206,15 +243,13 @@ defmodule SwitchbackWeb.ProfileLive do
     scope = socket.assigns.current_scope
 
     with {:ok, skill_id} <- Params.parse_id(id),
-         %{skill: skill} <- Enum.find(Learners.list_profile(scope), &(&1.skill_id == skill_id)),
+         %{skill: skill} <- held_row(scope, skill_id),
          {:ok, row} <- Learners.remove_profile_skill(scope, skill_id) do
       target = next_focus(socket.assigns.order, skill_id)
 
       {:noreply,
        socket
-       |> assign(
-         open_id: if(socket.assigns.open_id == skill_id, do: nil, else: socket.assigns.open_id)
-       )
+       |> assign(open_id: nil, draft: nil)
        |> load(reset: true)
        |> Undo.toast("Removed #{skill.name} from your profile.", {:restore_profile, row})
        |> push_event("sb:focus", %{to: target})}
@@ -252,18 +287,48 @@ defmodule SwitchbackWeb.ProfileLive do
   def handle_async(:import, {:exit, _reason}, socket),
     do: {:noreply, ProfileImport.stopped(socket)}
 
-  defp first_invalid(skill_id, errors) do
-    case ProfileComponents.row_problems(skill_id, errors) do
-      [{field, _message}] -> "#" <> field
-      _several -> "#row-errors-#{skill_id}"
+  defp open_row(%{assigns: %{open_id: open_id, draft: draft}} = socket, target) do
+    cond do
+      target != nil and target == open_id ->
+        push_event(socket, "sb:focus", %{to: "#level-#{target}-#{draft.level}"})
+
+      ProfileEditor.dirty?(draft) ->
+        socket
+        |> assign(draft: %{draft | guard?: true})
+        |> put_editor()
+        |> push_event("sb:focus", %{to: "#apply-#{open_id}"})
+
+      true ->
+        row = target && held_row(socket.assigns.current_scope, target)
+
+        socket = assign(socket, open_id: row && target, draft: row && ProfileEditor.open(row))
+        to = if row, do: "#level-#{target}-#{row.level}", else: "#toggle-#{open_id}"
+
+        socket
+        |> load(only: Enum.reject([open_id, target], &is_nil/1))
+        |> push_event("sb:focus", %{to: to})
     end
   end
 
-  defp write_row(scope, skill_id, attrs) do
-    case Learners.put_profile_skill(scope, attrs, confirm: true) do
-      {:ok, row} -> {:ok, row}
-      {:error, %Ecto.Changeset{errors: errors}} -> {:invalid, skill_id, errors}
-      other -> other
+  defp close_row(%{assigns: %{open_id: id}} = socket) do
+    socket
+    |> assign(open_id: nil, draft: nil)
+    |> load(only: [id])
+    |> push_event("sb:focus", %{to: "#toggle-#{id}"})
+  end
+
+  defp put_editor(%{assigns: %{draft: draft, open_id: id}} = socket) do
+    row = ProfileComponents.row_entry(draft.before, id)
+    stream_insert(socket, row.kind, detail_of(row, draft))
+  end
+
+  defp pick(socket, skill) do
+    if held?(socket.assigns.current_scope, skill.id) do
+      put_flash(socket, :info, "#{skill.name} is already in your profile.")
+    else
+      socket
+      |> assign(adding: %{skill: skill, level: nil, years: ""})
+      |> push_event("sb:focus", %{to: "#level-add-1"})
     end
   end
 
@@ -283,24 +348,7 @@ defmodule SwitchbackWeb.ProfileLive do
          do: Skills.fetch_skill(socket.assigns.current_scope, skill_id)
   end
 
-  defp add_skill(socket, skill) do
-    scope = socket.assigns.current_scope
-
-    if held?(scope, skill.id) do
-      put_flash(socket, :info, "#{skill.name} is already in your profile.")
-    else
-      case Learners.put_profile_skill(scope, %{skill_id: skill.id, level: 1}, confirm: true) do
-        {:ok, _row} ->
-          socket
-          |> assign(add_form: add_form("", []), results?: false, searched?: false)
-          |> stream(:results, [], reset: true)
-          |> load(reset: true)
-
-        {:error, _} ->
-          ActionError.fail(socket, "That skill could not be added.")
-      end
-    end
-  end
+  defp held_row(scope, id), do: Enum.find(Learners.list_profile(scope), &(&1.skill_id == id))
 
   defp held?(scope, skill_id), do: skill_id in held_ids(scope)
 
@@ -316,8 +364,8 @@ defmodule SwitchbackWeb.ProfileLive do
   # `only` re-inserts the named rows; `reset` rebuilds every family stream.
   defp load(socket, opts) do
     scope = socket.assigns.current_scope
-    %{open_id: open_id, row_errors: errors} = socket.assigns
-    rows = scope |> Learners.list_profile() |> Enum.map(&build_row(&1, open_id, errors))
+    %{open_id: open_id, draft: draft} = socket.assigns
+    rows = scope |> Learners.list_profile() |> Enum.map(&ProfileComponents.row_entry(&1, open_id))
     counts = Map.new(@kinds, fn kind -> {kind, Enum.count(rows, &(&1.kind == kind))} end)
     ordered = for kind <- @kinds, row <- rows, row.kind == kind, do: row
 
@@ -340,58 +388,28 @@ defmodule SwitchbackWeb.ProfileLive do
 
     case opts do
       [reset: true] ->
-        Enum.reduce(@kinds, socket, &reset_family(&2, &1, rows))
+        Enum.reduce(@kinds, socket, &reset_family(&2, &1, rows, draft))
 
       [only: ids] ->
-        rows |> Enum.filter(&(&1.skill_id in ids)) |> Enum.reduce(socket, &insert_row(&2, &1))
+        rows
+        |> Enum.filter(&(&1.skill_id in ids))
+        |> Enum.reduce(socket, &insert_row(&2, &1, draft))
     end
   end
 
-  defp reset_family(socket, kind, rows) do
+  defp reset_family(socket, kind, rows, draft) do
     in_kind = Enum.filter(rows, &(&1.kind == kind))
     head = %{type: :head, dom: "family-head-#{kind}", kind: kind, count: length(in_kind)}
-    entries = Enum.flat_map(in_kind, &[&1, detail_of(&1)])
+    entries = Enum.flat_map(in_kind, &[&1, detail_of(&1, draft)])
     stream(socket, kind, if(in_kind == [], do: [], else: [head | entries]), reset: true)
   end
 
-  defp insert_row(socket, row) do
-    socket |> stream_insert(row.kind, row) |> stream_insert(row.kind, detail_of(row))
+  defp insert_row(socket, row, draft) do
+    socket |> stream_insert(row.kind, row) |> stream_insert(row.kind, detail_of(row, draft))
   end
 
-  defp detail_of(row), do: %{row | type: :detail, dom: "skill-detail-#{row.skill_id}"}
-
-  defp build_row(%{skill: skill} = profile_skill, open_id, errors) do
-    row_errors = Map.get(errors, skill.id, [])
-
-    %{
-      type: :row,
-      dom: "skill-#{skill.id}",
-      skill_id: skill.id,
-      kind: skill.kind,
-      icon: skill.icon,
-      custom?: not is_nil(skill.learner_id),
-      name: skill.name,
-      level: profile_skill.level,
-      years: profile_skill.years,
-      last_used_on: profile_skill.last_used_on,
-      source: profile_skill.source,
-      evidence: profile_skill.evidence,
-      confirmed: profile_skill.confirmed,
-      open?: open_id == skill.id,
-      errors: row_errors,
-      form:
-        to_form(
-          %{
-            "skill_id" => skill.id,
-            "level" => profile_skill.level,
-            "years" => profile_skill.years
-          },
-          as: :row,
-          id: "row-form-#{skill.id}",
-          errors: row_errors
-        )
-    }
-  end
+  defp detail_of(row, draft),
+    do: %{row | type: :detail, dom: "skill-detail-#{row.skill_id}", draft: row.open? && draft}
 
   @impl true
   def render(assigns) do
@@ -399,7 +417,6 @@ defmodule SwitchbackWeb.ProfileLive do
       assign(assigns,
         kinds: @kinds,
         family_names: @family_names,
-        level_names: @level_names,
         rubric: @rubric,
         rubric_note: @rubric_note,
         check_levels?: assigns.coach? and assigns.unconfirmed > 0
@@ -425,6 +442,7 @@ defmodule SwitchbackWeb.ProfileLive do
         current_scope={@current_scope}
       />
 
+      <p id="profile-status" role="status" class="sr-only">{@toast && @toast.text}</p>
       <.toast :if={@toast} id="profile-toast" on_undo="undo" on_close="close_toast">
         {@toast.text}
       </.toast>
@@ -458,10 +476,11 @@ defmodule SwitchbackWeb.ProfileLive do
           searched?={@searched?}
           results?={@results?}
           results={@streams.results}
+          adding={@adding}
         />
 
         <p :if={@total == 0} id="profile-empty" class="px-5 pb-5 text-ink-2">
-          Nothing here yet. Search for a skill above and press Enter to add your first one.
+          Nothing here yet. Search for a skill above, pick it, then choose its level.
         </p>
 
         <.skills_table
@@ -472,8 +491,6 @@ defmodule SwitchbackWeb.ProfileLive do
           counts={@counts}
           streams={@streams}
           family_names={@family_names}
-          level_names={@level_names}
-          coach?={@coach?}
         />
 
         <.level_rubric rubric={@rubric} rubric_note={@rubric_note} />
