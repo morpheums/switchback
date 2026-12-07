@@ -33,8 +33,8 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
   defp sent(page, text), do: "[Page: #{page} · Today: #{Switchback.Clock.today()}]\n" <> text
 
-  defp mount_coach(conn) do
-    {:ok, view, _html} = live(conn, ~p"/profile")
+  defp mount_coach(conn, path \\ ~p"/profile") do
+    {:ok, view, _html} = live(conn, path)
     coach = find_live_child(view, "coach-live")
     Req.Test.allow(Switchback.Coach.Anthropic, self(), coach.pid)
     coach
@@ -627,6 +627,46 @@ defmodule SwitchbackWeb.CoachLiveTest do
   end
 
   describe "the page" do
+    test "a fresh load opens with the page's starters and its own empty line", %{conn: conn} do
+      coach = mount_coach(conn, ~p"/gap")
+
+      assert has_element?(coach, "#coach-empty[data-page=gap]")
+      assert CoachPage.empty(:gap) != CoachPage.empty(:profile)
+
+      for {text, n} <- Enum.with_index(CoachPage.starters(:gap)) do
+        assert has_element?(coach, "#coach-empty button#coach-starter-#{n}", text)
+      end
+
+      refute has_element?(coach, "#coach-empty", CoachPage.empty(:profile))
+      refute has_element?(coach, "#coach-page-divider")
+    end
+
+    test "the profile page keeps the CV line", %{conn: conn} do
+      coach = mount_coach(conn, ~p"/profile")
+
+      assert has_element?(coach, "#coach-empty[data-page=profile]", CoachPage.empty(:profile))
+      assert has_element?(coach, "#coach-empty #coach-starter-0")
+    end
+
+    test "an opening starter is sent with the page line", %{conn: conn} do
+      stub_json(Fixture.text("Sure."))
+      coach = mount_coach(conn, ~p"/gap")
+      [starter | _] = CoachPage.starters(:gap)
+
+      coach |> element("#coach-starter-0") |> render_click()
+
+      assert has_element?(coach, "#coach-turn [data-role=you]", starter)
+      refute has_element?(coach, "#coach-starter-0")
+    end
+
+    test "with the coach off a fresh load shows no starters", %{conn: conn} do
+      Application.put_env(:switchback, :anthropic_api_key, nil)
+      coach = mount_coach(conn, ~p"/gap")
+
+      refute has_element?(coach, "#coach-empty")
+      refute has_element?(coach, "[id^=coach-starter]")
+    end
+
     test "moving to another page puts its name and starters under the last turn", %{conn: conn} do
       stub_json(Fixture.text("Hello."))
       coach = mount_coach(conn)

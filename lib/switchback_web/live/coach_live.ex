@@ -73,9 +73,10 @@ defmodule SwitchbackWeb.CoachLive do
   # A reply button without a text or turn id (a hand-built event) is ignored.
   def handle_event("reply", _params, socket), do: {:noreply, socket}
 
-  def handle_event("starter", %{"text" => text}, %{assigns: %{divider: page}} = socket)
-      when page != nil do
-    if can_send?(socket) and text in CoachPage.starters(page) do
+  def handle_event("starter", %{"text" => text}, socket) do
+    page = starter_page(socket.assigns)
+
+    if (page && can_send?(socket)) and text in CoachPage.starters(page) do
       {:noreply, begin_turn(socket, text)}
     else
       {:noreply, socket}
@@ -278,6 +279,10 @@ defmodule SwitchbackWeb.CoachLive do
     stream_insert(socket, :log, %{turn | current: false})
   end
 
+  # Starters are offered on the divider's page, or on the open page while the log is empty.
+  defp starter_page(%{divider: nil, turn_count: 0, page: page}), do: page
+  defp starter_page(%{divider: divider}), do: divider
+
   # The live divider becomes a plain marker in the log once a message follows it.
   defp settle_divider(%{assigns: %{divider: nil}} = socket, _count), do: socket
 
@@ -417,8 +422,18 @@ defmodule SwitchbackWeb.CoachLive do
           class="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4"
         >
           <div id="coach-turns" phx-update="stream" class="flex flex-col gap-4">
-            <div :if={@status != :off} id="coach-empty" class="hidden only:block">
-              <CoachComponents.message text="Paste a CV or a job ad here and I will turn it into skills you can check." />
+            <div
+              :if={@status != :off}
+              id="coach-empty"
+              data-page={@page}
+              class="hidden only:flex flex-col gap-3"
+            >
+              <CoachComponents.message text={CoachPage.empty(@page)} />
+              <CoachComponents.starter_list
+                :if={@page && !@divider && @turn_count == 0 && @current_scope != nil}
+                page={@page}
+                disabled={@status != :ready}
+              />
             </div>
             <div :for={{id, item} <- @streams.log} id={id}>
               <CoachComponents.page_divider :if={item.kind == :marker} page={item.page} />
