@@ -3,15 +3,31 @@ defmodule SwitchbackWeb.McpController do
 
   use SwitchbackWeb, :controller
 
-  alias Switchback.Coach.{Tools, ToolSpecs}
+  alias Switchback.Coach.{SessionBrief, Tools, ToolSpecs}
   alias SwitchbackWeb.Mcp.Protocol
 
-  @tools ~w(read_overview search_skills record_progress record_skip_check)
+  @tools ~w(read_overview search_skills record_progress record_skip_check todays_session)
 
-  @instructions "Switchback builds a learning path for an engineer and tracks progress on it. " <>
-                  "Call read_overview to see the learner's goal and path, search_skills to find a skill id, " <>
-                  "record_progress after a study session with a one-line note, and record_skip_check " <>
-                  "after you asked the learner about a skill they may skip. Send short notes only, never source code."
+  @today_prompt %{
+    name: "today",
+    title: "Today's study session",
+    description: "Today's skill, session, what the learner may skip, and how to coach it.",
+    arguments: []
+  }
+
+  @instructions """
+  Switchback builds a learning path for an engineer and tracks their progress on it. You are the \
+  learner's coding agent: coach them through today's session, do not solve it for them.
+
+  At the start of a study session, call todays_session (or use the today prompt): it gives the \
+  skill, the session number, the minutes, what the learner may skip and the rules for coaching. \
+  Call read_overview to see the learner's goal, profile and whole path. Call search_skills to find \
+  a skill id from a name. After the session, call record_progress with the skill id, the minutes and \
+  a one-line note. If the learner may skip a skill, ask them a question about it, then call \
+  record_skip_check with their own words as answer_quote.
+
+  Send short notes only, never source code.\
+  """
 
   def message(conn, _params) do
     message = conn.body_params
@@ -100,7 +116,18 @@ defmodule SwitchbackWeb.McpController do
   end
 
   defp handle(conn, revision, "prompts/list", _params, id),
-    do: reply(conn, id, listing(revision, %{prompts: []}, 600_000))
+    do: reply(conn, id, listing(revision, %{prompts: [@today_prompt]}, 600_000))
+
+  defp handle(conn, revision, "prompts/get", %{"name" => "today"}, id) do
+    brief = SessionBrief.build(conn.assigns.current_scope)
+
+    result = %{
+      description: @today_prompt.description,
+      messages: [%{role: "user", content: text(brief)}]
+    }
+
+    reply(conn, id, complete(revision, result))
+  end
 
   defp handle(conn, _revision, "prompts/get", params, id),
     do: reply_error(conn, 200, id, -32_602, "Unknown prompt: #{unknown(params["name"])}")

@@ -113,6 +113,22 @@ defmodule SwitchbackWeb.McpControllerTest do
                build_conn() |> post_mcp(token, rpc("ping", %{}, 7)) |> json_response(200)
     end
 
+    test "both handshakes serve the same instructions, under 4096 characters, naming every tool and the prompt",
+         %{conn: conn, token: token} do
+      discover = conn |> call_current(token, modern("server/discover")) |> json_response(200)
+      init = rpc("initialize", %{"protocolVersion" => @legacy, "capabilities" => %{}})
+      legacy = build_conn() |> post_mcp(token, init) |> json_response(200)
+
+      text = discover["result"]["instructions"]
+      assert text == legacy["result"]["instructions"]
+      assert String.length(text) < 4096
+
+      for name <-
+            ~w(todays_session read_overview search_skills record_progress record_skip_check today) do
+        assert text =~ name
+      end
+    end
+
     test "an initialize that asks for another version is answered with a supported one", %{
       conn: conn,
       token: token
@@ -134,7 +150,7 @@ defmodule SwitchbackWeb.McpControllerTest do
   end
 
   describe "tools" do
-    test "tools/list serves the four tools with inputSchema, no strict and optional nullable fields",
+    test "tools/list serves the five tools with inputSchema, no strict and optional nullable fields",
          %{
            conn: conn,
            token: token
@@ -143,7 +159,7 @@ defmodule SwitchbackWeb.McpControllerTest do
       tools = body["result"]["tools"]
 
       assert Enum.sort(Enum.map(tools, & &1["name"])) ==
-               ~w(read_overview record_progress record_skip_check search_skills)
+               ~w(read_overview record_progress record_skip_check search_skills todays_session)
 
       assert body["result"]["resultType"] == "complete"
       assert is_integer(body["result"]["ttlMs"])
@@ -157,6 +173,36 @@ defmodule SwitchbackWeb.McpControllerTest do
       progress = Enum.find(tools, &(&1["name"] == "record_progress"))
       assert progress["inputSchema"]["required"] == ["minutes", "skill_id"]
       assert progress["inputSchema"]["properties"]["evidence"]["type"] == "string"
+
+      today = Enum.find(tools, &(&1["name"] == "todays_session"))
+      assert today["inputSchema"] == %{"type" => "object", "additionalProperties" => false}
+    end
+
+    test "todays_session is the endpoint's own and not in the coach's tool list" do
+      refute "todays_session" in Switchback.Coach.Tools.names()
+      refute "todays_session" in Enum.map(Switchback.Coach.ToolSpecs.specs(), & &1.name)
+    end
+
+    test "todays_session returns the token learner's brief and no other learner's data", %{
+      conn: conn,
+      token: token,
+      other: other
+    } do
+      stranger = skill("Zig", "zig")
+
+      {:ok, _} =
+        Learners.set_goal(other, %{
+          kind: :project,
+          title: "Other",
+          skills: [%{skill_id: stranger.id, target_level: 3}]
+        })
+
+      body = conn |> call_current(token, tool_call("todays_session", %{})) |> json_response(200)
+
+      assert body["result"]["isError"] == false
+      brief = result_text(body)["brief"]
+      assert brief =~ "Today's skill: Rust"
+      refute brief =~ "Zig"
     end
 
     test "read_overview and search_skills return the learner's data", %{
@@ -339,15 +385,42 @@ defmodule SwitchbackWeb.McpControllerTest do
   end
 
   describe "prompts" do
-    test "prompts/list is empty and prompts/get of an unknown prompt is a protocol error", %{
-      conn: conn,
-      token: token
-    } do
+    test "prompts/list names the today prompt with no arguments", %{conn: conn, token: token} do
       body = conn |> call_current(token, modern("prompts/list")) |> json_response(200)
-      assert %{"prompts" => [], "resultType" => "complete"} = body["result"]
+      assert %{"resultType" => "complete", "cacheScope" => "private"} = body["result"]
+
+      assert [%{"name" => "today", "title" => _, "description" => _, "arguments" => []}] =
+               body["result"]["prompts"]
+    end
+
+    test "prompts/get today is the token learner's brief as one user text message", %{
+      conn: conn,
+      token: token,
+      other: other
+    } do
+      stranger = skill("Zig", "zig")
+
+      {:ok, _} =
+        Learners.set_goal(other, %{
+          kind: :project,
+          title: "Other",
+          skills: [%{skill_id: stranger.id, target_level: 3}]
+        })
 
       get = modern("prompts/get", %{"name" => "today"})
-      body = build_conn() |> call_current(token, get) |> json_response(200)
+      body = conn |> call_current(token, get) |> json_response(200)
+
+      assert %{"resultType" => "complete", "description" => _, "messages" => [message]} =
+               body["result"]
+
+      assert %{"role" => "user", "content" => %{"type" => "text", "text" => text}} = message
+      assert text =~ "Today's skill: Rust"
+      refute text =~ "Zig"
+    end
+
+    test "prompts/get of any other name is a protocol error", %{conn: conn, token: token} do
+      get = modern("prompts/get", %{"name" => "tomorrow"})
+      body = conn |> call_current(token, get) |> json_response(200)
       assert body["error"]["code"] == -32_602
     end
   end

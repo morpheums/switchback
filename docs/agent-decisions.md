@@ -1277,3 +1277,11 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **Tools served:** a whitelist of four in `McpController`, so the other tools of `dispatch/4` stay unreachable. Tool results are text content holding the result JSON; no `structuredContent`. `tools/list` and `prompts/list` use `cacheScope: "private"`, discover uses "public".
 - **GET and DELETE** answer 405 with `Allow: POST`, outside the auth pipeline, so no token is needed to learn the method is refused.
 - **Action name:** `McpController.message/2`, because `call/2` is the controller's own Plug entry.
+
+## TASK-098: the session brief, `todays_session`, the `today` prompt and the instructions
+
+- **Endpoint-only tool:** `todays_session` lives in `ToolSpecs.endpoint_specs/0`, so `ToolSpecs.specs/0` and `Tools.names/0` (the coach's list) are unchanged. `Tools.dispatch/4` answers it only with `source: :editor`; for the coach it is "unknown tool". Its served schema is `{"type":"object","additionalProperties":false}`. Reverse: move the spec into `specs/0` and its name into `@names`.
+- **Brief shape:** plain text from `Switchback.Coach.SessionBrief.build/1`, with no model call. A skip line is the credit's own reason plus `(checked)` or `(generic estimate)` from its `basis`; at most 8 lines, 6 strongest skills. On a non-study day it says to coach only if the learner asks. Reverse: edit `SessionBrief`.
+- **Tool result:** `todays_session` returns `{"brief": "..."}` as text content, like the other tools.
+- **Instructions:** about 800 characters, one text for `server/discover` and `initialize`. Reverse: `@instructions` in `McpController`.
+- **Tests changed from TASK-097:** the four-tools list test became five tools, and the "prompts/list is empty" test became the today-prompt tests.
