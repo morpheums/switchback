@@ -1918,3 +1918,9 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
 - **Chunk C follow-up: the tween hook sets `data-tweening` while a numeric count runs, and the tween tests wait on it.** It is set synchronously in `updated()` and removed when the frame writes the server's text (or on `stop()`); reduced motion never sets it. The crossfade (dates) does not set it. To reverse: drop the attribute and the `:not([data-tweening])` selectors.
 - **Chunk C follow-up: the goal-row test waits in the page, with a 3 s deadline, for the row's animation.** `phx-mounted` runs after the patch, so reading `window.animated` right after the row appears was racy (it failed once in five runs). It is a requestAnimationFrame poll on page state, not a sleep. To reverse: read `window.animated` directly.
 - **Chunk C follow-up: the Gap lede saving is `<.tween id="gap-saved-hours" unit=" h">`.** `gap_components.ex` gets the component through `use SwitchbackWeb, :html`, so no import line was needed. The existing LiveView test now also asserts the id holds the server's value.
+- **Gate switch for TASK-114 (2026-12-08).**
+  - red-run.sh captured the 8 changed unit and LiveView test files at 8be1a6c (RED, exit 1). Each was hand-run at the base too, and each has a case that fails there.
+  - The one uncovered file was `test/e2e/motion_and_theme_test.exs`, which red-run.sh cannot run. Its five new cases were hand-captured failing at the base.
+  - So `guards.red_run_evidence` was set to false for the one IN_PROGRESS → IMPLEMENTED move, then back to true, which was checked.
+
+  This follows the owner's standing order of 2026-12-07. To reverse: move the task back and capture the e2e file another way.
