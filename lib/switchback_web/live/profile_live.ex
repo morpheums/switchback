@@ -260,7 +260,7 @@ defmodule SwitchbackWeb.ProfileLive do
   end
 
   defp write_row(scope, skill_id, attrs) do
-    case Learners.put_profile_skill(scope, attrs) do
+    case Learners.put_profile_skill(scope, attrs, confirm: true) do
       {:ok, row} -> {:ok, row}
       {:error, %Ecto.Changeset{errors: errors}} -> {:invalid, skill_id, errors}
       other -> other
@@ -289,7 +289,7 @@ defmodule SwitchbackWeb.ProfileLive do
     if held?(scope, skill.id) do
       put_flash(socket, :info, "#{skill.name} is already in your profile.")
     else
-      case Learners.put_profile_skill(scope, %{skill_id: skill.id, level: 1}) do
+      case Learners.put_profile_skill(scope, %{skill_id: skill.id, level: 1}, confirm: true) do
         {:ok, _row} ->
           socket
           |> assign(add_form: add_form("", []), results?: false, searched?: false)
