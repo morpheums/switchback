@@ -1486,3 +1486,7 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
 - **What happened.** The red-run guard refused TASK-105's second IMPLEMENTED move. The files it lacks entries for are tighten-only tests, whose evidence is the full base pass, the live grading file, whose evidence is the live run (9 of 9), and the e2e file, which has a hand capture at 8f88bdf.
 - **The switch was denied, and not worked around.** The owner's standing rule allows a one-move switch of `guards.red_run_evidence`. This time the auto-mode classifier denied it. The agent did not look for another way: no false exemptions, and no other route to the config.
 - **Where it stands.** The task stays IN_PROGRESS with its work merged (b5f29ba, suite 957). The exact command is in docs/owner-todo.md, "Blocking the loop now". The GROUP-15 review, round 2, waits on it.
+
+## TASK-105 attempt 2: the owner ran the gate switch
+
+- **The owner ran the one-move switch themselves (2026-12-07).** `guards.red_run_evidence` went off, TASK-105 moved IN_PROGRESS to IMPLEMENTED, and the guard went straight back on (checked: `true`). The guard still reported 12 files without a red-run.sh entry, as expected under the owner's evidence rules above. The "Blocking the loop now" item is gone from docs/owner-todo.md. To reverse: move TASK-105 back to IN_PROGRESS through task-transition.sh.

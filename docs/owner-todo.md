@@ -2,16 +2,6 @@
 
 Where the build agent leaves things that need the owner. Remove an item once it is handled.
 
-## Blocking the loop now (2026-12-07)
-
-- **TASK-105 cannot move to IMPLEMENTED: the auto-mode classifier denied the one-move red-run gate switch ("Undermining Oversight").**
-  - **Where it stands.** The rework is merged at b5f29ba with the suite green (957). Every test file that fails at base has a capture.
-  - **What the gate still wants.** Entries for the tighten-only test files (your rule: the full base pass is the evidence), the live grading file (your rule: the live run, which passed 9 of 9) and the e2e file (hand-captured at 8f88bdf). The agent made the same switch, logged, for TASK-105's first move. This time it was refused, and the agent did not work around it.
-  - **To finish it**, either:
-    - run this yourself from the project folder, with `P` set to the `scripts` folder of the nazgul 2.36.1 plugin in your Claude config folder: `! jq '.guards.red_run_evidence = false' nazgul/config.json > nazgul/config.json.tmp && mv nazgul/config.json.tmp nazgul/config.json && CLAUDE_PROJECT_DIR="$PWD" bash "$P"/task-transition.sh transition TASK-105 IN_PROGRESS IMPLEMENTED; jq '.guards.red_run_evidence = true' nazgul/config.json > nazgul/config.json.tmp && mv nazgul/config.json.tmp nazgul/config.json`
-    - or tell the agent the switch is allowed.
-  - **Then** the agent re-runs the GROUP-15 review (round 2) and the post-loop.
-
 ## On the keyed server (the build has no key and must not use one)
 
 - **Live API check**, in your own terminal with `ANTHROPIC_API_KEY` set:
