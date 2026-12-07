@@ -983,6 +983,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       render_async(coach, @await)
 
       assert [%{verdict: :not_shown}] = Learners.list_skip_checks(scope)
+      assert has_element?(coach, "li[data-line=done]", "Recorded a skip check")
       refute has_element?(coach, "#coach-replies")
     end
 

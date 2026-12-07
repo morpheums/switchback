@@ -19,7 +19,9 @@ defmodule SwitchbackWeb.CoachComponents do
     "add_custom_skill" => {"Added a skill of your own", "add a skill of your own"},
     "reorder" => {"Moved a step in your path", "move a step in your path"},
     "set_time_budget" => {"Set your minutes and study days", "set your minutes and study days"},
-    "record_progress" => {"Recorded your progress", "record your progress"}
+    "record_progress" => {"Recorded your progress", "record your progress"},
+    "show_code" => {"Showed you a piece of code", "show you a piece of code"},
+    "record_skip_check" => {"Recorded a skip check", "record a skip check"}
   }
 
   @doc "The notice row for a coach error."
