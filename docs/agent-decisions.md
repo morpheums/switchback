@@ -1351,3 +1351,7 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
   - Worst case before: 6 coach cases at 8 calls plus the bad-key case at 1 = 49 (the GitHub import makes no model call). Now six more cases at 8 = 97. `@run_ceiling` is 104, 13 cases at 8, leaving 7 spare. `@case_budget` stays 8.
   - Reverse: set `@run_ceiling` back to 64 and delete the six document tests.
 - **The scorer's tests sit in `live_harness_test.exs`, which is `async: false`.** The file exists with that setting, and the new tests touch no shared state. Reverse: move them to their own file with `async: true`.
+- **Live evidence and the gate switch (coordinator, after merge).**
+  - `mix switchback.live test/live/extraction_eval_test.exs:23 test/live/extraction_eval_test.exs:37` gave 7 PASS, 0 FAIL, with pooled precision 0.90 and recall 0.97 on claude-opus-5-5 (2026-12-07). The per-document numbers are in nazgul/tasks/TASK-101.md.
+  - Under the owner's live-files rule, `guards.red_run_evidence` was switched off for TASK-101's one IMPLEMENTED move, then straight back on.
+  - The fixtures' expected sets stay as written. The only miss was Terraform, implied through HCL; the extras were adjacent skills such as accessibility and S3.
