@@ -105,7 +105,7 @@ defmodule Switchback.Skills do
   """
   @spec create_custom_skill(Scope.t(), map()) ::
           {:ok, struct()} | {:error, Ecto.Changeset.t() | :unknown_prerequisite}
-  def create_custom_skill(%Scope{learner: %{id: learner_id}} = scope, attrs) when is_map(attrs) do
+  def create_custom_skill(%Scope{} = scope, attrs) when is_map(attrs) do
     {required, attrs} = Map.pop(attrs, :prerequisites, [])
     changeset = change_custom_skill(scope, attrs)
 
