@@ -58,6 +58,24 @@ defmodule Switchback.Planning.Gap do
     own ++ auto
   end
 
+  @doc "How many of `items` the learner holds, is part-way on, or has yet to learn."
+  @spec counts([%{status: atom()}]) :: %{
+          total: non_neg_integer(),
+          held: non_neg_integer(),
+          partial: non_neg_integer(),
+          new: non_neg_integer()
+        }
+  def counts(items) do
+    by = Enum.frequencies_by(items, & &1.status)
+
+    %{
+      total: length(items),
+      held: by[:held] || 0,
+      partial: by[:partial] || 0,
+      new: by[:missing] || 0
+    }
+  end
+
   defp collect_prerequisites(id, found, held, blocked, graph) do
     graph.hard
     |> Map.get(id, [])

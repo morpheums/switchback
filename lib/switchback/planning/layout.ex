@@ -30,6 +30,7 @@ defmodule Switchback.Planning.Layout do
           needs_first: [map()],
           helper: map() | nil,
           saves: non_neg_integer(),
+          carry: non_neg_integer(),
           hours: non_neg_integer(),
           reason: String.t() | nil
         }
@@ -100,6 +101,26 @@ defmodule Switchback.Planning.Layout do
   end
 
   @doc """
+  The hours from zero split by where the saving comes from: skills at the level, part-way steps,
+  and credit carried over from a known skill. `zero - at - part - carry` is the plan's hours.
+  """
+  @spec known_split(t()) :: map()
+  def known_split(%__MODULE__{} = layout) do
+    at = Enum.sum_by(layout.skipped, & &1.saves)
+    carry = Enum.sum_by(layout.rows, & &1.carry)
+
+    %{
+      zero: layout.hours + layout.saves,
+      at: at,
+      part: layout.saves - at - carry,
+      carry: carry,
+      at_skills: layout.skipped,
+      part_rows: Enum.filter(layout.rows, &(&1.status == :partial)),
+      carry_rows: Enum.filter(layout.rows, &(&1.carry > 0 and &1.helper))
+    }
+  end
+
+  @doc """
   Per row of a path-ordered list, the name of the neighbour a move would cross a prerequisite with.
 
   Each entry has `:number`, `:name` and `:needs` (the steps it needs first, each with a `:number`).
@@ -143,6 +164,7 @@ defmodule Switchback.Planning.Layout do
       needs_first: needs_first(graph, step.skill_id, numbers),
       helper: credit && helper(graph, credit),
       saves: ((credit && credit.hours) || 0) + already,
+      carry: (credit && credit.hours) || 0,
       hours: estimate.total,
       reason: (item && item.reason) || step.reason
     }

@@ -162,4 +162,17 @@ defmodule Switchback.Planning.LayoutTest do
   end
 
   defp shuffle(list, seed), do: Enum.sort_by(list, &:erlang.phash2({&1, seed}))
+
+  test "known_split divides the hours from zero into have-the-level, part-way and carried-over" do
+    {_profile, plan, layout} = fixture()
+    split = Layout.known_split(layout)
+
+    assert split.at == 8
+    assert split.part == 5
+    assert split.carry == Enum.sum_by(layout.rows, & &1.carry)
+    assert split.zero == plan.total_hours + split.at + split.part + split.carry
+    assert split.zero == layout.hours + layout.saves
+    assert [%{skill_id: 6}] = split.at_skills
+    assert Enum.all?(split.carry_rows, &(&1.carry > 0 and &1.helper))
+  end
 end

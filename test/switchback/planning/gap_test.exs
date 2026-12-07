@@ -124,4 +124,18 @@ defmodule Switchback.Planning.GapTest do
       assert Enum.map(auto, & &1.skill_id) == Enum.sort(Enum.map(auto, & &1.skill_id))
     end
   end
+
+  describe "counts/1" do
+    test "tallies the items by what the learner holds, and the total" do
+      items = [
+        %{status: :held},
+        %{status: :partial},
+        %{status: :missing},
+        %{status: :missing}
+      ]
+
+      assert Gap.counts(items) == %{total: 4, held: 1, partial: 1, new: 2}
+      assert Gap.counts([]) == %{total: 0, held: 0, partial: 0, new: 0}
+    end
+  end
 end
