@@ -213,6 +213,40 @@ defmodule Switchback.Paths.VersionsTest do
     assert stored.snapshot == plan
   end
 
+  test "a version stored before checks existed compares equal to the same generic credit", %{
+    elixir: elixir
+  } do
+    old = %{
+      skill_id: 9,
+      skill_name: "Ruby",
+      level: 2,
+      percent: 30,
+      source: "transfer",
+      reason: "r"
+    }
+
+    new =
+      Map.merge(old, %{basis: "generic", verdict: nil, check_source: nil, generic_percent: 30})
+
+    plan = fn credit ->
+      gap = %Switchback.Planning.GapItem{
+        skill_id: elixir.id,
+        skill_name: "Elixir",
+        held_level: 0,
+        target_level: 3,
+        status: :missing,
+        skip_credit: credit
+      }
+
+      %Switchback.Planning.Plan{gap_items: [gap], finish_date: ~D[2027-01-10]}
+    end
+
+    assert PlanVersion.comparable(plan.(old)) == PlanVersion.comparable(plan.(new))
+
+    refute PlanVersion.comparable(plan.(old)) ==
+             PlanVersion.comparable(plan.(%{new | basis: "checked", percent: 45}))
+  end
+
   test "another learner's versions are never visible", %{scope: scope} do
     {:ok, _} = Paths.current_with_version(scope)
     {:ok, other} = Learners.create_learner()
