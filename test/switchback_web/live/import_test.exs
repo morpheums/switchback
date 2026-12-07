@@ -40,7 +40,7 @@ defmodule SwitchbackWeb.ImportTest do
       view = mount_live(conn, ~p"/profile")
 
       view |> form("#github-import-form", %{"username" => @user}) |> render_submit()
-      assert_receive {:held, request}
+      assert_receive {:held, request}, @await
       assert has_element?(view, "#github-import-submit[aria-busy=true]")
       assert has_element?(view, "#import-bar:not([value])")
       send(request, :release)
