@@ -24,11 +24,12 @@ defmodule Switchback.Coach.InterviewTest do
     %{scope: Scope.for_learner(learner), other: Scope.for_learner(other), react: react}
   end
 
-  defp run(scope, history, message) do
-    Loop.run(scope, history, message,
-      api_key: @key,
-      ref: make_ref(),
-      sleep: fn _ -> :ok end
+  defp run(scope, history, message, opts \\ []) do
+    Loop.run(
+      scope,
+      history,
+      message,
+      [api_key: @key, ref: make_ref(), sleep: fn _ -> :ok end] ++ opts
     )
   end
 
@@ -64,10 +65,32 @@ defmodule Switchback.Coach.InterviewTest do
       Fixture.text("Noted.")
     ])
 
-    assert {:ok, _} = run(scope, history, "Daily at work")
+    assert {:ok, _} = run(scope, history, "Daily at work", replied: true)
 
     assert [%{level: 4, source: :answer, evidence: "Uses it daily at work"}] =
              Learners.list_profile(scope)
+  end
+
+  test "a basis answer set stays an estimate when the run is not marked as a reply, even with history",
+       %{scope: scope, react: react} do
+    update = %{
+      "action" => "set",
+      "skill_id" => react.id,
+      "level" => 4,
+      "years" => 3,
+      "evidence" => "Uses it daily at work",
+      "basis" => "answer"
+    }
+
+    history = [
+      %{"role" => "user", "content" => "Hello"},
+      %{"role" => "assistant", "content" => [%{"type" => "text", "text" => "Hi."}]}
+    ]
+
+    script([Fixture.tool_use([{"update_profile", update}]), Fixture.text("Noted.")])
+
+    assert {:ok, _} = run(scope, history, "Hi")
+    assert [%{level: 4, source: :coach, confirmed: false}] = Learners.list_profile(scope)
   end
 
   test "a pasted job ad sets goal skills and an unknown name stays out of the graph",

@@ -1120,7 +1120,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **D18: the coach can no longer confirm a level on its own.**
   - **The call:** `update_profile` takes only `set` and `remove`. `confirm` and `confirm_all` left the coach's tool and its schema; the Confirm and Confirm all buttons on Skill profile stay. The one way the coach confirms is `set` with basis `answer`, which the levels-check starter allows only after the person's reply.
   - **Why:** the two actions confirmed rows with no reply from the person, the silent change D18 forbids.
-  - **Round 2, enforced on the server:** a `set` with basis `answer` confirms only when `Tools.dispatch` gets `replied: true`. `CoachLive` passes it: true for a typed message or a reply button, false for a divider starter and the levels-check starter. `Loop.run` defaults it to whether history is non-empty and hands it to every tool call. The model's input never sets it, and without it the row is saved as the `coach` basis, an estimate. A CV read still forces an estimate.
+  - **Round 2, a server flag (narrowed in TASK-087):** a `set` with basis `answer` confirms only when `Tools.dispatch` gets `replied: true`. `CoachLive` passed it as true for any typed message or reply button (TASK-087 narrows this) and false for starters. `Loop.run` handed it to every tool call. The model's input never sets it, and without it the row is saved as the `coach` basis, an estimate. A CV read still forces an estimate.
   - **Limit:** the flag is per run, so a starter clicked mid-conversation confirms nothing in its own run. The answer comes in the next run.
   - **How to reverse:** add the two actions back to the enum and to `run("update_profile", ...)`; to drop the server check, make `source/3` ignore `replied`.
 - **The read tool carries the facts the starters ask for.**
@@ -1188,3 +1188,16 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **How to reverse:** restore `sunken` `oklch(0.918 0.007 75)` and `primary-tint` `oklch(0.965 0.02 340)`, and `bg-ink-2` for the filled and hatch fills in `meter_cell/3` and in the held branch of `route_rows.ex` `meter_cell/2`.
 - **Round 2.** The open Skill profile row takes the `sunken` wash so it and its well read as one unit. `level-1` darkened to `oklch(0.60 0.12 340)` (4.2:1 on white, 3.8:1 on sunken, 3.4:1 on primary-tint); reverse by restoring `oklch(0.64 0.115 340)`.
 - **Round 3.** Deleted the unused `level_meter/1` (Profile and Goal call `meter_cell/3` directly, so it had no caller in lib/); its tests now cover `meter_cell/3`. Reverse: restore `level_meter/1` from commit 773d0f2, a five-cell span calling `meter_cell(n <= (@level || 0), @inferred, @level)`.
+
+## TASK-087: D18 hardening and session totals
+
+- **D18: what the server checks, and what it cannot prove.**
+  - **The call:** `CoachLive` keeps `levels_pending`. The levels-check starter sets it. A divider starter clears it. A typed message or reply button passes `replied: true` to the run only while it is set, so a typed "Hi" with no levels check started cannot confirm a row. The starter's own run is not a reply. `Loop.run` defaults `replied` to false, and every caller passes it.
+  - **Why this mechanism:** it is one assign set by the one server-built levels message, so nothing comes from model input or from parsing the coach's text.
+  - **What it cannot prove:** that the coach's last message was a levels question, or that the person's words agree with the level the model sets. While the flag is set, any typed message or reply button counts as a reply, so a "Hi" in the middle of a levels check can still confirm. The prompt and the starter's wording carry the rest. A question the model raises on its own, outside the levels check, never confirms; the person confirms there with the buttons on Skill profile.
+  - **How to reverse:** pass `replied: true` for every typed message and reply button again; to drop the check, make `source/3` ignore `replied`.
+- **Schedule session totals are open-step totals.**
+  - **The call:** a test with one finished step showed the schedule's totals leave its sessions out, because `Paths.progress` rows cover open steps only and the plan carries no logged minutes for a finished step. Counting them needs a query outside `Paths`, so the totals were renamed `open_sessions_done` and `open_sessions_planned`. The finished step's own row still shows nil sessions.
+  - **Why:** these numbers match the Progress page, which lists open steps. The name says what they count, so the coach does not report them as the whole path.
+  - **How to reverse:** rename the two keys back, and add finished steps' logged sessions from `Paths` if the coach should report a whole-path total.
+- **Cleanups.** The `update_profile` comment moved to its clause, `Enum.sum_by/2` (Elixir 1.18+, checked on this install) replaces the sums, the `offer_replies` description says the buttons render below the whole reply, and `coach_components.ex` matches tuples instead of `elem/2`.

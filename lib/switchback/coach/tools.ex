@@ -114,7 +114,7 @@ defmodule Switchback.Coach.Tools do
       }),
       spec(
         "offer_replies",
-        "Show reply buttons. They appear below your whole reply, after its text, so ask the question in your text and call the buttons below, never above.",
+        "Show reply buttons. They render below your whole reply, after its text, so put the question in the text.",
         %{
           replies: %{type: "array", items: %{type: "string"}}
         }
@@ -167,8 +167,6 @@ defmodule Switchback.Coach.Tools do
       Logger.warning("coach #{name}: plan version not stored: #{Exception.message(error)}")
   end
 
-  # `:source` labels the skills update_profile saves; a CV read passes :cv and wins over the model.
-  # Basis answer confirms a row only when the server says `:replied`, never on the model's word.
   defp run("read_overview", scope, _input, _opts) do
     learner = Learners.refresh_learner(scope)
     goal = Learners.get_goal(scope)
@@ -194,6 +192,8 @@ defmodule Switchback.Coach.Tools do
     end
   end
 
+  # `:source` labels the skills update_profile saves; a CV read passes :cv and wins over the model.
+  # Basis answer confirms a row only when the server says `:replied`, never on the model's word.
   defp run("update_profile", scope, input, opts) do
     case input["action"] do
       "set" ->
@@ -489,14 +489,14 @@ defmodule Switchback.Coach.Tools do
         }
       end
 
-    {done, planned} =
-      Enum.reduce(progress.rows, {0, 0}, fn row, {d, p} -> {d + row.done, p + row.planned} end)
+    done = Enum.sum_by(progress.rows, & &1.done)
+    planned = Enum.sum_by(progress.rows, & &1.planned)
 
     schedule = %{
       finish_date: iso(plan.finish_date),
       hours_left: plan.total_hours,
-      sessions_done: done,
-      sessions_planned: planned,
+      open_sessions_done: done,
+      open_sessions_planned: planned,
       days_with_a_session: length(progress.days),
       study_days_behind: progress.behind,
       next_session: iso(progress.next_session)
