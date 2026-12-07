@@ -1312,3 +1312,17 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
 - **Missing counts are 0.** A missing or non-integer count is 0; a reply without a `usage` map emits nothing and still returns `{:ok, body}`.
 - **Sum metrics tagged by model.** Four `sum/2` metrics in `SwitchbackWeb.Telemetry.metrics/0`. Reverse: delete them.
 - **COACH_SPEED: exactly "fast".** Trimmed and downcased, it must equal `fast`; anything else sends no `speed` key, so a typo cannot cost double or fail on a model without fast mode. Reverse: remove `put_speed/1`, the runtime.exs line and the `.env.example` lines.
+
+## GROUP-13 review: the rework calls
+
+- **QA's blocker is waived for Group 13.**
+  - The blocker is a test asserting Tailwind classes in `gap_live_test.exs`. It comes from 476dbca, part of Group 12's rework. That commit was outside this unit, and Group 12's board had already approved it.
+  - The deletion is now a REQUIRED item on TASK-105 (item 7). There it gets the full-base-pass evidence a tighten-only change needs.
+  - Reverse: re-open TASK-095 and delete the test there.
+- **Rejoined D8 to D11 with the template's own separator, not new lines.**
+  - TASK-097 had joined each entry's "Agent's role" and "Commits" lines with " - " to keep the work log under 200 lines.
+  - Restoring the line breaks would make it exactly 200 lines. So the two fields are now joined with " · ", which the template already uses for When · Area and Commits · Looking back.
+  - Reverse: split the four lines and cut one line elsewhere.
+- **D20 brought up to date.**
+  - It now names `todays_session` (added in TASK-098) among the five tools.
+  - It says the editor's skip check still requires the learner's words (since f5a607a), which the server cannot check against a reply.
