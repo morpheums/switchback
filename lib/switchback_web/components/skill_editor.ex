@@ -133,6 +133,17 @@ defmodule SwitchbackWeb.SkillEditor do
             </div>
           </div>
           <div class="ml-auto flex flex-wrap items-center gap-2.5 max-[760px]:ml-0 max-[760px]:w-full">
+            <.button
+              id={"remove-#{@id}"}
+              type="button"
+              variant="quiet"
+              phx-click="remove"
+              phx-value-id={@id}
+              aria-label={"Remove #{@entry.name}"}
+              class="mr-2 max-[760px]:order-last max-[760px]:mr-0"
+            >
+              Remove
+            </.button>
             <span
               :if={@dirty?}
               id={"unsaved-#{@id}"}
@@ -141,17 +152,6 @@ defmodule SwitchbackWeb.SkillEditor do
               <span aria-hidden="true" class="size-2 rounded-full bg-partial-edge"></span>
               Unsaved changes
             </span>
-            <.button
-              id={"remove-#{@id}"}
-              type="button"
-              variant="quiet"
-              phx-click="remove"
-              phx-value-id={@id}
-              aria-label={"Remove #{@entry.name}"}
-              class="mr-auto max-[760px]:order-last"
-            >
-              Remove
-            </.button>
             <button
               id={"cancel-#{@id}"}
               type="button"

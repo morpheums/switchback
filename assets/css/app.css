@@ -320,14 +320,14 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
 
 /* The open row and its editor read as one white container, lifted off the table. */
 #skills-table tr[data-row] > * { transition: background-color var(--dur-fast) var(--ease-out); }
-#skills-table tr[data-row]:hover > * { background: oklch(0.985 0.001 258); }
-#skills-table tr[data-family] + tr[data-row] > * { border-top-color: transparent; }
+#skills-table tr[data-row]:not([data-open]):hover > * { background: oklch(0.985 0.001 258); }
+#skills-table tr[data-family] + tr[data-row]:not([data-open]) > * { border-top-color: transparent; }
 #skills-table tr[data-open] > *, #skills-table tr[data-open] + tr[data-detail] > td { background: var(--color-page); visibility: visible; }
 #skills-table tr[data-open] > * { border-top: 1.5px solid var(--color-shell); }
 #skills-table tr[data-open] > :first-child { border-left: 1.5px solid var(--color-shell); border-top-left-radius: 10px; }
 #skills-table tr[data-open] > :last-child { border-right: 1.5px solid var(--color-shell); border-top-right-radius: 10px; }
 #skills-table tr[data-open] + tr[data-detail] > td { border: 1.5px solid var(--color-shell); border-top: 0; border-radius: 0 0 10px 10px; box-shadow: var(--shadow-lift); }
-#skills-table tr[data-open] + tr[data-detail] + tr[data-row] > * { border-top-color: transparent; }
+#skills-table tr[data-open] + tr[data-detail] + tr[data-row]:not([data-open]) > * { border-top-color: transparent; }
 
 @media (max-width: 760px) {
   .level-choice { --colw: calc((100vw - 92px) / 5); }
@@ -338,7 +338,7 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
   #skills-table > tbody[hidden], #skills-table tr[hidden], #skills-table > colgroup { display: none; }
   #skills-table > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #skills-table tr[data-row] { display: flex; flex-wrap: wrap; align-items: center; padding: 10px 6px 12px 10px; border-top: 1px solid var(--color-line); }
-  #skills-table tr[data-family] + tr[data-row] { border-top-color: transparent; }
+  #skills-table tr[data-family] + tr[data-row]:not([data-open]) { border-top-color: transparent; }
   #skills-table tr[data-row] > :is(*, :first-child, :last-child) { height: auto; padding: 0; border: 0; border-radius: 0; background: transparent; }
   #skills-table [data-cell="skill"] { order: 1; flex: 1 1 0; min-width: 0; }
   #skills-table [data-cell="toggle"] { order: 2; }

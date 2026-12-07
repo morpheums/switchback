@@ -688,7 +688,7 @@ defmodule SwitchbackWeb.ProfileComponents do
         </span>
       </td>
       <td data-cell="level" class={[td(), "overflow-visible"]}>
-        <span class="flex items-center gap-2.5">
+        <span class="flex items-center gap-x-2.5 gap-y-1.5 max-[760px]:flex-wrap">
           <.level_line
             id={"level-line-#{@entry.skill_id}"}
             level={@entry.level}

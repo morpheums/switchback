@@ -186,8 +186,10 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
       """
       (() => {
         const right = (el) => el.getBoundingClientRect().right;
+        const left = (el) => el.getBoundingClientRect().left;
         const row = document.querySelector('#toggle-#{id}').closest('tr');
-        return {table: right(document.querySelector('#skills-table')), cell: right(row.lastElementChild), detail: right(row.nextElementSibling.lastElementChild)};
+        const editor = document.querySelector('#editor-#{id}').closest('td');
+        return {table: right(document.querySelector('#skills-table')), cell: right(row.lastElementChild), editor: right(editor), row_left: left(row.firstElementChild), editor_left: left(editor), width: getComputedStyle(editor).borderBottomWidth};
       })()
       """,
       &send(test, {:spans, &1})
@@ -195,7 +197,9 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
 
     assert_receive {:spans, spans}
     assert_near(spans["cell"], spans["table"])
-    assert_near(spans["detail"], spans["table"])
+    assert_near(spans["editor"], spans["table"])
+    assert_near(spans["row_left"], spans["editor_left"])
+    refute spans["width"] == "0px"
   end
 
   defp toggle_ring(conn, id) do
@@ -215,20 +219,39 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
     )
   end
 
+  @tag browser_context_opts: [viewport: %{width: 390, height: 844}]
+  test "at 390 Skill profile does not scroll sideways, with a row's editor open", %{conn: conn} do
+    test = self()
+    {conn, _id} = open_profile_row(conn, %{years: 4, last_used_on: ~D[2024-05-01]})
+
+    evaluate(
+      conn,
+      """
+      [document.documentElement.scrollWidth - document.documentElement.clientWidth, document.querySelector('#skill-rows').scrollWidth - document.querySelector('#skill-rows').clientWidth]
+      """,
+      &send(test, {:overflow, &1})
+    )
+
+    assert_receive {:overflow, [0, 0]}
+  end
+
   @tag browser_context_opts: [viewport: %{width: 1440, height: 900}]
-  test "the detail row spans the table when no skill has years or a last-used date", %{conn: conn} do
+  test "the open row and its editor are one bordered box the width of the table, with no years or last-used date",
+       %{conn: conn} do
     {conn, id} = open_profile_row(conn)
     measure_spans(conn, id)
   end
 
   @tag browser_context_opts: [viewport: %{width: 1440, height: 900}]
-  test "the detail row spans the table when only Years is hidden", %{conn: conn} do
+  test "the open row and its editor are one bordered box the width of the table when only Years is hidden",
+       %{conn: conn} do
     {conn, id} = open_profile_row(conn, %{last_used_on: ~D[2024-05-01]})
     measure_spans(conn, id)
   end
 
   @tag browser_context_opts: [viewport: %{width: 1440, height: 900}]
-  test "the detail row spans the table when only Last used is hidden", %{conn: conn} do
+  test "the open row and its editor are one bordered box the width of the table when only Last used is hidden",
+       %{conn: conn} do
     {conn, id} = open_profile_row(conn, %{years: 4})
     measure_spans(conn, id)
   end
@@ -238,9 +261,9 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
     {conn, id} = open_profile_row(conn)
 
     conn
-    |> press("#confirm-#{id}", "Shift")
-    |> click("#confirm-#{id}")
-    |> refute_has("#confirm-#{id}")
+    |> press("#confirm-row-#{id}", "Shift")
+    |> click("#confirm-row-#{id}")
+    |> refute_has("#confirm-row-#{id}")
     |> toggle_ring(id)
 
     assert_receive {:focus, %{"focused" => true, "ring" => false, "outline" => "none"}}
@@ -251,8 +274,8 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
     {conn, id} = open_profile_row(conn)
 
     conn
-    |> press("#confirm-#{id}", "Enter")
-    |> refute_has("#confirm-#{id}")
+    |> press("#confirm-row-#{id}", "Enter")
+    |> refute_has("#confirm-row-#{id}")
     |> toggle_ring(id)
 
     assert_receive {:focus, %{"focused" => true, "ring" => true, "outline" => outline}}
@@ -266,8 +289,8 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
     {conn, id} = open_profile_row(conn)
 
     conn
-    |> click("#confirm-#{id}")
-    |> refute_has("#confirm-#{id}")
+    |> click("#confirm-row-#{id}")
+    |> refute_has("#confirm-row-#{id}")
     |> toggle_ring(id)
 
     assert_receive {:focus, %{"focused" => true, "marked" => true}}
