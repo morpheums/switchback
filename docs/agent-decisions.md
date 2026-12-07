@@ -1392,3 +1392,22 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
 - **Setup table is a second table.** The section 9 table is copied unchanged and the per-shot setup sits in its own table, so the copy stays word for word.
 - **Editor-shot server.** Marked "keyed or keyless" because the editor path needs no key; the clock is the fallback when no session is due.
 - **Work log and CLAUDE.md.** Checked, unchanged: CLAUDE.md names both designs; D1 to D20 are present in order, D19 and D20 match the code, 196 lines.
+
+## TASK-105: closing fixes (chunk 1)
+
+- **Multi-line `@moduledoc` stays** (coordinator call). Module docs are documentation, not code comments; the one-line rule covers `#` comments, and every context module carries a multi-line moduledoc. To reverse: cut each moduledoc to one line.
+- **One source for the coach tool maxima:** `ToolSpecs.limit/1` serves the schemas and `Tools` checks the same numbers, for query, username, code, evidence, note and reason. Chosen over module attributes in both files because the duplication is what let 300 and 500 drift. To reverse: restore the attributes in both modules.
+- **Quote, question and answer are 500, reason 300** (addition 6.2). The MCP endpoint serves them from ToolSpecs, so it changed with it.
+- **`Coach.SkipCheck` is aliased `as: CoachSkipCheck` in `Tools`.** `Tools` never uses the `Learners.SkipCheck` schema, but the bare name was ambiguous to a reader. To reverse: drop `as:`.
+- **`skippable/2` has one catch-all `else`.** `Paths.current/1` returns only `:no_goal`, so a learner with no goal now gets "not an open step with a skip credit" instead of a bare atom message. To reverse: add the `{:error, _}` clause back.
+- **`last_shown` left as it is.** It scans the history once per turn, the history is already capped by the loop, and bounding it to "the current check" would need a rule for where a check starts. Reverse: not needed.
+- **`candidates/1` matches only `{:error, :no_goal}`.** `Paths.current/1` returns nothing else today, so this changes no behaviour; a new error now fails loudly. To reverse: `{:error, _}`.
+- **`record_progress` evidence that is not a string is an error**, not nil. The blank string and null still mean none.
+- **MCP pre-auth body cap is 32,000 bytes.** The largest legitimate call is `show_code` (1,500 characters of code) or `record_skip_check` (500 + 500 + 300), well under 4 KB. To reverse: raise `@max_body`.
+- **A body read error is -32600**, not -32700: the body was never parsed. No test: Plug.Test cannot make `read_body` fail.
+- **`evidence` and `answer_quote` join `:filter_parameters`.** Phoenix matches key substrings at any depth, so the nested MCP arguments are covered; a test pins it.
+- **`initialize` negotiation unchanged.** The spec notes (P3, P6) only require the server to answer with a version it supports; it answers `2025-11-25`. No change needed.
+- **`th_class/0` lives in `CoreComponents`**, already imported by every component module. Only `th` merged: the four `td` bodies differ, and `charts.ex` has no `truncate`. To reverse: put the `defp th` back in each module.
+- **`clear_check` with no id** now shows the "Nothing changed" error like a bad id. The other id-taking handlers have the same gap and were not touched.
+- **Tests changed:** the helper-bar class test is deleted (tighten-only; the full base pass is the evidence, gate flipped for that one move by the coordinator). The "not open" `show_code` test and the renamed adjust_goal test pass at base by design; the rest fail at base.
+- **Skipped:** a test for the `clear_skip_check` integer guard (it would only assert a `FunctionClauseError`); a test for the -32600 read error (no way to make the read fail).

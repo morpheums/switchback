@@ -249,6 +249,9 @@ defmodule SwitchbackWeb.CoreComponents do
     """
   end
 
+  @doc "Classes of a column header in the app's tables."
+  def th_class, do: "h-8.5 truncate border-b border-line-strong px-3"
+
   @doc false
   def level_class(1), do: "meter-l1"
   def level_class(2), do: "meter-l2"

@@ -213,6 +213,9 @@ defmodule SwitchbackWeb.GapLive do
     end
   end
 
+  def handle_event("clear_check", _params, socket),
+    do: {:noreply, ActionError.fail(socket, "Could not clear that check. Nothing changed.")}
+
   def handle_event("undo", _params, socket), do: Undo.undo(socket, &load/1)
 
   def handle_event("close_toast", _params, socket), do: {:noreply, assign(socket, toast: nil)}

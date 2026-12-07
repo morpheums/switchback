@@ -10,7 +10,7 @@ defmodule SwitchbackWeb.Mcp.BodyParser do
 
   alias SwitchbackWeb.Mcp.Protocol
 
-  @max_body 100_000
+  @max_body 32_000
 
   @impl true
   def init(opts), do: opts
@@ -20,7 +20,7 @@ defmodule SwitchbackWeb.Mcp.BodyParser do
     case read_body(conn, length: @max_body) do
       {:ok, body, conn} -> decode(conn, body)
       {:more, _partial, conn} -> reject(conn, -32_600, "Request body too large", 413)
-      {:error, _reason} -> reject(conn, -32_700, "Parse error", 400)
+      {:error, _reason} -> reject(conn, -32_600, "Could not read the request body", 400)
     end
   end
 

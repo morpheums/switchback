@@ -54,7 +54,7 @@ config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [:request_id]
 
-config :phoenix, :filter_parameters, ["password", "token"]
+config :phoenix, :filter_parameters, ["password", "token", "evidence", "answer_quote"]
 
 # Use Jason for JSON parsing in Phoenix
 config :phoenix, :json_library, Jason

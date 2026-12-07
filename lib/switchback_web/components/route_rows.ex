@@ -2,7 +2,7 @@ defmodule SwitchbackWeb.RouteRows do
   @moduledoc "The route rows: the Gap analysis hero as one fixed table."
   use Phoenix.Component
 
-  import SwitchbackWeb.CoreComponents, only: [icon: 1, level_class: 1, skill_icon: 1]
+  import SwitchbackWeb.CoreComponents, only: [icon: 1, level_class: 1, skill_icon: 1, th_class: 0]
   import SwitchbackWeb.GapComponents, only: [check_detail: 1, credit_source: 1]
 
   alias Switchback.Planning.Layout
@@ -54,13 +54,13 @@ defmodule SwitchbackWeb.RouteRows do
         </colgroup>
         <thead>
           <tr class="text-caption font-label text-muted">
-            <th scope="col" class={[th(), "text-left"]}>Step</th>
-            <th scope="col" class={[th(), "text-left"]}>Have → need</th>
-            <th scope="col" class={[th(), "text-left"]}>Needs first</th>
-            <th scope="col" class={[th(), "text-left"]}>Helped by what you know</th>
-            <th scope="col" class={[th(), "text-right"]}>Saves</th>
-            <th scope="col" class={[th(), "text-right"]}>Time</th>
-            <th scope="col" class={th()}><span class="sr-only">Remove</span></th>
+            <th scope="col" class={[th_class(), "text-left"]}>Step</th>
+            <th scope="col" class={[th_class(), "text-left"]}>Have → need</th>
+            <th scope="col" class={[th_class(), "text-left"]}>Needs first</th>
+            <th scope="col" class={[th_class(), "text-left"]}>Helped by what you know</th>
+            <th scope="col" class={[th_class(), "text-right"]}>Saves</th>
+            <th scope="col" class={[th_class(), "text-right"]}>Time</th>
+            <th scope="col" class={th_class()}><span class="sr-only">Remove</span></th>
           </tr>
         </thead>
         <tbody id="gap-rows">
@@ -411,6 +411,5 @@ defmodule SwitchbackWeb.RouteRows do
   defp lit(false, true), do: "need"
   defp lit(false, false), do: "off"
 
-  defp th, do: "h-8.5 truncate border-b border-line-strong px-3"
   defp td, do: "h-13 truncate border-b border-line px-3 align-middle whitespace-nowrap"
 end

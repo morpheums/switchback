@@ -69,6 +69,13 @@ defmodule Switchback.Learners.SkipChecksTest do
     assert Learners.list_skip_checks(a) == []
   end
 
+  test "an unknown source is its own error, not an unknown skill", %{a: a, ecto: ecto} do
+    assert {:error, :unknown_source} =
+             Learners.record_skip_check(a, attrs(ecto, %{source: :guess}))
+
+    assert Learners.list_skip_checks(a) == []
+  end
+
   test "another learner's scope cannot list or clear the row", %{a: a, b: b, ecto: ecto} do
     {:ok, _} = Learners.record_skip_check(a, attrs(ecto))
     assert Learners.list_skip_checks(b) == []

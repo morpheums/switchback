@@ -6,21 +6,26 @@ defmodule SwitchbackWeb.Mcp.Protocol do
   @version_key "io.modelcontextprotocol/protocolVersion"
 
   @doc "The current revision."
+  @spec current() :: String.t()
   def current, do: @current
 
   @doc "The earlier revision answered by `initialize`."
+  @spec legacy() :: String.t()
   def legacy, do: hd(@legacy)
 
   @doc "A JSON-RPC error body."
+  @spec error_body(term(), integer(), String.t(), term()) :: map()
   def error_body(id, code, message, data \\ nil) do
     error = %{code: code, message: message}
     %{jsonrpc: "2.0", id: id, error: if(data, do: Map.put(error, :data, data), else: error)}
   end
 
   @doc "A JSON-RPC result body."
+  @spec result_body(term(), term()) :: map()
   def result_body(id, result), do: %{jsonrpc: "2.0", id: id, result: result}
 
   @doc "`:legacy` for an `initialize` or a request that names only an earlier revision, else `:current`."
+  @spec revision(Plug.Conn.t(), map()) :: :legacy | :current
   def revision(conn, %{"method" => method} = message) do
     header = header(conn, "mcp-protocol-version")
     meta = meta_version(message)
@@ -34,6 +39,8 @@ defmodule SwitchbackWeb.Mcp.Protocol do
   Checks the headers a current-revision request must carry. Returns `:ok` or
   `{:error, http_status, code, message, data}`.
   """
+  @spec check_headers(Plug.Conn.t(), map()) ::
+          :ok | {:error, pos_integer(), integer(), String.t(), map() | nil}
   def check_headers(conn, message) do
     header = header(conn, "mcp-protocol-version")
     meta = meta_version(message)

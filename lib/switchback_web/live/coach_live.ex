@@ -158,10 +158,12 @@ defmodule SwitchbackWeb.CoachLive do
     do: {:noreply, finish_failed(socket, Error.new(:crashed))}
 
   defp check_levels(socket) do
-    check_flow(socket, "check your levels", "Every level is already confirmed.", fn scope ->
-      Walkthrough.starter(scope)
-    end)
-    |> case do
+    result =
+      check_flow(socket, "check your levels", "Every level is already confirmed.", fn scope ->
+        Walkthrough.starter(scope)
+      end)
+
+    case result do
       {:begin, text} -> begin_turn(socket, text, shown: Walkthrough.shown())
       {:note, socket} -> socket
     end

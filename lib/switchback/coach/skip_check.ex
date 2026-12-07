@@ -40,7 +40,7 @@ defmodule Switchback.Coach.SkipCheck do
         |> Enum.sort_by(fn {step, _credit, hours} -> {-hours, step.position} end)
         |> Enum.take(@max_steps)
 
-      {:error, _} ->
+      {:error, :no_goal} ->
         []
     end
   end

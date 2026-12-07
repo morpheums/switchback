@@ -178,6 +178,39 @@ defmodule SwitchbackWeb.McpControllerTest do
       assert today["inputSchema"] == %{"type" => "object", "additionalProperties" => false}
     end
 
+    test "record_skip_check serves 500 characters for the question and the quote, 300 for the reason",
+         %{conn: conn, token: token} do
+      body = conn |> call_current(token, modern("tools/list")) |> json_response(200)
+      tool = Enum.find(body["result"]["tools"], &(&1["name"] == "record_skip_check"))
+      props = tool["inputSchema"]["properties"]
+
+      assert props["question"]["maxLength"] == 500
+      assert props["answer_quote"]["maxLength"] == 500
+      assert props["reason"]["maxLength"] == 300
+    end
+
+    test "an editor quote of 400 characters is recorded", %{
+      conn: conn,
+      token: token,
+      target: target,
+      scope: scope
+    } do
+      args = %{
+        "skill_id" => target.id,
+        "verdict" => "shown",
+        "question" => "What does Enum.map do?",
+        "answer_quote" => String.duplicate("a ", 200),
+        "reason" => "Wrote a working version."
+      }
+
+      body =
+        conn |> call_current(token, tool_call("record_skip_check", args)) |> json_response(200)
+
+      assert result_text(body)["status"] == "recorded"
+      assert [%{answer: answer}] = Learners.list_skip_checks(scope)
+      assert String.length(answer) == 399
+    end
+
     test "todays_session is the endpoint's own and not in the coach's tool list" do
       refute "todays_session" in Switchback.Coach.Tools.names()
       refute "todays_session" in Enum.map(Switchback.Coach.ToolSpecs.specs(), & &1.name)
@@ -453,6 +486,30 @@ defmodule SwitchbackWeb.McpControllerTest do
     test "malformed JSON gets a parse error", %{conn: conn, token: token} do
       body = conn |> post_mcp(token, "{\"jsonrpc\": ") |> json_response(400)
       assert %{"error" => %{"code" => -32_700}, "id" => nil} = body
+    end
+
+    test "a body over 32 KB gets 413 before the token is read", %{conn: conn, token: token} do
+      big =
+        Jason.encode!(%{
+          jsonrpc: "2.0",
+          id: 1,
+          method: "x",
+          params: %{pad: String.duplicate("a", 33_000)}
+        })
+
+      assert %{"error" => %{"code" => -32_600}} =
+               conn |> post_mcp(token, big) |> json_response(413)
+    end
+
+    test "the tool arguments that carry the learner's words are filtered from logs" do
+      params = %{
+        "params" => %{
+          "arguments" => %{"answer_quote" => "secret", "evidence" => "x", "minutes" => 5}
+        }
+      }
+
+      assert %{"params" => %{"arguments" => args}} = Phoenix.Logger.filter_values(params)
+      assert args == %{"answer_quote" => "[FILTERED]", "evidence" => "[FILTERED]", "minutes" => 5}
     end
 
     test "a body that is not a request gets -32_600", %{conn: conn, token: token} do
