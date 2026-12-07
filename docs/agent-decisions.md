@@ -1655,3 +1655,19 @@ The owner, testing on 2026-12-07: "can we add a bubble to the ai coach too? its 
 - **The ask field is a one-line textarea that grows.** The existing `.CoachCompose` hook fits its height on input, up to 160 px; no new hook is added. Stop takes Send's 34 px square, with a stop icon and a visually hidden "Stop", so the busy placeholder fits on one line. To reverse: put back the labelled Stop button and a wider right padding.
 - **The screenshots came from the e2e harness with a scripted coach.** The scope guard blocks new scratch files, so two shot tests were appended to `test/e2e/coach_test.exs`, run, and restored with `git checkout`. Nothing about them is committed.
 - **No work-log entry changed.** D15 (the page line) and D17 (year buttons from one file, one per level) still hold.
+
+## The owner's coach decisions and the comp audit (2026-12-07)
+
+- **The coach header gets a real On/Off switch the learner controls (owner's choice: "Real switch").** The comp shows one, but until now "on" only meant that a key was configured. TASK-117 builds it.
+  - The choice is stored as a `coach_on` boolean on the learner row.
+  - Off folds the coach to a rail that holds the switch, and the page takes the full width.
+  - It replaces the old fold button.
+  - To reverse: drop TASK-117 and keep the status dot.
+- **At narrow widths the coach stays a drawer (owner's choice, over the comp's "below the page").** It stays one tap away without a long scroll. TASK-115 records it in DESIGN.md as a deliberate departure from the comp. To reverse: move the coach below `main` at narrow widths and add the comp's jump link.
+- **The comp audit is done** (.impeccable/review/comp-coverage-2026-12-07.md, 117 elements, 13 MISSING). Every missing item and every contradiction is now on a manifest:
+  - TASK-112: the toast, 40 px buttons, the button press, narrow page-head actions.
+  - TASK-113 and TASK-114: hover is background only, and the open step gets an outline.
+  - TASK-115: the suggestion trigger, Last used in Safari, narrow editor actions, aria-live, and the deliberate departures.
+  - TASK-116: the coach header, the ask field, send, and the year phrases.
+
+  Where the plan contradicted the approved comp, the comp wins: row hover, and the 0-years suggestion. To reverse: edit the named manifest lines back.
