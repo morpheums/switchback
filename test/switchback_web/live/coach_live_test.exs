@@ -866,6 +866,144 @@ defmodule SwitchbackWeb.CoachLiveTest do
     end
   end
 
+  describe "skip check" do
+    setup %{learner: learner} do
+      scope = Switchback.Learners.Scope.for_learner(learner)
+
+      ruby =
+        Switchback.Repo.insert!(%Switchback.Skills.Skill{
+          name: "Ruby",
+          slug: "ruby",
+          kind: :language,
+          base_hours: 10.0
+        })
+
+      rust =
+        Switchback.Repo.insert!(%Switchback.Skills.Skill{
+          name: "Rust",
+          slug: "rust",
+          kind: :language,
+          base_hours: 20.0
+        })
+
+      Switchback.Repo.insert!(%Switchback.Skills.Transfer{
+        from_id: ruby.id,
+        to_id: rust.id,
+        percent: 30
+      })
+
+      {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: ruby.id, level: 3})
+      %{scope: scope, rust: rust}
+    end
+
+    defp set_goal(scope, skill) do
+      {:ok, _} =
+        Learners.set_goal(scope, %{
+          kind: :project,
+          title: "Ship",
+          skills: [%{skill_id: skill.id, target_level: 3}]
+        })
+    end
+
+    defp request_skip_check(conn) do
+      coach = mount_coach(conn)
+      Switchback.Coach.SkipCheck.request(self())
+      render_async(coach, @await)
+      coach
+    end
+
+    defp show_code_script(rust, code) do
+      input = %{
+        "skill_id" => rust.id,
+        "language" => "Elixir",
+        "code" => code,
+        "caption" => "What does this do?"
+      }
+
+      script([Fixture.tool_use([{"show_code", input}]), Fixture.text("What does it do?")])
+    end
+
+    test "a request begins the run with the starter and the learner-facing label",
+         %{conn: conn, scope: scope, rust: rust} do
+      set_goal(scope, rust)
+      script([Fixture.text("Let us start.")])
+      coach = request_skip_check(conn)
+
+      assert [%{"messages" => [%{"role" => "user", "content" => first}]}] = drain_requests()
+      assert first =~ "Rust (skill_id #{rust.id})"
+      assert first =~ "record_skip_check"
+      assert has_element?(coach, "#coach-log [data-role=you]", "Check what I can skip")
+    end
+
+    test "with nothing to check the panel says so and the API gets no request",
+         %{conn: conn} do
+      stub_json(%{})
+      coach = mount_coach(conn)
+      Switchback.Coach.SkipCheck.request(self())
+
+      assert render(coach) =~ "No step with a skip credit"
+      assert has_element?(coach, "#coach-levels-note")
+      refute has_element?(coach, "#coach-log [data-role=you]")
+      refute_receive :coach_request, 50
+    end
+
+    test "shown code is drawn escaped in a card and offers I don't know as a reply",
+         %{conn: conn, scope: scope, rust: rust} do
+      set_goal(scope, rust)
+      show_code_script(rust, "# <script>alert(1)</script>\nEnum.map([1], & &1)")
+      coach = request_skip_check(conn)
+
+      assert has_element?(coach, "#coach-code-0-label", "Elixir · parsed")
+      assert has_element?(coach, "#coach-code-0-caption", "What does this do?")
+      assert has_element?(coach, "#coach-code-0-code", "<script>alert(1)</script>")
+      refute has_element?(coach, "#coach-code-0 script")
+      assert has_element?(coach, "#coach-replies button", "I don't know")
+    end
+
+    test "clicking I don't know sends a reply run", %{
+      conn: conn,
+      scope: scope,
+      rust: rust
+    } do
+      set_goal(scope, rust)
+      show_code_script(rust, "Enum.map([1], & &1)")
+      coach = request_skip_check(conn)
+      drain_requests()
+
+      record = %{
+        "skill_id" => rust.id,
+        "verdict" => "not_shown",
+        "question" => "What does it do?",
+        "answer_quote" => "I don't know",
+        "reason" => "Gave up."
+      }
+
+      script([Fixture.tool_use([{"record_skip_check", record}]), Fixture.text("Recorded.")])
+      coach |> element("#coach-replies button", "I don't know") |> render_click()
+      render_async(coach, @await)
+
+      assert [%{verdict: :not_shown}] = Learners.list_skip_checks(scope)
+      refute has_element?(coach, "#coach-replies")
+    end
+
+    test "a run that showed no code offers no I don't know", %{
+      conn: conn,
+      scope: scope,
+      rust: rust
+    } do
+      set_goal(scope, rust)
+
+      script([
+        Fixture.tool_use([{"offer_replies", %{"replies" => ["Yes"]}}]),
+        Fixture.text("Ready?")
+      ])
+
+      coach = request_skip_check(conn)
+      assert has_element?(coach, "#coach-replies button", "Yes")
+      refute has_element?(coach, "#coach-replies button", "I don't know")
+    end
+  end
+
   defp drain_requests(acc \\ []) do
     receive do
       {:request, body} -> drain_requests([body | acc])
