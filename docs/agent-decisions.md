@@ -1214,3 +1214,9 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **Why:** the hook could not stay in the LiveView and still bring `render/1` under about 500 lines without leaving a long script in the template. Keeping it beside its element keeps its name resolving relative to one module.
 - **How to reverse:** revert the TASK-089 commit; no data or route changed.
 - **E12 is a pre-existing flake (coordinator call).** `test/e2e/coach_test.exs:47` failed in 1 of 8 runs at base before TASK-088 and in 1 of 18 runs of the coach file after it, and passed 10 of 10 alone. It is not attributed to the LiveView splits, and TASK-105 investigates it. To reverse: fix the flake in TASK-105.
+
+## TASK-090: GoalLive split
+
+- **The call:** `GoalLive` went from 836 to 363 lines. Markup moved to `SwitchbackWeb.GoalComponents` (`goal_chapter`, `change_goal`, `skills_card`, plus private `template_group`, `template_list`, `goal_row`, `selected_key`/`selected?`; no LiveComponents). The skills card takes the two streams as attrs (`@streams.results`, `@streams.goal_skills`), so the stream ids and `phx-update="stream"` parents are unchanged. `@level_names` and `@suggested_count` moved with the markup that uses them. `th`/`td` stay separate (not identical). `render/1` keeps `Layouts.app`, the focus listener, the toast and the empty note, so the two `change_goal` positions stay visible in the page order.
+- **Why:** the card and chapter were the large blocks inside `render/1`; moving them with the private components left the LiveView with state and events only.
+- **How to reverse:** revert the TASK-090 commit; no data or route changed.
