@@ -66,33 +66,23 @@ defmodule Switchback.Planning.PlanningPropertyTest do
         logged_minutes: %{1 => logged}
       }
 
-      args = [
-        Enum.map(Enum.uniq_by(held, &elem(&1, 0)), fn {id, l} -> holds(id, l) end),
-        goal(
-          Enum.map(Enum.uniq_by(targets, &elem(&1, 0)), fn {id, l} -> wants(id, l) end),
-          stack
-        ),
-        graph(),
-        prefs,
-        @today
-      ]
+      held_rows = Enum.map(Enum.uniq_by(held, &elem(&1, 0)), fn {id, l} -> holds(id, l) end)
 
-      assert %Plan{} = first = apply(Planning, :plan, args)
-      assert first == apply(Planning, :plan, args)
+      wanted =
+        goal(Enum.map(Enum.uniq_by(targets, &elem(&1, 0)), fn {id, l} -> wants(id, l) end), stack)
+
+      assert %Plan{} = first = Planning.plan(held_rows, wanted, graph(), prefs, @today)
+      assert first == Planning.plan(held_rows, wanted, graph(), prefs, @today)
     end
   end
 
   defp check_totals(percent, held_level, target, verdict) do
     g = %{graph() | transfers: [%Transfer{from_id: 4, to_id: 1, percent: percent}]}
-    args = [[holds(4, held_level)], goal([wants(1, target)], nil), g]
-    plain = apply(Planning, :plan, args ++ [%{}, @today])
-
-    checked =
-      apply(
-        Planning,
-        :plan,
-        args ++ [%{skip_checks: %{1 => %{verdict: verdict, source: :coach}}}, @today]
-      )
+    held = [holds(4, held_level)]
+    wanted = goal([wants(1, target)], nil)
+    plain = Planning.plan(held, wanted, g, %{}, @today)
+    checks = %{skip_checks: %{1 => %{verdict: verdict, source: :coach}}}
+    checked = Planning.plan(held, wanted, g, checks, @today)
 
     assert [%{skip_credit: %{basis: "checked"}}] = checked.gap_items
     {plain.estimates[1].total, checked.estimates[1].total}

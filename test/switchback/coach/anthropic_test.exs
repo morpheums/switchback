@@ -179,8 +179,9 @@ defmodule Switchback.Coach.AnthropicTest do
     refute_received {:request, _}
   end
 
-  test "failure row 2: 401 and 403 are auth errors and are not retried" do
-    for status <- [401, 403] do
+  for status <- [401, 403] do
+    test "failure row 2: #{status} is an auth error and is not retried" do
+      status = unquote(status)
       reply(status, Fixture.error("authentication_error", "invalid x-api-key"))
 
       assert {:error, %Error{kind: :auth, status: ^status}} = call()
@@ -189,8 +190,9 @@ defmodule Switchback.Coach.AnthropicTest do
     end
   end
 
-  test "failure row 3: 400, 404 and 413 are not retried" do
-    for {status, kind} <- [{400, :bad_request}, {404, :not_found}, {413, :too_large}] do
+  for {status, kind} <- [{400, :bad_request}, {404, :not_found}, {413, :too_large}] do
+    test "failure row 3: #{status} is not retried" do
+      {status, kind} = {unquote(status), unquote(kind)}
       reply(status, Fixture.error("invalid_request_error", "nope"))
 
       assert {:error, %Error{kind: ^kind, status: ^status}} = call()
@@ -217,8 +219,9 @@ defmodule Switchback.Coach.AnthropicTest do
     assert count_requests() == 1
   end
 
-  test "failure row 5: 5xx retries twice with backoff, then stops" do
-    for status <- [500, 503, 504, 529] do
+  for status <- [500, 503, 504, 529] do
+    test "failure row 5: #{status} retries twice with backoff, then stops" do
+      status = unquote(status)
       reply(status, Fixture.error("api_error", "down"))
 
       assert {:error, %Error{kind: :server, status: ^status}} = call()
@@ -244,8 +247,10 @@ defmodule Switchback.Coach.AnthropicTest do
     assert_received {:notified, {:retrying, _, 1, 1_000}}
   end
 
-  test "failure row 6: timeout and connection errors retry once, then stop" do
-    for {reason, kind} <- [{:timeout, :timeout}, {:econnrefused, :connection}] do
+  for {reason, kind} <- [{:timeout, :timeout}, {:econnrefused, :connection}] do
+    test "failure row 6: a #{reason} error retries once, then stops" do
+      {reason, kind} = {unquote(reason), unquote(kind)}
+
       Req.Test.stub(Anthropic, fn conn ->
         send(self(), {:request, conn})
         Req.Test.transport_error(conn, reason)

@@ -18,6 +18,8 @@ defmodule Switchback.Coach.LoopTest do
 
   @custom {"add_custom_skill", %{"name" => "Zig", "kind" => "language", "base_hours" => 20}}
 
+  setup {Req.Test, :verify_on_exit!}
+
   setup do
     {:ok, learner} = Learners.create_learner()
     %{scope: Scope.for_learner(learner), ref: make_ref()}
@@ -174,20 +176,20 @@ defmodule Switchback.Coach.LoopTest do
     assert_received {:slept, 5_000}
   end
 
-  test "failure row 7: a malformed reply runs no tool", %{scope: scope, ref: ref} do
-    before = custom_skills()
+  for {name, body} <- [
+        {"an unknown stop reason", %{Fixture.tool_use([@custom]) | "stop_reason" => "bogus"}},
+        {"a missing stop reason", Map.delete(Fixture.tool_use([@custom]), "stop_reason")},
+        {"content that is not a list", %{Fixture.message() | "content" => "not a list"}},
+        {"tool_use with no tool block", %{Fixture.message() | "stop_reason" => "tool_use"}}
+      ] do
+    test "failure row 7: a malformed reply runs no tool (#{name})", %{scope: scope, ref: ref} do
+      before = custom_skills()
 
-    for body <- [
-          %{Fixture.tool_use([@custom]) | "stop_reason" => "bogus"},
-          Map.delete(Fixture.tool_use([@custom]), "stop_reason"),
-          %{Fixture.message() | "content" => "not a list"},
-          %{Fixture.message() | "stop_reason" => "tool_use"}
-        ] do
-      script([body])
+      script([unquote(Macro.escape(body))])
       assert {:error, %Error{kind: :malformed}, []} = run(scope, ref)
-    end
 
-    assert custom_skills() == before
+      assert custom_skills() == before
+    end
   end
 
   test "failure row 7: a 200 that is not JSON runs no tool", %{scope: scope, ref: ref} do

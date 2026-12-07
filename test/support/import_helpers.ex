@@ -10,6 +10,13 @@ defmodule SwitchbackWeb.ImportHelpers do
   @endpoint SwitchbackWeb.Endpoint
 
   @doc "Inserts the catalogue skills the GitHub fixtures point at, keyed by name."
+  def fail_profile_writes do
+    Repo.query!("""
+    CREATE TRIGGER fail_profile_writes BEFORE INSERT ON profile_skills
+    BEGIN SELECT RAISE(ABORT, 'synthetic write failure'); END
+    """)
+  end
+
   def insert_skills do
     for {name, kind} <- [
           {"JavaScript", :language},

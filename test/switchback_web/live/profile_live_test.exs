@@ -45,7 +45,7 @@ defmodule SwitchbackWeb.ProfileLiveTest do
   defp read_github(view) do
     Repo.delete_all(CacheEntry)
     view |> form("#github-import-form", %{"username" => Fx.username()}) |> render_submit()
-    render_async(view, 2_000)
+    render_async(view)
   end
 
   @tag :capture_log

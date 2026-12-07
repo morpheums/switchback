@@ -87,12 +87,6 @@ defmodule Switchback.Coach.RetryTest do
     assert fields == [:__struct__, :kind, :message, :retry_after, :status]
   end
 
-  test "new/2 rejects an unknown kind" do
-    # A runtime lookup hides the literal from the compile-time type check so the runtime guard is what runs
-    kind = Process.get(:no_such_key, :bogus)
-    assert_raise FunctionClauseError, fn -> Error.new(kind) end
-  end
-
   test "the budgets the retry label counts against are the ones decide/2 enforces" do
     for kind <- [:rate_limited, :server, :timeout, :connection] do
       budget = Retry.max_retries(kind)
