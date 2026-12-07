@@ -1726,3 +1726,16 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - Four read-only agents run in parallel: one builds a cited rubric, and three architects review `lib/switchback`, `lib/switchback_web` and `test`. Reports go to `docs/quality/`.
   - Baseline measured by the coordinator: `mix credo --strict` is clean and xref finds no compile cycles.
   - Credo's optional checks find 42 functions over ABC size 30 and 28 modules over 10 dependencies (the worst are paths.ex at 28 and coach/tools.ex at 23). 171 public `lib/` functions have no `@spec`.
+
+## Coordinator: the code-quality panel's plan becomes tasks (2026-12-07)
+
+- **The panel signed unanimously at 67.8/100** (`docs/quality/joint-signoff.md`, committed at fa4f89a). The owner had asked that the reviewers settle it among themselves, so the coordinator only set the protocol and did not relay, summarise or referee.
+- **The owner said "Go" to the coordinator's order:**
+  1. J-2, J-1, J-3 and J-4 first, as TASK-118 to TASK-120;
+  2. then the restyle, TASK-112 to TASK-114, carrying J-10 to J-13 as folds;
+  3. then J-5 to J-7 if time allows (TASK-121 to TASK-123);
+  4. J-8 and J-9 only if time remains (TASK-124 and TASK-125).
+
+  J-14 to J-19 are after the deadline. To reverse: cancel TASK-118 to TASK-125, delete the "Code-quality panel folds" sections, and point TASK-112 back at TASK-117.
+- **J-5 to J-7 run after the restyle, not before as the panel suggested.** The owner approved that order, and J-6 splits `Paths` with `defdelegate`, so callers do not change either way. TASK-122 moves any functions the restyle adds to `Paths` into their new home. To reverse: make TASK-112 depend on TASK-123, and TASK-121 on TASK-120.
+- **TASK-118 to TASK-120 sit in Group 18, and TASK-121 to TASK-125 in a new Group 19.** The pre-restyle items share Group 18's one review board, so no extra review lands before the deadline. The optional items get their own board, so Group 18's review does not wait on them.
