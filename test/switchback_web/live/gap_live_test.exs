@@ -4,6 +4,7 @@ defmodule SwitchbackWeb.GapLiveTest do
   import Phoenix.LiveViewTest
 
   alias Switchback.Coach.SkipCheck
+  alias Switchback.Fixtures.Anthropic, as: Fixture
   alias Switchback.Learners
   alias Switchback.Learners.Scope
   alias Switchback.Paths
@@ -485,7 +486,12 @@ defmodule SwitchbackWeb.GapLiveTest do
       coach_key("test-key-not-real")
       carry_over(scope, skills)
       :ok = SkipCheck.subscribe(self())
-      Req.Test.stub(Switchback.Coach.Anthropic, &Req.Test.json(&1, %{"content" => "ok"}))
+
+      Req.Test.stub(
+        Switchback.Coach.Anthropic,
+        &Req.Test.json(&1, Fixture.text("Which can I skip?"))
+      )
+
       {:ok, view, _html} = live(conn, ~p"/gap")
       coach = find_live_child(view, "coach-live")
       Req.Test.allow(Switchback.Coach.Anthropic, self(), coach.pid)
@@ -494,7 +500,7 @@ defmodule SwitchbackWeb.GapLiveTest do
       view |> element("#check-skips") |> render_click()
 
       assert_receive :check_skips
-      render_async(coach)
+      render_async(coach, 2_000)
     end
 
     test "a checked row says so and its detail shows the check", %{
