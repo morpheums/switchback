@@ -789,6 +789,32 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert has_element?(view, "[data-inferred]")
     end
 
+    test "a reply button click counts as the person's reply, so a following set confirms",
+         %{conn: conn, scope: scope, elixir: elixir} do
+      set = %{
+        "action" => "set",
+        "skill_id" => elixir.id,
+        "level" => 3,
+        "years" => nil,
+        "evidence" => nil,
+        "basis" => "answer"
+      }
+
+      script([
+        Fixture.tool_use([{"offer_replies", %{"replies" => ["About right"]}}]),
+        Fixture.text("Is level 2 right?"),
+        Fixture.tool_use([{"update_profile", set}]),
+        Fixture.text("Set.")
+      ])
+
+      {_view, coach} = check_levels(conn)
+      assert has_element?(coach, "#coach-replies button", "About right")
+      coach |> element("#coach-replies button", "About right") |> render_click()
+      render_async(coach, @await)
+
+      assert [%{level: 3, source: :answer, confirmed: true}] = Learners.list_profile(scope)
+    end
+
     test "the button says so in the panel when the coach is busy", %{conn: conn} do
       stub_hang()
       {:ok, view, _html} = live(conn, ~p"/profile")
