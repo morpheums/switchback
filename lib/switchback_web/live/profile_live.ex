@@ -798,7 +798,7 @@ defmodule SwitchbackWeb.ProfileLive do
             </li>
           </ul>
           <p id="import-limits" class="mt-2.5 text-caption text-muted">
-            Reads public repos. An import uses about 12 GitHub requests (60 an hour without a token); public imports are cached for an hour. Imported skills stay marked Inferred until you confirm them.
+            Reads public repos. An import uses about 12 GitHub requests (60 an hour without a token); public imports are cached for an hour. Imported skills stay marked Estimate until you confirm them.
           </p>
         </div>
 

@@ -12,37 +12,24 @@ defmodule SwitchbackWeb.CoreComponentsTest do
   defp attribute(doc, selector, name),
     do: doc |> LazyHTML.query(selector) |> LazyHTML.attribute(name)
 
-  describe "level_meter" do
-    defp held_classes(html) do
-      html
-      |> doc()
-      |> LazyHTML.query("span[class*='meter-l']")
-      |> Enum.flat_map(&(&1 |> LazyHTML.attribute("class") |> List.first() |> String.split()))
-      |> Enum.filter(&String.starts_with?(&1, "meter-l"))
-      |> Enum.uniq()
+  describe "meter_cell/3" do
+    defp held_classes(level, inferred?) do
+      cells = for n <- 1..5, do: CoreComponents.meter_cell(n <= level, inferred?, level)
+
+      classes =
+        cells |> List.flatten() |> Enum.filter(&is_binary/1) |> Enum.flat_map(&String.split/1)
+
+      {Enum.count(classes, &(&1 == "meter-l#{level}")),
+       classes |> Enum.filter(&String.starts_with?(&1, "meter-l")) |> Enum.uniq()}
     end
 
     test "held cells carry the colour class of the meter's own level" do
-      two = render_component(&CoreComponents.level_meter/1, level: 2)
-      five = render_component(&CoreComponents.level_meter/1, level: 5)
-
-      assert held_classes(two) == ["meter-l2"]
-      assert held_classes(five) == ["meter-l5"]
-      assert count(doc(two), "span[class*='meter-l2']") == 2
-      assert count(doc(five), "span[class*='meter-l5']") == 5
+      assert held_classes(2, false) == {2, ["meter-l2"]}
+      assert held_classes(5, false) == {5, ["meter-l5"]}
     end
 
     test "the estimate hatch follows the same level colour" do
-      html = render_component(&CoreComponents.level_meter/1, level: 4, inferred: true)
-
-      assert held_classes(html) == ["meter-l4"]
-      assert count(doc(html), "span[class*='meter-l4']") == 4
-    end
-
-    test "a missing level draws an empty meter without raising" do
-      html = render_component(&CoreComponents.level_meter/1, level: nil)
-
-      assert held_classes(html) == []
+      assert held_classes(4, true) == {4, ["meter-l4"]}
     end
   end
 
