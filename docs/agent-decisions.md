@@ -1285,3 +1285,21 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **Tool result:** `todays_session` returns `{"brief": "..."}` as text content, like the other tools.
 - **Instructions:** about 800 characters, one text for `server/discover` and `initialize`. Reverse: `@instructions` in `McpController`.
 - **Tests changed from TASK-097:** the four-tools list test became five tools, and the "prompts/list is empty" test became the today-prompt tests.
+
+## TASK-099: Connect your coding agent
+
+The coordinator finished this task itself. Two implementer runs could not use Bash because the safety check gave no verdict. The first had written `agent_token.ex` and the router line; the coordinator checked both and kept them.
+
+- **The command.** The dialog shows two lines:
+  - `export SWITCHBACK_TOKEN="<paste the token>"`
+  - `claude mcp add --transport http switchback <url>/mcp --header "Authorization: Bearer $SWITCHBACK_TOKEN"`
+
+  The syntax and `--header` come verbatim from https://code.claude.com/docs/en/mcp ("Option 1: Add a remote HTTP server", read 2026-12-07).
+  - **Why the shell form:** the page confirms `${VAR}` expansion in `headers` for `.mcp.json` only, not for servers added with `claude mcp add`. So the shell expands the variable when the line runs, the token is never typed or shown, and Claude Code stores the expanded header in its local config. `SWITCHBACK_TOKEN` is not one of the credential names the page says read as empty.
+  - **Reverse:** edit `AgentConnect.commands/1`.
+- **The copy goes through the existing `.Account` hook**, not a second hook, and the dialog sits inside the same `phx-update="ignore"` wrapper as the start-over dialog. No second hook has to mount inside an ignored container. **Reverse:** give the dialog its own wrapper and hook.
+- **Clipboard.** It writes a `ClipboardItem` holding the pending reply, and falls back to `writeText` where `ClipboardItem` is missing.
+  - **Why:** Safari refuses `writeText` once the user gesture has passed, and the token arrives after a round trip.
+  - Success and failure are said in the status text ("Token copied..." or "Could not copy the token. Try again."), not by colour alone.
+- **No scope, no token.** `AgentToken` replies `%{}` without a scope, so the dialog says it could not copy, rather than the LiveView crashing.
+- **The prompt line** says `/switchback:today`. That form comes from a docs summary, so the owner's check (owner-todo, Editor path) is marked unverified.

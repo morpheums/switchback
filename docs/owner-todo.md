@@ -59,6 +59,11 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
 - **Skills seen and not used:** the `dataviz` skill, the `claude-platform` docs plugin and the `easel` chart plugin. I could not tell whether they ship with Claude Code.
 - **Have-against-need chart (TASK-032):** it was folded into Gap analysis's "Have → need" column (DESIGN 3.19, UX-56). Say if you want it back as its own card; `docs/agent-decisions.md` says how.
 - **Strike any UX item you do not want** in `docs/design/improvements.md` (37 items).
+- **The resume token on the page (TASK-099).** The new "Connect your coding agent" dialog holds no token: "Copy token" asks the server for it on click. But "Copy resume link" already renders the same token in its `data-url` attribute, so the account menu as a whole does not keep the token off the page. The dialog adds no exposure. Say if you want the resume link fetched on click too.
+
+## Editor path (addition section 10)
+
+- **Connect Claude Code to `/mcp`.** From a scratch folder, with `mix dev` running, use the command in the account menu (Connect your coding agent): export the copied token, then run the `claude mcp add` line. Run `/mcp` in Claude Code to see it connected, then run the `today` prompt. It is listed as `/switchback:today (MCP)` and typed as `/mcp__switchback__today`; this form comes from a docs summary and is unverified. Report which handshake it used and any tool it refused.
 
 ## Before the repo goes public and the entry is submitted
 

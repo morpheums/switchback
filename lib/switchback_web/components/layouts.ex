@@ -366,6 +366,12 @@ defmodule SwitchbackWeb.Layouts do
             class="mt-1.5 h-9 w-full rounded-sm border border-line-strong bg-page px-2 text-small text-ink focus-visible:outline-2 focus-visible:outline-ink"
           />
         </div>
+        <button id="agent-connect-open" type="button" class={menu_item()}>
+          Connect your coding agent
+          <small class="block text-caption font-normal text-muted">
+            Lets Claude Code read today's session and log your work.
+          </small>
+        </button>
         <button id="start-over-open" type="button" class={menu_item()}>
           Start over
           <small class="block text-caption font-normal text-muted">
@@ -401,6 +407,8 @@ defmodule SwitchbackWeb.Layouts do
           </button>
         </.form>
       </dialog>
+
+      <SwitchbackWeb.AgentConnect.dialog mcp_url={url(~p"/mcp")} />
 
       <div
         id="toast"
@@ -459,6 +467,36 @@ defmodule SwitchbackWeb.Layouts do
 
             q("start-over-cancel").addEventListener("click", () => dialog.close())
             dialog.addEventListener("close", () => q("account").focus())
+
+            const connect = q("agent-connect-dialog")
+            const tokenStatus = q("agent-token-status")
+            const say = (text, failed) => {
+              tokenStatus.textContent = text
+              tokenStatus.classList.toggle("text-danger", failed)
+            }
+            q("agent-connect-open").addEventListener("click", () => {
+              menu.hidePopover()
+              say("", false)
+              connect.showModal()
+            })
+            q("agent-connect-close").addEventListener("click", () => connect.close())
+            connect.addEventListener("close", () => q("account").focus())
+            q("agent-token-copy").addEventListener("click", async () => {
+              const token = new Promise((resolve, reject) =>
+                this.pushEvent("agent_token", {}, (reply) => reply.token ? resolve(reply.token) : reject())
+              )
+              try {
+                if (window.ClipboardItem) {
+                  const blob = token.then((t) => new Blob([t], {type: "text/plain"}))
+                  await navigator.clipboard.write([new ClipboardItem({"text/plain": blob})])
+                } else {
+                  await navigator.clipboard.writeText(await token)
+                }
+                say("Token copied. Paste it into the first line.", false)
+              } catch {
+                say("Could not copy the token. Try again.", true)
+              }
+            })
           }
         }
       </script>
