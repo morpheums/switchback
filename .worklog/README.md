@@ -181,6 +181,13 @@ The first command should list the commits for that decision. The second should s
 - **Why:** an estimate should never pass for something the person said, and nothing changes silently. The instructions ride in the starter, so the system prompt stays fixed (D7, D15). The app still works without the coach.
 - **Commits:** `git log --grep="Decision: D18"`
 
+### D19. The skip check: the model gives a verdict, the engine sets the numbers
+- **When:** day 3 · **Area:** product / coach
+- **Context:** Gap analysis credited skipped hours from a generic prerequisite table, and nothing let a person show they already knew a skill.
+- **Choice:** "Check what I can skip" starts a short coach check on a step that has a skip credit: a code piece, one question, then a verdict (`shown`, `partly`, `not_shown`) with the quoted words and a reason. The model never picks a percent: the engine maps the verdict (plus 15 points capped at 90, unchanged, or halved) and the check is stored per learner and skill. Plan versions now record their author, so history says who changed the path.
+- **Why:** a model's number would be unrepeatable and unreviewable; a verdict with a quote is checkable by the person. Alternatives rejected: reading repository files (a private-code and token-cost problem, and code shows use, not recall), a fixed question bank (cannot cover custom skills), the model picking a percent. To reverse: drop the `skip_checks` table and the credit step; credits fall back to the generic estimate.
+- **Commits:** `git log --grep="Decision: D19"`
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.

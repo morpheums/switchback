@@ -1220,3 +1220,9 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **The call:** `GoalLive` went from 836 to 363 lines. Markup moved to `SwitchbackWeb.GoalComponents` (`goal_chapter`, `change_goal`, `skills_card`, plus private `template_group`, `template_list`, `goal_row`, `selected_key`/`selected?`; no LiveComponents). The skills card takes the two streams as attrs (`@streams.results`, `@streams.goal_skills`), so the stream ids and `phx-update="stream"` parents are unchanged. `@level_names` and `@suggested_count` moved with the markup that uses them. `th`/`td` stay separate (not identical). `render/1` keeps `Layouts.app`, the focus listener, the toast and the empty note, so the two `change_goal` positions stay visible in the page order.
 - **Why:** the card and chapter were the large blocks inside `render/1`; moving them with the private components left the LiveView with state and events only.
 - **How to reverse:** revert the TASK-090 commit; no data or route changed.
+
+## TASK-091: skip checks data and plan version author
+
+- **The call:** `record_skip_check/2` reads `skill_id` and `source` from atom keys only and drops them before the changeset casts, so string-keyed user params can never set them; a missing source defaults to `:coach` and an unknown one is refused as `:unknown_skill`. The upsert is `on_conflict: {:replace, [...]}` on `[learner_id, skill_id]` with `returning: true`. `PlanVersion.build/5` takes the author as an optional fifth argument; `restore_version` keeps `:you`. D19 fits the work log at about 192 lines, so no older entry was touched.
+- **Why:** it is the smallest shape that keeps programmatic fields out of the cast; shortening other entries was not needed to stay under 200.
+- **How to reverse:** revert the TASK-091 commit and run the migration's rollback; it drops the table and the `author` column.

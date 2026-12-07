@@ -9,6 +9,7 @@ defmodule Switchback.Paths.PlanVersion do
   schema "plan_versions" do
     field :number, :integer
     field :cause, :string
+    field :author, Ecto.Enum, values: [:you, :coach, :editor], default: :you
     embeds_one :snapshot, Plan, on_replace: :update
     belongs_to :learner, Switchback.Learners.Learner
 
@@ -17,10 +18,11 @@ defmodule Switchback.Paths.PlanVersion do
 
   @type t :: %__MODULE__{}
 
-  @doc "A new version of `plan` for the learner; learner and number are set here, never cast."
-  @spec build(pos_integer(), pos_integer(), Plan.t(), String.t()) :: Ecto.Changeset.t()
-  def build(learner_id, number, %Plan{} = plan, cause) do
-    %__MODULE__{learner_id: learner_id, snapshot: content(plan)}
+  @doc "A new version of `plan` for the learner; learner, number and author are set here, never cast."
+  @spec build(pos_integer(), pos_integer(), Plan.t(), String.t(), :you | :coach | :editor) ::
+          Ecto.Changeset.t()
+  def build(learner_id, number, %Plan{} = plan, cause, author \\ :you) do
+    %__MODULE__{learner_id: learner_id, snapshot: content(plan), author: author}
     |> change(number: number)
     |> changeset(%{cause: cause})
   end

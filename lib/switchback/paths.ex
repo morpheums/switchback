@@ -33,20 +33,21 @@ defmodule Switchback.Paths do
 
   Versions snapshot the plan without logged progress, so studying is not a path change; a
   new one is stored (and broadcast) only when that differs from the latest. The diff is
-  against the previous version, nil on the first.
+  against the previous version, nil on the first. `author:` (default `:you`) is recorded on a new version.
   """
-  @spec current_with_version(Scope.t()) ::
+  @spec current_with_version(Scope.t(), keyword()) ::
           {:ok, %{plan: Plan.t(), version: PlanVersion.t(), diff: Diff.t()}}
           | {:error, :no_goal}
-  def current_with_version(%Scope{} = scope), do: sync(scope, "plan changed", true)
+  def current_with_version(%Scope{} = scope, opts \\ []),
+    do: sync(scope, "plan changed", true, Keyword.get(opts, :author, :you))
 
-  defp sync(scope, cause, broadcast?) do
+  defp sync(scope, cause, broadcast?, author \\ :you) do
     with {:ok, inputs} <- inputs(scope) do
       logged = logged_minutes(scope)
       plan = build(inputs, logged)
       prune_waivers(scope, inputs, plan)
       baseline = if logged == %{}, do: plan, else: build(inputs, %{})
-      {version, previous, stored?} = store_if_changed(scope, baseline, cause)
+      {version, previous, stored?} = store_if_changed(scope, baseline, cause, author)
       if stored? and broadcast?, do: broadcast(scope, version)
 
       {:ok,
@@ -206,7 +207,7 @@ defmodule Switchback.Paths do
     result =
       Repo.transaction(
         fn ->
-          case insert_next(scope, plan, cause) do
+          case insert_next(scope, plan, cause, Keyword.get(opts, :author, :you)) do
             {:ok, version} -> version
             {:error, changeset} -> Repo.rollback(changeset)
           end
@@ -220,12 +221,12 @@ defmodule Switchback.Paths do
     end
   end
 
-  defp insert_next(%Scope{learner: %{id: id}}, plan, cause) do
+  defp insert_next(%Scope{learner: %{id: id}}, plan, cause, author) do
     next =
       (Repo.one(from v in PlanVersion, where: v.learner_id == ^id, select: max(v.number)) || 0) +
         1
 
-    Repo.insert(PlanVersion.build(id, next, plan, cause))
+    Repo.insert(PlanVersion.build(id, next, plan, cause, author))
   end
 
   defp broadcast(scope, version),
@@ -283,10 +284,14 @@ defmodule Switchback.Paths do
 
   defp history_note(_version, nil), do: "First path from the gap analysis."
 
-  defp history_note(%{cause: "Restored " <> _ = cause}, diff),
-    do: "#{cause}. #{Diff.describe(diff, %{})} By you."
+  defp history_note(%{cause: "Restored " <> _ = cause} = version, diff),
+    do: "#{cause}. #{Diff.describe(diff, %{})} #{by(version.author)}"
 
-  defp history_note(_version, diff), do: "#{Diff.describe(diff, %{})} By you."
+  defp history_note(version, diff), do: "#{Diff.describe(diff, %{})} #{by(version.author)}"
+
+  defp by(:coach), do: "By the coach."
+  defp by(:editor), do: "By your coding agent."
+  defp by(_you), do: "By you."
 
   @doc "The finish date at the other daily budget (40 minutes, or 20 when the budget is 40), or nil without a goal."
   @spec alternative_budget(Scope.t()) :: %{minutes: pos_integer(), finish: Date.t() | nil} | nil
@@ -705,27 +710,29 @@ defmodule Switchback.Paths do
   defp completion_level(%Step{} = step), do: max(step.target_level, step.held_level || 0)
 
   # An immediate transaction takes SQLite's write lock before the read, so no writer can slip in between.
-  defp store_if_changed(scope, plan, cause) do
+  defp store_if_changed(scope, plan, cause, author) do
     {:ok, outcome} =
-      Repo.transaction(fn -> compare_and_store(scope, plan, cause) end, mode: :immediate)
+      Repo.transaction(fn -> compare_and_store(scope, plan, cause, author) end,
+        mode: :immediate
+      )
 
     outcome
   end
 
-  defp compare_and_store(scope, plan, cause) do
+  defp compare_and_store(scope, plan, cause, author) do
     case recent_versions(scope, 2) do
       [] ->
-        {insert_or_raise(scope, plan, "first plan"), nil, true}
+        {insert_or_raise(scope, plan, "first plan", author), nil, true}
 
       [latest | rest] ->
         if PlanVersion.comparable(plan) == PlanVersion.comparable(latest.snapshot),
           do: {latest, List.first(rest), false},
-          else: {insert_or_raise(scope, plan, cause), latest, true}
+          else: {insert_or_raise(scope, plan, cause, author), latest, true}
     end
   end
 
-  defp insert_or_raise(scope, plan, cause) do
-    case insert_next(scope, plan, cause) do
+  defp insert_or_raise(scope, plan, cause, author) do
+    case insert_next(scope, plan, cause, author) do
       {:ok, version} -> version
       {:error, changeset} -> raise "could not store plan version: #{inspect(changeset.errors)}"
     end
