@@ -609,6 +609,23 @@ defmodule SwitchbackWeb.GoalLiveTest do
       refute has_element?(view, "#to-progress")
     end
 
+    test "changing the goal once a path exists still sends focus to a gap button on the page", %{
+      conn: conn,
+      scope: scope
+    } do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+      pick_role(view, "backend-engineer")
+      {:ok, _} = Switchback.Paths.current_with_version(scope)
+      {:ok, view, _html} = live(conn, ~p"/goal")
+
+      view |> element("#stack-tile-stack-go") |> render_click()
+      view |> element("#stack-own") |> render_click()
+      view |> element("#template-confirm-yes") |> render_click()
+
+      assert_push_event(view, "sb:focus", %{to: "#to-gap"})
+      assert has_element?(view, "section#continue-field #to-gap")
+    end
+
     test "with no goal there is no Change goal toggle, the chooser is open and Choose a goal leads to it",
          %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/goal")

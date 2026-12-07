@@ -6,13 +6,6 @@ defmodule SwitchbackWeb.SessionComponents do
   @spec short_date(Date.t()) :: String.t()
   def short_date(date), do: Calendar.strftime(date, "%a %-d %b")
 
-  @doc "Today's session for a stage page whose continue field points at Progress check (marks ribbon), else nil. Queries."
-  @spec today_for(Switchback.Learners.Scope.t(), map()) :: map() | nil
-  def today_for(scope, %{ribbon: :progress}),
-    do: Switchback.Paths.today(scope, Switchback.Clock.today())
-
-  def today_for(_scope, _marks), do: nil
-
   attr :click, :string, required: true
   attr :id, :string, required: true
   slot :inner_block, required: true

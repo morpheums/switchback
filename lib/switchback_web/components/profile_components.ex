@@ -24,8 +24,6 @@ defmodule SwitchbackWeb.ProfileComponents do
 
   attr :total, :integer, required: true
   attr :unconfirmed, :integer, required: true
-  attr :marks, :map, default: nil, doc: "no longer read; the live view still passes it"
-  attr :today_info, :any, default: nil, doc: "no longer read; the live view still passes it"
   attr :check_levels?, :boolean, required: true
   attr :current_scope, :map, required: true
 

@@ -24,8 +24,6 @@ defmodule SwitchbackWeb.GoalComponents do
     default: false,
     doc: "a stack is picked, so its own button is the one action"
 
-  attr :marks, :map, default: nil, doc: "no longer read; the live view still passes it"
-  attr :today_info, :any, default: nil, doc: "no longer read; the live view still passes it"
   attr :current_scope, Scope, required: true
 
   def goal_chapter(assigns) do
