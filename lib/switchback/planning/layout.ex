@@ -161,7 +161,10 @@ defmodule Switchback.Planning.Layout do
     |> Map.merge(%{
       level: credit.level,
       percent: credit.percent,
-      family: family(graph, credit.skill_id)
+      family: family(graph, credit.skill_id),
+      basis: Map.get(credit, :basis, "generic"),
+      verdict: Map.get(credit, :verdict),
+      check_source: Map.get(credit, :check_source)
     })
   end
 

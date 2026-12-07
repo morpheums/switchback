@@ -9,6 +9,7 @@ defmodule SwitchbackWeb.PathComponents do
   """
   use SwitchbackWeb, :html
 
+  import SwitchbackWeb.GapComponents, only: [credit_source: 1]
   import SwitchbackWeb.PlanComponents, only: [count: 2, date: 1]
   import SwitchbackWeb.ScheduleChart
   import SwitchbackWeb.SessionComponents, only: [session_field: 1, today_link: 1]
@@ -656,7 +657,7 @@ defmodule SwitchbackWeb.PathComponents do
           <%= if @row.helper do %>
             {@row.helper.name}
             <b class="font-semibold text-ink"><span class="sr-only">level </span>{@row.helper.level}</b>
-            · {@row.helper.percent}% of the step skipped
+            · {@row.helper.percent}% of the step skipped · <.credit_source helper={@row.helper} />
           <% else %>
             Nothing you know
           <% end %>

@@ -3,12 +3,14 @@ defmodule SwitchbackWeb.Undo do
   import Phoenix.Component, only: [assign: 2]
 
   alias Switchback.Learners
+  alias Switchback.Paths
   alias SwitchbackWeb.ActionError
 
   @type action ::
           {:restore_goal, pos_integer(), pos_integer()}
           | {:drop_goal, pos_integer()}
           | {:restore_profile, Switchback.Learners.ProfileSkill.t()}
+          | {:restore_skip_check, Switchback.Learners.SkipCheck.t()}
 
   @doc "Puts a toast on the socket that undoes `action` when the learner clicks Undo."
   @spec toast(Phoenix.LiveView.Socket.t(), String.t(), action()) :: Phoenix.LiveView.Socket.t()
@@ -35,4 +37,11 @@ defmodule SwitchbackWeb.Undo do
 
   defp run(scope, {:drop_goal, skill_id}), do: Learners.remove_goal_skill(scope, skill_id)
   defp run(scope, {:restore_profile, row}), do: Learners.restore_profile_skill(scope, row)
+
+  defp run(scope, {:restore_skip_check, row}) do
+    with {:ok, restored} <- Learners.restore_skip_check(scope, row),
+         {:ok, _} <- Paths.current_with_version(scope, author: :you) do
+      {:ok, restored}
+    end
+  end
 end
