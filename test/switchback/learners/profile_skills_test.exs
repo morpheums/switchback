@@ -170,6 +170,40 @@ defmodule Switchback.Learners.ProfileSkillsTest do
     assert Enum.all?(Learners.list_profile(a), & &1.confirmed)
   end
 
+  test "revert puts back every field of an earlier row, and only on the scope's own row", %{
+    a: a,
+    b: b,
+    skill: skill
+  } do
+    {:ok, before} =
+      Learners.record_profile_skill(a, %{
+        skill_id: skill.id,
+        level: 3,
+        years: 2.0,
+        last_used_on: ~D[2025-03-01],
+        source: :github,
+        confidence: 60,
+        evidence: "6 repos use it"
+      })
+
+    {:ok, _} =
+      Learners.put_profile_skill(
+        a,
+        %{skill_id: skill.id, level: 5, years: 9.0, last_used_on: ~D[2026-01-01]},
+        confirm: true
+      )
+
+    {:ok, theirs} = Learners.put_profile_skill(b, %{skill_id: skill.id, level: 1})
+
+    assert {:error, :not_found} = Learners.revert_profile_skill(b, before)
+    assert {:error, :not_found} = Learners.revert_profile_skill(a, theirs)
+    assert [%ProfileSkill{level: 1, confirmed: false}] = Learners.list_profile(b)
+
+    assert {:ok, _} = Learners.revert_profile_skill(a, before)
+    fields = [:level, :years, :last_used_on, :source, :confidence, :evidence, :confirmed]
+    assert Map.take(Repo.get!(ProfileSkill, before.id), fields) == Map.take(before, fields)
+  end
+
   test "remove deletes the row", %{a: a, skill: skill} do
     {:ok, _} = Learners.put_profile_skill(a, %{skill_id: skill.id, level: 2})
     assert {:ok, %ProfileSkill{}} = Learners.remove_profile_skill(a, skill.id)

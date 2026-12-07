@@ -249,6 +249,23 @@ defmodule Switchback.Learners do
     |> Repo.insert()
   end
 
+  @doc "Puts the scope's own row back to an earlier copy of itself, source and confirmed state included."
+  @spec revert_profile_skill(Scope.t(), ProfileSkill.t()) :: profile_result()
+  def revert_profile_skill(%Scope{learner: %Learner{id: id}} = scope, %ProfileSkill{} = before) do
+    with %ProfileSkill{learner_id: ^id} <- before,
+         {:ok, row} <- fetch_profile_skill(scope, before.skill_id) do
+      row
+      |> ProfileSkill.program_changeset(
+        Map.take(before, [:level, :years, :last_used_on, :source, :confidence, :evidence])
+      )
+      |> Ecto.Changeset.put_change(:confirmed, before.confirmed)
+      |> Repo.update()
+    else
+      %ProfileSkill{} -> {:error, :not_found}
+      error -> error
+    end
+  end
+
   @doc "Marks one row as confirmed by the learner."
   @spec confirm_profile_skill(Scope.t(), term()) :: profile_result()
   def confirm_profile_skill(%Scope{} = scope, skill_id) do

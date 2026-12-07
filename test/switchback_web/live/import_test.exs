@@ -84,6 +84,7 @@ defmodule SwitchbackWeb.ImportTest do
       refute has_element?(view, "#github-import-submit[aria-busy=true]")
 
       view |> form("#add-skill-form", %{"add" => %{"q" => "Elixir"}}) |> render_submit()
+      view |> form("#add-line-form", %{"add_line" => %{"level" => "2"}}) |> render_submit()
 
       assert [%{skill_id: id, source: :manual}] = Learners.list_profile(scope)
       assert id == skills["Elixir"].id

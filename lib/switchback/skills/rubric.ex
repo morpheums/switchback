@@ -13,6 +13,7 @@ defmodule Switchback.Skills.Rubric do
                 level: l["level"],
                 name: l["name"],
                 years: l["years"],
+                min_years: l["min_years"],
                 depth: l["depth"],
                 recency: l["recency"]
               }
@@ -21,6 +22,7 @@ defmodule Switchback.Skills.Rubric do
           level: 1..5,
           name: String.t(),
           years: String.t(),
+          min_years: number(),
           depth: String.t(),
           recency: String.t()
         }
@@ -40,6 +42,12 @@ defmodule Switchback.Skills.Rubric do
       {first, rest} = years |> String.replace_prefix("about ", "") |> String.split_at(1)
       String.upcase(first) <> rest
     end
+  end
+
+  @doc "The level a number of years reads as on its own, from each level's `min_years`."
+  @spec level_for_years(number()) :: 1..5
+  def level_for_years(years) when is_number(years) and years >= 0 do
+    @levels |> Enum.filter(&(years >= &1.min_years)) |> List.last() |> Map.fetch!(:level)
   end
 
   @doc "The line under the levels: years are one input, never the whole score."
