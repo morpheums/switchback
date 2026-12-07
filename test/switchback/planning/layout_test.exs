@@ -162,4 +162,35 @@ defmodule Switchback.Planning.LayoutTest do
   end
 
   defp shuffle(list, seed), do: Enum.sort_by(list, &:erlang.phash2({&1, seed}))
+
+  test "path_rows joins each open slot to its layout row and names a neighbour a move would cross" do
+    {_profile, plan, layout} = fixture()
+    rows = Layout.path_rows(plan, layout)
+
+    assert Enum.map(rows, & &1.id) == Enum.map(Layout.open_slots(plan), & &1.step.skill_id)
+    assert Enum.map(rows, & &1.number) == Enum.to_list(1..length(rows))
+    assert [%{current?: true}] = Enum.filter(rows, & &1.current?)
+    assert [%{last?: true, number: last}] = Enum.filter(rows, & &1.last?)
+    assert last == length(rows)
+    assert Enum.any?(rows, &(&1.needs != []))
+
+    for {above, below} <- Enum.zip(rows, tl(rows)) do
+      crosses? = above.number in Enum.map(below.needs, & &1.number)
+      assert below.up_hint == if(crosses?, do: above.step.skill_name)
+      assert above.down_hint == if(crosses?, do: below.step.skill_name)
+    end
+  end
+
+  test "known_split divides the hours from zero into have-the-level, part-way and carried-over" do
+    {_profile, plan, layout} = fixture()
+    split = Layout.known_split(layout)
+
+    assert split.at == 8
+    assert split.part == 5
+    assert split.carry == Enum.sum_by(layout.rows, & &1.carry)
+    assert split.zero == plan.total_hours + split.at + split.part + split.carry
+    assert split.zero == layout.hours + layout.saves
+    assert [%{skill_id: 6}] = split.at_skills
+    assert Enum.all?(split.carry_rows, &(&1.carry > 0 and &1.helper))
+  end
 end

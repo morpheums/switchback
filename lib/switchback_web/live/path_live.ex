@@ -2,10 +2,11 @@ defmodule SwitchbackWeb.PathLive do
   @moduledoc "Learning path: the steps in order with hours, sessions and dates, the finish date and the time budget."
   use SwitchbackWeb, :live_view
 
-  alias Switchback.{Clock, Learners, Paths}
+  alias Switchback.{Learners, Paths}
   alias Switchback.Learners.Scope
   alias Switchback.Planning.Layout
   alias SwitchbackWeb.ActionError
+  alias SwitchbackWeb.PageContext
   alias SwitchbackWeb.Params
   alias SwitchbackWeb.PathBudget
 
@@ -35,8 +36,7 @@ defmodule SwitchbackWeb.PathLive do
         history_open?: false,
         budget_open?: false,
         minutes_error: nil,
-        days_message: nil,
-        error?: false
+        days_message: nil
       )
       |> assign_budget_form(%{})
       |> load()
@@ -53,40 +53,15 @@ defmodule SwitchbackWeb.PathLive do
   end
 
   @impl true
-  def handle_event("log_session", _params, socket) do
-    case Paths.record_session(socket.assigns.current_scope, Clock.today()) do
-      {:ok, _log} -> {:noreply, socket |> assign(error?: false) |> load()}
-      {:error, _reason} -> {:noreply, assign(socket, error?: true)}
-    end
-  end
-
-  def handle_event("undo_session", _params, socket) do
-    case Paths.undo_session(socket.assigns.current_scope, Clock.today()) do
-      :ok ->
-        {:noreply, load(socket)}
-
-      {:error, _reason} ->
-        {:noreply,
-         socket
-         |> ActionError.fail("That step has already changed. Nothing changed here.")
-         |> load()}
-    end
-  end
-
   def handle_event(event, %{"id" => id}, socket) when event in ~w(toggle pin) do
-    pinned = socket.assigns.pinned
-
-    with {:ok, id} <- Params.parse_id(id),
-         number when is_integer(number) <- socket.assigns.numbers[id] do
-      to = if id == pinned, do: ~p"/path", else: ~p"/path?step=#{number}"
-      {:noreply, push_patch(socket, to: to)}
-    else
-      _ -> {:noreply, socket}
+    case Params.pin_target(id, socket.assigns.numbers, socket.assigns.pinned) do
+      {:ok, step} -> {:noreply, push_patch(socket, to: pin_path(step))}
+      :error -> {:noreply, socket}
     end
   end
 
   def handle_event("clear_pin", _params, socket),
-    do: {:noreply, push_patch(socket, to: ~p"/path")}
+    do: {:noreply, push_patch(socket, to: pin_path(nil))}
 
   def handle_event("move", %{"id" => id, "dir" => dir}, socket) when dir in ~w(up down) do
     with {:ok, id} <- Params.parse_id(id),
@@ -181,7 +156,7 @@ defmodule SwitchbackWeb.PathLive do
   end
 
   def handle_event("budget_change", %{"budget" => params}, socket) do
-    case PathBudget.change(params) do
+    case PathBudget.change(socket.assigns.current_scope, params) do
       {:preview, form, error} ->
         {:noreply, assign(socket, budget_form: form, minutes_error: error)}
 
@@ -194,11 +169,9 @@ defmodule SwitchbackWeb.PathLive do
   end
 
   def handle_event("toggle_day", %{"day" => day}, socket) do
-    days = socket.assigns.current_scope.learner.weekdays
-
     case Params.parse_id(day) do
       {:ok, day} when day in 1..7 ->
-        case PathBudget.toggle_day(day, days) do
+        case PathBudget.toggle_day(socket.assigns.current_scope, day) do
           {:message, message} -> {:noreply, assign(socket, days_message: message)}
           {:save, attrs} -> save_budget(socket, attrs, nil)
         end
@@ -217,6 +190,9 @@ defmodule SwitchbackWeb.PathLive do
       do: {:ok, neighbour.step.position},
       else: :error
   end
+
+  defp pin_path(nil), do: ~p"/path"
+  defp pin_path(step), do: ~p"/path?step=#{step}"
 
   defp request_move(socket, id, position, dir, insist?) do
     scope = socket.assigns.current_scope
@@ -270,8 +246,12 @@ defmodule SwitchbackWeb.PathLive do
   end
 
   defp assign_budget_form(socket, params) do
-    minutes = socket.assigns.current_scope.learner.minutes_per_day
-    assign(socket, budget_form: PathBudget.seed_form(minutes, params), budget_seed: minutes)
+    scope = socket.assigns.current_scope
+
+    assign(socket,
+      budget_form: PathBudget.seed_form(scope, params),
+      budget_seed: scope.learner.minutes_per_day
+    )
   end
 
   @impl true
@@ -291,20 +271,19 @@ defmodule SwitchbackWeb.PathLive do
     do: socket |> assign(minutes_error: nil) |> assign_budget_form(%{})
 
   defp load(socket) do
-    socket = load_plan(socket)
-    marks = Layouts.stage_marks(Layouts.stage_facts(socket.assigns.current_scope), :path)
-    assign(socket, marks: marks)
+    socket |> PageContext.assign(:path) |> load_plan()
   end
 
   defp load_plan(socket) do
     scope = socket.assigns.current_scope
 
     result = socket.assigns.goal && Paths.current_with_version(scope)
+    today = socket.assigns.today
 
     case result do
       {:ok, %{plan: plan, version: version, diff: diff}} ->
         route = Paths.route(scope, plan)
-        rows = rows(plan, route)
+        rows = Layout.path_rows(plan, route)
 
         assign(socket,
           plan: plan,
@@ -316,7 +295,7 @@ defmodule SwitchbackWeb.PathLive do
           version: version,
           banner: banner(version, diff, Map.new(rows, &{&1.id, &1.number}), plan),
           history: Paths.history(scope),
-          today_info: Paths.today(scope, Clock.today(), plan),
+          today_info: Paths.today(scope, today, plan),
           load_error?: false
         )
 
@@ -334,40 +313,6 @@ defmodule SwitchbackWeb.PathLive do
           today_info: nil,
           history: []
         )
-    end
-  end
-
-  # Steps already at target stay in the plan with no hours; the table lists only what is left to learn.
-  defp rows(plan, route) do
-    rows = build_rows(plan, route)
-    entries = Enum.map(rows, &%{number: &1.number, name: &1.step.skill_name, needs: &1.needs})
-
-    for {row, hint} <- Enum.zip(rows, Layout.move_hints(entries)) do
-      Map.merge(row, %{up_hint: hint.up, down_hint: hint.down})
-    end
-  end
-
-  defp build_rows(plan, route) do
-    slots = Paths.path_steps(plan)
-    routed = Map.new(route.rows, &{&1.skill.skill_id, &1})
-
-    for {slot, number} <- Enum.with_index(slots, 1) do
-      step = slot.step
-      routed = Map.fetch!(routed, step.skill_id)
-
-      %{
-        id: step.skill_id,
-        number: number,
-        step: step,
-        skill: routed.skill,
-        status: routed.status,
-        slot: slot,
-        estimate: plan.estimates[step.skill_id],
-        current?: number == 1,
-        last?: number == length(slots),
-        needs: routed.needs_first,
-        helper: routed.helper
-      }
     end
   end
 
@@ -392,8 +337,8 @@ defmodule SwitchbackWeb.PathLive do
         rows={@rows}
         nothing?={@nothing?}
         saved_hours={@saved_hours}
+        today={@today}
         today_info={@today_info}
-        error?={@error?}
         current_scope={@current_scope}
       />
 
@@ -404,6 +349,18 @@ defmodule SwitchbackWeb.PathLive do
       />
 
       <.path_views pinned={@pinned}>
+        <.steps_section
+          :if={@plan && !@nothing?}
+          plan={@plan}
+          rows={@rows}
+          pinned={@pinned}
+          missing_step={@missing_step}
+          status={@status}
+          action_error={@action_error}
+          rule={@rule}
+          numbers={@numbers}
+          today={@today}
+        />
         <.schedule_card
           :if={@plan && !@nothing?}
           plan={@plan}
@@ -417,18 +374,8 @@ defmodule SwitchbackWeb.PathLive do
           days_message={@days_message}
           alternative={@alternative}
           pinned={@pinned}
+          today={@today}
           current_scope={@current_scope}
-        />
-        <.steps_section
-          :if={@plan && !@nothing?}
-          plan={@plan}
-          rows={@rows}
-          pinned={@pinned}
-          missing_step={@missing_step}
-          status={@status}
-          action_error={@action_error}
-          rule={@rule}
-          numbers={@numbers}
         />
       </.path_views>
     </Layouts.app>

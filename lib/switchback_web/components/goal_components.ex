@@ -8,9 +8,6 @@ defmodule SwitchbackWeb.GoalComponents do
   """
   use SwitchbackWeb, :html
 
-  import SwitchbackWeb.SessionComponents, only: [today_link: 1]
-
-  alias Switchback.Clock
   alias Switchback.Learners.{Goal, Scope}
   alias Switchback.Skills
   alias SwitchbackWeb.DistanceBadge
@@ -22,13 +19,11 @@ defmodule SwitchbackWeb.GoalComponents do
   attr :goal, Goal, default: nil
   attr :total, :integer, required: true
   attr :distance, :atom, default: nil, values: [nil, :close, :medium, :far]
-  attr :marks, :map, required: true
 
   attr :picking, :boolean,
     default: false,
     doc: "a stack is picked, so its own button is the one action"
 
-  attr :today_info, :any, default: nil
   attr :current_scope, Scope, required: true
 
   def goal_chapter(assigns) do
@@ -52,14 +47,8 @@ defmodule SwitchbackWeb.GoalComponents do
         <DistanceBadge.badge :if={@distance} distance={@distance} />
       </div>
       <:field>
-        <.today_link
-          :if={@goal && @marks.ribbon == :progress}
-          today={@today_info}
-          date={Clock.today()}
-          minutes={@current_scope.learner.minutes_per_day}
-        />
         <.continue_field
-          :if={@goal && @marks.ribbon != :progress}
+          :if={@goal}
           title="Next: see what you can skip"
           meta={"Gap analysis compares these #{@total} skills with your profile."}
         >

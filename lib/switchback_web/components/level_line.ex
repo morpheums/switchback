@@ -2,6 +2,8 @@ defmodule SwitchbackWeb.LevelLine do
   @moduledoc "A level as five stops on a line in its skill family's colour, filled to the level."
   use Phoenix.Component
 
+  import SwitchbackWeb.CoreComponents, only: [icon: 1]
+
   alias Switchback.Skills.Rubric
 
   @xs [7, 27.5, 48, 68.5, 89]
@@ -111,6 +113,170 @@ defmodule SwitchbackWeb.LevelLine do
     """
   end
 
+  @doc "Level held and level needed on one line: solid to what you have, dashed to what is left, the target an outlined stop."
+  attr :held, :integer, required: true
+  attr :target, :integer, required: true
+  attr :kind, :atom, required: true, values: Switchback.Skills.Skill.kinds()
+  attr :rest, :global
+
+  def level_meter(assigns) do
+    assigns = assign(assigns, xs: Enum.with_index(@xs, 1), stops: stops(assigns))
+
+    ~H"""
+    <svg
+      width="96"
+      height="18"
+      viewBox="0 0 96 18"
+      aria-hidden="true"
+      data-part="meter"
+      data-held={@held}
+      data-target={@target}
+      style={"--line: var(--color-family-#{@kind})"}
+      class="block shrink-0 overflow-visible"
+      {@rest}
+    >
+      <line
+        x1="2.5"
+        y1="9"
+        x2="93.5"
+        y2="9"
+        stroke="var(--color-line-strong)"
+        stroke-width="2"
+        stroke-linecap="round"
+      />
+      <line
+        :if={@held > 0}
+        x1="2.5"
+        y1="9"
+        x2={Enum.at(@xs, @held - 1) |> elem(0)}
+        y2="9"
+        stroke="var(--line)"
+        stroke-width="4"
+        stroke-linecap="round"
+      />
+      <line
+        :if={@target > @held}
+        x1={if @held > 0, do: Enum.at(@xs, @held - 1) |> elem(0), else: 2.5}
+        y1="9"
+        x2={Enum.at(@xs, @target - 1) |> elem(0)}
+        y2="9"
+        stroke="var(--line)"
+        stroke-width="2.5"
+        stroke-dasharray="3.5 3"
+      />
+      <%= for {x, n, kind} <- @stops do %>
+        <circle :if={kind == :passed} cx={x} cy="9" r="1.5" fill="white" />
+        <circle :if={kind == :held} cx={x} cy="9" r="4.2" fill="var(--line)" />
+        <circle
+          :if={kind == :between}
+          cx={x}
+          cy="9"
+          r="2.6"
+          fill="white"
+          stroke="var(--line)"
+          stroke-width="1.5"
+        />
+        <g :if={kind in [:target, :at_target]} data-stop={n}>
+          <circle cx={x} cy="9" r="5.75" fill="white" stroke="var(--line)" stroke-width="2.5" />
+          <circle :if={kind == :at_target} cx={x} cy="9" r="2.1" fill="var(--line)" />
+        </g>
+        <circle
+          :if={kind == :beyond}
+          cx={x}
+          cy="9"
+          r="2.6"
+          fill="white"
+          stroke="var(--color-line-graph)"
+          stroke-width="1.5"
+        />
+      <% end %>
+    </svg>
+    """
+  end
+
+  defp stops(%{held: held, target: target}) do
+    for {x, n} <- Enum.with_index(@xs, 1) do
+      kind =
+        cond do
+          n < held -> :passed
+          n == held and target > held -> :held
+          n == held -> :at_target
+          n < target -> :between
+          n == target -> :target
+          true -> :beyond
+        end
+
+      {x, n, kind}
+    end
+  end
+
+  @doc """
+  A step's station: its number in a ring of the skill family's colour.
+
+  Part-way is half amber, done a neutral fill with a check, and today's step the signal disc.
+  An interchange, a step a known skill shortens, takes a second ring. The caller supplies the screen-reader text.
+  """
+  attr :number, :integer, required: true
+  attr :kind, :atom, required: true, values: Switchback.Skills.Skill.kinds()
+  attr :partial, :boolean, default: false
+  attr :done, :boolean, default: false
+  attr :here, :boolean, default: false
+  attr :interchange, :boolean, default: false
+  attr :small, :boolean, default: false
+  attr :rest, :global
+
+  def station(assigns) do
+    assigns = assign(assigns, :status, status(assigns))
+
+    ~H"""
+    <span
+      aria-hidden="true"
+      data-part="badge"
+      data-station
+      data-status={@status}
+      data-here={@here && ""}
+      data-interchange={@interchange && ""}
+      style={"--fam: var(--color-family-#{@kind})"}
+      class={[
+        "relative inline-grid shrink-0 place-items-center rounded-full leading-none font-bold tabular-nums",
+        size(@small, @here),
+        fill(@status, @here),
+        border(@status, @here, @interchange)
+      ]}
+      {@rest}
+    >
+      <.icon :if={@status == "done" && !@here} name="hero-check-micro" class="size-3.5" />
+      <%= if @status != "done" or @here do %>
+        {@number}
+      <% end %>
+    </span>
+    """
+  end
+
+  defp status(%{done: true}), do: "done"
+  defp status(%{partial: true}), do: "partial"
+  defp status(_assigns), do: "learn"
+
+  defp border(_status, true, _interchange),
+    do: "border-signal outline-[1.5px] outline-offset-2 outline-signal"
+
+  defp border("done", false, _interchange), do: "border-target"
+  defp border(_status, false, true), do: "border-shell outline-2 outline-offset-2 outline-shell"
+  defp border(_status, false, false), do: "border-(--fam)"
+
+  defp fill(_status, true), do: "bg-signal text-white"
+  defp fill("done", false), do: "bg-target text-white"
+
+  defp fill("partial", false),
+    do: "bg-[linear-gradient(to_top,var(--color-partial)_50%,white_50%)] text-ink"
+
+  defp fill(_status, false), do: "bg-white text-ink"
+
+  defp size(true, true), do: "size-5.5 border-[2.5px] text-[11.5px]"
+  defp size(true, false), do: "size-5 border-[2.5px] text-[11.5px]"
+  defp size(false, true), do: "size-7 border-3 text-[12.5px]"
+  defp size(false, false), do: "size-6 border-3 text-[12.5px]"
+
   @family_names %{
     language: "Language",
     framework: "Framework",
@@ -122,12 +288,22 @@ defmodule SwitchbackWeb.LevelLine do
   @doc "What each family colour means: its swatch, drawn as the line and stop it labels, then its name."
   attr :id, :string, required: true
   attr :learn, :boolean, default: false, doc: "adds the dashed still-to-learn entry"
+  attr :kinds, :list, default: nil, doc: "the families to show; all of them when nil"
+  attr :here, :boolean, default: false, doc: "adds the you-are-here entry"
+  attr :interchange, :boolean, default: false, doc: "adds the shortened-by-what-you-know entry"
   attr :rest, :global
 
   def family_key(assigns) do
+    shown = assigns.kinds || Switchback.Skills.Skill.kinds()
+
     assigns =
       assign(assigns,
-        families: Enum.map(Switchback.Skills.Skill.kinds(), &{&1, family_name(&1)})
+        families:
+          for(
+            kind <- Switchback.Skills.Skill.kinds(),
+            kind in shown,
+            do: {kind, family_name(kind)}
+          )
       )
 
     ~H"""
@@ -156,6 +332,23 @@ defmodule SwitchbackWeb.LevelLine do
           <circle cx="11" cy="5" r="3.75" fill="white" stroke="var(--line)" stroke-width="2.5" />
         </svg>
         {name}
+      </li>
+      <li :if={@here} data-here class="inline-flex items-center gap-1.5 whitespace-nowrap">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="shrink-0">
+          <circle cx="8" cy="8" r="7" fill="var(--color-signal)" />
+        </svg>
+        You are here
+      </li>
+      <li
+        :if={@interchange}
+        data-interchange
+        class="inline-flex items-center gap-1.5 whitespace-nowrap"
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="shrink-0">
+          <circle cx="8" cy="8" r="6.5" fill="white" stroke="var(--color-ink)" stroke-width="1.5" />
+          <circle cx="8" cy="8" r="3.5" fill="white" stroke="var(--color-ink)" stroke-width="1.5" />
+        </svg>
+        Shortened by what you know
       </li>
       <li :if={@learn} data-learn class="inline-flex items-center gap-1.5 whitespace-nowrap">
         <svg width="26" height="10" viewBox="0 0 26 10" aria-hidden="true" class="shrink-0">

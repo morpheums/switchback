@@ -572,14 +572,14 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       {:ok, _} = Switchback.Paths.current_with_version(scope)
       {:ok, view, _html} = live(conn, ~p"/profile")
 
-      assert has_element?(view, "#stages #stage-progress [data-ribbon]")
+      assert has_element?(view, "#stages #stage-progress #today-marker")
       assert has_element?(view, "#stage-gap", "done")
       assert has_element?(view, "#stage-path", "done")
     end
   end
 
   describe "the continue field once a path exists" do
-    test "points at today's session, never at setting a goal", %{
+    test "a stage with a path keeps its own next step, and the Progress tab carries Today", %{
       conn: conn,
       scope: scope,
       elixir: elixir
@@ -596,8 +596,15 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       {:ok, _} = Switchback.Paths.current_with_version(scope)
       {:ok, view, _html} = live(conn, ~p"/profile")
 
-      assert has_element?(view, "section#continue-field #to-progress", "Open Progress check")
-      refute has_element?(view, "#to-goal")
+      assert has_element?(view, "section#continue-field #to-goal")
+      refute has_element?(view, "#to-progress")
+      assert has_element?(view, "#stage-progress #today-marker")
+
+      {:ok, gap, _html} = live(conn, ~p"/gap")
+      assert has_element?(gap, "section#continue-field #to-path")
+
+      {:ok, path, _html} = live(conn, ~p"/path")
+      assert has_element?(path, "section#continue-field #to-progress")
     end
   end
 

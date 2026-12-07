@@ -116,33 +116,20 @@ defmodule SwitchbackWeb.LayoutsTest do
 
   describe "the bookmark ribbon" do
     test "marks exactly one stage tab, with the words for screen readers" do
-      doc = shell(%{ribbon: :progress})
+      doc = shell(%{ribbon: :path})
 
       assert LazyHTML.query(doc, "nav#stages [data-ribbon]") |> Enum.count() == 1
-      assert LazyHTML.query(doc, "#stage-progress [data-ribbon]") |> Enum.count() == 1
+      assert LazyHTML.query(doc, "#stage-path [data-ribbon]") |> Enum.count() == 1
+      assert text(doc, "#stage-path") =~ ", continue here"
+      refute text(doc, "#stage-progress") =~ "continue here"
+    end
+
+    test "on Progress check it is a Today marker, with the same words for screen readers" do
+      doc = shell(%{ribbon: :progress})
+
+      assert LazyHTML.query(doc, "#stage-progress #today-marker") |> Enum.count() == 1
+      assert LazyHTML.query(doc, "nav#stages [data-ribbon]") |> Enum.count() == 0
       assert text(doc, "#stage-progress") =~ ", continue here"
-      refute text(doc, "#stage-path") =~ "continue here"
-    end
-  end
-
-  describe "stage_marks/2" do
-    @none %{profile?: false, path?: false}
-
-    test "the ribbon waits on Gap analysis until it is read, which hands it on to Learning path" do
-      assert Layouts.stage_marks(@none) == %{done: [], ribbon: :gap}
-
-      facts = %{@none | profile?: true}
-      assert Layouts.stage_marks(facts, :profile) == %{done: [:profile], ribbon: :gap}
-      assert Layouts.stage_marks(facts, :gap) == %{done: [:profile], ribbon: :path}
-    end
-
-    test "once a path exists the ribbon is on Progress check from every page" do
-      facts = %{profile?: true, path?: true}
-
-      for active <- [nil, :profile, :gap, :path, :progress] do
-        assert Layouts.stage_marks(facts, active) ==
-                 %{done: [:profile, :gap, :path], ribbon: :progress}
-      end
     end
   end
 

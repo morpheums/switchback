@@ -8,13 +8,13 @@ defmodule SwitchbackWeb.GoalLive do
   alias Switchback.Skills.TemplateRank
   alias Switchback.Tiers
   alias SwitchbackWeb.ActionError
+  alias SwitchbackWeb.PageContext
   alias SwitchbackWeb.Params
   alias SwitchbackWeb.SkillSearch
   alias SwitchbackWeb.Undo
 
   import SwitchbackWeb.GoalChooser, only: [change_goal: 1]
   import SwitchbackWeb.GoalComponents
-  import SwitchbackWeb.SessionComponents, only: [today_for: 2]
 
   @default_level 3
   @unavailable "That skill is not available."
@@ -293,16 +293,12 @@ defmodule SwitchbackWeb.GoalLive do
     case Learners.set_goal(socket.assigns.current_scope, template_attrs(template)) do
       {:ok, _goal} ->
         socket = socket |> assign(pending: nil, role: nil, stack: nil, stack_role: nil) |> load()
-        {:noreply, push_event(socket, "sb:focus", %{to: next_step(socket.assigns.marks)})}
+        {:noreply, push_event(socket, "sb:focus", %{to: "#to-gap"})}
 
       {:error, _} ->
         {:noreply, ActionError.fail(socket, "That template could not be used.")}
     end
   end
-
-  # The picker that held focus leaves the page once the goal is set.
-  defp next_step(%{ribbon: :progress}), do: "#to-progress"
-  defp next_step(_marks), do: "#to-gap"
 
   defp template_attrs(%{role: role, stack: stack}), do: %{template: role, stack: stack}
   defp template_attrs(%{slug: slug}), do: %{template: slug}
@@ -360,15 +356,12 @@ defmodule SwitchbackWeb.GoalLive do
       |> Enum.map(&build_row(&1, held, errors, drafts, parts))
       |> Enum.sort_by(&{&1.group.index, &1.position})
 
-    marks = Layouts.stage_marks(Layouts.stage_facts(scope))
-
     socket
+    |> PageContext.assign()
     |> assign(
       goal: goal,
       held: Map.new(profile, &{&1.skill.name, &1.level}),
       saved_levels: Map.new(goal_skills, &{&1.skill_id, &1.target_level}),
-      marks: marks,
-      today_info: today_for(scope, marks),
       distance: goal && Tiers.distance_to_stack(scope.learner.home_stack, goal.target_stack),
       total: length(rows),
       order: Enum.map(rows, & &1.skill_id)
@@ -445,9 +438,7 @@ defmodule SwitchbackWeb.GoalLive do
         goal={@goal}
         total={@total}
         distance={@distance}
-        marks={@marks}
         picking={@stack != nil}
-        today_info={@today_info}
         current_scope={@current_scope}
       />
       <.focus_listener />

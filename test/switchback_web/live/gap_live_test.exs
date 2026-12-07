@@ -140,7 +140,7 @@ defmodule SwitchbackWeb.GapLiveTest do
     defp standing(held, partial, new) do
       counts = %{total: held + partial + new, held: held, partial: partial, new: new}
 
-      (&SwitchbackWeb.GapLive.standing/1)
+      (&SwitchbackWeb.GapComponents.standing/1)
       |> render_component(counts: counts)
       |> LazyHTML.from_fragment()
       |> LazyHTML.text()
@@ -610,6 +610,90 @@ defmodule SwitchbackWeb.GapLiveTest do
 
       render_hook(view, "clear_check", %{})
       assert has_element?(view, "#gap-action-error[role=alert]", "Nothing changed")
+    end
+
+    test "the helped-by cell names its basis in words, with no tooltip to hover for", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      phoenix = carry_over(scope, skills)
+      {:ok, view, _html} = live(conn, ~p"/gap")
+
+      assert has_element?(
+               view,
+               "#helped-by-#{phoenix} [data-part=credit-source][data-basis=generic]"
+             )
+
+      refute has_element?(view, "#helped-by-#{phoenix} [title]")
+
+      check!(scope, phoenix, :shown)
+      {:ok, view, _html} = live(conn, ~p"/gap")
+
+      assert has_element?(
+               view,
+               "#helped-by-#{phoenix} [data-part=credit-source][data-basis=checked]",
+               "checked"
+             )
+
+      refute has_element?(view, "#helped-by-#{phoenix} [title]")
+      assert has_element?(view, "#helped-by-#{phoenix} [data-part=helper]", "Docker")
+    end
+
+    test "the summary draws hours from zero, minus what you know, equals your hours", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      carry_over(scope, skills)
+      {:ok, plan} = Paths.current(scope)
+      route = Paths.route(scope, plan)
+      {:ok, view, _html} = live(conn, ~p"/gap")
+
+      assert has_element?(view, "#summary-hours[data-value='#{plan.total_hours}']")
+      assert has_element?(view, "#summary-known[data-value='#{route.saves}']")
+      assert has_element?(view, "#summary-zero[data-value='#{plan.total_hours + route.saves}']")
+      assert has_element?(view, "#summary-finish[data-date='#{plan.finish_date}']")
+      refute has_element?(view, "#summary-was-hours")
+    end
+
+    test "a recorded check moves the summary and the finish, and the summary shows what it was",
+         %{
+           conn: conn,
+           scope: scope,
+           skills: skills
+         } do
+      phoenix = carry_over(scope, skills)
+      {:ok, before} = Paths.current(scope)
+      {:ok, view, _html} = live(conn, ~p"/gap")
+
+      check!(scope, phoenix, :not_shown)
+      {:ok, now} = Paths.current(scope)
+      assert now.total_hours != before.total_hours
+      send(view.pid, {:plan_changed, 0})
+
+      assert has_element?(view, "#summary-hours[data-value='#{now.total_hours}']")
+      assert has_element?(view, "#summary-was-hours[data-value='#{before.total_hours}']")
+      assert has_element?(view, "#gap-summary[data-moved]")
+    end
+
+    test "the search adds a skill through the shared search panel", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills, [{"Phoenix", 3}])
+      {:ok, view, _html} = live(conn, ~p"/gap")
+      git = skills["Git"].id
+
+      view |> form("#add-goal-skill-form", %{"add" => %{"q" => "Git"}}) |> render_change()
+      assert has_element?(view, "#search-results #result-button-#{git}")
+      refute has_element?(view, "#result-button-#{skills["Phoenix"].id}")
+
+      view |> element("#result-button-#{git}") |> render_click()
+
+      assert has_element?(view, "#gap-row-#{git}")
+      refute has_element?(view, "#search-results #result-button-#{git}")
     end
   end
 

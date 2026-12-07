@@ -24,39 +24,6 @@ defmodule SwitchbackWeb.Layouts do
   defp stage_path(:path, _goal), do: ~p"/path"
   defp stage_path(:progress, _goal), do: ~p"/progress"
 
-  @doc "Whether the learner has a profile and a stored path. Queries, so call it from a LiveView, never a component."
-  @spec stage_facts(Switchback.Learners.Scope.t()) :: %{profile?: boolean(), path?: boolean()}
-  def stage_facts(scope) do
-    %{
-      profile?: Switchback.Learners.has_profile?(scope),
-      path?: Switchback.Paths.has_path?(scope)
-    }
-  end
-
-  @doc """
-  The done ticks and the ribbon tab for the `active` page, from the learner's facts (DESIGN 3.2).
-
-  Once a path exists, Gap analysis and Learning path are done and the ribbon is on Progress
-  check. Before one it is on the next stage to open: Learning path from Gap analysis, else Gap analysis.
-  """
-  @spec stage_marks(%{profile?: boolean(), path?: boolean()}, atom() | nil) ::
-          %{done: [atom()], ribbon: atom()}
-  def stage_marks(facts, active \\ nil) do
-    done =
-      for {stage, done?} <- [profile: facts.profile?, gap: facts.path?, path: facts.path?],
-          done?,
-          do: stage
-
-    ribbon =
-      cond do
-        facts.path? -> :progress
-        active == :gap -> :path
-        true -> :gap
-      end
-
-    %{done: done, ribbon: ribbon}
-  end
-
   @doc """
   Renders the app shell: skip links, the top bar with the four stage tabs and the goal,
   the work column and the coach column.
@@ -179,7 +146,17 @@ defmodule SwitchbackWeb.Layouts do
                   :if={@ribbon == key}
                   class="sr-only"
                 >, continue here</span>
-                <.ribbon :if={@ribbon == key} class="absolute top-0 right-1.5" />
+                <span
+                  :if={@ribbon == :progress and key == :progress}
+                  id="today-marker"
+                  class="rounded-[4px] bg-on-shell px-1.5 py-0.5 text-tick leading-none font-heavy text-shell"
+                >
+                  Today
+                </span>
+                <.ribbon
+                  :if={@ribbon == key and key != :progress}
+                  class="absolute top-0 right-1.5"
+                />
                 <span
                   :if={@active == key}
                   aria-hidden="true"

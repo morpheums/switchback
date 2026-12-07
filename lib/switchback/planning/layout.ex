@@ -30,6 +30,7 @@ defmodule Switchback.Planning.Layout do
           needs_first: [map()],
           helper: map() | nil,
           saves: non_neg_integer(),
+          carry: non_neg_integer(),
           hours: non_neg_integer(),
           reason: String.t() | nil
         }
@@ -99,6 +100,67 @@ defmodule Switchback.Planning.Layout do
     }
   end
 
+  @doc "The schedule slots still to learn: steps already at target are left out."
+  @spec open_slots(Plan.t()) :: [struct()]
+  def open_slots(%Plan{} = plan), do: Enum.filter(plan.schedule.steps, &Step.open?(&1.step))
+
+  @doc """
+  The Learning path's rows: one per open slot, numbered from 1, joining the slot, its estimate
+  and the layout row, with the neighbour a move up or down would cross a prerequisite with.
+  """
+  @spec path_rows(Plan.t(), t()) :: [map()]
+  def path_rows(%Plan{} = plan, %__MODULE__{} = layout) do
+    slots = open_slots(plan)
+    routed = Map.new(layout.rows, &{&1.skill.skill_id, &1})
+
+    rows =
+      for {slot, number} <- Enum.with_index(slots, 1) do
+        step = slot.step
+        row = Map.fetch!(routed, step.skill_id)
+
+        %{
+          id: step.skill_id,
+          number: number,
+          step: step,
+          skill: row.skill,
+          status: row.status,
+          slot: slot,
+          estimate: plan.estimates[step.skill_id],
+          current?: number == 1,
+          last?: number == length(slots),
+          needs: row.needs_first,
+          helper: row.helper,
+          saves: row.saves
+        }
+      end
+
+    entries = Enum.map(rows, &%{number: &1.number, name: &1.step.skill_name, needs: &1.needs})
+
+    for {row, hint} <- Enum.zip(rows, move_hints(entries)) do
+      Map.merge(row, %{up_hint: hint.up, down_hint: hint.down})
+    end
+  end
+
+  @doc """
+  The hours from zero split by where the saving comes from: skills at the level, part-way steps,
+  and credit carried over from a known skill. `zero - at - part - carry` is the plan's hours.
+  """
+  @spec known_split(t()) :: map()
+  def known_split(%__MODULE__{} = layout) do
+    at = Enum.sum_by(layout.skipped, & &1.saves)
+    carry = Enum.sum_by(layout.rows, & &1.carry)
+
+    %{
+      zero: layout.hours + layout.saves,
+      at: at,
+      part: layout.saves - at - carry,
+      carry: carry,
+      at_skills: layout.skipped,
+      part_rows: Enum.filter(layout.rows, &(&1.status == :partial)),
+      carry_rows: Enum.filter(layout.rows, &(&1.carry > 0 and &1.helper))
+    }
+  end
+
   @doc """
   Per row of a path-ordered list, the name of the neighbour a move would cross a prerequisite with.
 
@@ -142,11 +204,15 @@ defmodule Switchback.Planning.Layout do
       target: step.target_level,
       needs_first: needs_first(graph, step.skill_id, numbers),
       helper: credit && helper(graph, credit),
-      saves: ((credit && credit.hours) || 0) + already,
+      saves: credit_hours(credit) + already,
+      carry: credit_hours(credit),
       hours: estimate.total,
       reason: (item && item.reason) || step.reason
     }
   end
+
+  defp credit_hours(nil), do: 0
+  defp credit_hours(credit), do: credit.hours
 
   defp needs_first(graph, id, numbers) do
     for pre <- graph.hard |> Map.get(id, []) |> Enum.uniq(), n = numbers[pre] do

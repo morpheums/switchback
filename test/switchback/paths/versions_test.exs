@@ -120,6 +120,19 @@ defmodule Switchback.Paths.VersionsTest do
     refute Paths.has_path?(Scope.for_learner(other))
   end
 
+  test "stage_facts reports the profile and the stored path separately", %{
+    scope: scope,
+    elixir: elixir
+  } do
+    assert Paths.stage_facts(scope) == %{profile?: false, path?: false}
+
+    {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: elixir.id, level: 2})
+    assert Paths.stage_facts(scope) == %{profile?: true, path?: false}
+
+    {:ok, _} = Paths.current_with_version(scope)
+    assert Paths.stage_facts(scope) == %{profile?: true, path?: true}
+  end
+
   test "a change to one learner's plan is not broadcast to another learner", %{
     scope: scope,
     elixir: elixir

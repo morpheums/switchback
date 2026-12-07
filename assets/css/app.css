@@ -61,11 +61,6 @@
   --color-primary-tint: oklch(0.945 0.004 258);
   --color-primary-soft: oklch(0.878 0.006 254);
   --color-on-primary-muted: oklch(0.80 0.006 260);
-  --color-level-1: oklch(0.62 0.006 256);
-  --color-level-2: oklch(0.54 0.006 256);
-  --color-level-3: oklch(0.46 0.006 256);
-  --color-level-4: oklch(0.38 0.006 256);
-  --color-level-5: oklch(0.30 0.006 258);
   --color-ribbon: oklch(0.66 0.006 256);
 
   --color-known: oklch(0.38 0.006 256);
@@ -78,6 +73,8 @@
   --color-partial-ink: oklch(0.494 0.109 67);
   --color-transfer: oklch(0.50 0.09 205);
   --color-transfer-tint: oklch(0.965 0.02 205);
+  --color-transfer-2: oklch(0.63 0.08 205);
+  --color-transfer-3: oklch(0.82 0.05 205);
   --color-danger: oklch(0.45 0.16 25);
   --color-tip-em: oklch(0.92 0.004 258);
   --color-tip-text: oklch(0.96 0.003 258);
@@ -217,10 +214,78 @@
   [data-part="saved"] { border-color: var(--color-line-graph); background: var(--color-page); color: var(--color-muted); }
 }
 
+/* Stations and level lines of a dimmed step fall to neutral greys. */
+:is(
+  [data-step][data-lit="off"],
+  #gap-rows:not(:has([data-lit])):has(> tr:is(:hover, :focus-within)) > tr:not(:hover, :focus-within)
+) {
+  [data-station] { --fam: var(--color-line-graph) !important; border-color: var(--color-line-graph) !important; outline-color: var(--color-line-graph) !important; background-image: none; background-color: var(--color-page); box-shadow: none; }
+  svg[data-part="meter"] { --line: var(--color-line-graph) !important; }
+  [data-part="helper-bar"] > * { background: var(--color-line-graph); }
+  [data-cell="seg"] { --fam: var(--color-line-graph) !important; }
+}
+
+/* Gap's route rows stack when the work area is narrow: the step and its level line, then labelled cells. */
+@container rows (max-width: 900px) {
+  #gap-table, #gap-table > tbody, #gap-table > tfoot, #gap-table tr, #gap-table td, #gap-table th { display: block; }
+  #gap-table > colgroup { display: none; }
+  #gap-table > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #gap-table tr[data-step] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 4px; border-bottom: 1px solid var(--color-line); }
+  #gap-table tr[data-step] > td, #gap-table tr[data-step] > th { min-height: 0; padding: 0; border: 0; }
+  #gap-table [data-cell="step"] { order: 1; flex: 1 1 14rem; min-width: 0; }
+  #gap-table [data-cell="remove"] { order: 2; margin-left: auto; width: auto; }
+  #gap-table [data-cell="have"] { order: 3; flex: 0 0 auto; margin-left: 34px; }
+  #gap-table [data-cell="needs"], #gap-table [data-cell="helped"], #gap-table [data-cell="saves"], #gap-table [data-cell="time"] { order: 4; flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-left: 34px; text-align: left; }
+  #gap-table td[data-empty] { display: none; }
+  #gap-table [data-label]::before { content: attr(data-label); flex: 0 0 5.5rem; font-size: var(--text-caption); font-weight: var(--font-weight-label); color: var(--color-muted); }
+  #gap-table tfoot tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 12px 4px; }
+  #gap-table tfoot td, #gap-table tfoot th { min-height: 0; height: auto; padding: 0; border: 0; }
+  #gap-table tfoot [colspan] { flex: 1 1 100%; }
+}
+
+/* The open step and its detail read as one white container, lifted off the table; the line stays outside it. */
+#steps-table tbody[data-open] { position: relative; }
+#steps-table tbody[data-open]::after { content: ""; position: absolute; top: 0; bottom: 0; left: 56px; right: 0; pointer-events: none; border: 1.5px solid var(--color-shell); border-radius: 10px; box-shadow: var(--shadow-lift); }
+#steps-table tbody[data-open] > tr > :not([data-cell="seg"]) { background: var(--color-page); border-bottom-color: transparent; }
+#steps-table tbody[data-open] > tr[data-head] > [data-cell="step"] { border-top-left-radius: 10px; }
+#steps-table tbody[data-open] > tr[data-head] > [data-cell="open"] { border-top-right-radius: 10px; }
+#steps-table tbody[data-open] > tr[data-detail] > td[data-cell="detail"] { border-radius: 0 0 10px 10px; }
+#steps-table tbody:has(+ tbody[data-open]) > tr > * { border-bottom-color: transparent; }
+
+/* Path's step rows stack when the work area is narrow: station, name and hours, then the level and dates. */
+@container steps (max-width: 760px) {
+  #steps-table, #steps-table > tbody, #steps-table > tfoot { display: block; }
+  #steps-table { min-width: 0; }
+  #steps-table > colgroup { display: none; }
+  #steps-table > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #steps-table tr[data-head] { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto 44px; border-top: 1px solid var(--color-line); }
+  #steps-table tbody:first-of-type > tr[data-head], #steps-table tbody[data-open] > tr[data-head], #steps-table tbody[data-open] + tbody > tr[data-head] { border-top-color: transparent; }
+  #steps-table tr > * { display: block; height: auto; border: 0 !important; }
+  #steps-table tr[data-head] > [data-cell="seg"] { grid-column: 1; grid-row: 1 / span 3; display: flex; align-items: center; justify-content: center; }
+  #steps-table [data-cell="step"] { grid-column: 2; grid-row: 1; padding: 12px 0 0 4px; white-space: normal; }
+  #steps-table [data-cell="hours"] { grid-column: 3; grid-row: 1; align-self: end; padding: 0 4px; }
+  #steps-table [data-cell="open"] { grid-column: 4; grid-row: 1 / span 3; display: flex; align-items: center; padding: 0 6px 0 0; }
+  #steps-table [data-cell="level"] { grid-column: 2 / 4; grid-row: 2; padding: 6px 0 0 4px; }
+  #steps-table [data-cell="dates"] { grid-column: 2 / 4; grid-row: 3; padding: 2px 0 12px 4px; }
+  #steps-table [data-cell="level"], #steps-table [data-cell="dates"] { display: flex; align-items: center; gap: 10px; }
+  #steps-table [data-label]::before { content: attr(data-label); flex: 0 0 3rem; font-size: var(--text-caption); font-weight: var(--font-weight-label); color: var(--color-muted); }
+  #steps-table tbody[data-open] > tr { background: linear-gradient(to right, transparent 48px, var(--color-page) 48px); }
+  #steps-table tbody[data-open] > tr[data-head] { border-radius: 0 10px 0 0; }
+  #steps-table [data-part="sub"] { white-space: normal; }
+  #steps-table tr[data-detail] { display: grid; grid-template-columns: 48px minmax(0, 1fr); }
+  #steps-table tr[data-detail] > td[data-cell="detail"] { padding: 0 12px 14px 4px; }
+  #steps-table tbody[data-open]::after { left: 48px; }
+  #steps-table tfoot tr { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; }
+  #steps-table tfoot td:empty { display: none; }
+  #steps-table tfoot [data-cell="seg"] { display: flex; align-items: center; justify-content: center; }
+  #steps-table tfoot [data-cell="terminus"] { display: flex; align-items: center; height: 64px; padding: 0 12px 0 4px; }
+  #steps-table tfoot [data-cell="hours"] { display: flex; align-items: center; height: 64px; padding: 0 12px 0 4px; }
+  #steps-table [data-terminus-row] [data-cell="seg"] { height: 64px; }
+}
+
 [data-step][data-lit="on"] [data-part="helper"] { background: var(--color-transfer-tint); box-shadow: inset 0 0 0 1px var(--color-transfer); }
-tbody[data-step][data-lit="on"] > tr:not([data-open]) { background: var(--color-primary-tint); }
-tbody[data-step][data-lit="need"] > tr:not([data-open]) { background: var(--color-sunken); }
-tbody[data-step][data-lit="on"] [data-part="badge"] { background: var(--color-primary); color: var(--color-white); }
+tbody[data-step][data-lit="on"]:not([data-open]) > tr { background: var(--color-primary-tint); }
+tbody[data-step][data-lit="need"]:not([data-open]) > tr { background: var(--color-sunken); }
 button[data-step][data-lit="on"] { box-shadow: 0 0 0 2px var(--color-page), 0 0 0 4px var(--color-primary); }
 button[data-step][data-lit="on"][data-status="partial"] { box-shadow: 0 0 0 2px var(--color-page), 0 0 0 4px var(--color-partial-edge); }
 button[data-step][data-lit="on"] [data-part="saved"] > span,
@@ -365,12 +430,6 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
   #skills-table tr[data-open] { border: 1.5px solid var(--color-shell); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--color-page); }
   #skills-table tr[data-open] + tr[data-detail] > td { padding-top: 0; }
 }
-
-.meter-l1 { --meter: var(--color-level-1); }
-.meter-l2 { --meter: var(--color-level-2); }
-.meter-l3 { --meter: var(--color-level-3); }
-.meter-l4 { --meter: var(--color-level-4); }
-.meter-l5 { --meter: var(--color-level-5); }
 
 @keyframes way-in { from { opacity: 0; translate: 0 3px; } }
 

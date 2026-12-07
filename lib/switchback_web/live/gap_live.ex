@@ -6,16 +6,15 @@ defmodule SwitchbackWeb.GapLive do
   alias Switchback.Coach.{SkipCheck, Walkthrough}
   alias Switchback.Learners
   alias Switchback.Paths
-  alias Switchback.Planning.Layout
+  alias Switchback.Planning.{Gap, Layout}
   alias Switchback.Skills
-  alias SwitchbackWeb.ActionError
-  alias SwitchbackWeb.Params
-  alias SwitchbackWeb.Undo
+  alias SwitchbackWeb.{ActionError, Format, LevelLine, PageContext, Params, SkillSearch, Undo}
 
-  import SwitchbackWeb.GapComponents, only: [add_panel: 1, check_skips: 1, first_invalid: 1]
+  import SwitchbackWeb.GapComponents,
+    only: [add_panel: 1, check_skips: 1, first_invalid: 1, page_head: 1, summary: 1]
+
   import SwitchbackWeb.PlanComponents, only: [load_error: 1, load_failed?: 1]
   import SwitchbackWeb.RouteRows
-  import SwitchbackWeb.SessionComponents, only: [today_for: 2, today_link: 1]
 
   @default_level 3
   @custom_level 2
@@ -47,14 +46,10 @@ defmodule SwitchbackWeb.GapLive do
 
     socket =
       socket
-      |> stream_configure(:results, dom_id: &"search-result-#{&1.id}")
-      |> stream(:results, [])
+      |> SkillSearch.init()
       |> assign(
         page_title: "Gap analysis",
-        add_form: add_form(""),
         query: "",
-        results?: false,
-        searched?: false,
         custom_open?: false,
         custom_form: custom_form(%{}),
         custom_errors: [],
@@ -77,22 +72,8 @@ defmodule SwitchbackWeb.GapLive do
 
   @impl true
   def handle_event("search", %{"add" => %{"q" => q}}, socket) do
-    held = MapSet.new(socket.assigns.order)
-
-    results =
-      socket.assigns.current_scope
-      |> Skills.search(q)
-      |> Enum.reject(&MapSet.member?(held, &1.id))
-
-    {:noreply,
-     socket
-     |> assign(
-       add_form: add_form(q),
-       query: String.trim(q),
-       results?: results != [],
-       searched?: String.trim(q) != ""
-     )
-     |> stream(:results, results, reset: true)}
+    socket = SkillSearch.search(socket, q, socket.assigns.order)
+    {:noreply, assign(socket, query: String.trim(q))}
   end
 
   def handle_event("add_result", %{"id" => id}, socket) do
@@ -112,18 +93,14 @@ defmodule SwitchbackWeb.GapLive do
   end
 
   def handle_event("pin", %{"id" => id}, socket) do
-    pinned = socket.assigns.pinned
-
-    with {:ok, id} <- Params.parse_id(id),
-         number when is_integer(number) <- numbers(socket.assigns.route)[id] do
-      to = if id == pinned, do: ~p"/gap", else: ~p"/gap?step=#{number}"
-      {:noreply, push_patch(socket, to: to)}
-    else
-      _ -> {:noreply, socket}
+    case Params.pin_target(id, numbers(socket.assigns.route), socket.assigns.pinned) do
+      {:ok, step} -> {:noreply, push_patch(socket, to: pin_path(step))}
+      :error -> {:noreply, socket}
     end
   end
 
-  def handle_event("clear_pin", _params, socket), do: {:noreply, push_patch(socket, to: ~p"/gap")}
+  def handle_event("clear_pin", _params, socket),
+    do: {:noreply, push_patch(socket, to: pin_path(nil))}
 
   def handle_event("toggle_unused", _params, socket),
     do: {:noreply, update(socket, :show_unused?, &(!&1))}
@@ -249,9 +226,7 @@ defmodule SwitchbackWeb.GapLive do
   end
 
   defp reset_search(socket) do
-    socket
-    |> assign(add_form: add_form(""), query: "", results?: false, searched?: false)
-    |> stream(:results, [], reset: true)
+    socket |> SkillSearch.clear() |> assign(query: "")
   end
 
   defp next_focus(order, removed) do
@@ -264,7 +239,6 @@ defmodule SwitchbackWeb.GapLive do
     end
   end
 
-  defp add_form(q), do: to_form(%{"q" => q}, as: :add)
   defp custom_form(params), do: to_form(params, as: :custom)
 
   # One message per field, in form order; a duplicate or unusable slug is reported on the name.
@@ -294,6 +268,9 @@ defmodule SwitchbackWeb.GapLive do
   def handle_info(:coach_run_ended, socket), do: {:noreply, load(socket)}
   def handle_info(:check_levels, socket), do: {:noreply, socket}
 
+  defp pin_path(nil), do: ~p"/gap"
+  defp pin_path(step), do: ~p"/gap?step=#{step}"
+
   defp load(socket) do
     scope = socket.assigns.current_scope
     goal = Learners.get_goal(scope)
@@ -313,12 +290,10 @@ defmodule SwitchbackWeb.GapLive do
         do: Paths.route(scope, plan),
         else: %Layout{rows: [], skipped: [], unused: [], saves: 0, hours: 0}
 
-    marks = Layouts.stage_marks(Layouts.stage_facts(scope), :gap)
+    socket = PageContext.assign(socket, :gap)
 
     assign(socket,
       goal: goal,
-      marks: marks,
-      today_info: today_for(scope, marks),
       plan: plan,
       route: layout,
       checks: Map.new(Learners.list_skip_checks(scope), &{&1.skill_id, &1}),
@@ -326,7 +301,9 @@ defmodule SwitchbackWeb.GapLive do
       order: order,
       profile_total: length(profile),
       estimates: Enum.count(profile, &(not &1.confirmed)),
-      counts: counts(items),
+      counts: Gap.counts(items),
+      split: Layout.known_split(layout),
+      was: was(socket.assigns, plan),
       saved_hours: layout.saves,
       total_hours: plan && plan.total_hours,
       load_error?: load_failed?(result),
@@ -334,24 +311,22 @@ defmodule SwitchbackWeb.GapLive do
     )
   end
 
-  defp counts(items) do
-    by = Enum.frequencies_by(items, & &1.status)
+  # What the page showed before the last change that moved the hours; kept until the page is left.
+  defp was(%{plan: %{total_hours: before} = prev, split: split}, %{total_hours: now})
+       when before != now,
+       do: %{hours: before, finish: prev.finish_date, known: known(split)}
 
-    %{
-      total: length(items),
-      held: by[:held] || 0,
-      partial: by[:partial] || 0,
-      new: by[:missing] || 0
-    }
-  end
+  defp was(assigns, _plan), do: assigns[:was]
 
-  defp finish_line(plan, scope) do
-    finish = plan.finish_date && Calendar.strftime(plan.finish_date, "%a %-d %b %Y")
+  defp known(split), do: split.at + split.part + split.carry
+
+  defp finish_line(plan, scope, today) do
+    finish = plan.finish_date && Format.weekday_date(plan.finish_date, today)
     minutes = scope.learner.minutes_per_day
     steps = length(plan.steps)
 
     [
-      "#{steps} #{if steps == 1, do: "step", else: "steps"}, #{plan.total_hours} h.",
+      "#{Format.plural(steps, "step")}, #{plan.total_hours} h.",
       finish && "Finish #{finish} at #{minutes} minutes a day."
     ]
     |> Enum.filter(& &1)
@@ -408,16 +383,10 @@ defmodule SwitchbackWeb.GapLive do
               Set a goal <.icon name="hero-arrow-right" class="size-3.5" />
             </.button>
           </.continue_field>
-          <.today_link
-            :if={@goal && @plan && !@nothing? && @marks.ribbon == :progress}
-            today={@today_info}
-            date={Switchback.Clock.today()}
-            minutes={@current_scope.learner.minutes_per_day}
-          />
           <.continue_field
-            :if={@goal && @plan && !@nothing? && @marks.ribbon != :progress}
+            :if={@goal && @plan && !@nothing?}
             title="Next: your learning path"
-            meta={finish_line(@plan, @current_scope)}
+            meta={finish_line(@plan, @current_scope, @today)}
           >
             <.button id="to-path" navigate={~p"/path"} variant="go">
               Open Learning path <.icon name="hero-arrow-right" class="size-3.5" />
@@ -439,10 +408,21 @@ defmodule SwitchbackWeb.GapLive do
         {@toast.text}
       </.toast>
 
-      <div :if={@goal} id="route-rows-slot">
+      <.summary
+        :if={@goal && @plan && !@nothing?}
+        split={@split}
+        hours={@plan.total_hours}
+        sessions={@plan.total_sessions}
+        finish={@plan.finish_date}
+        today={@today}
+        was={@was}
+      />
+
+      <div :if={@goal} id="route-rows-slot" class="mt-5">
         <.card aria-labelledby="route-title">
           <.action_error id="gap-action-error" message={@action_error} />
           <.card_head id="route-title" title="Your route">
+            <LevelLine.family_key id="gap-key" learn />
             <:tools>
               <.button
                 id="add-goal-skill-toggle"
@@ -486,91 +466,16 @@ defmodule SwitchbackWeb.GapLive do
             No step {@missing_step}
           </p>
 
-          <.route_rows layout={@route} pinned={@pinned} show_unused?={@show_unused?} checks={@checks} />
+          <.route_rows
+            layout={@route}
+            pinned={@pinned}
+            show_unused?={@show_unused?}
+            checks={@checks}
+            today={@today}
+          />
         </.card>
       </div>
     </Layouts.app>
     """
   end
-
-  attr :goal_noun, :string, required: true
-  attr :counts, :map, required: true
-  attr :saved, :integer, required: true
-  attr :estimates, :integer, required: true
-
-  defp page_head(assigns) do
-    ~H"""
-    <h1
-      id="gap-heading"
-      class="scroll-mt-20 text-(length:--text-page) leading-[1.1] font-heavy tracking-page"
-    >
-      Gap analysis
-    </h1>
-    <p id="gap-lede" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
-      The {@goal_noun} needs <b class="font-semibold text-ink">{@counts.total} {skills(@counts.total)}</b>.
-      <.standing counts={@counts} />
-      <span :if={@saved > 0}>
-        What you know trims <b class="font-semibold text-target-ink">{@saved} h</b> from the path.
-      </span>
-    </p>
-    <p :if={@estimates > 0} id="gap-estimates-note" class="mt-1.5 max-w-[54ch] text-small text-muted">
-      {@estimates} of your levels {if @estimates == 1, do: "is an estimate", else: "are estimates"}.
-      <.link navigate={~p"/profile"} class="underline underline-offset-3 hover:text-ink">
-        Check them on Skill profile
-      </.link>
-    </p>
-    """
-  end
-
-  attr :counts, :map, required: true
-
-  @doc false
-  def standing(%{counts: %{total: total, new: total}} = assigns) when total > 0 do
-    ~H"""
-    {if @counts.total == 1, do: "It is", else: "All #{@counts.total} are"} new to you.
-    """
-  end
-
-  def standing(%{counts: %{total: total, partial: total}} = assigns) when total > 0 do
-    ~H"""
-    {if @counts.total == 1, do: "It is", else: "All #{@counts.total} are"} part-way.
-    """
-  end
-
-  def standing(%{counts: %{total: total, held: total}} = assigns) when total > 0 do
-    ~H"""
-    You already have all of them.
-    """
-  end
-
-  def standing(assigns) do
-    c = assigns.counts
-
-    clauses =
-      [{"You already have", c.held, nil}, {nil, c.partial, "part-way"}, {nil, c.new, "new"}]
-      |> Enum.reject(fn {_, n, _} -> n == 0 end)
-
-    last = length(clauses) - 1
-
-    clauses =
-      for {{lead, n, state}, i} <- Enum.with_index(clauses) do
-        %{
-          lead: if(i > 0 and i == last, do: "and #{lead}", else: lead),
-          n: n,
-          state: state && " #{if n == 1, do: "is", else: "are"} #{state}",
-          stop: if(i == last, do: ".", else: ",")
-        }
-      end
-
-    assigns = assign(assigns, clauses: clauses)
-
-    ~H"""
-    <%= for c <- @clauses do %>
-      {c.lead} <b class="font-semibold text-ink">{c.n}</b>{c.state}{c.stop}
-    <% end %>
-    """
-  end
-
-  defp skills(1), do: "skill"
-  defp skills(_), do: "skills"
 end

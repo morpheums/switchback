@@ -114,7 +114,7 @@ defmodule SwitchbackWeb.PathLiveTest do
              )
     end
 
-    test "a step's dates carry the year only when they cross one", %{
+    test "a date shows its year only when it is not this year's", %{
       conn: conn,
       scope: scope,
       skills: skills
@@ -133,16 +133,53 @@ defmodule SwitchbackWeb.PathLiveTest do
 
       {:ok, plan} = Paths.current(scope)
       {:ok, view, _html} = live(conn, ~p"/path")
+      this_year = Switchback.Clock.today().year
       slots = Paths.path_steps(plan)
+      shows_year? = &(&1 =~ ~r/\b20\d\d\b/)
 
-      assert Enum.any?(
-               slots,
-               &(&1.step.skill_id == long.id and &1.end_date.year > &1.start_date.year)
-             )
+      assert Enum.any?(slots, &(&1.step.skill_id == long.id and &1.end_date.year != this_year))
 
       for slot <- slots do
         dates = view |> element("#step-#{slot.step.skill_id} [data-dates]") |> render() |> text()
-        assert dates =~ ~r/\b20\d\d\b/ == (slot.start_date.year != slot.end_date.year)
+
+        assert shows_year?.(dates) ==
+                 Enum.any?([slot.start_date, slot.end_date], &(&1.year != this_year))
+      end
+
+      assert shows_year?.(finish_text(view)) == (plan.finish_date.year != this_year)
+
+      assert shows_year?.(view |> element("#steps-terminus") |> render() |> text()) ==
+               (plan.finish_date.year != this_year)
+    end
+
+    test "the line ends at a terminus that names the finish date", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, plan} = Paths.current(scope)
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      finish = SwitchbackWeb.Format.weekday_date(plan.finish_date, Switchback.Clock.today())
+      assert has_element?(view, "#steps-table tfoot #steps-terminus", finish)
+    end
+
+    test "each station carries its status, and only today's step is you-are-here", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, plan} = Paths.current(scope)
+      {:ok, view, _html} = live(conn, ~p"/path")
+      [first | rest] = plan.steps
+
+      assert has_element?(view, "#step-#{first.skill_id} [data-station][data-here]")
+      assert has_element?(view, "#steps-table [data-station][data-status=learn]")
+
+      for step <- rest do
+        refute has_element?(view, "#step-#{step.skill_id} [data-here]")
       end
     end
 
@@ -165,7 +202,7 @@ defmodule SwitchbackWeb.PathLiveTest do
              |> Enum.count() == 1
     end
 
-    test "the continue field holds today's session, and Done for today logs it", %{
+    test "the continue field goes to today's session, which is logged on Progress check", %{
       conn: conn,
       scope: scope,
       skills: skills
@@ -174,20 +211,14 @@ defmodule SwitchbackWeb.PathLiveTest do
       {:ok, _} = Learners.set_time_budget(scope, %{weekdays: [1, 2, 3, 4, 5, 6, 7]})
       {:ok, view, _html} = live(conn, ~p"/path")
 
-      assert has_element?(view, "#continue-field-title", "Today: ")
-      assert has_element?(view, "#done-today", "Done for today")
-      refute has_element?(view, "#done-early")
+      assert has_element?(view, "section#continue-field #to-progress")
+      refute has_element?(view, "#done-today")
 
-      view |> element("#done-today") |> render_click()
-
-      assert has_element?(view, "#session-logged")
-      assert {:ok, %{logged_today?: true}} = Paths.session_state(scope, Switchback.Clock.today())
-
-      view |> element("#undo-session") |> render_click()
-      assert has_element?(view, "#done-today")
+      view |> element("#to-progress") |> render_click()
+      assert_redirect(view, ~p"/progress")
     end
 
-    test "on a day off the field says so and offers Study anyway", %{
+    test "on a day off the field still goes to Progress check, with no Study anyway", %{
       conn: conn,
       scope: scope,
       skills: skills
@@ -199,8 +230,76 @@ defmodule SwitchbackWeb.PathLiveTest do
       {:ok, view, _html} = live(conn, ~p"/path")
 
       assert has_element?(view, "#continue-field-title", "Day off today")
-      assert has_element?(view, "#study-anyway")
-      refute has_element?(view, "#done-today")
+      assert has_element?(view, "#to-progress")
+      refute has_element?(view, "#study-anyway")
+    end
+  end
+
+  describe "the route card" do
+    test "comes before the schedule, and its key names only the families in use", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, view, html} = live(conn, ~p"/path")
+
+      {route, _} = :binary.match(html, "id=\"steps-section\"")
+      {schedule, _} = :binary.match(html, "id=\"schedule-card\"")
+      assert route < schedule
+
+      assert has_element?(view, "#steps-section #route-key [data-family=tool]")
+      refute has_element?(view, "#route-key [data-family=language]")
+      assert has_element?(view, "#route-key [data-here]")
+      refute has_element?(view, "#route-key [data-interchange]")
+    end
+
+    test "the key adds the interchange entry once a known skill shortens a step", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills, [{"Phoenix", 3}, {"Elixir", 3}])
+      Learners.put_profile_skill(scope, %{skill_id: skills["Docker"].id, level: 3})
+
+      Repo.insert!(%Transfer{
+        from_id: skills["Docker"].id,
+        to_id: skills["Phoenix"].id,
+        percent: 40
+      })
+
+      {:ok, view, _html} = live(conn, ~p"/path")
+      assert has_element?(view, "#route-key [data-interchange]")
+    end
+
+    test "each step's sub line carries its session count", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, plan} = Paths.current(scope)
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      for slot <- Paths.path_steps(plan) do
+        sub = view |> element("#step-#{slot.step.skill_id} [data-part=sub]") |> render() |> text()
+        assert sub =~ "#{slot.sessions} session"
+      end
+    end
+
+    test "an open step lays its facts out as labelled rows", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      elixir = skills["Elixir"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+      view |> element("#open-#{elixir}") |> render_click()
+
+      for row <- ~w(needs-first helped-by time why-here) do
+        assert has_element?(view, "#step-detail-#{elixir} dd##{row}-#{elixir}")
+      end
     end
   end
 

@@ -115,7 +115,9 @@
     "Docker": "docker",
     "GraphQL": "graphql",
     "GitHub Actions": "githubactions",
-    "Kubernetes": "kubernetes"
+    "Kubernetes": "kubernetes",
+    "HTML": "html5",
+    "CSS": "css"
   },
   "added": [
     {"name": "Elixir", "kind": "language", "base_hours": 60, "parent": null},
@@ -147,6 +149,14 @@
     {"skill": "Tailwind", "requires": "CSS", "strength": "hard"},
     {"skill": "Bootstrap", "requires": "CSS", "strength": "hard"},
     {"skill": "CSS", "requires": "HTML", "strength": "hard"},
+    {"skill": "React.js", "requires": "HTML", "strength": "recommended"},
+    {"skill": "React.js", "requires": "CSS", "strength": "recommended"},
+    {"skill": "Vue.js", "requires": "HTML", "strength": "recommended"},
+    {"skill": "Vue.js", "requires": "CSS", "strength": "recommended"},
+    {"skill": "Angular", "requires": "HTML", "strength": "recommended"},
+    {"skill": "Angular", "requires": "CSS", "strength": "recommended"},
+    {"skill": "Svelte", "requires": "HTML", "strength": "recommended"},
+    {"skill": "Svelte", "requires": "CSS", "strength": "recommended"},
     {"skill": "PostgreSQL", "requires": "SQL", "strength": "hard"},
     {"skill": "MySQL", "requires": "SQL", "strength": "hard"},
     {"skill": "MSSQL", "requires": "SQL", "strength": "hard"},

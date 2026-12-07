@@ -14,16 +14,9 @@ defmodule SwitchbackWeb.ApiJSON do
   def gap(%{goal: nil}), do: %{goal: nil, counts: nil, total_hours: 0, saved_hours: 0, rows: []}
 
   def gap(%{goal: goal, plan: plan, route: route}) do
-    by = Enum.frequencies_by(plan.gap_items, & &1.status)
-
     %{
       goal: goal(goal),
-      counts: %{
-        total: length(plan.gap_items),
-        held: by[:held] || 0,
-        partial: by[:partial] || 0,
-        new: by[:missing] || 0
-      },
+      counts: Switchback.Planning.Gap.counts(plan.gap_items),
       total_hours: plan.total_hours,
       saved_hours: route.saves,
       rows: Enum.map(route.rows, &gap_row/1)

@@ -1,17 +1,10 @@
 defmodule SwitchbackWeb.SessionComponents do
-  @moduledoc "Today's session as the continue field: the full field on Progress check and Learning path, a link to it elsewhere."
+  @moduledoc "Today's session as the continue field: the full field on Progress check, a link to it on Learning path."
   use SwitchbackWeb, :html
 
   @doc "A date as `Sat 5 Dec`."
   @spec short_date(Date.t()) :: String.t()
   def short_date(date), do: Calendar.strftime(date, "%a %-d %b")
-
-  @doc "Today's session for a stage page whose continue field points at Progress check (marks ribbon), else nil. Queries."
-  @spec today_for(Switchback.Learners.Scope.t(), map()) :: map() | nil
-  def today_for(scope, %{ribbon: :progress}),
-    do: Switchback.Paths.today(scope, Switchback.Clock.today())
-
-  def today_for(_scope, _marks), do: nil
 
   attr :click, :string, required: true
   attr :id, :string, required: true
@@ -146,13 +139,13 @@ defmodule SwitchbackWeb.SessionComponents do
   attr :date, Date, required: true
   attr :minutes, :integer, required: true
 
-  def today_link(assigns) do
+  def session_link(assigns) do
     assigns = assign(assigns, :view, link_view(assigns.today, assigns.date, assigns.minutes))
 
     ~H"""
     <.continue_field title={@view.title} meta={@view.meta}>
       <.button id="to-progress" navigate={~p"/progress"} variant="go">
-        Open Progress check <.icon name="hero-arrow-right" class="size-3.5" />
+        Go to today's session <.icon name="hero-arrow-right" class="size-3.5" />
       </.button>
     </.continue_field>
     """
