@@ -103,6 +103,27 @@ defmodule Switchback.Coach.ToolsTest do
                Tools.dispatch(scope, "read_overview", %{})
     end
 
+    test "the schedule names the study days behind and the next session, on a pinned clock", %{
+      scope: scope,
+      elixir: elixir
+    } do
+      Switchback.DemoClock.restore_on_exit()
+      monday = ~D[2030-01-07]
+      Application.put_env(:switchback, :clock_offset_days, Date.diff(monday, Date.utc_today()))
+      assert Switchback.Clock.today() == monday
+
+      {:ok, _} =
+        Learners.set_time_budget(scope, %{minutes_per_day: 30, weekdays: [1, 2, 3, 4, 5]})
+
+      assert {:ok, %{schedule: %{study_days_behind: 0, next_session: "2030-01-08"}}} =
+               Tools.dispatch(scope, "read_overview", %{})
+
+      {:ok, _} = Switchback.Paths.record_minutes(scope, elixir.id, 30, ~D[2030-01-02])
+
+      assert {:ok, %{schedule: %{study_days_behind: 2, next_session: "2030-01-08"}}} =
+               Tools.dispatch(scope, "read_overview", %{})
+    end
+
     test "the step list stays bounded", %{scope: scope} do
       many = for n <- 1..45, do: skill("Skill #{n}", "skill-#{n}")
       goal(scope, many)
@@ -131,7 +152,7 @@ defmodule Switchback.Coach.ToolsTest do
     assert [%{source: :cv}] = Learners.list_profile(scope)
   end
 
-  test "update_profile set confirms the row only on basis answer", %{
+  test "update_profile set confirms the row only on basis answer after the person replied", %{
     scope: scope,
     elixir: elixir,
     phoenix: phoenix
@@ -141,11 +162,23 @@ defmodule Switchback.Coach.ToolsTest do
       assert {:ok, %{status: "saved"}} = Tools.dispatch(scope, "update_profile", input, opts)
     end
 
-    set.(elixir, "answer", [])
-    set.(phoenix, "coach", [])
+    set.(elixir, "answer", replied: true)
+    set.(phoenix, "coach", replied: true)
 
     assert [%{source: :answer, confirmed: true}, %{source: :coach, confirmed: false}] =
              Learners.list_profile(scope)
+  end
+
+  test "a set with basis answer before any reply stays an estimate", %{
+    scope: scope,
+    elixir: elixir
+  } do
+    input = %{"action" => "set", "skill_id" => elixir.id, "level" => 3, "basis" => "answer"}
+
+    for opts <- [[], [replied: false]] do
+      assert {:ok, %{status: "saved"}} = Tools.dispatch(scope, "update_profile", input, opts)
+      assert [%{source: :coach, confirmed: false}] = Learners.list_profile(scope)
+    end
   end
 
   test "a CV read stays an estimate even when the model says answer", %{
@@ -153,7 +186,7 @@ defmodule Switchback.Coach.ToolsTest do
     elixir: elixir
   } do
     input = %{"action" => "set", "skill_id" => elixir.id, "level" => 3, "basis" => "answer"}
-    assert {:ok, _} = Tools.dispatch(scope, "update_profile", input, source: :cv)
+    assert {:ok, _} = Tools.dispatch(scope, "update_profile", input, source: :cv, replied: true)
 
     assert [%{source: :cv, confirmed: false}] = Learners.list_profile(scope)
   end

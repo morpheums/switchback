@@ -112,9 +112,13 @@ defmodule Switchback.Coach.Tools do
         skill_id: %{type: "integer"},
         minutes: %{type: "integer"}
       }),
-      spec("offer_replies", "Show reply buttons under a question you just asked.", %{
-        replies: %{type: "array", items: %{type: "string"}}
-      }),
+      spec(
+        "offer_replies",
+        "Show reply buttons. They appear below your whole reply, after its text, so ask the question in your text and call the buttons below, never above.",
+        %{
+          replies: %{type: "array", items: %{type: "string"}}
+        }
+      ),
       spec(
         "import_from_github",
         "Read a public GitHub account into the learner's profile as unconfirmed skills.",
@@ -164,6 +168,7 @@ defmodule Switchback.Coach.Tools do
   end
 
   # `:source` labels the skills update_profile saves; a CV read passes :cv and wins over the model.
+  # Basis answer confirms a row only when the server says `:replied`, never on the model's word.
   defp run("read_overview", scope, _input, _opts) do
     learner = Learners.refresh_learner(scope)
     goal = Learners.get_goal(scope)
@@ -191,9 +196,14 @@ defmodule Switchback.Coach.Tools do
 
   defp run("update_profile", scope, input, opts) do
     case input["action"] do
-      "set" -> set_profile(scope, input, source(Keyword.get(opts, :source), input["basis"]))
-      "remove" -> with_skill(scope, input, &remove_profile(scope, &1))
-      _ -> {:error, "action must be set or remove"}
+      "set" ->
+        set_profile(scope, input, source(opts[:source], input["basis"], opts[:replied] == true))
+
+      "remove" ->
+        with_skill(scope, input, &remove_profile(scope, &1))
+
+      _ ->
+        {:error, "action must be set or remove"}
     end
   end
 
@@ -289,9 +299,9 @@ defmodule Switchback.Coach.Tools do
     end)
   end
 
-  defp source(forced, _basis) when forced in @sources, do: forced
-  defp source(_forced, "answer"), do: :answer
-  defp source(_forced, _basis), do: :coach
+  defp source(forced, _basis, _replied?) when forced in @sources, do: forced
+  defp source(_forced, "answer", true), do: :answer
+  defp source(_forced, _basis, _replied?), do: :coach
 
   defp level(n) when is_integer(n) and n in 1..5, do: {:ok, n}
   defp level(_n), do: {:error, "level must be an integer from 1 to 5"}

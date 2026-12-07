@@ -1119,8 +1119,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
 
 - **D18: the coach can no longer confirm a level on its own.**
   - **The call:** `update_profile` takes only `set` and `remove`. `confirm` and `confirm_all` left the coach's tool and its schema; the Confirm and Confirm all buttons on Skill profile stay. The one way the coach confirms is `set` with basis `answer`, which the levels-check starter allows only after the person's reply.
-  - **Why:** the two actions confirmed rows with no reply from the person, the silent change D18 forbids. The tool cannot see whether a reply came before an `answer` set (the model supplies the basis), so the prompt and starter carry that rule and a CV read still forces an estimate.
-  - **How to reverse:** add the two actions back to the enum and to `run("update_profile", ...)`.
+  - **Why:** the two actions confirmed rows with no reply from the person, the silent change D18 forbids.
+  - **Round 2, enforced on the server:** a `set` with basis `answer` confirms only when `Tools.dispatch` gets `replied: true`. `CoachLive` passes it: true for a typed message or a reply button, false for a divider starter and the levels-check starter. `Loop.run` defaults it to whether history is non-empty and hands it to every tool call. The model's input never sets it, and without it the row is saved as the `coach` basis, an estimate. A CV read still forces an estimate.
+  - **Limit:** the flag is per run, so a starter clicked mid-conversation confirms nothing in its own run. The answer comes in the next run.
+  - **How to reverse:** add the two actions back to the enum and to `run("update_profile", ...)`; to drop the server check, make `source/3` ignore `replied`.
 - **The read tool carries the facts the starters ask for.**
   - **The call:** `read_overview` returns `path` rows with `hours_left`, `sessions_done` and `sessions_planned` (nil for a finished step), and a `schedule` map: finish date, hours left, sessions done and planned, days with a session, study days behind and the next session. Minutes a day and study days (ISO, 1 is Monday) were already in `budget`; the tool description now says so. It is built from `Paths.current/1` and `Paths.progress/3` for the scope's learner, at most 40 steps. No starter was reworded: each is answerable from these fields.
   - **Why:** the Progress and Gap starters had no numbers to answer from.
