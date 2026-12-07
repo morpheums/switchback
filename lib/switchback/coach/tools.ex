@@ -35,7 +35,7 @@ defmodule Switchback.Coach.Tools do
       spec(
         "read_overview",
         "Read the learner's profile, goal, minutes a day and study days (1 is Monday), and learning path " <>
-          "with hours left and sessions per step, sessions done against planned, and the finish date.",
+          "with hours left and sessions per step, open_sessions_done and open_sessions_planned (open steps only, finished steps leave them), and the finish date.",
         %{}
       ),
       spec("search_skills", "Search the skill catalogue by name.", %{
