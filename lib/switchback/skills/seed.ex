@@ -56,11 +56,12 @@ defmodule Switchback.Skills.Seed do
 
   @doc "Upserts every skill, prerequisite and transfer. Running it again changes nothing."
   def run!(kit \\ kit_skills!(), overlay \\ overlay!()) do
-    Repo.transaction(fn ->
+    Repo.transact(fn ->
       by_name = upsert_skills(kit, overlay)
       link_parents(kit, overlay, by_name)
       Enum.each(overlay["prerequisites"], &upsert_prerequisite(&1, by_name))
       Enum.each(overlay["transfers"], &upsert_transfer(&1, by_name))
+      {:ok, :done}
     end)
 
     :ok

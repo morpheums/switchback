@@ -453,7 +453,7 @@ defmodule Switchback.Learners do
 
     with {:ok, resolved} <- resolve_rows(learner_id, rows, changeset.valid?),
          true <- changeset.valid? || {:error, %{changeset | action: :insert}} do
-      Repo.transaction(fn -> write_goal(changeset, learner_id, resolved) end)
+      Repo.transact(fn -> write_goal(changeset, learner_id, resolved) end)
     end
   end
 
@@ -463,7 +463,7 @@ defmodule Switchback.Learners do
     case Repo.insert(changeset) do
       {:ok, goal} ->
         insert_goal_skills(goal, learner_id, resolved)
-        goal
+        {:ok, goal}
 
       {:error, reason} ->
         Repo.rollback(reason)

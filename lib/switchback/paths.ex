@@ -3,6 +3,8 @@ defmodule Switchback.Paths do
 
   import Ecto.Query
 
+  require Logger
+
   alias Switchback.{Clock, Learners, Planning, Repo, Skills}
   alias Switchback.Learners.Scope
   alias Switchback.Paths.{PlanVersion, SessionLog, StudyDays}
@@ -37,7 +39,7 @@ defmodule Switchback.Paths do
   """
   @spec current_with_version(Scope.t(), keyword()) ::
           {:ok, %{plan: Plan.t(), version: PlanVersion.t(), diff: Diff.t()}}
-          | {:error, :no_goal}
+          | {:error, :no_goal | Ecto.Changeset.t()}
   def current_with_version(%Scope{} = scope, opts \\ []),
     do: sync(scope, "plan changed", true, Keyword.get(opts, :author, :you))
 
@@ -87,17 +89,24 @@ defmodule Switchback.Paths do
       plan = build(inputs, logged)
       prune_waivers(scope, inputs, plan)
       baseline = if logged == %{}, do: plan, else: build(inputs, %{})
-      {version, previous, stored?} = store_if_changed(scope, baseline, cause, author)
-      if stored? and broadcast?, do: broadcast(scope, version)
-
-      {:ok,
-       %{
-         plan: plan,
-         version: version,
-         diff: Diff.between(previous && previous.snapshot, baseline)
-       }}
+      store_and_broadcast(scope, plan, baseline, {cause, author}, broadcast?)
     end
   end
+
+  defp store_and_broadcast(scope, plan, baseline, {cause, author}, broadcast?) do
+    with {:ok, {version, previous, stored?}} <-
+           store_if_changed(scope, baseline, cause, author) do
+      if stored? and broadcast?, do: broadcast(scope, version)
+      {:ok, synced(plan, version, previous, baseline)}
+    end
+  end
+
+  defp synced(plan, version, previous, baseline),
+    do: %{
+      plan: plan,
+      version: version,
+      diff: Diff.between(previous && previous.snapshot, baseline)
+    }
 
   defp inputs(%Scope{} = scope) do
     case Learners.get_goal(scope) do
@@ -221,12 +230,20 @@ defmodule Switchback.Paths do
     live = live_waivers(inputs, plan)
 
     if live != inputs.prefs.order_waivers do
-      Learners.set_order(
-        scope,
-        inputs.prefs.order_preferences,
-        Enum.map(live, &Tuple.to_list/1)
-      )
+      scope
+      |> Learners.set_order(inputs.prefs.order_preferences, Enum.map(live, &Tuple.to_list/1))
+      |> log_prune_failure()
     end
+  rescue
+    error in Exqlite.Error -> log_prune_failure({:error, error})
+  end
+
+  defp log_prune_failure({:ok, _learner}), do: :ok
+
+  # The kind only: a message can quote the learner's words.
+  defp log_prune_failure({:error, reason}) do
+    kind = if is_struct(reason), do: reason.__struct__, else: reason
+    Logger.warning("stale waivers not pruned: #{inspect(kind)}")
   end
 
   @doc "The plan as it would be with `attrs` (`:minutes_per_day`, `:weekdays`) in place of the saved budget."
@@ -250,13 +267,8 @@ defmodule Switchback.Paths do
           {:ok, PlanVersion.t()} | {:error, Ecto.Changeset.t()}
   def store_version(%Scope{} = scope, %Plan{} = plan, cause, opts \\ []) do
     result =
-      Repo.transaction(
-        fn ->
-          case insert_next(scope, plan, cause, Keyword.get(opts, :author, :you)) do
-            {:ok, version} -> version
-            {:error, changeset} -> Repo.rollback(changeset)
-          end
-        end,
+      Repo.transact(
+        fn -> insert_next(scope, plan, cause, Keyword.get(opts, :author, :you)) end,
         mode: :immediate
       )
 
@@ -373,16 +385,14 @@ defmodule Switchback.Paths do
 
   defp apply_restore(scope, ids, false, number) do
     result =
-      Repo.transaction(
+      Repo.transact(
         fn ->
           with {:ok, inputs} <- inputs(scope),
                waivers = restored_waivers(inputs, ids),
                {:ok, _learner} <-
                  Learners.set_order(scope, ids, Enum.map(waivers, &Tuple.to_list/1)),
                {:ok, %{version: version}} <- sync(scope, "Restored v#{number}", false) do
-            version
-          else
-            {:error, reason} -> Repo.rollback(reason)
+            {:ok, version}
           end
         end,
         mode: :immediate
@@ -768,31 +778,25 @@ defmodule Switchback.Paths do
 
   # An immediate transaction takes SQLite's write lock before the read, so no writer can slip in between.
   defp store_if_changed(scope, plan, cause, author) do
-    {:ok, outcome} =
-      Repo.transaction(fn -> compare_and_store(scope, plan, cause, author) end,
-        mode: :immediate
-      )
-
-    outcome
+    Repo.transact(fn -> compare_and_store(scope, plan, cause, author) end, mode: :immediate)
   end
 
   defp compare_and_store(scope, plan, cause, author) do
     case recent_versions(scope, 2) do
       [] ->
-        {insert_or_raise(scope, plan, "first plan", author), nil, true}
+        with {:ok, version} <- insert_next(scope, plan, "first plan", author),
+             do: {:ok, {version, nil, true}}
 
       [latest | rest] ->
         if PlanVersion.comparable(plan) == PlanVersion.comparable(latest.snapshot),
-          do: {latest, List.first(rest), false},
-          else: {insert_or_raise(scope, plan, cause, author), latest, true}
+          do: {:ok, {latest, List.first(rest), false}},
+          else: insert_changed(scope, plan, cause, author, latest)
     end
   end
 
-  defp insert_or_raise(scope, plan, cause, author) do
-    case insert_next(scope, plan, cause, author) do
-      {:ok, version} -> version
-      {:error, changeset} -> raise "could not store plan version: #{inspect(changeset.errors)}"
-    end
+  defp insert_changed(scope, plan, cause, author, latest) do
+    with {:ok, version} <- insert_next(scope, plan, cause, author),
+         do: {:ok, {version, latest, true}}
   end
 
   defp recent_versions(%Scope{learner: %{id: id}}, limit) do

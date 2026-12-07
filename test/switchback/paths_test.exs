@@ -180,4 +180,35 @@ defmodule Switchback.PathsTest do
       assert length(Paths.versions(scope)) == before
     end
   end
+
+  describe "pruning stale order waivers on read" do
+    test "a refused write is logged by kind and the plan still loads", %{scope: scope} do
+      [x, y] =
+        for {name, slug} <- [{"Elixir", "elixir"}, {"Ecto", "ecto"}],
+            do: Repo.insert!(%Skill{name: name, slug: slug, kind: :language, base_hours: 10.0})
+
+      {:ok, _} =
+        Learners.set_goal(scope, %{
+          kind: :project,
+          title: "Ship",
+          skills: [%{skill_id: x.id, target_level: 3}, %{skill_id: y.id, target_level: 3}]
+        })
+
+      {:ok, _} = Learners.set_time_budget(scope, %{minutes_per_day: 60, weekdays: [1, 2, 3]})
+      {:ok, _} = Learners.set_order(scope, [x.id, y.id], [[x.id, y.id]])
+
+      Repo.query!(
+        "CREATE TRIGGER refuse_learner_writes BEFORE UPDATE ON learners BEGIN SELECT RAISE(ABORT, 'disk full'); END"
+      )
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          assert {:ok, %{plan: %Plan{}}} = Paths.current_with_version(scope)
+        end)
+
+      assert log =~ "stale waivers not pruned"
+      assert log =~ "Exqlite.Error"
+      refute log =~ "disk full"
+    end
+  end
 end
