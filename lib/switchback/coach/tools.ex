@@ -5,7 +5,7 @@ defmodule Switchback.Coach.Tools do
   """
 
   alias Switchback.{Clock, Intake, Learners, Paths, Skills}
-  alias Switchback.Coach.SkipCheck
+  alias Switchback.Coach.{SessionBrief, SkipCheck}
   alias Switchback.Learners.{Learner, Scope}
   alias Switchback.Planning.Step
 
@@ -17,6 +17,8 @@ defmodule Switchback.Coach.Tools do
   # After the commit a changed plan is stored and broadcast; Paths.reorder itself stores no version.
   @plan_inputs ~w(update_profile set_goal adjust_goal add_custom_skill reorder set_time_budget
                   record_skip_check)
+
+  @endpoint_names ~w(todays_session)
 
   @max_query 80
   @max_title 160
@@ -47,10 +49,20 @@ defmodule Switchback.Coach.Tools do
 
   def dispatch(%Scope{learner: %Learner{}} = scope, name, input, opts) when is_binary(name) do
     cond do
-      name not in @names -> {:error, "unknown tool: #{String.slice(name, 0, 40)}"}
-      not is_map(input) -> {:error, "input must be an object"}
-      name == "import_from_github" -> import_github(scope, input)
-      true -> transact(scope, name, input, opts)
+      name in @endpoint_names and opts[:source] == :editor ->
+        {:ok, %{brief: SessionBrief.build(scope)}}
+
+      name not in @names ->
+        {:error, "unknown tool: #{String.slice(name, 0, 40)}"}
+
+      not is_map(input) ->
+        {:error, "input must be an object"}
+
+      name == "import_from_github" ->
+        import_github(scope, input)
+
+      true ->
+        transact(scope, name, input, opts)
     end
   end
 

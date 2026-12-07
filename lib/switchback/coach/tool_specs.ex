@@ -134,6 +134,17 @@ defmodule Switchback.Coach.ToolSpecs do
     ]
   end
 
+  defp endpoint_specs do
+    [
+      %{
+        name: "todays_session",
+        description:
+          "Today's study session for the learner: their skill, session number, minutes, what they may skip and the rules for coaching it. Call it first when the learner starts a study session.",
+        input_schema: %{type: "object", additionalProperties: false}
+      }
+    ]
+  end
+
   @editor_notes %{
     "record_skip_check" =>
       "Record what the learner showed you about a skill they may skip: a check of their own work, after you asked them a question about it.",
@@ -145,7 +156,7 @@ defmodule Switchback.Coach.ToolSpecs do
   optional field of its base type. Unknown names are left out.
   """
   def protocol(names) do
-    for %{name: name} = spec <- specs(), name in names do
+    for %{name: name} = spec <- specs() ++ endpoint_specs(), name in names do
       %{
         name: name,
         description: Map.get(@editor_notes, name, spec.description),
@@ -153,6 +164,9 @@ defmodule Switchback.Coach.ToolSpecs do
       }
     end
   end
+
+  defp protocol_schema(_tool, %{type: "object"} = schema)
+       when not is_map_key(schema, :properties), do: schema
 
   defp protocol_schema(tool, schema) do
     nullable = for {key, %{type: [_, "null"]}} <- schema.properties, do: key
