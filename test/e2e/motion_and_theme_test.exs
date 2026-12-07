@@ -146,11 +146,35 @@ defmodule SwitchbackWeb.E2E.MotionAndThemeTest do
   test "E8: under reduced motion a goal row put back has no running animation", %{conn: conn} do
     {conn, id} = goal_row_cycle(conn)
 
+    assert_has(conn, "#goal-skill-#{id}[phx-mounted]")
     assert computed(conn, "window.animated") == []
 
     assert computed(
              conn,
              "document.querySelector('#goal-skill-#{id}').getAnimations().length"
            ) == 0
+  end
+
+  test "E8: moving to another stage fades the chapter in, and a first load does not", %{
+    conn: conn
+  } do
+    scope = learner_with_goal([{"Elixir", 3}])
+
+    conn =
+      conn
+      |> sign_in(scope)
+      |> visit(~p"/gap")
+      |> assert_has(".phx-connected #chapter")
+
+    assert computed(
+             conn,
+             "document.getAnimations().filter((a) => a.effect.target.id === 'chapter').length"
+           ) == 0
+
+    assert computed(conn, @watch_animate) >= 0
+
+    conn |> click("#stage-path") |> assert_has("#path-lede")
+
+    assert "chapter" in computed(conn, "window.animated")
   end
 end
