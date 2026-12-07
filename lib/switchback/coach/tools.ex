@@ -306,10 +306,13 @@ defmodule Switchback.Coach.Tools do
   @verdicts %{"shown" => :shown, "partly" => :partly, "not_shown" => :not_shown}
 
   defp verdict(sent, message) do
-    cond do
-      CoachSkipCheck.dont_know?(message) -> {:ok, :not_shown}
-      verdict = Map.get(@verdicts, sent) -> {:ok, verdict}
-      true -> {:error, "verdict must be shown, partly or not_shown"}
+    if CoachSkipCheck.dont_know?(message) do
+      {:ok, :not_shown}
+    else
+      case Map.fetch(@verdicts, sent) do
+        {:ok, verdict} -> {:ok, verdict}
+        :error -> {:error, "verdict must be shown, partly or not_shown"}
+      end
     end
   end
 

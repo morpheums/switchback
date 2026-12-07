@@ -136,7 +136,6 @@ defmodule Switchback.Coach.SessionBriefTest do
     brief = SessionBrief.build(scope)
 
     [strongest] = Regex.run(~r/Strongest skills: (.*)\./, brief, capture: :all_but_first)
-    # strongest first
     assert strongest =~ ~r/^Ruby \(/
     assert length(String.split(strongest, "), ")) == 6
     assert length(Regex.scan(~r/^- Skip about/m, brief)) == 8

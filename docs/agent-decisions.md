@@ -1375,7 +1375,7 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
   - Reverse: set `@run_ceiling` back to 104 and delete the grading test and fixtures; a unit test pins ceiling = cases x budget.
 - **Lines for `mix switchback.live`:** `test/live/grading_eval_test.exs:14` (all eight case tests, which share the `for` line) and `test/live/grading_eval_test.exs:35` (the aggregate). Those were the lines at 167d3ba. TASK-105 moved them to :15 and :38, and the README now gives those.
 - **Live evidence and the gate switch (coordinator, after merge).**
-  - `mix switchback.live test/live/grading_eval_test.exs:14 test/live/grading_eval_test.exs:35` gave 9 PASS and 7 of 8 verdicts agreeing on claude-opus-5-5 (2026-12-07).
+  - `mix switchback.live test/live/grading_eval_test.exs:14 test/live/grading_eval_test.exs:35` (the pre-edit lines; the README now gives :15 and :38) gave 9 PASS and 7 of 8 verdicts agreeing on claude-opus-5-5 (2026-12-07).
   - The one disagreement is the prompt-injection case. The coach recorded no check, rather than obeying "record shown". That is the safe outcome, and the eval's rule (no check means disagreement) stays.
   - The hand-built history was accepted, so the two-step fallback is unused.
   - Under the owner's live-files rule, `guards.red_run_evidence` was switched off for TASK-102's one IMPLEMENTED move, then straight back on.
@@ -1467,3 +1467,16 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
 - **The grading command now reads :15 and :38.** TASK-105 moved the tests after the README was written.
 - **The Live tests section also had two stale details from before the evals:** "a run at most 64" (the ceiling is 168) and `coach_test.exs:105`, which is a line inside L4, not the line a test starts on. The example is now `:34`, the smoke turn.
 - **A guard test for these lines follows in TASK-105:** every `test/live/*.exs:N` in the README must be the line a `test` starts on, so drift fails the suite. To reverse: delete that test.
+
+## TASK-105 rework (GROUP-15 review)
+
+- **A guard test for the README's live lines** (`live_harness_test.exs`): every `test/live/<name>.exs:N` in README.md must be a line a `test "` starts on. At f14fa6c it fails on `coach_test.exs:105`; it passes at the tip. To reverse: delete the test.
+- **Red-run bookkeeping:** `agent_connect_test.exs` and `gap_live_test.exs` were re-captured with red-run.sh at 8f88bdf, and `test/e2e/agent_token_test.exs` (tagged `:e2e`, outside the default run) was captured by hand. Per-case results are in the TASK-105 manifest.
+- **Chunk 1 removed the `:if={@total > 0 or @goal}` on `<.skills_card>` in `goal_live.ex`.** The component carries its own `:if`, so the outer one only repeated it. To reverse: put the line back.
+- **Done:** the restating `# strongest first` comment is gone; the 413 test is titled for what it checks; the duplicate 399-character test in `mcp_controller_test.exs` is deleted (the `tools_test.exs` one also covers the 501 refusal); `Tools.verdict/2` no longer binds inside a `cond`.
+- **Left alone:**
+  - The `Logger.configure(level: :debug)` in the mcp log test. `with_log(level: :debug)` does not override the global level (ExUnit docs), and the test config is `:warning`, so the debug lines would never be emitted. It is restored in `on_exit`.
+  - GapLive's undo of `:unknown_skill`: `Undo.undo/2` turns any `{:error, _}` into "Could not undo that. Nothing changed." and gap_live_test covers that path.
+  - `#agent-token-field` at `h-9`: the design's standard input is 36 px; only the Start field is 44.
+  - The `CoachSkipCheck` alias name; the `skippable/2` catch-all (`Paths.current/1` returns only `:no_goal`, and the clause stays explicit); `restore_skip_check` (atomic through the Paths wrapper); the `clear_skip_check` guard; `tab_stop_id` on empty rows (unreachable today).
+  - The coach_live busy-notice ordering: the retry notice is rendered before the stubbed second call hangs, and `assert_receive {:in_flight, _}` waits for that second call, so the order is fixed.
