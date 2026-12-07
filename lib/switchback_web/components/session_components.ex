@@ -2,12 +2,15 @@ defmodule SwitchbackWeb.SessionComponents do
   @moduledoc "Today's session as the continue field: the full field on Progress check, a link to it on Learning path."
   use SwitchbackWeb, :html
 
+  alias SwitchbackWeb.{Format, LevelLine}
+
   @doc "A date as `Sat 5 Dec`."
   @spec short_date(Date.t()) :: String.t()
   def short_date(date), do: Calendar.strftime(date, "%a %-d %b")
 
   attr :click, :string, required: true
   attr :id, :string, required: true
+  attr :class, :any, default: nil
   slot :inner_block, required: true
 
   def link_button(assigns) do
@@ -16,7 +19,10 @@ defmodule SwitchbackWeb.SessionComponents do
       id={@id}
       type="button"
       phx-click={@click}
-      class="cursor-pointer text-small text-ink-2 underline decoration-line-graph underline-offset-3 hover:text-ink hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      class={[
+        @class,
+        "cursor-pointer text-small text-ink-2 underline decoration-line-graph underline-offset-3 hover:text-ink hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      ]}
     >
       {render_slot(@inner_block)}
     </button>
@@ -29,6 +35,8 @@ defmodule SwitchbackWeb.SessionComponents do
   attr :error?, :boolean, default: false
   attr :confirm, :string, default: nil, doc: "the early-completion question, when it is open"
   attr :completed, :string, default: nil
+  attr :undo_complete?, :boolean, default: false, doc: "offer Undo on the completed line"
+  attr :note, :string, default: nil, doc: "what the logged session leaves unchanged"
 
   attr :early?, :boolean,
     default: true,
@@ -40,14 +48,15 @@ defmodule SwitchbackWeb.SessionComponents do
 
     title =
       if day_off?,
-        do: "Day off today. Next session #{short_date(assigns.today.next_session)}",
+        do:
+          "Day off today. Next session #{Format.weekday_date(assigns.today.next_session, assigns.date)}",
         else: "Today: #{session.step.skill_name}, session #{session.number} of #{session.planned}"
 
     meta =
       if day_off?,
         do:
           "Up next: #{session.step.skill_name}, session #{session.number} of #{session.planned}",
-        else: short_date(assigns.date)
+        else: Format.weekday_date(assigns.date, assigns.date)
 
     assigns = assign(assigns, session: session, day_off?: day_off?, title: title, meta: meta)
 
@@ -99,35 +108,83 @@ defmodule SwitchbackWeb.SessionComponents do
               {@session.log.evidence}
             </span>
             <span class="text-muted">
-              Next session {short_date(@today.next_session)}.
+              Next session {Format.weekday_date(@today.next_session, @date)}.
             </span>
             <.link_button id="undo-session" click="undo_session">Undo</.link_button>
           </span>
+          <p :if={@note} id="session-note" class="basis-full text-small text-muted">{@note}</p>
         <% @day_off? -> %>
           <.link_button id="study-anyway" click="log_session">Study anyway</.link_button>
         <% true -> %>
           <p
             :if={@completed}
             id="step-completed"
-            class="flex items-center gap-2 text-small text-ink-2"
+            class="flex basis-full flex-wrap items-center justify-end gap-x-3 gap-y-1 text-small text-ink-2 max-[900px]:justify-start"
           >
-            <.icon name="hero-check-circle" class="size-4 shrink-0" />
-            {@completed}
+            <span class="inline-flex items-center gap-2">
+              <.icon name="hero-check-circle" class="size-4 shrink-0" />
+              {@completed}
+            </span>
+            <.link_button :if={@undo_complete?} id="undo-complete" click="undo_complete">
+              Undo
+            </.link_button>
           </p>
           <.button
             id="done-today"
             type="button"
             variant="go"
+            aria-keyshortcuts="Control+Enter"
             phx-click="log_session"
             phx-disable-with="Saving…"
           >
             <.icon name="hero-check-circle" class="size-4" /> Done for today
           </.button>
-          <.link_button :if={@early?} id="done-early" click="ask_early">
-            Done early with {@session.step.skill_name}
+          <.link_button
+            :if={@early?}
+            id="done-early"
+            click="ask_early"
+            class="min-[901px]:order-first"
+          >
+            I've finished {@session.step.skill_name}
           </.link_button>
+          <p
+            id="done-hint"
+            class="basis-full text-right text-caption text-muted max-[900px]:hidden"
+          >
+            or press
+            <.kbd>Ctrl</.kbd>
+            
+            <.kbd>Enter</.kbd>
+          </p>
+          <span id="done-key" hidden phx-hook=".DoneKey"></span>
       <% end %>
     </.continue_field>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".DoneKey">
+      export default {
+        mounted() {
+          this.onKey = (e) => {
+            if (!e.ctrlKey || e.key !== "Enter" || e.repeat) return
+            if (e.target.closest("input, textarea, select, [contenteditable]")) return
+            e.preventDefault()
+            this.pushEvent("log_session", {})
+          }
+          window.addEventListener("keydown", this.onKey)
+        },
+        destroyed() {
+          window.removeEventListener("keydown", this.onKey)
+        }
+      }
+    </script>
+    """
+  end
+
+  slot :inner_block, required: true
+
+  defp kbd(assigns) do
+    ~H"""
+    <kbd class="rounded-[3px] border border-line-strong bg-page px-1.5 font-sans text-tick font-semibold text-ink-2">
+      {render_slot(@inner_block)}
+    </kbd>
     """
   end
 
@@ -176,4 +233,150 @@ defmodule SwitchbackWeb.SessionComponents do
       title: "Next: your progress check",
       meta: "Your sessions and your finish date are there."
     }
+
+  attr :strip, :list, required: true, doc: "`StudyDays.strip/4` days"
+  attr :label, :string, required: true
+  attr :sum, :any, required: true, doc: "`{done, planned}`"
+  attr :sum_label, :string, required: true
+  attr :milestone, :string, default: nil
+  attr :key, :list, required: true, doc: "the day states the strip shows"
+
+  def week_strip(assigns) do
+    ~H"""
+    <div class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+      <ol id="week-strip" aria-label={@label} class="flex gap-1">
+        <li
+          :for={day <- @strip}
+          data-state={day.state}
+          class="grid w-7.5 justify-items-center gap-0.5 text-tick text-muted"
+        >
+          <.day_dot state={day.state} class="size-6.5 text-tick">
+            <.icon :if={day.state == :done} name="hero-check-micro" class="size-3" />
+            <span :if={day.state == :off} aria-hidden="true">–</span>
+            <%= if day.state not in [:done, :off] do %>
+              {day.date.day}
+            <% end %>
+          </.day_dot>
+          <span aria-hidden="true" class={day.state == :today && "font-bold text-ink"}>
+            {day.letter}
+          </span>
+          <span class="sr-only">
+            {Calendar.strftime(day.date, "%-d %b")}: {day_word(day.state)}
+          </span>
+        </li>
+      </ol>
+      <div class="text-small leading-snug text-muted">
+        <p :if={elem(@sum, 1) > 0} id="last-week">
+          <b class="font-semibold text-ink">{elem(@sum, 0)} of {elem(@sum, 1)} sessions {@sum_label}</b>
+        </p>
+        <p :if={@milestone} id="milestone">{@milestone}</p>
+      </div>
+      <ul
+        id="week-key"
+        class="flex basis-full flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted"
+      >
+        <li :for={state <- @key} data-state={state} class="flex items-center gap-1.5">
+          <.day_dot state={state} class="size-2.5" />{key_word(state)}
+        </li>
+      </ul>
+    </div>
+    """
+  end
+
+  attr :state, :atom, required: true
+  attr :class, :string, default: nil
+  slot :inner_block
+
+  defp day_dot(assigns) do
+    ~H"""
+    <i
+      aria-hidden="true"
+      class={[
+        "grid place-items-center rounded-full font-semibold not-italic",
+        @class,
+        @state == :done && "bg-target text-white",
+        @state == :today && "bg-page text-ink shadow-[inset_0_0_0_2px_var(--color-ink)]",
+        @state == :planned &&
+          "border-[1.5px] border-dashed border-line-graph bg-page text-ink-2",
+        @state == :missed &&
+          [hatch(), "bg-page text-ink-2 shadow-[inset_0_0_0_1.5px_var(--color-line-graph)]"],
+        @state == :off && "font-medium text-muted"
+      ]}
+    >
+      {render_slot(@inner_block)}
+    </i>
+    """
+  end
+
+  defp hatch,
+    do:
+      "bg-[repeating-linear-gradient(135deg,transparent_0_3px,color-mix(in_oklch,var(--color-primary)_35%,transparent)_3px_4px)]"
+
+  defp day_word(:done), do: "session done"
+  defp day_word(:today), do: "today"
+  defp day_word(:planned), do: "planned"
+  defp day_word(:missed), do: "missed"
+  defp day_word(:off), do: "day off"
+
+  defp key_word(:done), do: "Session done"
+  defp key_word(:today), do: "Today"
+  defp key_word(:planned), do: "Planned"
+  defp key_word(:missed), do: "Missed"
+  defp key_word(:off), do: "Day off"
+
+  attr :card, :map, required: true, doc: "`ProgressView` card"
+
+  def session_card(assigns) do
+    ~H"""
+    <.card id="session-card" aria-labelledby="session-card-title">
+      <.card_head id="session-card-title" title="Today's session" />
+      <div class="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-4 px-5">
+        <div class="relative" style={"--fam: var(--color-family-#{@card.skill.kind})"}>
+          <LevelLine.station number={@card.number} kind={@card.skill.kind} here />
+          <span
+            aria-hidden="true"
+            class="absolute top-8 bottom-0 left-[calc(50%-3px)] w-1.5 bg-(--fam)"
+          ></span>
+        </div>
+        <div class="min-w-0 pb-5">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <span class="inline-flex items-center gap-2 text-title font-bold tracking-title">
+              <.skill_icon
+                icon={@card.skill.icon}
+                kind={@card.skill.kind}
+                custom={@card.skill.custom?}
+                size={20}
+              />
+              <span id="session-card-name">{@card.name}</span>
+            </span>
+            <span class="inline-flex items-center gap-2 text-small text-ink-2 tabular-nums">
+              <LevelLine.level_meter held={@card.held} target={@card.target} kind={@card.skill.kind} />
+              <span aria-hidden="true">{@card.held} → {@card.target}</span>
+              <span class="sr-only">level {@card.held} of target {@card.target}</span>
+            </span>
+            <span id="session-card-meta" class="text-small text-muted">
+              <span class={["font-label", LevelLine.family_text(@card.skill.kind)]}>{@card.family}</span>
+              · {@card.meta}
+            </span>
+            <span
+              :if={@card.logged_today?}
+              id="session-card-done"
+              class="inline-flex items-center gap-1.5 rounded-md bg-primary px-2.5 py-1 text-caption font-semibold text-white"
+            >
+              <.icon name="hero-check-micro" class="size-3.5" /> Done for today
+            </span>
+          </div>
+          <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-small">
+            <dt class="text-caption font-label text-muted">What it covers</dt>
+            <dd id="session-covers" class="text-ink-2">{@card.covers}</dd>
+            <dt class="text-caption font-label text-muted">Why first</dt>
+            <dd id="session-why" class="max-w-[62ch] text-ink-2">{@card.why}</dd>
+            <dt class="text-caption font-label text-muted">Time</dt>
+            <dd id="session-time" class="text-ink-2">{@card.time}</dd>
+          </dl>
+        </div>
+      </div>
+    </.card>
+    """
+  end
 end

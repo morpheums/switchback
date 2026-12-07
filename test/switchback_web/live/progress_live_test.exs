@@ -191,7 +191,52 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       assert has_element?(view, "#continue-field-title", "Today: Elixir, session 1 of")
       assert text(view, "#session-meta") =~ "20 minutes · step 1 of"
       assert has_element?(view, "#done-today", "Done for today")
-      assert has_element?(view, "#done-early", "Done early with Elixir")
+      assert has_element?(view, "#done-early", "I've finished Elixir")
+    end
+
+    test "day one shows today's session in place of the chart, and the chart follows a logged session",
+         %{conn: conn, scope: scope} do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert has_element?(view, "#session-card")
+      assert has_element?(view, "#session-covers")
+      assert has_element?(view, "#session-why")
+      assert has_element?(view, "#session-time")
+      refute has_element?(view, "#progress-card")
+      refute has_element?(view, "#progress-table")
+
+      {:ok, _} = Paths.record_session(scope, Clock.today())
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert has_element?(view, "#session-card")
+      assert has_element?(view, "#session-card-done")
+      assert has_element?(view, "#progress-card #progress-table")
+    end
+
+    test "day one's week strip starts today and shows planned and off days, none missed",
+         %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert has_element?(view, "#week-strip li:first-child[data-state=today]")
+      assert has_element?(view, "#week-strip li[data-state=planned]")
+      refute has_element?(view, "#week-strip li[data-state=missed]")
+      refute has_element?(view, "#week-key li[data-state=missed]")
+      assert has_element?(view, "#week-key li[data-state=today]")
+      assert has_element?(view, "#last-week")
+    end
+
+    test "Ctrl+Enter logs the session, through the hook on the page", %{conn: conn, scope: scope} do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert has_element?(view, "#done-key[phx-hook]")
+      assert has_element?(view, "#done-today[aria-keyshortcuts='Control+Enter']")
+
+      view |> element("#done-key") |> render_hook("log_session", %{})
+
+      assert has_element?(view, "#session-logged")
+      assert has_element?(view, "#session-note")
+      refute has_element?(view, "#done-key")
+      assert {:ok, %{logged_today?: true}} = Paths.session_state(scope, Clock.today())
     end
 
     test "on a day off it says so, names the next session and offers Study anyway", %{
@@ -258,13 +303,18 @@ defmodule SwitchbackWeb.ProgressLiveTest do
                Paths.session_state(scope, Clock.today())
     end
 
-    test "the done-against-planned table is a real table with a row per step", %{conn: conn} do
+    test "the done-against-planned table is a real table with a row per step", %{
+      conn: conn,
+      scope: scope
+    } do
+      {:ok, _} = Paths.record_session(scope, Clock.today())
       {:ok, view, _html} = live(conn, "/progress")
 
       assert has_element?(view, "table#progress-table caption")
-      assert has_element?(view, "#progress-table th[scope=col]", "Done")
-      assert has_element?(view, "#progress-table th[scope=col]", "Planned")
-      assert has_element?(view, "#progress-table th[scope=col]", "Behind")
+      assert has_element?(view, "#progress-table th[data-col=done]")
+      assert has_element?(view, "#progress-table th[data-col=planned]")
+      refute has_element?(view, "#progress-table th[data-col=behind]")
+      assert has_element?(view, "#progress-table th[scope=col]:nth-child(4):last-child")
       assert has_element?(view, "#progress-table tbody tr", "Elixir")
       assert has_element?(view, "#progress-table tbody tr", "Phoenix")
     end
@@ -398,12 +448,34 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       assert text(view, "#step-completed") =~ "Elixir is now level 3 in your Skill profile."
       assert has_element?(view, "#continue-field-title", "Today: Phoenix, session 1 of")
       assert has_element?(view, "#path-banner h2", "Your path changed.")
+      assert has_element?(view, "#step-completed #undo-complete")
 
       view |> element("#banner-toggle") |> render_click()
       assert has_element?(view, "#banner-more")
 
       view |> element("#banner-dismiss") |> render_click()
       refute has_element?(view, "#path-banner")
+    end
+  end
+
+  describe "undoing a step marked done early" do
+    setup %{scope: scope, skills: skills} do
+      set_goal(scope, skills)
+      :ok
+    end
+
+    test "Undo puts the profile and the step back", %{conn: conn, scope: scope, skills: skills} do
+      {:ok, view, _html} = live(conn, "/progress")
+      view |> element("#done-early") |> render_click()
+      view |> element("#confirm-done") |> render_click()
+
+      assert Enum.any?(Learners.list_profile(scope), &(&1.skill_id == skills["Elixir"].id))
+
+      view |> element("#undo-complete") |> render_click()
+
+      refute has_element?(view, "#step-completed")
+      assert has_element?(view, "#continue-field-title", "Today: Elixir")
+      refute Enum.any?(Learners.list_profile(scope), &(&1.skill_id == skills["Elixir"].id))
     end
   end
 
@@ -511,6 +583,6 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       })
 
     refute has_element?(view, "#progress-no-path")
-    assert has_element?(view, "#progress-card")
+    assert has_element?(view, "#session-card")
   end
 end

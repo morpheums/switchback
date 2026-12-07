@@ -307,6 +307,25 @@ defmodule Switchback.Paths.ProgressTest do
       assert progress.session.level_after == 3
     end
 
+    test "load reads the plan and its progress in one snapshot, with the strip from the path's start",
+         %{scope: scope, big: big} do
+      set_goal(scope, [big])
+
+      assert {:ok, %{plan: plan, version: %{number: 1}, progress: progress, since: nil}} =
+               Paths.load(scope, @today)
+
+      assert plan.steps != []
+      assert progress.today_info.session == progress.session
+      assert hd(progress.strip).date == hd(Paths.path_steps(plan)).start_date
+      refute Enum.any?(progress.strip, &(&1.state == :missed))
+    end
+
+    test "load says there are no steps when the goal needs nothing", %{scope: scope} do
+      {:ok, _} = Learners.set_goal(scope, %{kind: :project, title: "Ship it", skills: []})
+
+      assert {:error, :no_steps} = Paths.load(scope, @today)
+    end
+
     test "reads a budget changed after the scope was built", %{scope: scope, big: big} do
       set_goal(scope, [big])
       {:ok, _} = Learners.set_time_budget(scope, %{minutes_per_day: 40, weekdays: [3]})
