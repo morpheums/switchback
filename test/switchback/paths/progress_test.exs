@@ -283,10 +283,10 @@ defmodule Switchback.Paths.ProgressTest do
       assert states[@today] == :today
     end
 
-    test "the week sum pairs done days with study days since the first session" do
+    test "the week sum pairs done days with the study days the strip counts" do
       days = [~D[2026-12-03]]
       strip = StudyDays.strip(days, @today, [1, 2, 3, 4, 5])
-      assert StudyDays.week_sum(strip, days, [1, 2, 3, 4, 5]) == {1, 3}
+      assert StudyDays.week_sum(strip, [1, 2, 3, 4, 5]) == {1, 3}
     end
   end
 

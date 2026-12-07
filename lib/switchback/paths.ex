@@ -548,9 +548,34 @@ defmodule Switchback.Paths do
   end
 
   @doc """
+  Everything the Progress page reads, as one snapshot: the current plan with its version and
+  diff, `progress/3` for it and `since_last_visit/2`.
+
+  Returns `{:error, :no_steps}` when the plan has nothing to learn, so the page shows its empty state.
+  """
+  @spec load(Scope.t(), Date.t()) :: {:ok, map()} | {:error, :no_steps | :no_goal | term()}
+  def load(%Scope{} = scope, %Date{} = today) do
+    case current_with_version(scope) do
+      {:ok, %{plan: %Plan{steps: [_ | _]} = plan} = current} ->
+        {:ok,
+         Map.merge(current, %{
+           progress: progress(scope, today, plan),
+           since: since_last_visit(scope, today)
+         })}
+
+      {:ok, _empty} ->
+        {:error, :no_steps}
+
+      {:error, _reason} = error ->
+        error
+    end
+  end
+
+  @doc """
   Everything the Progress page shows for the given plan, ready to render: the current
   session, one row per step still to learn, the week strip and its sum, the study days
   behind, the next session date and, once nothing is left to learn, the finished summary.
+  `today_info` is `today/3` for the same plan.
   """
   @spec progress(Scope.t(), Date.t(), Plan.t()) :: map()
   def progress(%Scope{} = scope, %Date{} = today, %Plan{} = plan) do
@@ -559,24 +584,36 @@ defmodule Switchback.Paths do
     weekdays = learner.weekdays
     days = session_days(scope)
 
-    %{session: session, day_off?: day_off?} = today(scope, today, plan)
+    %{session: session, day_off?: day_off?} = today_info = today(scope, today, plan)
 
     ids = Enum.map(path_steps(plan), & &1.step.skill_id)
     rows = progress_rows(plan, session, minutes, Skills.icon_refs(scope, ids))
-    strip = StudyDays.strip(days, today, weekdays)
+    strip = StudyDays.strip(days, today, weekdays, strip_start(plan, days))
 
     %{
       session: session,
       day_off?: day_off?,
+      today_info: today_info,
       rows: rows,
       scale: rows |> Enum.map(& &1.planned) |> Enum.max(fn -> 1 end) |> max(1),
       days: days,
       strip: strip,
-      week_sum: StudyDays.week_sum(strip, days, weekdays),
+      week_sum: StudyDays.week_sum(strip, weekdays),
       behind: StudyDays.behind(days, today, weekdays),
       next_session: StudyDays.next_session(today, weekdays),
       finished: if(rows == [], do: finished_summary(scope, days, today))
     }
+  end
+
+  # The earlier of the first scheduled session and the first logged one, so a re-planned path is not a new first week.
+  defp strip_start(plan, days) do
+    scheduled =
+      case path_steps(plan) do
+        [%{start_date: %Date{} = first} | _] -> first
+        _ -> nil
+      end
+
+    [scheduled, List.first(days)] |> Enum.reject(&is_nil/1) |> Enum.min(Date, fn -> nil end)
   end
 
   @doc """
