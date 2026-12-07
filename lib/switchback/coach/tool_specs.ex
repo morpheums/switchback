@@ -2,6 +2,7 @@ defmodule Switchback.Coach.ToolSpecs do
   @moduledoc "The coach's tool specs for the Messages API: every object strict, every property required."
 
   alias Switchback.Skills
+  alias Switchback.Tiers
 
   @limits %{query: 80, username: 39, code: 1_500, evidence: 300, note: 500, reason: 300}
 
@@ -40,8 +41,8 @@ defmodule Switchback.Coach.ToolSpecs do
       ),
       spec(
         "set_goal",
-        "Replace the learner's goal with a template slug, a role template plus a stack " <>
-          "template, or kind, title and skills.",
+        "Replace the learner's goal with a template slug, a role template plus one of its " <>
+          "stacks, or kind, title and skills. A role template needs the stack the learner chose.",
         %{
           template:
             nullable(
@@ -51,8 +52,9 @@ defmodule Switchback.Coach.ToolSpecs do
           stack:
             nullable(
               "string",
-              "Stack template to combine with a role template, as in Backend engineer · Elixir; " <>
-                "null for any stack."
+              "For a role template, the stack the learner chose from that role's list, as in " <>
+                "Backend engineer · Elixir, or any only after they chose No preference. Null for " <>
+                "any other goal. Each role's stacks, recommended first: #{role_stacks()}."
             ),
           kind: nullable("string", "role, project or stack."),
           title: nullable("string", "Goal title."),
@@ -190,6 +192,15 @@ defmodule Switchback.Coach.ToolSpecs do
 
   defp template_slugs(kind),
     do: for(%{kind: ^kind, slug: slug} <- Skills.list_templates(), do: slug) |> Enum.join(", ")
+
+  defp role_stacks do
+    roles = for %{kind: :role, slug: slug} <- Skills.list_templates(), do: slug
+
+    Enum.map_join(roles, "; ", fn role ->
+      named = for s <- Skills.role_stacks(role), do: "#{s.slug} (#{Tiers.target_name(s.name)})"
+      "#{role}: #{Enum.join(named, ", ")}"
+    end)
+  end
 
   defp spec(name, description, properties) do
     %{

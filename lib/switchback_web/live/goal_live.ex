@@ -40,6 +40,7 @@ defmodule SwitchbackWeb.GoalLive do
         toast: nil,
         pending: nil,
         role: nil,
+        role_stacks: [],
         order: []
       )
       |> load()
@@ -54,10 +55,12 @@ defmodule SwitchbackWeb.GoalLive do
         {:noreply, ActionError.fail(socket, "That template could not be used.")}
 
       %{kind: :role} = role ->
+        [recommended | _] = stacks = Skills.role_stacks(role.slug)
+
         {:noreply,
          socket
-         |> assign(role: role, pending: nil)
-         |> push_event("sb:focus", %{to: "#stack-choice-any"})}
+         |> assign(role: role, role_stacks: stacks, pending: nil)
+         |> push_event("sb:focus", %{to: "#stack-choice-#{recommended.slug}"})}
 
       template ->
         choose(assign(socket, role: nil), template)
@@ -326,6 +329,7 @@ defmodule SwitchbackWeb.GoalLive do
         manual_form={@manual_form}
         pending={@pending}
         role={@role}
+        role_stacks={@role_stacks}
       />
 
       <p :if={@total == 0} id="goal-empty" class="text-ink-2">
@@ -355,6 +359,7 @@ defmodule SwitchbackWeb.GoalLive do
         manual_form={@manual_form}
         pending={@pending}
         role={@role}
+        role_stacks={@role_stacks}
       />
     </Layouts.app>
     """

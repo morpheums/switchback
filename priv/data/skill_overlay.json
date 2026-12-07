@@ -127,7 +127,8 @@
     {"name": "Phoenix", "kind": "framework", "base_hours": 40, "parent": "Elixir"},
     {"name": "OTP", "kind": "framework", "base_hours": 45, "parent": "Elixir"},
     {"name": "LiveView", "kind": "framework", "base_hours": 25, "parent": "Phoenix"},
-    {"name": "Ecto", "kind": "framework", "base_hours": 20, "parent": "Elixir"}
+    {"name": "Ecto", "kind": "framework", "base_hours": 20, "parent": "Elixir"},
+    {"name": "Svelte", "kind": "framework", "base_hours": 35, "parent": "JavaScript"}
   ],
   "prerequisites": [
     {"skill": "TypeScript", "requires": "JavaScript", "strength": "hard"},
@@ -137,6 +138,7 @@
     {"skill": "React Native", "requires": "React.js", "strength": "hard"},
     {"skill": "Angular", "requires": "TypeScript", "strength": "recommended"},
     {"skill": "Vue.js", "requires": "JavaScript", "strength": "hard"},
+    {"skill": "Svelte", "requires": "JavaScript", "strength": "hard"},
     {"skill": "Express.js", "requires": "Node.js", "strength": "hard"},
     {"skill": "Nest.js", "requires": "Node.js", "strength": "hard"},
     {"skill": "Nest.js", "requires": "TypeScript", "strength": "hard"},
@@ -213,6 +215,8 @@
     {"from": "React.js", "to": "Vue.js", "percent": 55, "note": "Component model"},
     {"from": "Vue.js", "to": "React.js", "percent": 55, "note": "Component model"},
     {"from": "React.js", "to": "Angular", "percent": 40, "note": "Component model"},
+    {"from": "React.js", "to": "Svelte", "percent": 50, "note": "Component model"},
+    {"from": "Vue.js", "to": "Svelte", "percent": 60, "note": "Component model and single-file components"},
     {"from": "React.js", "to": "React Native", "percent": 70, "note": "Same component model"},
     {"from": "React.js", "to": "Next.js", "percent": 75, "note": "Next.js builds on React"},
     {"from": "React.js", "to": "LiveView", "percent": 25, "note": "Components and declarative UI"},

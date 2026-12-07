@@ -89,6 +89,35 @@ defmodule SwitchbackWeb.GoalLiveTest do
     assert has_element?(view, "#distance-slot [data-distance=far]")
   end
 
+  test "a role offers only its own stacks, the recommended one first and the rest behind Other stacks",
+       %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/goal")
+
+    view |> element("#template-frontend-engineer") |> render_click()
+
+    offered =
+      view
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#stack-step [id^=stack-choice-]")
+      |> LazyHTML.attribute("id")
+
+    assert offered ==
+             ~w(stack-choice-stack-react stack-choice-stack-vue stack-choice-stack-angular stack-choice-stack-svelte stack-choice-any)
+
+    assert_push_event(view, "sb:focus", %{to: "#stack-choice-stack-react"})
+
+    assert has_element?(
+             view,
+             "#other-stacks-toggle[aria-controls=other-stacks][aria-expanded=false]"
+           )
+
+    for slug <- ~w(stack-vue stack-angular stack-svelte),
+        do: assert(has_element?(view, "#other-stacks[hidden] #stack-choice-#{slug}"))
+
+    refute has_element?(view, "#other-stacks #stack-choice-stack-react")
+  end
+
   test "with no saved goal, picking the stack sends focus on to the next step", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/goal")
     assert has_element?(view, "#focus-listener")
@@ -132,15 +161,15 @@ defmodule SwitchbackWeb.GoalLiveTest do
       {:ok, view, _html} = live(conn, ~p"/goal")
       pick_role(view, "backend-engineer")
 
-      pick_role(view, "frontend-engineer", "stack-elixir")
+      pick_role(view, "frontend-engineer", "stack-react")
 
       assert %{title: "Backend engineer"} = Learners.get_goal(scope)
-      assert has_element?(view, "#template-confirm", "Frontend engineer · Elixir")
+      assert has_element?(view, "#template-confirm", "Frontend engineer · React")
       assert has_element?(view, "#template-frontend-engineer[aria-pressed=true]")
 
       view |> element("#template-confirm-yes") |> render_click()
 
-      assert %{title: "Frontend engineer · Elixir", target_stack: "Learn Elixir"} =
+      assert %{title: "Frontend engineer · React", target_stack: "Learn React"} =
                Learners.get_goal(scope)
 
       refute has_element?(view, "#template-confirm")
@@ -316,6 +345,19 @@ defmodule SwitchbackWeb.GoalLiveTest do
 
       assert has_element?(view, "#goal-action-error[role=alert]")
       assert length(Learners.list_goal_skills(scope)) == before
+    end
+
+    test "a stack that does not fit the role is refused and the goal stays", %{
+      view: view,
+      scope: scope
+    } do
+      view |> element("#template-frontend-engineer") |> render_click()
+
+      render_hook(view, "pick_stack", %{"slug" => "stack-elixir"})
+
+      assert has_element?(view, "#goal-action-error[role=alert]")
+      refute has_element?(view, "#template-confirm")
+      assert %{title: "Backend engineer"} = Learners.get_goal(scope)
     end
 
     test "removing a skill that is not in the goal fails inline in the card", %{

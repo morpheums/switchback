@@ -198,15 +198,19 @@ defmodule SwitchbackWeb.GoalComponents do
   attr :manual_form, :any, required: true
   attr :pending, :any, default: nil
   attr :role, :any, default: nil
+  attr :role_stacks, :list, default: [], doc: "the chosen role's stacks, recommended first"
 
   def change_goal(assigns) do
     {suggested, more_roles} = Enum.split(assigns.roles, @suggested_count)
+    {recommended, other_stacks} = Enum.split(assigns.role_stacks, 1)
 
     assigns =
       assign(assigns,
         suggested: suggested,
         more_roles: more_roles,
         more_stacks: assigns.stacks,
+        recommended: List.first(recommended),
+        other_stacks: other_stacks,
         selected: selected_key(assigns.goal, assigns.pending, assigns.role)
       )
 
@@ -285,19 +289,33 @@ defmodule SwitchbackWeb.GoalComponents do
             <b class="font-semibold">{@role.name}</b>
             in which stack? Its skills join the role's, and the higher target level wins.
           </p>
-          <ul id="stack-choices" class="mt-2.5 flex flex-wrap gap-2">
-            <li>
-              <.button
-                id="stack-choice-any"
-                type="button"
-                variant="small"
-                phx-click="pick_stack"
-                phx-value-slug="any"
-              >
-                Any stack
-              </.button>
-            </li>
-            <li :for={s <- @stacks}>
+          <div class="mt-2.5 flex flex-wrap items-center gap-2">
+            <.button
+              id={"stack-choice-#{@recommended.slug}"}
+              type="button"
+              phx-click="pick_stack"
+              phx-value-slug={@recommended.slug}
+            >
+              {Tiers.target_name(@recommended.name)}
+              <span class="font-normal text-muted">Recommended</span>
+            </.button>
+            <.button
+              :if={@other_stacks != []}
+              id="other-stacks-toggle"
+              type="button"
+              variant="small"
+              aria-controls="other-stacks"
+              aria-expanded="false"
+              phx-click={
+                JS.toggle_attribute({"hidden", "hidden"}, to: "#other-stacks")
+                |> JS.toggle_attribute({"aria-expanded", "true", "false"})
+              }
+            >
+              Other stacks <.icon name="hero-chevron-down-micro" class="size-3.5" />
+            </.button>
+          </div>
+          <ul :if={@other_stacks != []} id="other-stacks" hidden class="mt-2 flex flex-wrap gap-2">
+            <li :for={s <- @other_stacks}>
               <.button
                 id={"stack-choice-#{s.slug}"}
                 type="button"
@@ -309,6 +327,20 @@ defmodule SwitchbackWeb.GoalComponents do
               </.button>
             </li>
           </ul>
+          <p class="mt-2 flex flex-wrap items-center gap-x-1 text-small text-ink-2">
+            <.button
+              id="stack-choice-any"
+              type="button"
+              variant="quiet"
+              class="-ml-1.5"
+              aria-describedby="stack-any-note"
+              phx-click="pick_stack"
+              phx-value-slug="any"
+            >
+              Any stack
+            </.button>
+            <span id="stack-any-note">keeps the role's skills only, with no language or framework added.</span>
+          </p>
         </div>
         <div
           :if={@pending}

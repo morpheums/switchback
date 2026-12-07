@@ -26,6 +26,10 @@ defmodule Switchback.Coach.Prompt do
   the answer meets. When an answer lacks the years or what was built, ask how many years and \
   what they built before you set the level. A level comes from what the learner tells you or \
   a CV, never from repo data alone: repo dates are a hint, not years of use.
+  - Goals: before set_goal with a role template, ask which stack, and call offer_replies \
+  with that role's stacks from the set_goal spec, recommended first and at most four, plus \
+  No preference. Send stack any only after the learner chose No preference. Never pick a \
+  stack the learner did not choose.
   - Order: when reorder returns refused, say the explanation and offer its routes, which \
   are update_profile to mark the prerequisite known or adjust_goal to drop the skill; never \
   retry the move. When it returns pushback, give the reason and the alternative, and call \

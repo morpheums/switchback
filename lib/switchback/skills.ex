@@ -161,14 +161,28 @@ defmodule Switchback.Skills do
   @spec get_template(String.t()) :: map() | nil
   def get_template(slug), do: Enum.find(list_templates(), &(&1.slug == slug))
 
-  @doc "A role template combined with a stack template, or nil unless the slugs name one of each."
+  @doc "The stack templates that fit a role, recommended first; empty for any other slug."
+  @spec role_stacks(String.t()) :: [map()]
+  def role_stacks(role_slug) do
+    templates = list_templates()
+
+    case Enum.find(templates, &(&1.slug == role_slug and &1.kind == :role)) do
+      %{stacks: slugs} ->
+        for slug <- slugs,
+            %{kind: :stack} = t <- [Enum.find(templates, &(&1.slug == slug))],
+            do: t
+
+      nil ->
+        []
+    end
+  end
+
+  @doc "A role template combined with one of its own stacks, or nil for any other pair."
   @spec get_template(String.t(), String.t()) :: map() | nil
   def get_template(role_slug, stack_slug) do
-    with %{kind: :role} = role <- get_template(role_slug),
-         %{kind: :stack} = stack <- get_template(stack_slug) do
-      combine_templates(role, stack)
-    else
-      _ -> nil
+    case Enum.find(role_stacks(role_slug), &(&1.slug == stack_slug)) do
+      nil -> nil
+      stack -> combine_templates(get_template(role_slug), stack)
     end
   end
 

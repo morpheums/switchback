@@ -554,6 +554,7 @@ The skill map was replaced by route rows at the owner's request after the review
   - Remove: a 32 px icon button.
 - **Card head.** "Goal skills 9" and "+ Add a skill". The goal's source is in the lede, not repeated as a chip.
 - **Change goal.** Below, on the endpaper: "**Change goal.** Pick a role or stack template, describe a project, or paste a job ad to the coach." with a "Change goal" disclosure.
+- **Stack step.** Picking a role opens "{Role} in which stack?" in a sunken well, with only the stacks that fit that role (`stacks` in `priv/data/goal_templates.json`). Its recommended stack comes first as a default button marked "Recommended", and focus moves to it. The role's other stacks sit behind a small "Other stacks" disclosure (`aria-expanded`, `aria-controls`), hidden until asked (rule 5, UX-52). Under them, "Any stack" is a quiet button described by its consequence: "keeps the role's skills only, with no language or framework added." A stack that does not fit the role is refused with "That stack could not be used." Frontend and Full-stack offer React, Vue, Angular and Svelte.
 - **No goal yet.** The chooser is open as the hero, and its "Use this goal" sits in the continue field, under "First: choose a goal" and "Picking a template sets it straight away. Or describe it, then use it."
 - **Template.** Pressing one sets the goal at once, presses its button, fills the table, and confirms with a toast: "Goal set: Backend engineer, 9 skills." with Undo. If the template cannot be used, the line under the templates says: "That template could not be used. Pick another, or describe the goal yourself."
 - **A goal skill added again.** The search shows it as "In your goal · target 3". Picking it changes nothing, and a polite line says: "Docker is already in your goal, with target 3. Change the target in its row."
@@ -625,7 +626,7 @@ Merged into the route rows (3.13) by the principles pass (UX-56). Each step's ro
   - The last line, "Saved as path version 2", has a quiet Undo.
   - A running line shows a spinning arc.
   - "Not done: ..." lines are muted, with a hollow dashed circle (UX-19).
-- **Reply buttons.** Up to four default buttons in a `role="group"` labelled by the question, suggested answer first. After a choice: "You chose **Not since 2021**" with a tick (UX-18).
+- **Reply buttons.** Up to five default buttons in a `role="group"` labelled by the question, suggested answer first. After a choice: "You chose **Not since 2021**" with a tick (UX-18).
 - **Compose.**
   - A textarea in a page-filled box (radius lg), with a focus-within ring and Send.
   - Running: the textarea is disabled ("Wait for the AI coach, or stop it"), Send becomes "Stop", and the hint reads "One run at a time. Stop cancels it and keeps nothing half-done."

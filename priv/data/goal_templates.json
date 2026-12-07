@@ -3,6 +3,21 @@
     {
       "slug": "backend-engineer",
       "name": "Backend engineer",
+      "stacks": [
+        "stack-typescript",
+        "stack-python",
+        "stack-java",
+        "stack-go",
+        "stack-csharp",
+        "stack-elixir",
+        "stack-ruby",
+        "stack-php",
+        "stack-kotlin",
+        "stack-javascript",
+        "stack-scala",
+        "stack-rust",
+        "stack-clojure"
+      ],
       "skills": [
         {
           "skill": "SQL",
@@ -33,6 +48,12 @@
     {
       "slug": "frontend-engineer",
       "name": "Frontend engineer",
+      "stacks": [
+        "stack-react",
+        "stack-vue",
+        "stack-angular",
+        "stack-svelte"
+      ],
       "skills": [
         {
           "skill": "HTML",
@@ -51,10 +72,6 @@
           "level": 4
         },
         {
-          "skill": "React.js",
-          "level": 4
-        },
-        {
           "skill": "Jest",
           "level": 3
         }
@@ -63,6 +80,12 @@
     {
       "slug": "fullstack-engineer",
       "name": "Full-stack engineer",
+      "stacks": [
+        "stack-react",
+        "stack-vue",
+        "stack-angular",
+        "stack-svelte"
+      ],
       "skills": [
         {
           "skill": "JavaScript",
@@ -75,10 +98,6 @@
         {
           "skill": "Node.js",
           "level": 4
-        },
-        {
-          "skill": "React.js",
-          "level": 3
         },
         {
           "skill": "PostgreSQL",
@@ -97,6 +116,10 @@
     {
       "slug": "devops-engineer",
       "name": "DevOps engineer",
+      "stacks": [
+        "stack-go",
+        "stack-python"
+      ],
       "skills": [
         {
           "skill": "Linux",
@@ -131,6 +154,11 @@
     {
       "slug": "data-engineer",
       "name": "Data engineer",
+      "stacks": [
+        "stack-python",
+        "stack-scala",
+        "stack-java"
+      ],
       "skills": [
         {
           "skill": "Python",
@@ -161,6 +189,9 @@
     {
       "slug": "ml-engineer",
       "name": "Machine learning engineer",
+      "stacks": [
+        "stack-python"
+      ],
       "skills": [
         {
           "skill": "Python",
@@ -187,6 +218,12 @@
     {
       "slug": "qa-automation-engineer",
       "name": "QA automation engineer",
+      "stacks": [
+        "stack-typescript",
+        "stack-python",
+        "stack-java",
+        "stack-javascript"
+      ],
       "skills": [
         {
           "skill": "QA",
@@ -217,6 +254,11 @@
     {
       "slug": "mobile-developer",
       "name": "Mobile developer",
+      "stacks": [
+        "stack-dart",
+        "stack-kotlin",
+        "stack-swift"
+      ],
       "skills": [
         {
           "skill": "Mobile",
@@ -499,6 +541,62 @@
         {
           "skill": "Java",
           "level": 2
+        }
+      ]
+    },
+    {
+      "slug": "stack-react",
+      "name": "Learn React",
+      "skills": [
+        {
+          "skill": "React.js",
+          "level": 4
+        },
+        {
+          "skill": "Next.js",
+          "level": 3
+        }
+      ]
+    },
+    {
+      "slug": "stack-vue",
+      "name": "Learn Vue",
+      "skills": [
+        {
+          "skill": "Vue.js",
+          "level": 4
+        },
+        {
+          "skill": "Vite",
+          "level": 3
+        }
+      ]
+    },
+    {
+      "slug": "stack-angular",
+      "name": "Learn Angular",
+      "skills": [
+        {
+          "skill": "Angular",
+          "level": 4
+        },
+        {
+          "skill": "TypeScript",
+          "level": 4
+        }
+      ]
+    },
+    {
+      "slug": "stack-svelte",
+      "name": "Learn Svelte",
+      "skills": [
+        {
+          "skill": "Svelte",
+          "level": 4
+        },
+        {
+          "skill": "Vite",
+          "level": 3
         }
       ]
     }
