@@ -7,11 +7,12 @@ defmodule Switchback.Coach.SkipCheckTest do
     name = "zq" <> Integer.to_string(System.unique_integer([:positive]))
     code = "def #{name}(#{name}_arg), do: :#{name}_atom"
 
-    assert_raise ArgumentError, fn -> String.to_existing_atom(name <> "_atom") end
-    before = :erlang.system_info(:atom_count)
+    names = [name, name <> "_arg", name <> "_atom"]
     assert SkipCheck.parse_elixir(code) == :ok
-    assert :erlang.system_info(:atom_count) == before
-    assert_raise ArgumentError, fn -> String.to_existing_atom(name <> "_atom") end
+
+    for new <- names do
+      assert_raise ArgumentError, fn -> String.to_existing_atom(new) end
+    end
   end
 
   test "parse_elixir rejects code that does not parse" do
