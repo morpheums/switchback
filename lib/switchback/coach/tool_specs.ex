@@ -137,7 +137,7 @@ defmodule Switchback.Coach.ToolSpecs do
   @editor_notes %{
     "record_skip_check" =>
       "Record what the learner showed you about a skill they may skip: a check of their own work, after you asked them a question about it.",
-    "answer_quote" => "Optional: words from the learner that back the verdict."
+    "answer_quote" => "Words copied from the learner's own reply to your question."
   }
 
   @doc """
@@ -156,14 +156,13 @@ defmodule Switchback.Coach.ToolSpecs do
 
   defp protocol_schema(tool, schema) do
     nullable = for {key, %{type: [_, "null"]}} <- schema.properties, do: key
-    optional = if tool == "record_skip_check", do: [:answer_quote], else: []
 
     properties =
       Map.new(schema.properties, fn {key, prop} ->
         {key, prop |> base_type() |> editor_note(Atom.to_string(key), tool)}
       end)
 
-    %{schema | properties: properties, required: schema.required -- (nullable ++ optional)}
+    %{schema | properties: properties, required: schema.required -- nullable}
   end
 
   defp base_type(%{type: [type, "null"]} = prop), do: %{prop | type: type}

@@ -216,7 +216,7 @@ defmodule Switchback.Coach.Tools do
          {:ok, _name} <- skippable(scope, id),
          {:ok, verdict} <- verdict(input["verdict"], nil),
          {:ok, question} <- text(input, "question", @max_note),
-         {:ok, quote} <- optional_text(input, "answer_quote", @max_note),
+         {:ok, answer} <- text(input, "answer_quote", @max_note),
          {:ok, reason} <- text(input, "reason", @max_note),
          {:ok, _check} <-
            Learners.record_skip_check(scope, %{
@@ -224,7 +224,7 @@ defmodule Switchback.Coach.Tools do
              source: :editor,
              verdict: verdict,
              question: question,
-             answer: quote || "Reported by the coding agent",
+             answer: answer,
              reason: reason
            }) do
       {:ok, %{status: "recorded", skill_id: id, verdict: Atom.to_string(verdict)}}

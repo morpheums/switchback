@@ -212,6 +212,7 @@ defmodule SwitchbackWeb.McpControllerTest do
         "skill_id" => target.id,
         "verdict" => "shown",
         "question" => "What does Enum.map do?",
+        "answer_quote" => "it runs the function on each element",
         "reason" => "Wrote a working version."
       }
 
@@ -224,6 +225,32 @@ defmodule SwitchbackWeb.McpControllerTest do
       assert [%{author: :editor} | _] = Paths.versions(scope)
       {:ok, after_check} = Paths.current(scope)
       assert after_check.total_hours < before.total_hours
+    end
+
+    test "an editor skip check without the learner's words is a tool error and records nothing",
+         %{conn: conn, token: token, target: target, scope: scope} do
+      args = %{
+        "skill_id" => target.id,
+        "verdict" => "shown",
+        "question" => "What does Enum.map do?",
+        "reason" => "Wrote a working version."
+      }
+
+      body =
+        conn |> call_current(token, tool_call("record_skip_check", args)) |> json_response(200)
+
+      assert body["result"]["isError"] == true
+      assert [%{"text" => text}] = body["result"]["content"]
+      assert text =~ "answer_quote"
+      assert Learners.list_skip_checks(scope) == []
+
+      listed =
+        build_conn()
+        |> call_current(token, modern("tools/list"))
+        |> json_response(200)
+
+      check = Enum.find(listed["result"]["tools"], &(&1["name"] == "record_skip_check"))
+      assert "answer_quote" in check["inputSchema"]["required"]
     end
 
     test "a skip check for a skill with no skip credit is a tool error and records nothing", %{
