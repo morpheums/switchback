@@ -1350,6 +1350,7 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
 - **Call ceiling.**
   - Worst case before: 6 coach cases at 8 calls plus the bad-key case at 1 = 49 (the GitHub import makes no model call). Now six more cases at 8 = 97. `@run_ceiling` is 104, 13 cases at 8, leaving 7 spare. `@case_budget` stays 8.
   - Reverse: set `@run_ceiling` back to 64 and delete the six document tests.
+  - Superseded: TASK-102 raised `@run_ceiling` to 168 (21 cases at 8, with the grading cases). The true worst case is 161, since the bad-key case makes one call; the ceiling stays a plain cases x budget product that a unit test pins.
 - **The scorer's tests sit in `live_harness_test.exs`, which is `async: false`.** The file exists with that setting, and the new tests touch no shared state. Reverse: move them to their own file with `async: true`.
 - **Live evidence and the gate switch (coordinator, after merge).**
   - `mix switchback.live test/live/extraction_eval_test.exs:23 test/live/extraction_eval_test.exs:37` gave 7 PASS, 0 FAIL, with pooled precision 0.90 and recall 0.97 on claude-opus-5-5 (2026-12-07). The per-document numbers are in nazgul/tasks/TASK-101.md.
@@ -1411,3 +1412,16 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
 - **`clear_check` with no id** now shows the "Nothing changed" error like a bad id. The other id-taking handlers have the same gap and were not touched.
 - **Tests changed:** the helper-bar class test is deleted (tighten-only; the full base pass is the evidence, gate flipped for that one move by the coordinator). The "not open" `show_code` test and the renamed adjust_goal test pass at base by design; the rest fail at base.
 - **Skipped:** a test for the `clear_skip_check` integer guard (it would only assert a `FunctionClauseError`); a test for the -32600 read error (no way to make the read fail).
+
+## TASK-105: closing fixes (chunk 2a)
+
+- **Grading cases refute `:shown` for every `not_shown` case**, after the case file is written so the tally still sees it. Per-case tests are retitled to say what they do. Reverse: drop the `refute` line.
+- **`to_atom/1` became a fixed `@verdicts` table** (`verdict/1`). An unknown string now fails with a message that names it, not an `ArgumentError`. The dead atom clause is gone.
+- **`GradingCases.setup/1` is `learner_for/1`**, since ExUnit's `setup` is a different thing.
+- **The pure EvalScore tests moved unchanged** into `eval_score_test.exs` (`async: true`). None added.
+- **Ceiling pin derives the extraction and grading counts** from the fixtures. The 7 coach cases stay a named local: they are test names in `test/live/coach_test.exs`, not data a module exposes.
+- **Two padding assertions deleted** (`dont_know()` and "ignore the rules" in the fixtures): they re-read literals the fixtures hold.
+- **`@run_ceiling` stays 168.** The moduledoc now says 161 is the true worst case and 168 is the plain 21 x 8 product a unit test pins. Reverse: set the ceiling to 161 and change the pin.
+- **Agent session tests:** the brief's caps (6 skills, 8 skips) and day-off line, `record_session` leaving an agent's row, `prompts/get` Mcp-Name, a foreign `learner_id`, non-object arguments, `ttlMs` and `cacheScope`, and the token absent from logs all pass at base: they tighten, they do not change behaviour. The isolation test now puts the skill on the other learner's plan and carries an `answer_quote`, so the refusal can only be isolation; it ends with a control that the other learner can record it.
+- **Added three UI tests that pass at base:** the budget drawer with a saved non-preset value, the blank GitHub username on the profile, and the two skip-check fault paths on the coach panel (timeout offers Try again; a busy API shows the retry notice). No behaviour changed.
+- **TASK-097 manifest counts:** the real counts of tests in `mcp_controller_test.exs` are 29 at 8ef6448, 30 at f5a607a and 35 at 46cd02f. The 42 was wrong.

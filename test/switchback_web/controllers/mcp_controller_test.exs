@@ -1,6 +1,8 @@
 defmodule SwitchbackWeb.McpControllerTest do
   use SwitchbackWeb.ConnCase, async: false
 
+  import ExUnit.CaptureLog
+
   alias Switchback.{Learners, Paths, Repo, Skills}
   alias Switchback.Learners.Scope
   alias Switchback.Paths.SessionLog
@@ -88,7 +90,8 @@ defmodule SwitchbackWeb.McpControllerTest do
       assert result["supportedVersions"] == [@current]
       assert result["resultType"] == "complete"
       assert %{"name" => "switchback"} = result["_meta"]["io.modelcontextprotocol/serverInfo"]
-      assert is_integer(result["ttlMs"]) and result["cacheScope"] in ["public", "private"]
+      assert result["ttlMs"] == 3_600_000
+      assert result["cacheScope"] == "public"
       assert String.length(result["instructions"]) < 4096
       assert result["capabilities"]["tools"]
     end
@@ -123,10 +126,11 @@ defmodule SwitchbackWeb.McpControllerTest do
       assert text == legacy["result"]["instructions"]
       assert String.length(text) < 4096
 
-      for name <-
-            ~w(todays_session read_overview search_skills record_progress record_skip_check today) do
+      for name <- ~w(todays_session read_overview search_skills record_progress record_skip_check) do
         assert text =~ name
       end
+
+      assert text =~ "use the today prompt"
     end
 
     test "an initialize that asks for another version is answered with a supported one", %{
@@ -162,7 +166,8 @@ defmodule SwitchbackWeb.McpControllerTest do
                ~w(read_overview record_progress record_skip_check search_skills todays_session)
 
       assert body["result"]["resultType"] == "complete"
-      assert is_integer(body["result"]["ttlMs"])
+      assert body["result"]["ttlMs"] == 300_000
+      assert body["result"]["cacheScope"] == "private"
 
       for tool <- tools do
         refute Map.has_key?(tool, "strict")
@@ -214,6 +219,16 @@ defmodule SwitchbackWeb.McpControllerTest do
     test "todays_session is the endpoint's own and not in the coach's tool list" do
       refute "todays_session" in Switchback.Coach.Tools.names()
       refute "todays_session" in Enum.map(Switchback.Coach.ToolSpecs.specs(), & &1.name)
+    end
+
+    test "the coach cannot run todays_session, with or without a source", %{scope: scope} do
+      for opts <- [[], [source: :coach]] do
+        assert {:error, "unknown tool: todays_session"} =
+                 Switchback.Coach.Tools.dispatch(scope, "todays_session", %{}, opts)
+      end
+
+      assert {:ok, %{brief: _}} =
+               Switchback.Coach.Tools.dispatch(scope, "todays_session", %{}, source: :editor)
     end
 
     test "todays_session returns the token learner's brief and no other learner's data", %{
@@ -380,6 +395,17 @@ defmodule SwitchbackWeb.McpControllerTest do
       {:ok, theirs} =
         Skills.create_custom_skill(other, %{name: "Secret", kind: "tool", base_hours: 5})
 
+      known = skill("Known", "known")
+      Repo.insert!(%Transfer{from_id: known.id, to_id: theirs.id, percent: 30})
+      {:ok, _} = Learners.put_profile_skill(other, %{skill_id: known.id, level: 3})
+
+      {:ok, _} =
+        Learners.set_goal(other, %{
+          kind: :project,
+          title: "Theirs",
+          skills: [%{skill_id: theirs.id, target_level: 3}]
+        })
+
       logs = Repo.aggregate(SessionLog, :count)
       args = %{"skill_id" => theirs.id, "minutes" => 30, "evidence" => "x"}
 
@@ -387,7 +413,13 @@ defmodule SwitchbackWeb.McpControllerTest do
       assert body["result"]["isError"] == true
       assert Repo.aggregate(SessionLog, :count) == logs
 
-      check = %{"skill_id" => theirs.id, "verdict" => "shown", "question" => "q", "reason" => "r"}
+      check = %{
+        "skill_id" => theirs.id,
+        "verdict" => "shown",
+        "question" => "q",
+        "answer_quote" => "their words",
+        "reason" => "r"
+      }
 
       body =
         build_conn()
@@ -398,6 +430,9 @@ defmodule SwitchbackWeb.McpControllerTest do
       assert Learners.list_skip_checks(scope) == []
       assert Learners.list_skip_checks(other) == []
 
+      assert {:ok, _} =
+               Switchback.Coach.Tools.dispatch(other, "record_skip_check", check, source: :editor)
+
       found =
         build_conn()
         |> call_current(token, tool_call("search_skills", %{"query" => "Secret"}))
@@ -406,12 +441,43 @@ defmodule SwitchbackWeb.McpControllerTest do
       assert result_text(found)["skills"] == []
     end
 
-    test "the token never appears in a response", %{conn: conn, token: token} do
-      conn = call_current(conn, token, tool_call("read_overview", %{}))
+    test "a learner_id in the arguments is ignored: the token's learner is the one recorded", %{
+      conn: conn,
+      token: token,
+      target: target,
+      scope: scope,
+      other: other
+    } do
+      args = %{"skill_id" => target.id, "minutes" => 15, "learner_id" => other.learner.id}
+
+      conn |> call_current(token, tool_call("record_progress", args)) |> json_response(200)
+
+      assert [%{learner_id: id, minutes: 15}] = Repo.all(SessionLog)
+      assert id == scope.learner.id
+    end
+
+    test "arguments that are not an object are a protocol error", %{conn: conn, token: token} do
+      msg = modern("tools/call", %{"name" => "read_overview", "arguments" => "nope"})
+      body = conn |> call_current(token, msg) |> json_response(200)
+      assert %{"error" => %{"code" => -32_602, "message" => "arguments must be an object"}} = body
+    end
+
+    test "the token never appears in a response or in the logs", %{conn: conn, token: token} do
+      previous = Logger.level()
+      Logger.configure(level: :debug)
+      on_exit(fn -> Logger.configure(level: previous) end)
+
+      {{conn, bad}, log} =
+        with_log([level: :debug], fn ->
+          {call_current(conn, token, tool_call("read_overview", %{})),
+           post_mcp(build_conn(), token <> "x", modern("tools/list"))}
+        end)
+
+      assert log =~ "/mcp"
+      refute log =~ token
       refute response(conn, 200) =~ token
       refute inspect(conn.resp_headers) =~ token
 
-      bad = build_conn() |> post_mcp(token <> "x", modern("tools/list"))
       assert response(bad, 401)
       refute bad.resp_body =~ token
     end
@@ -420,7 +486,9 @@ defmodule SwitchbackWeb.McpControllerTest do
   describe "prompts" do
     test "prompts/list names the today prompt with no arguments", %{conn: conn, token: token} do
       body = conn |> call_current(token, modern("prompts/list")) |> json_response(200)
-      assert %{"resultType" => "complete", "cacheScope" => "private"} = body["result"]
+
+      assert %{"resultType" => "complete", "cacheScope" => "private", "ttlMs" => 600_000} =
+               body["result"]
 
       assert [%{"name" => "today", "title" => _, "description" => _, "arguments" => []}] =
                body["result"]["prompts"]
@@ -449,6 +517,19 @@ defmodule SwitchbackWeb.McpControllerTest do
       assert %{"role" => "user", "content" => %{"type" => "text", "text" => text}} = message
       assert text =~ "Today's skill: Rust"
       refute text =~ "Zig"
+    end
+
+    test "prompts/get needs an Mcp-Name equal to the prompt", %{conn: conn, token: token} do
+      get = modern("prompts/get", %{"name" => "today"})
+      base = [{"mcp-protocol-version", @current}, {"mcp-method", "prompts/get"}]
+
+      assert %{"error" => %{"code" => -32_020}} =
+               conn |> post_mcp(token, get, base) |> json_response(400)
+
+      wrong = base ++ [{"mcp-name", "tomorrow"}]
+
+      assert %{"error" => %{"code" => -32_020}} =
+               build_conn() |> post_mcp(token, get, wrong) |> json_response(400)
     end
 
     test "prompts/get of any other name is a protocol error", %{conn: conn, token: token} do

@@ -9,8 +9,9 @@ defmodule Mix.Tasks.Switchback.Live do
   Reads `.env` (or `PATH`) through `Switchback.DotEnv`, so a variable already set in the shell
   wins, and stops with a plain message when `ANTHROPIC_API_KEY` is empty. Then runs
   `mix test --only live` in the test environment. Each case may make 8 model calls and the run
-  at most 168: the worst case is 21 cases at 8 calls (7 coach cases, the 6 extraction documents
-  and the 8 grading cases, one bad-key case making 1), so no case starves another. A typical
+  at most 168, which is 21 cases at 8 calls (7 coach cases, the 6 extraction documents and the
+  8 grading cases), so no case starves another. The true worst case is 161, because the
+  bad-key case makes one call; the ceiling stays at 21 x 8 so it is a plain product. A typical
   case makes 2 to 4 calls (the work, then the closing reply), so a full run is about 50 to 70.
   Artifacts go to `_build/live/`; afterwards, even when
   a test failed, they are scanned, and the run fails if any holds key-shaped text or the text of

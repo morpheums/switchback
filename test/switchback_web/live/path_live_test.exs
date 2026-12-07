@@ -397,6 +397,19 @@ defmodule SwitchbackWeb.PathLiveTest do
       refute has_element?(view, "#budget-minutes-error")
     end
 
+    test "a saved budget that is not a preset opens with Other selected and its value filled", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, _} = Learners.set_time_budget(scope, %{minutes_per_day: 55, weekdays: [1, 2, 3]})
+      {:ok, view, _html} = live(conn, ~p"/path")
+      view |> element("#budget-toggle") |> render_click()
+
+      assert has_element?(view, "#budget-other[value='55']")
+    end
+
     test "minutes out of range get the field error and the schedule keeps the last budget", %{
       conn: conn,
       scope: scope,

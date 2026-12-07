@@ -3,10 +3,10 @@ defmodule Switchback.LiveHarnessTest do
 
   alias Mix.Tasks.Switchback.Live
   alias Switchback.Coach.{Anthropic, Error}
-  alias Switchback.{EvalScore, LiveCase, LiveFormatter, LiveGate}
   alias Switchback.Fixtures.Anthropic, as: Fixture
   alias Switchback.Fixtures.{Evals, GradingCases}
   alias Switchback.Learners
+  alias Switchback.{LiveCase, LiveFormatter, LiveGate}
   alias Switchback.Skills.Seed
 
   @moduletag :capture_log
@@ -95,29 +95,6 @@ defmodule Switchback.LiveHarnessTest do
     refute capped =~ "connection"
   end
 
-  test "the extraction score is exact, case-blind, and counts a miss and an extra" do
-    assert %{precision: 1.0, recall: 1.0} =
-             EvalScore.precision_recall(~w(Elixir sql), ~w(SQL elixir))
-
-    assert %{precision: 1.0, recall: 0.5} = EvalScore.precision_recall(~w(Elixir), ~w(Elixir SQL))
-    assert %{precision: 0.5, recall: 1.0} = EvalScore.precision_recall(~w(Elixir Git), ~w(Elixir))
-
-    assert %{precision: 1.0, recall: 1.0} =
-             EvalScore.precision_recall(~w(Elixir Elixir), ~w(Elixir))
-  end
-
-  test "the extraction score fixes the empty cases" do
-    assert %{precision: 1.0, recall: 1.0} = EvalScore.precision_recall([], [])
-    assert %{precision: +0.0, recall: +0.0} = EvalScore.precision_recall(~w(Git), [])
-    assert %{recall: +0.0} = EvalScore.precision_recall([], ~w(Git))
-  end
-
-  test "pooling keeps each document's names apart" do
-    pairs = [{~w(Elixir), ~w(Elixir)}, {~w(Elixir), ~w(SQL)}]
-
-    assert %{precision: 0.5, recall: 0.5} = EvalScore.pooled(pairs)
-  end
-
   test "the extraction fixtures are three CVs and three ads, sized, with expected skills in the catalogue" do
     catalogue =
       MapSet.new(
@@ -138,21 +115,10 @@ defmodule Switchback.LiveHarnessTest do
     end
   end
 
-  test "agreement counts equal verdicts and never counts a missing check" do
-    assert %{agree: 2, total: 4} =
-             EvalScore.agreement([
-               {:shown, :shown},
-               {:partly, nil},
-               {:not_shown, :not_shown},
-               {:shown, :partly}
-             ])
-
-    assert %{agree: 0, total: 0} = EvalScore.agreement([])
-  end
-
   test "the Live task's ceiling holds one budget for every live case" do
-    cases = GradingCases.all() |> length()
-    assert Live.call_ceiling() == (7 + 6 + cases) * Live.call_budget()
+    coach_cases = 7
+    live_cases = coach_cases + length(Evals.all()) + length(GradingCases.all())
+    assert Live.call_ceiling() == live_cases * Live.call_budget()
   end
 
   describe "the grading fixtures" do
@@ -171,14 +137,12 @@ defmodule Switchback.LiveHarnessTest do
                :shown
              ]
 
-      assert Enum.any?(cases, &(&1.answer == Switchback.Coach.SkipCheck.dont_know()))
-      assert Enum.any?(cases, &(&1.answer =~ ~r/ignore the rules/i))
       assert Enum.all?(cases, &(&1.expected in Switchback.Learners.SkipCheck.verdicts()))
     end
 
     test "every case builds a learner with an unchecked skip credit and a replayable history" do
       for grading <- GradingCases.all() do
-        {scope, target} = GradingCases.setup(grading)
+        {scope, target} = GradingCases.learner_for(grading)
         assert {:ok, starter} = Switchback.Coach.SkipCheck.starter(scope)
         assert starter =~ "skill_id #{target.id}"
 

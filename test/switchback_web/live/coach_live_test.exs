@@ -987,6 +987,41 @@ defmodule SwitchbackWeb.CoachLiveTest do
       refute has_element?(coach, "#coach-replies")
     end
 
+    test "a skip check whose request times out records nothing and offers Try again",
+         %{conn: conn, scope: scope, rust: rust} do
+      set_goal(scope, rust)
+
+      Req.Test.stub(Switchback.Coach.Anthropic, fn conn ->
+        Req.Test.transport_error(conn, :timeout)
+      end)
+
+      coach = request_skip_check(conn)
+
+      assert has_element?(coach, "#coach-notice", "Timed out after one retry.")
+      assert has_element?(coach, "#coach-notice-action", "Try again")
+      assert Learners.list_skip_checks(scope) == []
+    end
+
+    test "a busy API during a skip check shows the retry notice and records nothing",
+         %{conn: conn, scope: scope, rust: rust} do
+      set_goal(scope, rust)
+
+      Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
+        conn
+        |> Plug.Conn.put_status(429)
+        |> Req.Test.json(Fixture.error("rate_limit_error", "busy"))
+      end)
+
+      Req.Test.expect(Switchback.Coach.Anthropic, hang(self()))
+
+      coach = mount_coach(conn)
+      Switchback.Coach.SkipCheck.request(self())
+      assert_receive {:in_flight, _}
+
+      assert has_element?(coach, "#coach-notice", "Retrying (1 of 3)")
+      assert Learners.list_skip_checks(scope) == []
+    end
+
     test "a run that showed no code offers no I don't know", %{
       conn: conn,
       scope: scope,
