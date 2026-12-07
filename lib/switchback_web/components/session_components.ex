@@ -133,6 +133,7 @@ defmodule SwitchbackWeb.SessionComponents do
             id="done-today"
             type="button"
             variant="go"
+            class="min-[901px]:order-2"
             aria-keyshortcuts="Control+Enter"
             phx-click="log_session"
             phx-disable-with="Saving…"
@@ -143,17 +144,17 @@ defmodule SwitchbackWeb.SessionComponents do
             :if={@early?}
             id="done-early"
             click="ask_early"
-            class="min-[901px]:order-first"
+            class="min-[901px]:order-1"
           >
             I've finished {@session.step.skill_name}
           </.link_button>
           <p
             id="done-hint"
-            class="basis-full text-right text-caption text-muted max-[900px]:hidden"
+            class="order-3 basis-full text-right text-caption text-muted max-[900px]:hidden"
           >
             or press
             <.kbd>Ctrl</.kbd>
-            
+
             <.kbd>Enter</.kbd>
           </p>
           <span id="done-key" hidden phx-hook=".DoneKey"></span>
@@ -276,7 +277,8 @@ defmodule SwitchbackWeb.SessionComponents do
         class="flex basis-full flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted"
       >
         <li :for={state <- @key} data-state={state} class="flex items-center gap-1.5">
-          <.day_dot state={state} class="size-2.5" />{key_word(state)}
+          <span :if={state == :off} aria-hidden="true" class="w-2.5 text-center">–</span>
+          <.day_dot :if={state != :off} state={state} class="size-2.5" />{key_word(state)}
         </li>
       </ul>
     </div>

@@ -182,7 +182,7 @@ defmodule SwitchbackWeb.ProgressView do
         else: []
 
     %{
-      number: info.step_number || row.number,
+      number: row.number,
       name: row.name,
       skill: row.skill,
       held: row.step.held_level || 0,
