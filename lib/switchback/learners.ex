@@ -398,10 +398,16 @@ defmodule Switchback.Learners do
     scope |> refresh_learner() |> Learner.changeset(%{home_stack: stack}) |> Repo.update()
   end
 
+  @doc "The time-budget changeset for `attrs`, validated but not stored: the one place the budget's rules live."
+  @spec change_time_budget(Scope.t(), map()) :: Ecto.Changeset.t()
+  def change_time_budget(%Scope{} = scope, attrs) when is_map(attrs) do
+    scope |> refresh_learner() |> Learner.budget_changeset(attrs)
+  end
+
   @doc "Sets minutes a day and weekdays (1 is Monday). Returns the updated learner."
   @spec set_time_budget(Scope.t(), map()) :: learner_result()
   def set_time_budget(%Scope{} = scope, attrs) when is_map(attrs) do
-    scope |> refresh_learner() |> Learner.budget_changeset(attrs) |> Repo.update()
+    scope |> change_time_budget(attrs) |> Repo.update()
   end
 
   @doc "Stores whether the learner keeps the AI coach on. Returns the updated learner, or `:not_found` once it is gone."

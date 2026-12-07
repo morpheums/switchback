@@ -156,7 +156,7 @@ defmodule SwitchbackWeb.PathLive do
   end
 
   def handle_event("budget_change", %{"budget" => params}, socket) do
-    case PathBudget.change(params) do
+    case PathBudget.change(socket.assigns.current_scope, params) do
       {:preview, form, error} ->
         {:noreply, assign(socket, budget_form: form, minutes_error: error)}
 
@@ -169,11 +169,9 @@ defmodule SwitchbackWeb.PathLive do
   end
 
   def handle_event("toggle_day", %{"day" => day}, socket) do
-    days = socket.assigns.current_scope.learner.weekdays
-
     case Params.parse_id(day) do
       {:ok, day} when day in 1..7 ->
-        case PathBudget.toggle_day(day, days) do
+        case PathBudget.toggle_day(socket.assigns.current_scope, day) do
           {:message, message} -> {:noreply, assign(socket, days_message: message)}
           {:save, attrs} -> save_budget(socket, attrs, nil)
         end
@@ -248,8 +246,12 @@ defmodule SwitchbackWeb.PathLive do
   end
 
   defp assign_budget_form(socket, params) do
-    minutes = socket.assigns.current_scope.learner.minutes_per_day
-    assign(socket, budget_form: PathBudget.seed_form(minutes, params), budget_seed: minutes)
+    scope = socket.assigns.current_scope
+
+    assign(socket,
+      budget_form: PathBudget.seed_form(scope, params),
+      budget_seed: scope.learner.minutes_per_day
+    )
   end
 
   @impl true

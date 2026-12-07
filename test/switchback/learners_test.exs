@@ -68,6 +68,16 @@ defmodule Switchback.LearnersTest do
     assert %Learner{minutes_per_day: 45, weekdays: [2]} = Learners.refresh_learner(scope)
   end
 
+  test "change_time_budget/2 applies the budget rules without storing anything", %{scope: scope} do
+    assert Learners.change_time_budget(scope, %{minutes_per_day: 45, weekdays: [2]}).valid?
+
+    too_few = Learners.change_time_budget(scope, %{minutes_per_day: 9, weekdays: []})
+    refute too_few.valid?
+    assert Keyword.has_key?(too_few.errors, :minutes_per_day)
+    assert Keyword.has_key?(too_few.errors, :weekdays)
+    assert Learners.refresh_learner(scope).minutes_per_day == 20
+  end
+
   test "set_home_stack/2 stores the stack and refuses one over 80 characters", %{
     scope: scope,
     learner: learner
