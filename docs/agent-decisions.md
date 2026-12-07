@@ -1706,3 +1706,23 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - Gap's hero is a drawn summary that moves live with the skip check.
 - **Folded into the manifests.** These go into TASK-112, TASK-113 and TASK-114 as "Owner decisions after the mockup critique". The Goal decision replaces TASK-112's planned "top four roles by overlap". To reverse: delete those sections.
 - **The mockups now use one dataset across all five files:** the spec's hero Ana, TypeScript (Node.js) to Elixir, distance far. That replaces the Frontend/React sample, whose data contradicted itself between pages.
+
+## Coordinator: the approved mockups, their recovery, and the code-quality diagnosis (2026-12-07)
+
+- **The owner approved the revised mockups and every recommendation** ("I like this a lot, approved and go with the recommended"). This is recorded in TASK-112, TASK-113 and TASK-114 as the build reference. The approved recommendations:
+  - the estimate is labelled generic;
+  - the Simple Icons HTML and CSS marks are added;
+  - the rejected-key icon is drawn in ink;
+  - no new Elixir roles;
+  - the honest 57-week timeline;
+  - Ctrl+Enter for "Done for today".
+- **The approved mockups were lost from the session scratchpad and rebuilt exactly.**
+  - The scratchpad was wiped before the files were copied into the repo.
+  - The coordinator replayed the designer agent's recorded commands from the session transcript, with only the screenshot tools stubbed.
+  - All five files match the checksums the designer recorded.
+  - The files are now in `.impeccable/mocks/decision/` and `.impeccable/mocks/screens/`, with the generator in `.impeccable/mocks/src/`. The first round is in `round1/`.
+  - The folder stays out of git, as Impeccable's own `.gitignore` sets. To reverse: restore the `round1/` copies.
+- **The owner asked for a full code-quality diagnosis**: industry best practice, SOLID, design and readability, scored, with enhancement proposals.
+  - Four read-only agents run in parallel: one builds a cited rubric, and three architects review `lib/switchback`, `lib/switchback_web` and `test`. Reports go to `docs/quality/`.
+  - Baseline measured by the coordinator: `mix credo --strict` is clean and xref finds no compile cycles.
+  - Credo's optional checks find 42 functions over ABC size 30 and 28 modules over 10 dependencies (the worst are paths.ex at 28 and coach/tools.ex at 23). 171 public `lib/` functions have no `@spec`.
