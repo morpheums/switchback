@@ -1629,3 +1629,13 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
 - **The toast keeps the shared white style at the bottom left**, not the comp's anthracite toast at the bottom right of the work area. Its markup is in `core_components.ex` and serves Goal and Gap too. Left for TASK-114 (motion and moments).
 - **The add line uses the same five-stop control**, with Add disabled and "Pick a level first" beside it until a level is chosen. Picking a result or pressing Enter in the search opens it; nothing is saved until Add. To reverse: revert the commit.
 - **The card head stays above the table** ("Your skills", Add a skill, Read GitHub, Confirm all). The comp has no place for these tools; they keep their ids. The progress-state continue field (today's session) also stays, as the manifest asks, for TASK-113 (F36).
+
+## The redesign is checked against the comp, and every screen is mocked up first (2026-12-07)
+
+- **The owner asked: "How come we designed and accepted the design and there are things left out?"** The cause was the agent's. The Group 18 tasks were cut from the 38 critique findings, not from the approved comp, and the plan was checked against the findings but never against the comp. That is how the comp's coach bubbles and stacked reply buttons fell through. Also, the comp draws only Skill profile and the coach, so Goal, Gap, Path and Progress would have been built from the written direction without the owner seeing them.
+- **Response:**
+  - (1) TASK-116 was added and runs straight after TASK-111. It covers coach message bubbles, safe bold, and the comp's stacked reply buttons with level tags, and it takes over TASK-114's coach-panel items.
+  - (2) A read-only audit maps every element of the comp to a task's acceptance criterion, and the gaps go onto the manifests.
+  - (3) Goal, Gap, Path and Progress are mocked up in the same world (.impeccable/mocks/screens/). TASK-112 to TASK-114 don't start until the owner approves those mockups. Each manifest then names its mockup as the reference.
+  - To reverse: let TASK-112 start without the mockups.
+- **TASK-111's IMPLEMENTED move used the one-move gate switch** under the owner's standing go-ahead, for test/e2e/keyboard_test.exs and test/e2e/layout_test.exs. Both have hand captures at 522eac7 (8 e2e failures) in the manifest. The four unit files were captured by red-run.sh and by hand (18 failures). The guard was off for that one transition and was checked back on (`true`). To reverse: move TASK-111 back to IN_PROGRESS.
