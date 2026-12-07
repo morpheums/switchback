@@ -1694,3 +1694,15 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
 - **TASK-117's IMPLEMENTED move used the one-move gate switch** under the owner's standing go-ahead. It covered test/e2e/coach_test.exs, test/e2e/failure_rows_test.exs and test/e2e/layout_test.exs. All three have hand captures at 08628ae in the manifest (3 e2e failures). The unit file was captured by red-run.sh and by hand (14 failures). The guard was off for that one transition and was checked back on (`true`). To reverse: move TASK-117 back to IN_PROGRESS.
 - **The coordinator ran `mix ecto.migrate` on the main tree's dev database after the merge (7113c8f)**, so the owner's running :4000 server does not show the pending-migration page. To reverse: `mix ecto.rollback --step 1`.
 - **The shell the agents run in exports `ANTHROPIC_API_KEY`.** The TASK-117 implementer found this by listing variable names only. No value was read or printed. Its first two test runs had the variable set, but every coach call in tests goes to a `Req.Test` stub with the test's own key, so nothing could reach the API. From now on every agent brief and every coordinator `mix` run uses `env -u ANTHROPIC_API_KEY`. The owner's keyed server is untouched. To reverse: drop the `env -u` prefix from the briefs.
+
+## Coordinator: the critique of the screen mockups and the owner's three calls (2026-12-07)
+
+- **The owner asked for the impeccable score of the new designs.** None had been run, so a full critique ran on the five mockups, with a design review and a detector in isolation. It scored **28/40 (Good)** and found 81 issues: 16 P1, 35 P2 and 30 P3. It is in `.impeccable/critique/2026-12-07T16-13-27Z__impeccable-mocks-screens.md`.
+  - The coordinator re-rated the review's one P0, Profile's Apply hidden under the coach at 761 to 1000 px, as P1, because the built app makes the coach a drawer below 1180 px. A re-render at 1200 px confirmed Gap's "Helped by" column collapses with the coach open (F4).
+  - Three claims were checked against the spec: 20-minute sessions (§5, D9), page headings using the rubric's names (§11), and the distance badge (§3).
+- **The owner's answers:**
+  - fix all P1 and P2 findings in the mockups before building;
+  - Goal leads with the switch, from the home stack to new stacks with distance badges first;
+  - Gap's hero is a drawn summary that moves live with the skip check.
+- **Folded into the manifests.** These go into TASK-112, TASK-113 and TASK-114 as "Owner decisions after the mockup critique". The Goal decision replaces TASK-112's planned "top four roles by overlap". To reverse: delete those sections.
+- **The mockups now use one dataset across all five files:** the spec's hero Ana, TypeScript (Node.js) to Elixir, distance far. That replaces the Frontend/React sample, whose data contradicted itself between pages.
