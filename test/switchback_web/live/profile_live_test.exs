@@ -357,7 +357,7 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       end)
     end
 
-    test "a skill added by hand starts as an estimate", %{
+    test "a skill added by hand is saved confirmed, with no Estimate tag", %{
       conn: conn,
       scope: scope,
       elixir: elixir
@@ -366,8 +366,10 @@ defmodule SwitchbackWeb.ProfileLiveTest do
 
       render_hook(view, "add_result", %{"id" => to_string(elixir.id)})
 
-      assert has_element?(view, "#skill-#{elixir.id} [data-inferred]")
-      assert [%{source: :manual, confirmed: false}] = Learners.list_profile(scope)
+      assert has_element?(view, "#skill-#{elixir.id}")
+      refute has_element?(view, "#skill-#{elixir.id} [data-inferred]")
+      refute has_element?(view, "#confirm-#{elixir.id}")
+      assert [%{source: :manual, confirmed: true}] = Learners.list_profile(scope)
     end
 
     test "failure row 1: with the coach off, an estimate row has Confirm and the level control",
@@ -413,27 +415,70 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       assert has_element?(view, "#continue-field #to-goal")
     end
 
-    test "changing an estimate's level by hand leaves it an estimate until Confirm", %{
-      conn: conn,
-      scope: scope,
-      elixir: elixir,
-      docker: docker
-    } do
+    test "changing an estimate's level or years by hand confirms it; an untouched one stays an estimate",
+         %{conn: conn, scope: scope, elixir: elixir, docker: docker} do
+      git = Repo.insert!(%Skill{name: "Git", slug: "git", kind: :tool, base_hours: 5.0})
       record!(scope, elixir, %{source: :github})
-
-      put!(scope, docker, %{level: 2})
-      |> then(&Learners.confirm_profile_skill(scope, &1.skill_id))
-
+      record!(scope, docker, %{source: :cv})
+      record!(scope, git, %{source: :coach})
       {:ok, view, _html} = live(conn, ~p"/profile")
 
+      render_hook(view, "update_row", %{
+        "row" => %{"skill_id" => to_string(elixir.id), "level" => "4", "years" => ""}
+      })
+
+      render_hook(view, "update_row", %{
+        "row" => %{"skill_id" => to_string(docker.id), "level" => "2", "years" => "3"}
+      })
+
       for skill <- [elixir, docker] do
-        render_hook(view, "update_row", %{
-          "row" => %{"skill_id" => to_string(skill.id), "level" => "4", "years" => ""}
-        })
+        refute has_element?(view, "#skill-#{skill.id} [data-inferred]")
+        refute has_element?(view, "#confirm-#{skill.id}")
       end
 
-      assert [%{level: 4, confirmed: false}, %{level: 4, confirmed: true}] =
-               Learners.list_profile(scope)
+      assert has_element?(view, "#skill-#{git.id} [data-inferred]")
+      assert has_element?(view, "#confirm-#{git.id}")
+
+      rows =
+        Map.new(Learners.list_profile(scope), &{&1.skill_id, {&1.level, &1.years, &1.confirmed}})
+
+      assert rows == %{
+               elixir.id => {4, nil, true},
+               docker.id => {2, 3.0, true},
+               git.id => {2, nil, false}
+             }
+    end
+
+    test "years out of range save nothing and say so at the field and in the summary", %{
+      conn: conn,
+      scope: scope,
+      elixir: elixir
+    } do
+      record!(scope, elixir, %{source: :github, level: 3, years: 2.5})
+      {:ok, view, _html} = live(conn, ~p"/profile")
+      message = ~r/^\s*Not saved: enter 0 to 80 years\.\s*$/
+
+      for years <- ["100", "-1"] do
+        render_hook(view, "update_row", %{
+          "row" => %{"skill_id" => to_string(elixir.id), "level" => "3", "years" => years}
+        })
+
+        assert has_element?(view, "#years-#{elixir.id}-error", message)
+
+        assert has_element?(
+                 view,
+                 "#years-#{elixir.id}[aria-invalid=true][aria-describedby='years-#{elixir.id}-error']"
+               )
+
+        assert has_element?(view, "#years-cell-#{elixir.id}", "2.5")
+        assert [%{years: 2.5, confirmed: false}] = Learners.list_profile(scope)
+      end
+
+      render_hook(view, "update_row", %{
+        "row" => %{"skill_id" => to_string(elixir.id), "level" => "9", "years" => "100"}
+      })
+
+      assert has_element?(view, "#row-errors-#{elixir.id} a[href='#years-#{elixir.id}']", message)
     end
   end
 

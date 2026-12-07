@@ -2,8 +2,39 @@ defmodule SwitchbackWeb.GapComponents do
   @moduledoc "Gap analysis pieces: where a skip credit comes from, the check action and detail, and the add-a-skill panel."
   use SwitchbackWeb, :html
 
-  @doc "The label saying where a skip credit comes from; text and an icon, never colour alone."
+  @doc """
+  The label saying where a skip credit comes from; text and an icon, never colour alone.
+
+  `compact` is the route rows' form: a checked credit is an icon named and titled by its text,
+  and the generic estimate is visually hidden text.
+  """
   attr :helper, :map, required: true
+  attr :compact, :boolean, default: false
+
+  def credit_source(%{compact: true} = assigns) do
+    assigns = assign(assigns, :source, source(assigns.helper))
+
+    ~H"""
+    <span
+      :if={@source.basis == "checked"}
+      data-part="credit-source"
+      data-basis="checked"
+      title={@source.text}
+      class="inline-flex shrink-0 text-ink-2"
+    >
+      <.icon name="hero-check-badge-micro" class="size-3.5" />
+      <span class="sr-only">, {@source.text}</span>
+    </span>
+    <span
+      :if={@source.basis != "checked"}
+      data-part="credit-source"
+      data-basis={@source.basis}
+      class="sr-only"
+    >
+      , {@source.text}
+    </span>
+    """
+  end
 
   def credit_source(assigns) do
     assigns = assign(assigns, :source, source(assigns.helper))

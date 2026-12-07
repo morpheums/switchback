@@ -1,7 +1,8 @@
 defmodule SwitchbackWeb.E2E.LayoutTest do
   use SwitchbackWeb.E2ECase
 
-  alias Switchback.Learners
+  alias Switchback.{Learners, Repo}
+  alias Switchback.Skills.{Skill, Transfer}
 
   @moduletag :capture_log
 
@@ -77,6 +78,69 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
 
     assert_near(g["frame"]["left"], 0)
     assert_near(g["frame"]["width"], g["window"])
+  end
+
+  defp open_gap_with_helper(conn) do
+    scope = learner_with_goal([{"Phoenix", 3}])
+    [%{skill_id: phoenix}] = Learners.list_goal_skills(scope)
+
+    family =
+      Repo.insert!(%Skill{name: "SQL databases", slug: "sql-dbs", kind: :tool, base_hours: 5.0})
+
+    postgres =
+      Repo.insert!(%Skill{
+        name: "PostgreSQL",
+        slug: "postgresql",
+        kind: :tool,
+        base_hours: 10.0,
+        parent_id: family.id
+      })
+
+    {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: postgres.id, level: 3})
+    Repo.insert!(%Transfer{from_id: postgres.id, to_id: phoenix, percent: 40})
+
+    conn =
+      conn
+      |> sign_in(scope)
+      |> visit(~p"/gap")
+      |> assert_has(".phx-connected #coach-input:not([disabled])")
+      |> assert_has("#helped-by-#{phoenix} [data-part=helper]")
+
+    {conn, phoenix}
+  end
+
+  defp assert_helper_name_whole({conn, phoenix}) do
+    test = self()
+
+    evaluate(
+      conn,
+      """
+      (async () => {
+        await document.fonts.ready;
+        await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)));
+        const name = document.querySelector('#helped-by-#{phoenix} [data-part=helper] b');
+        return {text: name.textContent.trim(), scroll: name.scrollWidth, client: name.clientWidth, cell: document.querySelector('#helped-by-#{phoenix}').clientWidth, coach: document.querySelector('#coach').getBoundingClientRect().width};
+      })()
+      """,
+      &send(test, {:name, &1})
+    )
+
+    assert_receive {:name, name}
+    assert name["coach"] > 300, "the coach is not open: #{name["coach"]} px"
+    assert name["text"] == "PostgreSQL"
+
+    assert name["scroll"] <= name["client"],
+           "cut: #{name["scroll"]} px in #{name["client"]} px, cell #{name["cell"]} px"
+  end
+
+  @tag browser_context_opts: [viewport: %{width: 1280, height: 800}]
+  test "at 1280 with the coach open, Gap's helping skill name shows whole", %{conn: conn} do
+    conn |> open_gap_with_helper() |> assert_helper_name_whole()
+  end
+
+  @tag browser_context_opts: [viewport: %{width: 1440, height: 900}]
+  test "at 1440 with the coach open, Gap's helping skill name shows whole", %{conn: conn} do
+    conn |> open_gap_with_helper() |> assert_helper_name_whole()
   end
 
   defp open_profile_row(conn, attrs \\ %{}) do

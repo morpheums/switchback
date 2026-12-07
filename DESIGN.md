@@ -472,7 +472,7 @@ The skill map was replaced by route rows at the owner's request after the review
 | Step | 19% | The step badge, the skill icon (18 px, 3.28) and the name at 16/600, inside one button (the row's handle) |
 | Have → need | 132 px | The 0 to 5 level meter (3.17): held cells filled in the level colour (3.17), cells still to learn outlined 1.5 px in primary (partial-edge for a part-way step), the rest empty with a line-strong ring; then "0 → 3" at 13 ink-2. Screen readers hear "level 0 of target 3". |
 | Needs first | 13% | A 20 px step badge, the icon and the name, at 13/550 ink-2, for each hard prerequisite. No arrows. |
-| Helped by what you know | the rest | An inner grid `minmax(0,236px) 96px 40px`: the known skill's icon, name and level (13/550 ink, the level in muted 600), then its family as a quiet 12 muted label ("JavaScript family"), never a box; a 96 x 6 transfer bar (page fill, line-strong ring, transfer fill at the percentage); the percentage in transfer 600 |
+| Helped by what you know | the rest | An inner grid, at most 400 px, `minmax(7.5rem,1fr) minmax(0,96px) 52px`: the known skill's icon, then its name and level on one line (13/550 ink, the level in muted 600) and its family under them as a quiet 12 muted label ("JavaScript family"), never a box. The 7.5rem floor keeps a name like "PostgreSQL" whole at 1280 and 1440 with the coach open; a longer name ellipsizes and carries its full name as a tooltip. Then a transfer bar up to 96 x 6 (page fill, line-strong ring, transfer fill at the percentage), dropped when the cell is under 15rem, since it repeats the number; then the percentage in transfer 600. A checked credit adds a 14 px `check-badge` icon after the percentage, named and titled "checked" or "reported by your coding agent"; a generic estimate is visually hidden text. Learning path keeps the credit as inline text. |
 | Saves | 84 px, right | "−9 h" in transfer 600 |
 | Time | 72 px, right | "14 h" in ink 600 |
 | (Remove) | 48 px | A 32 px icon button, "Remove Phoenix from the goal". It is outside the row's pin handle; clicking it never pins. |
@@ -526,14 +526,14 @@ The skill map was replaced by route rows at the owner's request after the review
 |---|---|---|
 | Skill | 24% | The skill icon (16 px, 3.28) and the name at 14/600, as `<th scope="row">` |
 | Source | 18% | The source chip (UX-31) |
-| Level | the rest | The level meter (3.17), its word ("4 · Strong") at 13 ink-2, and an "Estimate" tag with a dashed border while unconfirmed |
+| Level | the rest | The level meter (3.17), its word ("4 · Strong") at 13 ink-2, and an "Estimate" tag with a dashed border while unconfirmed. An estimate comes from an import, a CV or the coach; a level set or changed by hand is saved confirmed. |
 | Years | 72 px, right | "5" at 600; the unit is in the head |
 | Last used | 104 px, right | "Dec 2026" |
 | (Details) | 48 px | A chevron button |
 
 - **Open row.** One at a time. The row takes the `sunken` plum wash, the same surface as the detail well under it, so the two read as one unit. The well holds the evidence sentence, the level as a control (3.17), a years input, and Confirm and Remove.
 - **Card head.** "Your skills 11", the import line (3.20), "+ Add a skill" and "Confirm all 4 inferred". Confirm all ends with a toast, "Confirmed 2 inferred skills.", with Undo.
-- **Errors** (3.29). Years outside 0 to 80: "Enter 0 to 80 years." No level: "Choose a level from 1 to 5." Both from one Confirm: the summary "2 things to fix" leads the card. A save that does not reach the database puts the row back to its saved values and says so in the well, as an alert: "Could not save Express.js. It is back to level 3, 3 years: make the change again."
+- **Errors** (3.29). Years outside 0 to 80: "Not saved: enter 0 to 80 years.", and the row keeps its saved value. No level: "Choose a level from 1 to 5." Both from one Confirm: the summary "2 things to fix" leads the card. A save that does not reach the database puts the row back to its saved values and says so in the well, as an alert: "Could not save Express.js. It is back to level 3, 3 years: make the change again."
 - **Empty.** "No skills yet. Add the ones you know, or go back to Start to read GitHub or a CV."
 - **Add a skill.** A search combobox in a `sunken` well under the card head, placeholder "Search skills, for example Elixir". Options show the icon, the name and the category; a skill you already have shows "In your profile · 3" and cannot be picked. A picked skill opens a level meter and "Add Elixir"; Add without a level gives "Choose a level from 1 to 5." under the meter. No match: "No skill in the graph matches "Gleam".", and the last option, always there, is 'Add "Gleam" as a custom skill'.
 - **Custom skill form.** "New custom skill": Name, Kind (a select: language, framework, tool, practice, platform), and "Hours to learn it" with the help "From zero to a working level.". Errors: "Choose what kind of skill it is." and "Enter the hours to learn it, from 1 to 500."
@@ -541,7 +541,7 @@ The skill map was replaced by route rows at the owner's request after the review
 ### 3.17 Level meter
 
 - Five 14 x 8 cells, radius 2, gap 2, held cells filled in the colour of the meter's own level (`level-1` light to `level-5` deep plum, one sequential scale; `level-1` is 4.2:1 on white, 3.8:1 on `sunken` and 3.4:1 on `primary-tint`, so every step holds 3:1 on all three), the rest `line`. A 4 · Strong meter is all `level-4`. The segment count and the word still carry the level, so colour is never the only cue.
-- Estimate levels draw hatched cells in the same level colour (ring and stripes), plus the "Estimate" tag.
+- Estimate levels (from an import, a CV or the coach) draw hatched cells in the same level colour (ring and stripes), plus the "Estimate" tag. A level set by hand is confirmed and draws solid cells.
 - As a control it is a `radiogroup` (for example "Elixir target level") of five `role="radio"` cells named "3, Working", with one tab stop. Arrows change it, and the value is spoken with its level word: Novice, Beginner, Working, Strong, Expert. Control cells are 20 x 8 with a 4 px gap, and each has a 24 x 24 hit area. Unchecked control cells take the page fill with a 1 px line-graph ring, so they keep 3:1 against any surface (WCAG 1.4.11). With an error the group gets `aria-invalid` and a 2 px danger outline, and "No level" replaces the word.
 - On Gap analysis the same meter shows have against need: held cells filled, cells still to learn outlined (3.13).
 
@@ -735,7 +735,7 @@ Start offers three equal ways in, in one format, side by side under the lede. Th
 Errors stay inline, where the person acted, and are made hard to miss. A modal would hide the field to fix, demand a dismissal first, and leave the person to remember the error while they fix it. Inline errors at the point of action, with focus management and live regions, are the current standard in GOV.UK, Stripe, GitHub, Linear and Material 3. `docs/design/states.html` draws every case.
 
 1. **Field errors.**
-   - Directly under the field: a 16 px exclamation icon and danger text at 14/500 naming the problem and the fix ("Enter 0 to 80 years.").
+   - Directly under the field: a 16 px exclamation icon and danger text at 14/500 naming the problem and the fix ("Not saved: enter 0 to 80 years.").
    - The field gets a 2 px danger border, `aria-invalid="true"` and `aria-describedby` pointing at the message, then the help.
    - On submit, focus moves to the first invalid field.
    - **Error summary.** When one submit finds two or more problems, a box leads the form or the card: page fill, a 2 px danger border, radius md, the icon and "2 things to fix" at 14/600, then one line per problem as a danger link that moves focus to its field. It is `role="alert"`, takes focus (`tabindex="-1"`), and the field messages stay too. Drawn for the Profile row and the custom-skill form.

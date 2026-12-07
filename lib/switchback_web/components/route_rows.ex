@@ -292,35 +292,45 @@ defmodule SwitchbackWeb.RouteRows do
         </span>
       </td>
       <td id={"helped-by-#{@row.skill.skill_id}"} class={td()}>
-        <span
-          :if={@row.helper}
-          class="grid grid-cols-[minmax(0,190px)_72px_40px_minmax(0,190px)] items-center gap-x-3"
-        >
-          <span data-part="helper" class="flex min-w-0 items-center gap-1.5 rounded-md py-1">
-            <.skill_icon
-              icon={@row.helper.icon}
-              kind={@row.helper.kind}
-              custom={@row.helper.custom?}
-              size={18}
-            />
-            <b class="truncate font-label text-ink">{@row.helper.name}</b>
-            <b class="font-semibold text-muted"><span class="sr-only">level </span>{@row.helper.level}</b>
-            <span class="truncate text-caption font-normal text-muted">{@row.helper.family}</span>
-          </span>
-          <span
-            aria-hidden="true"
-            data-part="helper-bar"
-            class="block h-1.5 w-full overflow-hidden rounded-full bg-page shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
-          >
+        <span :if={@row.helper} class="@container block max-w-100">
+          <span class="grid grid-cols-[minmax(7.5rem,1fr)_3.25rem] items-center gap-x-2 @min-[15rem]:grid-cols-[minmax(7.5rem,1fr)_minmax(0,6rem)_3.25rem]">
+            <span data-part="helper" class="flex min-w-0 items-center gap-1.5 rounded-md py-1">
+              <.skill_icon
+                icon={@row.helper.icon}
+                kind={@row.helper.kind}
+                custom={@row.helper.custom?}
+                size={18}
+              />
+              <span class="flex min-w-0 flex-col">
+                <span class="flex min-w-0 items-baseline gap-1.5">
+                  <b class="min-w-0 truncate font-label text-ink" title={@row.helper.name}>
+                    {@row.helper.name}
+                  </b>
+                  <b class="shrink-0 font-semibold text-muted"><span class="sr-only">level </span>{@row.helper.level}</b>
+                </span>
+                <span class="truncate text-caption leading-tight font-normal text-muted">
+                  {@row.helper.family}
+                </span>
+              </span>
+            </span>
+            <%!-- The bar repeats the percent, so it drops out rather than shrink to a sliver. --%>
             <span
-              class="block h-full rounded-full bg-transfer"
-              style={"width: #{@row.helper.percent}%"}
-            />
+              aria-hidden="true"
+              data-part="helper-bar"
+              class="hidden h-1.5 w-full overflow-hidden rounded-full bg-page shadow-[inset_0_0_0_1px_var(--color-line-strong)] @min-[15rem]:block"
+            >
+              <span
+                class="block h-full rounded-full bg-transfer"
+                style={"width: #{@row.helper.percent}%"}
+              />
+            </span>
+            <span class="flex items-center gap-1">
+              <span data-part="saving" class="font-semibold text-transfer">
+                {@row.helper.percent}%<span class="sr-only"> of the step skipped</span>
+              </span>
+              <.credit_source helper={@row.helper} compact />
+            </span>
           </span>
-          <span data-part="saving" class="font-semibold text-transfer">
-            {@row.helper.percent}%<span class="sr-only"> of the step skipped</span>
-          </span>
-          <.credit_source helper={@row.helper} />
         </span>
         <span :if={!@row.helper and @row.status == :partial} class="text-ink-2">
           You're at level {@row.held} already

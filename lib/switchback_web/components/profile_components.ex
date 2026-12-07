@@ -46,7 +46,7 @@ defmodule SwitchbackWeb.ProfileComponents do
         }>: confirm them or change the level.</span>
       </p>
       <p :if={@total == 0} class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
-        Add the skills you know. Anything marked Estimate is a guess until you confirm it.
+        Add the skills you know. A level read from GitHub, a CV or the coach is marked Estimate until you confirm it.
       </p>
       <:field>
         <.today_link

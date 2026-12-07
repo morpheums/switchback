@@ -32,7 +32,11 @@ defmodule Switchback.Learners.ProfileSkill do
     |> cast(attrs, [:skill_id, :level, :years, :last_used_on])
     |> validate_required([:skill_id, :level])
     |> validate_number(:level, greater_than_or_equal_to: 1, less_than_or_equal_to: 5)
-    |> validate_number(:years, greater_than_or_equal_to: 0, less_than_or_equal_to: 80)
+    |> validate_number(:years,
+      greater_than_or_equal_to: 0,
+      less_than_or_equal_to: 80,
+      message: "Not saved: enter 0 to 80 years."
+    )
     |> unique_constraint([:learner_id, :skill_id])
   end
 
