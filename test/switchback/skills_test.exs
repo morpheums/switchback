@@ -81,6 +81,20 @@ defmodule Switchback.SkillsTest do
     end
   end
 
+  test "the Frontend engineer · React plan puts HTML and CSS before React.js" do
+    {:ok, learner} = Learners.create_learner()
+    scope = Scope.for_learner(learner)
+    {:ok, _} = Learners.set_goal(scope, %{template: "frontend-engineer", stack: "stack-react"})
+
+    assert {:ok, plan} = Switchback.Paths.current(scope)
+    names = Enum.map(plan.steps, & &1.skill_name)
+    react = Enum.find_index(names, &(&1 == "React.js"))
+
+    for foundation <- ["HTML", "CSS"] do
+      assert Enum.find_index(names, &(&1 == foundation)) < react, foundation
+    end
+  end
+
   test "goal_parts/1 names the stack then the role a goal was built from, and nothing for no template" do
     assert [%{key: :stack, title: "From the Elixir stack", names: stack_names}, role] =
              Skills.goal_parts("backend-engineer+stack-elixir")
