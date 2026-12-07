@@ -227,6 +227,7 @@ defmodule SwitchbackWeb.CoreComponents do
           const live = this.el.closest("[aria-live], [role=status], [role=alert]")
           live && live.setAttribute("aria-busy", "true")
           this.release = () => live && live.removeAttribute("aria-busy")
+          this.el.setAttribute("data-tweening", "")
           const start = performance.now()
           const step = (now) => {
             const p = Math.min(1, (now - start) / 180)
@@ -245,6 +246,7 @@ defmodule SwitchbackWeb.CoreComponents do
           this.fade && this.fade.cancel()
           this.release && this.release()
           this.release = null
+          this.el.removeAttribute("data-tweening")
         },
         destroyed() {
           this.stop()

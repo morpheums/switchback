@@ -56,8 +56,11 @@ defmodule SwitchbackWeb.E2E.MotionAndThemeTest do
   (() => {
     const el = document.querySelector('#route-saves-hours');
     window.seen = [];
+    window.tweened = false;
     new MutationObserver(() => window.seen.push(el.textContent.trim()))
       .observe(el, {subtree: true, childList: true, characterData: true});
+    new MutationObserver(() => { if (el.hasAttribute('data-tweening')) window.tweened = true; })
+      .observe(el, {attributes: true, attributeFilter: ['data-tweening']});
     return true;
   })()
   """
@@ -113,8 +116,9 @@ defmodule SwitchbackWeb.E2E.MotionAndThemeTest do
     {conn, id} = route_with_saves(conn)
     assert computed(conn, @watch_saves)
 
-    conn |> click("#remove-#{id}") |> assert_has("#route-saves", text: "−8 h")
-    Process.sleep(400)
+    conn
+    |> click("#remove-#{id}")
+    |> assert_has("#route-saves-hours:not([data-tweening])", text: "8")
 
     seen = computed(conn, "window.seen")
     assert List.last(seen) == "8"
@@ -129,17 +133,29 @@ defmodule SwitchbackWeb.E2E.MotionAndThemeTest do
     {conn, id} = route_with_saves(conn)
     assert computed(conn, @watch_saves)
 
-    conn |> click("#remove-#{id}") |> assert_has("#route-saves", text: "−8 h")
-    Process.sleep(400)
+    conn
+    |> click("#remove-#{id}")
+    |> assert_has("#route-saves-hours:not([data-tweening])", text: "8")
 
     assert computed(conn, "window.seen") == ["8"]
+    refute computed(conn, "window.tweened")
   end
 
   test "E8: a goal row put back after mount fades in, and the rows of the first render do not",
        %{conn: conn} do
     {conn, id} = goal_row_cycle(conn)
 
-    assert "goal-skill-#{id}" in computed(conn, "window.animated")
+    # phx-mounted runs after the patch, so wait in the page, with a deadline, for the row's animation.
+    settled = """
+    new Promise((resolve) => {
+      const deadline = Date.now() + 3000;
+      const check = () => window.animated.includes('goal-skill-#{id}') || Date.now() > deadline
+        ? resolve(window.animated) : requestAnimationFrame(check);
+      check();
+    })
+    """
+
+    assert "goal-skill-#{id}" in computed(conn, settled)
   end
 
   @tag browser_context_opts: [reduced_motion: "reduce"]
