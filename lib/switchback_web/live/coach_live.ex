@@ -327,9 +327,9 @@ defmodule SwitchbackWeb.CoachLive do
       class="sticky top-(--shell-h) h-[calc(100vh-var(--shell-h))] min-h-120 max-[1179px]:static max-[1179px]:h-full"
     >
       <div class="flex h-full flex-col in-data-[coach=folded]:min-[1180px]:hidden">
-        <div class="flex items-center gap-2.5 border-b border-coach-line py-3.5 pr-3.5 pl-5">
-          <h2 class="flex items-center gap-2 text-[15px] font-semibold">
-            <CoachComponents.mark /> AI coach
+        <div class="flex h-[54px] flex-none items-center gap-2.5 border-b border-coach-line pr-3.5 pl-5">
+          <h2 class="flex items-center gap-[9px] text-title font-bold">
+            <.icon name="hero-chat-bubble-oval-left-ellipsis" class="size-4.5 text-ink-2" /> AI coach
           </h2>
           <CoachComponents.status id="coach-status" status={@status} class="ml-auto" />
           <button
@@ -357,14 +357,9 @@ defmodule SwitchbackWeb.CoachLive do
         >
           <CoachComponents.notice :if={@status == :off} id="coach-off" row={:no_key} />
           <div id="coach-turns" phx-update="stream" class="flex flex-col gap-4">
-            <p
-              :if={@status != :off}
-              id="coach-empty"
-              class="hidden max-w-[40ch] text-[13.5px] leading-normal only:block"
-            >
-              <span class="mb-0.5 block text-caption font-semibold text-ink-2">AI coach</span>
-              Paste a CV or a job ad here and I will turn it into skills you can check.
-            </p>
+            <div :if={@status != :off} id="coach-empty" class="hidden only:block">
+              <CoachComponents.message text="Paste a CV or a job ad here and I will turn it into skills you can check." />
+            </div>
             <div :for={{id, item} <- @streams.log} id={id}>
               <CoachComponents.page_divider :if={item.kind == :marker} page={item.page} />
               <CoachComponents.turn :if={item.kind == :turn} turn={item} />

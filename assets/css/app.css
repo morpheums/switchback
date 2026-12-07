@@ -38,6 +38,7 @@
   --color-sunken: oklch(0.975 0.002 258);
   --color-coach: oklch(0.930 0.004 258);
   --color-coach-line: oklch(0.86 0.006 256);
+  --color-coach-you: oklch(0.875 0.006 256);
 
   --color-ink: oklch(0.212 0.006 256);
   --color-ink-2: oklch(0.377 0.006 256);
@@ -111,6 +112,7 @@
   --radius-lg: 12px;
   --radius-full: 999px;
 
+  --shadow-msg: 0 1px 2px oklch(0.2 0.006 256 / 0.07), 0 4px 12px -6px oklch(0.2 0.006 256 / 0.12);
   --shadow-card: 0 1px 2px oklch(0.2 0.006 256 / 0.06), 0 6px 18px -6px oklch(0.2 0.006 256 / 0.12);
   --shadow-lift: 0 2px 4px oklch(0.2 0.006 256 / 0.06), 0 16px 32px -14px oklch(0.2 0.006 256 / 0.38);
   --shadow-signal: 0 1px 2px oklch(0.35 0.12 27 / 0.25), 0 6px 14px -8px oklch(0.555 0.215 27 / 0.6);

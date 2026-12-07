@@ -4,6 +4,7 @@ defmodule SwitchbackWeb.CoachComponents do
 
   alias Switchback.Coach.Error
   alias Switchback.Coach.SkipCheck
+  alias Switchback.Skills.Rubric
   alias SwitchbackWeb.CoachPage
   alias SwitchbackWeb.CodeCard
 
@@ -61,25 +62,6 @@ defmodule SwitchbackWeb.CoachComponents do
   def status_word(:rejected), do: "Key rejected"
   def status_word(:off), do: "AI off"
 
-  @doc "The 24 px plum mark."
-  def mark(assigns) do
-    ~H"""
-    <span
-      aria-hidden="true"
-      class="grid size-6 flex-none place-items-center rounded-[7px] bg-primary text-white"
-    >
-      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-        <path
-          d="M2 11h6a2.5 2.5 0 0 0 0-5H5a2.5 2.5 0 0 1 0-5h7"
-          stroke="currentColor"
-          stroke-width="1.6"
-          stroke-linecap="round"
-        />
-      </svg>
-    </span>
-    """
-  end
-
   attr :id, :string, required: true
   attr :status, :atom, required: true
   attr :class, :any, default: nil
@@ -102,14 +84,14 @@ defmodule SwitchbackWeb.CoachComponents do
     """
   end
 
-  defp status_ink(:ready), do: "text-target-ink"
+  defp status_ink(:ready), do: "text-ink"
   defp status_ink(status) when status in [:busy, :retrying], do: "text-ink-2"
   defp status_ink(_muted), do: "text-muted"
 
-  defp status_dot(:ready), do: "bg-target shadow-[0_0_0_3px_oklch(0.47_0.11_165/0.16)]"
+  defp status_dot(:ready), do: "bg-ink"
 
   defp status_dot(status) when status in [:busy, :retrying],
-    do: "bg-primary shadow-[0_0_0_3px_oklch(0.36_0.147_340/0.16)] motion-safe:animate-pulse"
+    do: "bg-ink-2 shadow-[0_0_0_3px_oklch(0.212_0.006_256/0.14)] motion-safe:animate-pulse"
 
   defp status_dot(_ring), do: "shadow-[inset_0_0_0_1.5px_var(--color-muted)]"
 
@@ -362,12 +344,12 @@ defmodule SwitchbackWeb.CoachComponents do
   def turn(assigns) do
     ~H"""
     <div id={dom(@turn, "turn")} class="flex flex-col gap-4">
-      <div
-        data-role="you"
-        class="max-w-[88%] self-end rounded-[12px_12px_3px_12px] border border-coach-line bg-page px-3 py-2 text-[13.5px] leading-normal"
-      >
-        <span class="mb-0.5 block text-right text-caption font-semibold text-muted">You</span>
-        {@turn.user}
+      <div data-role="you" class="flex max-w-[88%] flex-col items-end self-end">
+        <span class="mb-1 text-caption font-semibold text-muted">You</span>
+        <p
+          class="rounded-[12px_4px_12px_12px] bg-coach-you px-3.5 py-2.5 text-base leading-normal whitespace-pre-line"
+          phx-no-format
+        >{@turn.user}</p>
       </div>
       <.did_list
         :if={@turn.lines != [] or @turn.working}
@@ -383,13 +365,12 @@ defmodule SwitchbackWeb.CoachComponents do
         code={shown.code}
         caption={shown.caption}
       />
-      <div :if={@turn.text not in [nil, ""]} data-role="coach" class="text-[13.5px] leading-normal">
-        <span class="mb-0.5 block text-caption font-semibold text-ink-2">AI coach</span>
-        <p class="max-w-[40ch] whitespace-pre-line">{@turn.text}</p>
+      <div :if={@turn.text not in [nil, ""]} data-role="coach">
+        <.message id={dom(@turn, "text")} text={@turn.text} />
         <p
           :if={@turn.chosen}
           id={dom(@turn, "answered")}
-          class="mt-2 inline-flex items-center gap-1.5 text-[12.5px] text-muted"
+          class="mt-2.5 inline-flex items-center gap-1.5 text-caption text-muted"
         >
           <.icon name="hero-check-circle" class="size-4 text-target" /> You chose
           <b class="font-semibold text-ink">{@turn.chosen}</b>
@@ -398,19 +379,17 @@ defmodule SwitchbackWeb.CoachComponents do
           :if={@turn.current and offered(@turn) != [] and is_nil(@turn.chosen)}
           id={dom(@turn, "replies")}
           role="group"
-          aria-label={@turn.text}
-          class="mt-2.5 flex flex-wrap gap-1.5"
+          aria-label={plain(@turn.text)}
+          class="mt-3 grid gap-[7px]"
         >
-          <.button
+          <.reply_button
             :for={{reply, n} <- Enum.with_index(offered(@turn))}
             id={dom(@turn, "reply-#{n}")}
-            type="button"
+            text={reply}
             phx-click="reply"
             phx-value-text={reply}
             phx-value-turn={@turn.id}
-          >
-            {reply}
-          </.button>
+          />
         </div>
       </div>
       <.notice
@@ -425,13 +404,75 @@ defmodule SwitchbackWeb.CoachComponents do
     """
   end
 
-  # A run that showed code always offers "I don't know" beside the model's own replies.
+  # A run that showed code offers "I don't know" beside the model's replies; a years question keeps the rubric's five.
   defp offered(%{code: []} = turn), do: turn.replies
 
-  defp offered(turn) do
-    if Enum.any?(turn.replies, &SkipCheck.dont_know?/1),
-      do: turn.replies,
-      else: turn.replies ++ [SkipCheck.dont_know()]
+  defp offered(%{replies: replies}) do
+    cond do
+      replies == Rubric.year_replies() -> replies
+      Enum.any?(replies, &SkipCheck.dont_know?/1) -> replies
+      true -> replies ++ [SkipCheck.dont_know()]
+    end
+  end
+
+  attr :id, :string, default: nil
+  attr :text, :string, required: true
+
+  @doc "A coach message: its label, then a white bubble where the model's **bold** shows as bold. Every part is escaped."
+  def message(assigns) do
+    assigns = assign(assigns, :parts, parts(assigns.text))
+
+    ~H"""
+    <span class="mb-1 block text-caption font-semibold text-ink-2">AI coach</span>
+    <p
+      id={@id}
+      class="rounded-[4px_12px_12px_12px] bg-page px-[15px] py-[13px] text-base leading-normal text-ink whitespace-pre-line shadow-msg"
+      phx-no-format
+    ><%= for {bold, part} <- @parts do %><strong :if={bold} class="font-semibold">{part}</strong>{if !bold, do: part}<% end %></p>
+    """
+  end
+
+  defp plain(text), do: Enum.map_join(parts(text), fn {_bold, part} -> part end)
+
+  # Display only: the history sent to the API keeps the model's own text.
+  defp parts(text) do
+    text = Regex.replace(~r/^[ \t]{0,3}[#]{1,6}(?:[ \t]+|$)/m, text, "")
+
+    ~r/\*\*(.+?)\*\*/
+    |> Regex.split(text, include_captures: true)
+    |> Enum.map(&part/1)
+    |> Enum.reject(fn {_bold, part} -> part == "" end)
+  end
+
+  defp part("**" <> rest = whole) do
+    if String.ends_with?(rest, "**") and byte_size(rest) > 2,
+      do: {true, binary_part(rest, 0, byte_size(rest) - 2)},
+      else: {false, String.replace(whole, "**", "")}
+  end
+
+  defp part(text), do: {false, String.replace(text, "**", "")}
+
+  attr :id, :string, required: true
+  attr :text, :string, required: true
+  attr :rest, :global, include: ~w(disabled)
+
+  defp reply_button(assigns) do
+    assigns = assign(assigns, :level, Enum.find(Rubric.levels(), &(&1.reply == assigns.text)))
+
+    ~H"""
+    <button
+      id={@id}
+      type="button"
+      aria-label={@level && "#{@text}, level #{@level.level}, #{@level.name}"}
+      class="flex min-h-10 w-full items-center justify-between gap-2.5 rounded-md border border-coach-line bg-page px-[13px] py-2 text-left text-[14.5px] leading-snug text-ink transition-[border-color,box-shadow,translate] duration-(--dur-fast) ease-out enabled:hover:border-ink enabled:hover:shadow-[0_3px_8px_-4px_oklch(0.2_0.006_256/0.3)] enabled:active:translate-y-px disabled:bg-sunken disabled:text-muted"
+      {@rest}
+    >
+      <span>{@text}</span>
+      <span :if={@level} class="flex-none text-[13.5px] text-muted">
+        <span class="tabular-nums">{@level.level}</span> · {@level.name}
+      </span>
+    </button>
+    """
   end
 
   attr :page, :atom, required: true
@@ -456,18 +497,16 @@ defmodule SwitchbackWeb.CoachComponents do
         :if={@starters}
         role="group"
         aria-label={"Ask about #{@name}"}
-        class="flex flex-wrap gap-1.5"
+        class="grid gap-[7px]"
       >
-        <.button
+        <.reply_button
           :for={{starter, n} <- Enum.with_index(CoachPage.starters(@page))}
           id={"coach-starter-#{n}"}
-          type="button"
+          text={starter}
           phx-click="starter"
           phx-value-text={starter}
           disabled={@disabled}
-        >
-          {starter}
-        </.button>
+        />
       </div>
     </div>
     """
@@ -486,44 +525,51 @@ defmodule SwitchbackWeb.CoachComponents do
 
   @doc "The message box, pinned at the bottom. While a run goes it waits and Send becomes Stop."
   def compose(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :square,
+        "absolute right-1.5 bottom-1.5 grid size-[34px] place-items-center rounded-md text-white transition-colors duration-(--dur-fast) disabled:cursor-not-allowed"
+      )
+
     ~H"""
     <.form
       for={@form}
       id="coach-form"
       phx-submit="send"
-      class="border-t border-coach-line px-5 pt-3 pb-4"
+      class="border-t border-coach-line px-5 pt-3.5 pb-[18px]"
     >
-      <div class="flex items-end gap-2 rounded-lg border border-line-strong bg-page py-2 pr-2 pl-3 transition-[border-color,box-shadow] duration-150 focus-within:border-ink-2 focus-within:shadow-input-focus has-disabled:border-line has-disabled:bg-sunken">
+      <div class="relative">
         <label for="coach-input" class="sr-only">Message the AI coach</label>
         <textarea
           id="coach-input"
           name={@form[:message].name}
-          rows="2"
+          rows="1"
           phx-hook=".CoachCompose"
           data-focus={@focus}
           disabled={@disabled or @busy}
           aria-describedby={@describedby}
           placeholder={(@disabled && @note) || placeholder(@disabled, @busy)}
-          class="min-h-10 flex-1 resize-none bg-transparent text-[13.5px] leading-snug outline-0 placeholder:text-muted disabled:cursor-not-allowed"
+          class="block h-[46px] max-h-40 w-full resize-none rounded-[10px] border border-coach-line bg-page py-[11px] pr-[52px] pl-3.5 text-base leading-[22px] text-ink shadow-[inset_0_1px_2px_oklch(0.2_0.006_256/0.05)] transition-[border-color,box-shadow] duration-(--dur-fast) ease-out placeholder:text-muted focus:border-ink focus:shadow-input-focus focus:outline-none disabled:cursor-not-allowed disabled:border-line disabled:bg-sunken disabled:shadow-none"
         >{@form[:message].value}</textarea>
-        <.button
+        <button
           :if={@busy}
           id="coach-stop"
           type="button"
           phx-click="stop"
-          class="h-[34px] flex-none"
+          class={[@square, "bg-shell hover:bg-shell-hover"]}
         >
-          <.icon name="hero-stop" class="size-3.5" /> Stop
-        </.button>
+          <.icon name="hero-stop-solid" class="size-3.5" /><span class="sr-only">Stop</span>
+        </button>
         <button
           :if={!@busy}
           id="coach-send"
           type="submit"
           aria-label="Send"
           disabled={@disabled}
-          class="grid size-[34px] flex-none cursor-pointer place-items-center rounded-md bg-ink text-white transition-colors duration-150 hover:bg-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:bg-line-strong"
+          class={[@square, "bg-shell enabled:hover:bg-shell-hover disabled:bg-line-strong"]}
         >
-          <.icon name="hero-arrow-up" class="size-4" />
+          <.icon name="hero-paper-airplane" class="size-4.5" />
         </button>
       </div>
       <p :if={@busy} id="coach-hint" class="mt-1.5 text-caption text-muted">
@@ -534,6 +580,13 @@ defmodule SwitchbackWeb.CoachComponents do
       export default {
         mounted() {
           this.focusToken = this.el.dataset.focus
+          this.fit = () => {
+            this.el.style.height = ""
+            if (this.el.scrollHeight > this.el.clientHeight) {
+              this.el.style.height = `${this.el.scrollHeight + 2}px`
+            }
+          }
+          this.el.addEventListener("input", this.fit)
           this.el.addEventListener("keydown", (e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
               e.preventDefault()
@@ -541,10 +594,11 @@ defmodule SwitchbackWeb.CoachComponents do
             }
           })
           this.el.form.addEventListener("submit", () => {
-            setTimeout(() => { this.el.value = "" }, 0)
+            setTimeout(() => { this.el.value = ""; this.fit() }, 0)
           })
         },
         updated() {
+          this.fit()
           if (this.el.dataset.focus !== this.focusToken) {
             this.focusToken = this.el.dataset.focus
             this.el.focus()
@@ -559,7 +613,7 @@ defmodule SwitchbackWeb.CoachComponents do
   defp placeholder(true, _busy), do: "The AI coach is off."
 
   defp placeholder(_disabled, _busy),
-    do: "Ask for a change, paste a job ad, or argue with the order"
+    do: "Ask the coach or paste a job ad"
 
   attr :status, :atom, required: true
   attr :failed, :atom, default: nil, doc: "nil, :rejected or :unfinished"
@@ -578,7 +632,7 @@ defmodule SwitchbackWeb.CoachComponents do
         aria-label={rail_label(@status, @failed)}
         class="relative grid size-9 cursor-pointer place-items-center rounded-md hover:bg-ink/6"
       >
-        <.mark />
+        <.icon name="hero-chat-bubble-oval-left-ellipsis" class="size-5 text-ink-2" />
         <span
           :if={@failed}
           id="coach-rail-dot"
