@@ -1807,3 +1807,12 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - test/switchback_web/live/profile_live_test.exs: passes in full at the base. A rule change only: two assertions move from the dropped `#profile-status` to `#profile-toast[role=status]`.
 
   Every other changed test file has a red-run.sh entry and a hand capture by case. The guard was off for that one transition and was checked back on (`true`). To reverse: move TASK-112 back to IN_PROGRESS.
+
+## TASK-113: Gap and Path as a line (2026-12-08)
+
+- **The coordinator widened TASK-113's Files modified at the claim**:
+  - `priv/static/images/skill-icons.svg`, for the approved recommendation that adds the Simple Icons HTML and CSS marks. No task's file list carried it, and frontend paths on Gap and Path show those skills.
+  - Exact paths for the new test files the J-10 and J-11 folds and the restyle are likely to need: `format_test.exs`, `stages_test.exs`, `page_context_test.exs`, `path_components_test.exs` and `gap_components_test.exs`. The scope guard's globs match only files that already exist.
+
+  To reverse: drop the paths from the manifest.
+- **TASK-113 runs in four chunks: Gap, Path drawing, Path behaviour and folds, then evidence.** TASK-112's single implementer ran out of turns partway through, and this task is larger. To reverse: nothing to undo; it is dispatch order only.
