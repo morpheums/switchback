@@ -17,6 +17,23 @@ defmodule SwitchbackWeb.Router do
     plug :accepts, ["json"]
   end
 
+  pipeline :mcp do
+    plug :accepts, ["json"]
+    plug SwitchbackWeb.Plugs.OriginCheck
+    plug SwitchbackWeb.Plugs.BearerAuth
+  end
+
+  scope "/mcp", SwitchbackWeb do
+    pipe_through :mcp
+
+    post "/", McpController, :message
+  end
+
+  scope "/mcp", SwitchbackWeb do
+    get "/", McpController, :method_not_allowed
+    delete "/", McpController, :method_not_allowed
+  end
+
   scope "/api", SwitchbackWeb do
     pipe_through :api
 

@@ -134,6 +134,45 @@ defmodule Switchback.Coach.ToolSpecs do
     ]
   end
 
+  @editor_notes %{
+    "record_skip_check" =>
+      "Record what the learner showed you about a skill they may skip: a check of their own work, after you asked them a question about it.",
+    "answer_quote" => "Words copied from the learner's own reply to your question."
+  }
+
+  @doc """
+  Specs for an MCP client: `inputSchema`, no `strict`, and each nullable field served as an
+  optional field of its base type. Unknown names are left out.
+  """
+  def protocol(names) do
+    for %{name: name} = spec <- specs(), name in names do
+      %{
+        name: name,
+        description: Map.get(@editor_notes, name, spec.description),
+        inputSchema: protocol_schema(name, spec.input_schema)
+      }
+    end
+  end
+
+  defp protocol_schema(tool, schema) do
+    nullable = for {key, %{type: [_, "null"]}} <- schema.properties, do: key
+
+    properties =
+      Map.new(schema.properties, fn {key, prop} ->
+        {key, prop |> base_type() |> editor_note(Atom.to_string(key), tool)}
+      end)
+
+    %{schema | properties: properties, required: schema.required -- nullable}
+  end
+
+  defp base_type(%{type: [type, "null"]} = prop), do: %{prop | type: type}
+  defp base_type(prop), do: prop
+
+  defp editor_note(prop, "answer_quote", "record_skip_check"),
+    do: %{prop | description: @editor_notes["answer_quote"]}
+
+  defp editor_note(prop, _key, _tool), do: prop
+
   defp template_slugs(kind),
     do: for(%{kind: ^kind, slug: slug} <- Skills.list_templates(), do: slug) |> Enum.join(", ")
 

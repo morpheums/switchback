@@ -59,7 +59,7 @@ defmodule Switchback.Coach.Tools do
   defp transact(scope, name, input, opts) do
     case Learners.transaction(scope, fn -> run(name, scope, input, opts) end) do
       {:ok, value} ->
-        if name in @plan_inputs, do: store_plan_version(scope, name)
+        if name in @plan_inputs, do: store_plan_version(scope, name, opts[:source])
         {:ok, value}
 
       {:error, reason} ->
@@ -67,8 +67,8 @@ defmodule Switchback.Coach.Tools do
     end
   end
 
-  defp store_plan_version(scope, name) do
-    Paths.current_with_version(scope, author: :coach)
+  defp store_plan_version(scope, name, source) do
+    Paths.current_with_version(scope, author: if(source == :editor, do: :editor, else: :coach))
   rescue
     error ->
       Logger.warning("coach #{name}: plan version not stored: #{Exception.message(error)}")
@@ -161,12 +161,12 @@ defmodule Switchback.Coach.Tools do
     end
   end
 
-  defp run("record_progress", scope, input, _opts) do
+  defp run("record_progress", scope, input, opts) do
     with {:ok, id} <- parse_id(input["skill_id"]),
          {:ok, minutes} <- minutes(input["minutes"]),
          {:ok, _row} <-
            Paths.record_minutes(scope, id, minutes, Clock.today(),
-             source: :coach,
+             source: if(opts[:source] == :editor, do: :editor, else: :coach),
              evidence: note(input["evidence"])
            ) do
       {:ok, %{status: "recorded", skill_id: id, minutes: minutes}}
@@ -205,6 +205,33 @@ defmodule Switchback.Coach.Tools do
   end
 
   defp run("record_skip_check", scope, input, opts) do
+    if opts[:source] == :editor,
+      do: editor_check(scope, input),
+      else: coach_check(scope, input, opts)
+  end
+
+  # The editor's agent: the server never sees the conversation, so the reply and quote rules cannot apply.
+  defp editor_check(scope, input) do
+    with {:ok, id} <- parse_id(input["skill_id"]),
+         {:ok, _name} <- skippable(scope, id),
+         {:ok, verdict} <- verdict(input["verdict"], nil),
+         {:ok, question} <- text(input, "question", @max_note),
+         {:ok, answer} <- text(input, "answer_quote", @max_note),
+         {:ok, reason} <- text(input, "reason", @max_note),
+         {:ok, _check} <-
+           Learners.record_skip_check(scope, %{
+             skill_id: id,
+             source: :editor,
+             verdict: verdict,
+             question: question,
+             answer: answer,
+             reason: reason
+           }) do
+      {:ok, %{status: "recorded", skill_id: id, verdict: Atom.to_string(verdict)}}
+    end
+  end
+
+  defp coach_check(scope, input, opts) do
     message = opts[:message]
 
     with {:ok, id} <- parse_id(input["skill_id"]),
