@@ -1,0 +1,39 @@
+defmodule SwitchbackWeb.FamilyKeyTest do
+  use ExUnit.Case, async: true
+
+  import Phoenix.Component
+  import Phoenix.LiveViewTest
+
+  alias Switchback.Skills.Skill
+  alias SwitchbackWeb.LevelLine
+
+  defp key(attrs) do
+    assigns = %{attrs: attrs}
+
+    ~H"""
+    <LevelLine.family_key {@attrs} />
+    """
+    |> rendered_to_string()
+    |> LazyHTML.from_fragment()
+  end
+
+  defp count(doc, selector), do: doc |> LazyHTML.query(selector) |> Enum.count()
+
+  test "names every skill family in words beside its swatch, which is hidden from readers" do
+    doc = key(id: "family-key")
+
+    for kind <- Skill.kinds() do
+      assert count(doc, "#family-key [data-family=#{kind}] [aria-hidden=true]") == 1
+
+      assert doc |> LazyHTML.query("#family-key [data-family=#{kind}]") |> LazyHTML.text() =~
+               ~r/\w/
+    end
+
+    assert count(doc, "#family-key [data-family]") == length(Skill.kinds())
+  end
+
+  test "the still-to-learn entry shows only when asked for" do
+    assert count(key(id: "family-key"), "#family-key [data-learn]") == 0
+    assert count(key(id: "family-key", learn: true), "#family-key [data-learn]") == 1
+  end
+end

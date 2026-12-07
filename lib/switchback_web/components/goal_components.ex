@@ -12,19 +12,22 @@ defmodule SwitchbackWeb.GoalComponents do
   import SwitchbackWeb.SessionComponents, only: [today_link: 1]
 
   alias Switchback.Clock
+  alias Switchback.Learners.{Goal, Scope}
   alias Switchback.Skills
   alias Switchback.Tiers
   alias SwitchbackWeb.DistanceBadge
+  alias SwitchbackWeb.LevelLine
+  alias SwitchbackWeb.SkillSearch
 
   @level_names Skills.level_names()
   @suggested_count 5
 
-  attr :goal, :any, required: true
+  attr :goal, Goal, default: nil
   attr :total, :integer, required: true
-  attr :distance, :any, default: nil
+  attr :distance, :atom, default: nil, values: [nil, :close, :medium, :far]
   attr :marks, :map, required: true
   attr :today_info, :any, default: nil
-  attr :current_scope, :map, required: true
+  attr :current_scope, Scope, required: true
 
   def goal_chapter(assigns) do
     ~H"""
@@ -66,20 +69,29 @@ defmodule SwitchbackWeb.GoalComponents do
           :if={!@goal}
           title="First: choose a goal"
           meta="Picking a template sets it straight away. Or describe it yourself."
-        />
+        >
+          <.button
+            id="choose-goal"
+            type="button"
+            variant="go"
+            phx-click={JS.focus_first(to: "#suggested-templates")}
+          >
+            Choose a goal <.icon name="hero-arrow-down" class="size-3.5" />
+          </.button>
+        </.continue_field>
       </:field>
     </.chapter>
     """
   end
 
-  attr :goal, :any, required: true
+  attr :goal, Goal, default: nil
   attr :total, :integer, required: true
-  attr :action_error, :any, default: nil
-  attr :add_form, :any, required: true
+  attr :action_error, :string, default: nil
+  attr :add_form, Phoenix.HTML.Form, required: true
   attr :results?, :boolean, required: true
   attr :searched?, :boolean, required: true
-  attr :results, :any, required: true
-  attr :goal_skills, :any, required: true
+  attr :results, Phoenix.LiveView.LiveStream, required: true
+  attr :goal_skills, Phoenix.LiveView.LiveStream, required: true
 
   def skills_card(assigns) do
     assigns = assign(assigns, level_names: @level_names)
@@ -88,6 +100,7 @@ defmodule SwitchbackWeb.GoalComponents do
     <.card :if={@total > 0 or @goal} aria-labelledby="skills-title">
       <.action_error id="goal-action-error" message={@action_error} />
       <.card_head id="skills-title" title="Goal skills" count={@total}>
+        <LevelLine.family_key id="family-key" />
         <:tools>
           <.button
             :if={@goal}
@@ -106,56 +119,13 @@ defmodule SwitchbackWeb.GoalComponents do
         </:tools>
       </.card_head>
 
-      <div
+      <SkillSearch.panel
         :if={@goal}
-        id="add-goal-skill-panel"
-        hidden
-        class="mx-5 mb-3.5 rounded-md bg-sunken px-4 py-3.5"
-      >
-        <.form
-          id="add-goal-skill-form"
-          for={@add_form}
-          phx-change="search"
-          phx-submit="search"
-          autocomplete="off"
-        >
-          <.input
-            id="add-goal-skill-q"
-            field={@add_form[:q]}
-            type="search"
-            label="Add a skill to the goal"
-            placeholder="Search skills, for example Docker"
-            phx-debounce="150"
-            wrapper_class="mb-0"
-            class="block h-9 w-full max-w-md rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
-          />
-        </.form>
-        <p
-          :if={@searched? and not @results?}
-          id="search-empty"
-          class="mt-1.5 text-small text-muted"
-        >
-          No skill matches that name, or it is already in your goal.
-        </p>
-        <ul
-          id="search-results"
-          phx-update="stream"
-          aria-label="Matching skills"
-          class={["mt-2 flex flex-wrap gap-2", !@results? && "hidden"]}
-        >
-          <li :for={{dom_id, skill} <- @results} id={dom_id}>
-            <.button
-              id={"result-button-#{skill.id}"}
-              type="button"
-              variant="small"
-              phx-click="add_result"
-              phx-value-id={skill.id}
-            >
-              <.icon name="hero-plus-micro" class="size-3" /> {skill.name}
-            </.button>
-          </li>
-        </ul>
-      </div>
+        add_form={@add_form}
+        results?={@results?}
+        searched?={@searched?}
+        results={@results}
+      />
 
       <div class="relative overflow-x-auto px-5 pb-4.5">
         <table id="goal-table" class="w-full min-w-160 table-fixed border-collapse text-small">
@@ -506,37 +476,34 @@ defmodule SwitchbackWeb.GoalComponents do
         >
           <input type="hidden" name={@row.form[:skill_id].name} value={@row.skill_id} />
           <span id={"target-label-#{@row.skill_id}"} class="sr-only">{@row.name} target level</span>
-          <div
-            id={"targets-#{@row.skill_id}"}
-            role="radiogroup"
-            aria-labelledby={"target-label-#{@row.skill_id}"}
-            aria-describedby={@row.errors != [] && "target-#{@row.skill_id}-error"}
-            class="flex"
-          >
-            <%= for n <- 1..5 do %>
-              <input
-                type="radio"
-                class="peer sr-only"
-                id={"target-#{@row.skill_id}-#{n}"}
-                name={@row.form[:level].name}
-                value={n}
-                checked={@row.level == n}
-              />
-              <label
-                for={"target-#{@row.skill_id}-#{n}"}
-                class="flex size-6 cursor-pointer items-center justify-center rounded-xs peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-ink"
-              >
-                <span class="sr-only">{n}, {Enum.at(@level_names, n - 1)}</span>
-                <span
-                  aria-hidden="true"
-                  class={["w-5", meter_cell(n <= @row.level, false, @row.level)]}
+          <div class="relative">
+            <LevelLine.level_line level={@row.level} kind={@row.kind} aria-hidden="true" />
+            <div
+              id={"targets-#{@row.skill_id}"}
+              role="radiogroup"
+              aria-labelledby={"target-label-#{@row.skill_id}"}
+              aria-describedby={@row.errors != [] && "target-#{@row.skill_id}-error"}
+              class="absolute top-1/2 left-0 h-6 w-24 -translate-y-1/2"
+            >
+              <%= for {x, n} <- Enum.with_index(LevelLine.stops(), 1) do %>
+                <input
+                  type="radio"
+                  class="peer sr-only"
+                  id={"target-#{@row.skill_id}-#{n}"}
+                  name={@row.form[:level].name}
+                  value={n}
+                  checked={@row.level == n}
                 />
-              </label>
-            <% end %>
+                <label
+                  for={"target-#{@row.skill_id}-#{n}"}
+                  style={"left: #{x - 12}px"}
+                  class="absolute top-0 flex size-6 cursor-pointer items-center justify-center rounded-full peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-ink"
+                >
+                  <span class="sr-only">{n}, {Enum.at(@level_names, n - 1)}</span>
+                </label>
+              <% end %>
+            </div>
           </div>
-          <span class="text-small text-ink-2" aria-hidden="true">
-            {@row.level} · {Enum.at(@level_names, @row.level - 1)}
-          </span>
         </.form>
         <p
           :if={@row.errors != []}

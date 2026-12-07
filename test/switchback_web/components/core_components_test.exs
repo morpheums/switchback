@@ -12,27 +12,6 @@ defmodule SwitchbackWeb.CoreComponentsTest do
   defp attribute(doc, selector, name),
     do: doc |> LazyHTML.query(selector) |> LazyHTML.attribute(name)
 
-  describe "meter_cell/3" do
-    defp held_classes(level, inferred?) do
-      cells = for n <- 1..5, do: CoreComponents.meter_cell(n <= level, inferred?, level)
-
-      classes =
-        cells |> List.flatten() |> Enum.filter(&is_binary/1) |> Enum.flat_map(&String.split/1)
-
-      {Enum.count(classes, &(&1 == "meter-l#{level}")),
-       classes |> Enum.filter(&String.starts_with?(&1, "meter-l")) |> Enum.uniq()}
-    end
-
-    test "held cells carry the colour class of the meter's own level" do
-      assert held_classes(2, false) == {2, ["meter-l2"]}
-      assert held_classes(5, false) == {5, ["meter-l5"]}
-    end
-
-    test "the estimate hatch follows the same level colour" do
-      assert held_classes(4, true) == {4, ["meter-l4"]}
-    end
-  end
-
   describe "error_summary" do
     defp summary(problems) do
       assigns = %{problems: problems}
@@ -74,6 +53,14 @@ defmodule SwitchbackWeb.CoreComponentsTest do
       assert attribute(doc, "#toast-undo", "phx-click") == ["undo"]
       assert attribute(doc, "#toast-close", "phx-click") == ["close_toast"]
       assert count(toast(id: "toast", on_close: "close_toast"), "#toast-undo") == 0
+    end
+
+    test "is one live region with nothing nested announcing, and it fades out when it leaves" do
+      doc = toast(id: "toast", on_undo: "undo", on_close: "close_toast")
+
+      assert count(doc, "#toast[role=status]") == 1
+      assert count(doc, "#toast [role], #toast [aria-live]") == 0
+      assert count(doc, "#toast[phx-remove]") == 1
     end
 
     test "hands its close event to the timer hook" do

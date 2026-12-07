@@ -25,7 +25,9 @@ defmodule Switchback.LearnersTest do
   end
 
   describe "change_goal/2" do
-    test "is valid for a titled goal and names what a blank title or a bad kind lacks", %{scope: scope} do
+    test "is valid for a titled goal and names what a blank title or a bad kind lacks", %{
+      scope: scope
+    } do
       assert Learners.change_goal(scope, %{kind: :project, title: "Ship it"}).valid?
 
       errors = Learners.change_goal(scope, %{"kind" => "nonsense", "title" => " "}).errors

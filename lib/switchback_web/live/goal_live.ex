@@ -8,6 +8,7 @@ defmodule SwitchbackWeb.GoalLive do
   alias Switchback.Tiers
   alias SwitchbackWeb.ActionError
   alias SwitchbackWeb.Params
+  alias SwitchbackWeb.SkillSearch
   alias SwitchbackWeb.Undo
 
   import SwitchbackWeb.GoalComponents
@@ -29,16 +30,12 @@ defmodule SwitchbackWeb.GoalLive do
     socket =
       socket
       |> stream_configure(:goal_skills, dom_id: &"goal-skill-#{&1.skill_id}")
-      |> stream_configure(:results, dom_id: &"search-result-#{&1.id}")
-      |> stream(:results, [])
+      |> SkillSearch.init()
       |> assign(
         page_title: "Goal",
         roles: Enum.filter(templates, &(&1.kind == :role)),
         stacks: Enum.filter(templates, &(&1.kind == :stack)),
         manual_form: manual_form(%{}, []),
-        add_form: add_form(""),
-        results?: false,
-        searched?: false,
         row_errors: %{},
         toast: nil,
         pending: nil,
@@ -114,18 +111,8 @@ defmodule SwitchbackWeb.GoalLive do
     end
   end
 
-  def handle_event("search", %{"add" => %{"q" => q}}, socket) do
-    results = search(socket, q)
-
-    {:noreply,
-     socket
-     |> assign(
-       add_form: add_form(q),
-       results?: results != [],
-       searched?: String.trim(q) != ""
-     )
-     |> stream(:results, results, reset: true)}
-  end
+  def handle_event("search", %{"add" => %{"q" => q}}, socket),
+    do: {:noreply, SkillSearch.search(socket, q, socket.assigns.order)}
 
   def handle_event("add_result", %{"id" => id}, socket) do
     scope = socket.assigns.current_scope
@@ -223,8 +210,7 @@ defmodule SwitchbackWeb.GoalLive do
         {:ok, _row} ->
           {:noreply,
            socket
-           |> assign(add_form: add_form(""), results?: false, searched?: false)
-           |> stream(:results, [], reset: true)
+           |> SkillSearch.clear()
            |> load()}
 
         _ ->
@@ -250,13 +236,7 @@ defmodule SwitchbackWeb.GoalLive do
     end
   end
 
-  defp search(socket, q) do
-    held = MapSet.new(socket.assigns.order)
-    socket.assigns.current_scope |> Skills.search(q) |> Enum.reject(&MapSet.member?(held, &1.id))
-  end
-
   defp manual_form(params, errors), do: to_form(params, as: :manual, errors: errors)
-  defp add_form(q), do: to_form(%{"q" => q}, as: :add)
 
   @impl true
   def handle_info({:plan_changed, _version}, socket), do: {:noreply, load(socket)}
