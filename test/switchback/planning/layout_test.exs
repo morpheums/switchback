@@ -87,6 +87,18 @@ defmodule Switchback.Planning.LayoutTest do
     assert row(layout, 7).helper == nil
   end
 
+  test "a helper carries where its credit comes from: generic until a check, then the check's source" do
+    {profile, _plan, layout} = fixture()
+    assert %{basis: "generic", verdict: nil, check_source: nil} = row(layout, 1).helper
+
+    goal = %{skills: [wants(1, 3)], target_stack: nil}
+    prefs = %{skip_checks: %{1 => %{verdict: :partly, source: :editor}}}
+    checked = Planning.plan(profile, goal, graph(), prefs, @today)
+
+    assert %{basis: "checked", verdict: "partly", check_source: "editor"} =
+             Layout.build(checked, graph(), profile).rows |> hd() |> Map.fetch!(:helper)
+  end
+
   test "a part-way step saves the level already held and names no helper" do
     {_profile, _plan, layout} = fixture()
     docker = row(layout, 5)

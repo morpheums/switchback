@@ -3,6 +3,7 @@ defmodule SwitchbackWeb.GapLiveTest do
 
   import Phoenix.LiveViewTest
 
+  alias Switchback.Coach.SkipCheck
   alias Switchback.Learners
   alias Switchback.Learners.Scope
   alias Switchback.Paths
@@ -421,5 +422,154 @@ defmodule SwitchbackWeb.GapLiveTest do
     |> Learners.list_goal_skills()
     |> Enum.find(&(&1.skill.name == "Gleam"))
     |> Map.fetch!(:skill_id)
+  end
+
+  describe "where each skip comes from" do
+    defp coach_key(key) do
+      previous = Application.fetch_env(:switchback, :anthropic_api_key)
+      Application.put_env(:switchback, :anthropic_api_key, key)
+
+      on_exit(fn ->
+        case previous do
+          {:ok, value} -> Application.put_env(:switchback, :anthropic_api_key, value)
+          :error -> Application.delete_env(:switchback, :anthropic_api_key)
+        end
+      end)
+    end
+
+    defp carry_over(scope, skills) do
+      set_goal(scope, skills, [{"Phoenix", 3}])
+      Learners.put_profile_skill(scope, %{skill_id: skills["Docker"].id, level: 3})
+
+      Repo.insert!(%Transfer{
+        from_id: skills["Docker"].id,
+        to_id: skills["Phoenix"].id,
+        percent: 40
+      })
+
+      skills["Phoenix"].id
+    end
+
+    defp check!(scope, skill_id, verdict, source \\ :coach) do
+      {:ok, _} =
+        Learners.record_skip_check(scope, %{
+          skill_id: skill_id,
+          verdict: verdict,
+          source: source,
+          question: "What happens when the email is taken?",
+          answer: "it returns the changeset with an error",
+          reason: "It named the changeset path."
+        })
+    end
+
+    test "with the coach off every credit reads generic estimate and the check is disabled", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      coach_key(nil)
+      phoenix = carry_over(scope, skills)
+      {:ok, view, _html} = live(conn, ~p"/gap")
+
+      assert has_element?(view, "#helped-by-#{phoenix}", "generic estimate")
+      refute has_element?(view, "#helped-by-#{phoenix} [data-basis=checked]")
+      assert has_element?(view, "#check-skips[disabled]")
+      assert has_element?(view, "#check-skips-reason", "ANTHROPIC_API_KEY")
+    end
+
+    test "with the coach on, the action sends the request on this transport", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      coach_key("test-key-not-real")
+      carry_over(scope, skills)
+      :ok = SkipCheck.subscribe(self())
+      Req.Test.stub(Switchback.Coach.Anthropic, &Req.Test.json(&1, %{"content" => "ok"}))
+      {:ok, view, _html} = live(conn, ~p"/gap")
+      coach = find_live_child(view, "coach-live")
+      Req.Test.allow(Switchback.Coach.Anthropic, self(), coach.pid)
+
+      refute has_element?(view, "#check-skips[disabled]")
+      view |> element("#check-skips") |> render_click()
+
+      assert_receive :check_skips
+      render_async(coach)
+    end
+
+    test "a checked row says so and its detail shows the check", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      phoenix = carry_over(scope, skills)
+      check!(scope, phoenix, :shown)
+      {:ok, view, _html} = live(conn, ~p"/gap")
+
+      assert has_element?(view, "#helped-by-#{phoenix} [data-basis=checked]", "checked")
+      refute has_element?(view, "#check-detail-#{phoenix}")
+
+      view |> element("#gap-row-#{phoenix}") |> render_click()
+
+      assert has_element?(
+               view,
+               "#check-detail-#{phoenix}",
+               "What happens when the email is taken?"
+             )
+
+      assert has_element?(
+               view,
+               "#check-detail-#{phoenix}",
+               "it returns the changeset with an error"
+             )
+
+      assert has_element?(view, "#check-detail-#{phoenix}", "It named the changeset path.")
+      assert has_element?(view, "#clear-check-#{phoenix}", "Clear check")
+    end
+
+    test "an editor check reads as reported by the coding agent", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      phoenix = carry_over(scope, skills)
+      check!(scope, phoenix, :partly, :editor)
+      {:ok, view, _html} = live(conn, ~p"/gap")
+
+      assert has_element?(view, "#helped-by-#{phoenix}", "reported by your coding agent")
+    end
+
+    test "Clear check returns the row to the generic estimate and Undo puts the check back", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      phoenix = carry_over(scope, skills)
+      {:ok, generic} = Paths.current(scope)
+      check!(scope, phoenix, :not_shown)
+      {:ok, view, _html} = live(conn, ~p"/gap")
+      {:ok, checked} = Paths.current(scope)
+      generic_percent = generic.estimates[phoenix].credit.percent
+      checked_percent = checked.estimates[phoenix].credit.percent
+      assert checked_percent != generic_percent
+      assert has_element?(view, "#helped-by-#{phoenix}", "#{checked_percent}%")
+
+      view |> element("#gap-row-#{phoenix}") |> render_click()
+      view |> element("#clear-check-#{phoenix}") |> render_click()
+
+      assert has_element?(view, "#helped-by-#{phoenix}", "generic estimate")
+      refute has_element?(view, "#check-detail-#{phoenix}")
+      assert has_element?(view, "#gap-toast", "generic estimate")
+      assert Learners.list_skip_checks(scope) == []
+      assert List.first(Paths.versions(scope)).author == :you
+      assert has_element?(view, "#helped-by-#{phoenix}", "#{generic_percent}%")
+      assert has_element?(view, "#gap-row-#{phoenix}", "#{generic.estimates[phoenix].total} h")
+
+      view |> element("#gap-toast-undo") |> render_click()
+
+      assert has_element?(view, "#helped-by-#{phoenix} [data-basis=checked]")
+      assert [%{skill_id: ^phoenix, verdict: :not_shown}] = Learners.list_skip_checks(scope)
+      assert has_element?(view, "#helped-by-#{phoenix}", "#{checked_percent}%")
+    end
   end
 end

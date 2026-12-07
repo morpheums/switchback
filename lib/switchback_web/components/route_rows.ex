@@ -3,6 +3,7 @@ defmodule SwitchbackWeb.RouteRows do
   use Phoenix.Component
 
   import SwitchbackWeb.CoreComponents, only: [icon: 1, level_class: 1, skill_icon: 1]
+  import SwitchbackWeb.GapComponents, only: [check_detail: 1, credit_source: 1]
 
   alias Switchback.Planning.Layout
 
@@ -15,6 +16,7 @@ defmodule SwitchbackWeb.RouteRows do
   attr :layout, Layout, required: true
   attr :pinned, :integer, default: nil, doc: "the pinned step's skill id"
   attr :show_unused?, :boolean, default: false
+  attr :checks, :map, default: %{}, doc: "skill id to its recorded check"
 
   def route_rows(assigns) do
     pinned = Enum.find(assigns.layout.rows, &(&1.skill.skill_id == assigns.pinned))
@@ -70,6 +72,7 @@ defmodule SwitchbackWeb.RouteRows do
             tab_stop?={row.skill.skill_id == @tab_stop}
             lit?={@lit?}
             statuses={@statuses}
+            check={@checks[row.skill.skill_id]}
           />
         </tbody>
         <tfoot>
@@ -202,6 +205,7 @@ defmodule SwitchbackWeb.RouteRows do
   attr :tab_stop?, :boolean, required: true
   attr :lit?, :boolean, required: true
   attr :statuses, :map, required: true
+  attr :check, :any, default: nil
 
   defp step_row(assigns) do
     ~H"""
@@ -290,7 +294,7 @@ defmodule SwitchbackWeb.RouteRows do
       <td id={"helped-by-#{@row.skill.skill_id}"} class={td()}>
         <span
           :if={@row.helper}
-          class="grid grid-cols-[minmax(0,236px)_96px_40px] items-center gap-x-3"
+          class="grid grid-cols-[minmax(0,190px)_72px_40px_minmax(0,190px)] items-center gap-x-3"
         >
           <span data-part="helper" class="flex min-w-0 items-center gap-1.5 rounded-md py-1">
             <.skill_icon
@@ -316,6 +320,7 @@ defmodule SwitchbackWeb.RouteRows do
           <span data-part="saving" class="font-semibold text-transfer">
             {@row.helper.percent}%<span class="sr-only"> of the step skipped</span>
           </span>
+          <.credit_source helper={@row.helper} />
         </span>
         <span :if={!@row.helper and @row.status == :partial} class="text-ink-2">
           You're at level {@row.held} already
@@ -344,6 +349,11 @@ defmodule SwitchbackWeb.RouteRows do
         >
           <.icon name="hero-x-mark-micro" class="size-4" />
         </SwitchbackWeb.CoreComponents.button>
+      </td>
+    </tr>
+    <tr :if={(@pinned? and @check) && @row.helper && @row.helper.basis == "checked"}>
+      <td colspan="7" class="border-b border-line bg-primary-tint px-3 py-2.5">
+        <.check_detail check={@check} />
       </td>
     </tr>
     """

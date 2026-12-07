@@ -231,6 +231,41 @@ defmodule SwitchbackWeb.PathLiveTest do
       assert has_element?(view, "#helped-by-#{skills["Elixir"].id}", "Nothing you know")
     end
 
+    test "the skip line says where the credit comes from, and a check shows as a banner line", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills, [{"Phoenix", 3}, {"Elixir", 3}])
+      Learners.put_profile_skill(scope, %{skill_id: skills["Docker"].id, level: 3})
+
+      Repo.insert!(%Transfer{
+        from_id: skills["Docker"].id,
+        to_id: skills["Phoenix"].id,
+        percent: 40
+      })
+
+      phoenix = skills["Phoenix"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+      view |> element("#open-#{phoenix}") |> render_click()
+      assert has_element?(view, "#helped-by-#{phoenix}", "generic estimate")
+
+      {:ok, _} =
+        Learners.record_skip_check(scope, %{
+          skill_id: phoenix,
+          verdict: :not_shown,
+          question: "What does a changeset do?",
+          answer: "no idea",
+          reason: "It could not say."
+        })
+
+      {:ok, _} = Paths.current_with_version(scope, author: :coach)
+
+      assert has_element?(view, "#helped-by-#{phoenix} [data-basis=checked]", "checked")
+      assert has_element?(view, "#banner-line", "Phoenix: skip 40% to")
+      assert has_element?(view, "#banner-line", "after a check")
+    end
+
     test "shows the hours math, and one row is open at a time", %{
       conn: conn,
       scope: scope,

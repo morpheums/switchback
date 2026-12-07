@@ -2,7 +2,8 @@ defmodule SwitchbackWeb.GapLive do
   @moduledoc "Gap analysis: the goal skills against the profile, with prerequisites added and custom skills."
   use SwitchbackWeb, :live_view
 
-  alias Switchback.Coach.Walkthrough
+  alias Switchback.Coach
+  alias Switchback.Coach.{SkipCheck, Walkthrough}
   alias Switchback.Learners
   alias Switchback.Paths
   alias Switchback.Planning.Layout
@@ -11,6 +12,7 @@ defmodule SwitchbackWeb.GapLive do
   alias SwitchbackWeb.Params
   alias SwitchbackWeb.Undo
 
+  import SwitchbackWeb.GapComponents
   import SwitchbackWeb.PlanComponents, only: [load_error: 1, load_failed?: 1]
   import SwitchbackWeb.RouteRows
   import SwitchbackWeb.SessionComponents, only: [today_for: 2, today_link: 1]
@@ -188,6 +190,30 @@ defmodule SwitchbackWeb.GapLive do
     end
   end
 
+  def handle_event("check_skips", _params, socket) do
+    if socket.assigns.coach? and connected?(socket), do: SkipCheck.request(transport_pid(socket))
+    {:noreply, socket}
+  end
+
+  def handle_event("clear_check", %{"id" => id}, socket) do
+    scope = socket.assigns.current_scope
+
+    with {:ok, skill_id} <- Params.parse_id(id),
+         {:ok, check} <- Learners.clear_skip_check(scope, skill_id),
+         {:ok, _} <- Paths.current_with_version(scope, author: :you) do
+      name =
+        Enum.find_value(
+          socket.assigns.route.rows,
+          &(&1.skill.skill_id == skill_id && &1.skill.name)
+        )
+
+      text = "Cleared the check on #{name}. Its skip is the generic estimate again."
+      {:noreply, socket |> load() |> Undo.toast(text, {:restore_skip_check, check})}
+    else
+      _ -> {:noreply, ActionError.fail(socket, "That check is not there to clear.")}
+    end
+  end
+
   def handle_event("undo", _params, socket), do: Undo.undo(socket, &load/1)
 
   def handle_event("close_toast", _params, socket), do: {:noreply, assign(socket, toast: nil)}
@@ -290,6 +316,8 @@ defmodule SwitchbackWeb.GapLive do
       today_info: today_for(scope, marks),
       plan: plan,
       route: layout,
+      checks: Map.new(Learners.list_skip_checks(scope), &{&1.skill_id, &1}),
+      coach?: Coach.status() == :ready,
       order: order,
       profile_total: length(profile),
       estimates: Enum.count(profile, &(not &1.confirmed)),
@@ -424,6 +452,7 @@ defmodule SwitchbackWeb.GapLive do
               >
                 <.icon name="hero-plus-micro" class="size-3" /> Add a skill
               </.button>
+              <.check_skips :if={@plan && !@nothing?} coach?={@coach?} />
             </:tools>
           </.card_head>
 
@@ -452,7 +481,7 @@ defmodule SwitchbackWeb.GapLive do
             No step {@missing_step}
           </p>
 
-          <.route_rows layout={@route} pinned={@pinned} show_unused?={@show_unused?} />
+          <.route_rows layout={@route} pinned={@pinned} show_unused?={@show_unused?} checks={@checks} />
         </.card>
       </div>
     </Layouts.app>
@@ -539,197 +568,4 @@ defmodule SwitchbackWeb.GapLive do
 
   defp skills(1), do: "skill"
   defp skills(_), do: "skills"
-
-  attr :add_form, :any, required: true
-  attr :query, :string, required: true
-  attr :searched?, :boolean, required: true
-  attr :results?, :boolean, required: true
-  attr :results, :any, required: true
-  attr :custom_open?, :boolean, required: true
-  attr :custom_form, :any, required: true
-  attr :custom_errors, :list, required: true
-  attr :kind_options, :list, required: true
-
-  defp add_panel(assigns) do
-    ~H"""
-    <div id="add-goal-skill-panel" hidden class="mx-5 mb-3.5 rounded-md bg-sunken px-4 py-3.5">
-      <.form
-        id="add-goal-skill-form"
-        for={@add_form}
-        phx-change="search"
-        phx-submit="search"
-        autocomplete="off"
-      >
-        <.input
-          id="add-goal-skill-q"
-          field={@add_form[:q]}
-          type="search"
-          label="Add a skill to the goal"
-          placeholder="Search skills, for example Docker"
-          phx-debounce="150"
-          wrapper_class="mb-0"
-          class={input_class()}
-        />
-      </.form>
-      <ul
-        id="search-results"
-        phx-update="stream"
-        aria-label="Matching skills"
-        class={["mt-2 flex flex-wrap gap-2", !@results? && "hidden"]}
-      >
-        <li :for={{dom_id, skill} <- @results} id={dom_id}>
-          <.button
-            id={"result-button-#{skill.id}"}
-            type="button"
-            variant="small"
-            phx-click="add_result"
-            phx-value-id={skill.id}
-          >
-            <.icon name="hero-plus-micro" class="size-3" /> {skill.name}
-          </.button>
-        </li>
-      </ul>
-      <p :if={@searched? and not @results?} id="search-empty" class="mt-1.5 text-small text-muted">
-        Nothing in the graph matches. The last option adds it as a custom skill, which only you see.
-      </p>
-      <.button
-        :if={@searched? and !@custom_open?}
-        id="add-custom-option"
-        type="button"
-        variant="small"
-        class="mt-2"
-        phx-click="open_custom"
-      >
-        <.icon name="hero-plus-micro" class="size-3" /> Add “{@query}” as a custom skill
-      </.button>
-
-      <.custom_skill_form
-        :if={@custom_open?}
-        form={@custom_form}
-        errors={@custom_errors}
-        kind_options={@kind_options}
-      />
-    </div>
-    """
-  end
-
-  attr :form, :any, required: true
-  attr :errors, :list, required: true
-  attr :kind_options, :list, required: true
-
-  defp custom_skill_form(assigns) do
-    assigns = assign(assigns, failed: Keyword.keys(assigns.errors))
-
-    ~H"""
-    <.form
-      id="custom-skill-form"
-      for={@form}
-      phx-change="change_custom"
-      phx-submit="add_custom"
-      class="mt-3 grid gap-3"
-    >
-      <.error_summary id="custom-errors" problems={problems(@errors)} />
-
-      <h3 class="text-base font-semibold">New custom skill</h3>
-      <div class="grid grid-cols-3 gap-3 max-[760px]:grid-cols-1">
-        <.custom_field id="custom-name" label="Name" field={:name} errors={@errors}>
-          <input
-            id="custom-name"
-            type="text"
-            name={@form[:name].name}
-            value={@form[:name].value}
-            maxlength="120"
-            aria-invalid={:name in @failed && "true"}
-            aria-describedby={:name in @failed && "custom-name-error"}
-            class={input_class()}
-          />
-        </.custom_field>
-        <.custom_field id="custom-kind" label="Kind" field={:kind} errors={@errors}>
-          <select
-            id="custom-kind"
-            name={@form[:kind].name}
-            aria-invalid={:kind in @failed && "true"}
-            aria-describedby={:kind in @failed && "custom-kind-error"}
-            class={input_class()}
-          >
-            <option value="" selected={@form[:kind].value in [nil, ""]}>Choose…</option>
-            <option
-              :for={{label, value} <- @kind_options}
-              value={value}
-              selected={@form[:kind].value == value}
-            >
-              {label}
-            </option>
-          </select>
-        </.custom_field>
-        <.custom_field
-          id="custom-base-hours"
-          label="Hours to learn it"
-          field={:base_hours}
-          errors={@errors}
-          help="From zero to a working level."
-        >
-          <input
-            id="custom-base-hours"
-            type="text"
-            inputmode="decimal"
-            name={@form[:base_hours].name}
-            value={@form[:base_hours].value}
-            aria-invalid={:base_hours in @failed && "true"}
-            aria-describedby={
-              if(:base_hours in @failed,
-                do: "custom-base-hours-error custom-base-hours-help",
-                else: "custom-base-hours-help"
-              )
-            }
-            class={[input_class(), "text-right tabular-nums"]}
-          />
-        </.custom_field>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <.button id="custom-submit" type="submit" variant="default" phx-disable-with="Adding…">
-          Add {@form[:name].value |> to_string() |> String.trim() |> name_or("skill")}
-        </.button>
-        <.button id="custom-cancel" type="button" variant="quiet" phx-click="cancel_custom">
-          Cancel
-        </.button>
-      </div>
-    </.form>
-    """
-  end
-
-  attr :id, :string, required: true
-  attr :label, :string, required: true
-  attr :field, :atom, required: true
-  attr :errors, :list, required: true
-  attr :help, :string, default: nil
-  slot :inner_block, required: true
-
-  defp custom_field(assigns) do
-    assigns = assign(assigns, message: assigns.errors[assigns.field])
-
-    ~H"""
-    <div class="flex flex-col gap-1">
-      <label for={@id} class="text-caption font-label text-muted">{@label}</label>
-      {render_slot(@inner_block)}
-      <.field_error id={"#{@id}-error"} message={@message && @message <> "."} />
-      <p :if={@help} id={"#{@id}-help"} class="text-caption text-muted">{@help}</p>
-    </div>
-    """
-  end
-
-  defp field_id(:base_hours), do: "custom-base-hours"
-  defp field_id(field), do: "custom-#{field}"
-
-  defp problems(errors), do: for({field, message} <- errors, do: {field_id(field), message})
-
-  defp first_invalid([{field, _message}]), do: "#" <> field_id(field)
-  defp first_invalid(_several), do: "#custom-errors"
-
-  defp name_or("", fallback), do: fallback
-  defp name_or(name, _fallback), do: name
-
-  defp input_class do
-    "block h-9 w-full rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-2 aria-[invalid=true]:border-danger"
-  end
 end
