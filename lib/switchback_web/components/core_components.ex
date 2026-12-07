@@ -154,7 +154,10 @@ defmodule SwitchbackWeb.CoreComponents do
         mounted() {
           this.pointer = false
           this.onPointer = () => { this.pointer = true }
-          this.onKey = () => { this.pointer = false }
+          this.onKey = () => {
+            this.pointer = false
+            document.querySelector("[data-pointer-focus]")?.removeAttribute("data-pointer-focus")
+          }
           addEventListener("pointerdown", this.onPointer, true)
           addEventListener("keydown", this.onKey, true)
           this.handleEvent("sb:focus", ({to}) => {
@@ -247,13 +250,13 @@ defmodule SwitchbackWeb.CoreComponents do
   end
 
   @doc "A level meter of five cells in the level's colour; `inferred` hatches the held cells (DESIGN 3.17)."
-  attr :level, :integer, required: true
+  attr :level, :integer, required: true, doc: "0 to 5; nil draws an empty meter"
   attr :inferred, :boolean, default: false
 
   def level_meter(assigns) do
     ~H"""
     <span aria-hidden="true" class="inline-flex items-center gap-0.5">
-      <span :for={n <- 1..5} class={meter_cell(n <= @level, @inferred, @level)} />
+      <span :for={n <- 1..5} class={meter_cell(n <= (@level || 0), @inferred, @level)} />
     </span>
     """
   end
@@ -264,6 +267,7 @@ defmodule SwitchbackWeb.CoreComponents do
   def level_class(3), do: "meter-l3"
   def level_class(4), do: "meter-l4"
   def level_class(5), do: "meter-l5"
+  def level_class(_), do: nil
 
   @doc false
   def meter_cell(on?, inferred?, level) do
