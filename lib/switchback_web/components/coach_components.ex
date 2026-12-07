@@ -3,7 +3,9 @@ defmodule SwitchbackWeb.CoachComponents do
   use SwitchbackWeb, :html
 
   alias Switchback.Coach.Error
+  alias Switchback.Coach.SkipCheck
   alias SwitchbackWeb.CoachPage
+  alias SwitchbackWeb.CodeCard
 
   @rows ~w(no_key auth refused retrying unreachable spend_limit timeout malformed unfinished too_long
            crashed stopped)a
@@ -17,7 +19,9 @@ defmodule SwitchbackWeb.CoachComponents do
     "add_custom_skill" => {"Added a skill of your own", "add a skill of your own"},
     "reorder" => {"Moved a step in your path", "move a step in your path"},
     "set_time_budget" => {"Set your minutes and study days", "set your minutes and study days"},
-    "record_progress" => {"Recorded your progress", "record your progress"}
+    "record_progress" => {"Recorded your progress", "record your progress"},
+    "show_code" => {"Showed you a piece of code", "show you a piece of code"},
+    "record_skip_check" => {"Recorded a skip check", "record a skip check"}
   }
 
   @doc "The notice row for a coach error."
@@ -372,6 +376,13 @@ defmodule SwitchbackWeb.CoachComponents do
         working={@turn.working}
         failed={@turn.error != nil and @turn.error.row != :retrying}
       />
+      <CodeCard.card
+        :for={{shown, n} <- Enum.with_index(@turn.code)}
+        id={dom(@turn, "code-#{n}")}
+        label={shown.label}
+        code={shown.code}
+        caption={shown.caption}
+      />
       <div :if={@turn.text not in [nil, ""]} data-role="coach" class="text-[13.5px] leading-normal">
         <span class="mb-0.5 block text-caption font-semibold text-ink-2">AI coach</span>
         <p class="max-w-[40ch] whitespace-pre-line">{@turn.text}</p>
@@ -384,14 +395,14 @@ defmodule SwitchbackWeb.CoachComponents do
           <b class="font-semibold text-ink">{@turn.chosen}</b>
         </p>
         <div
-          :if={@turn.current and @turn.replies != [] and is_nil(@turn.chosen)}
+          :if={@turn.current and offered(@turn) != [] and is_nil(@turn.chosen)}
           id={dom(@turn, "replies")}
           role="group"
           aria-label={@turn.text}
           class="mt-2.5 flex flex-wrap gap-1.5"
         >
           <.button
-            :for={{reply, n} <- Enum.with_index(@turn.replies)}
+            :for={{reply, n} <- Enum.with_index(offered(@turn))}
             id={dom(@turn, "reply-#{n}")}
             type="button"
             phx-click="reply"
@@ -412,6 +423,15 @@ defmodule SwitchbackWeb.CoachComponents do
       />
     </div>
     """
+  end
+
+  # A run that showed code always offers "I don't know" beside the model's own replies.
+  defp offered(%{code: []} = turn), do: turn.replies
+
+  defp offered(turn) do
+    if Enum.any?(turn.replies, &SkipCheck.dont_know?/1),
+      do: turn.replies,
+      else: turn.replies ++ [SkipCheck.dont_know()]
   end
 
   attr :page, :atom, required: true

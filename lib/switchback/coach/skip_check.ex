@@ -1,11 +1,78 @@
 defmodule Switchback.Coach.SkipCheck do
   @moduledoc """
-  The pure rules of the skip check (addition 6.4): parsing coach-written Elixir without
-  creating atoms, matching a quote to the learner's reply, and the skill whose code was
-  last shown. The tools in `Switchback.Coach.Tools` apply them.
+  The skip check (addition 6.4): the fixed starter and the request that carries the Gap
+  page's button to the coach on the same transport, plus the pure rules the tools apply:
+  parsing coach-written Elixir without creating atoms, matching a quote to the learner's
+  reply, and the skill whose code was last shown.
   """
 
+  alias Switchback.Learners.Scope
+  alias Switchback.Paths
+  alias Switchback.Planning.Step
+
   @dont_know "I don't know"
+  @shown "Check what I can skip"
+  @max_steps 3
+
+  @doc "What the learner sees as their message."
+  @spec shown() :: String.t()
+  def shown, do: @shown
+
+  @doc "The message sent to the coach, or `:none` when no open step has an unchecked skip credit."
+  @spec starter(Scope.t()) :: {:ok, String.t()} | :none
+  def starter(%Scope{} = scope) do
+    case candidates(scope) do
+      [] -> :none
+      rows -> {:ok, text(Enum.map(rows, &line/1))}
+    end
+  end
+
+  defp candidates(scope) do
+    case Paths.current(scope) do
+      {:ok, plan} ->
+        for step <- plan.steps,
+            Step.open?(step),
+            item = Enum.find(plan.gap_items, &(&1.skill_id == step.skill_id)),
+            %{} = credit <- [item.skip_credit],
+            Map.get(credit, :basis) != "checked" do
+          {step, credit, plan.estimates[step.skill_id].total}
+        end
+        |> Enum.sort_by(fn {step, _credit, hours} -> {-hours, step.position} end)
+        |> Enum.take(@max_steps)
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  defp line({step, credit, _hours}) do
+    "- #{step.skill_name} (skill_id #{step.skill_id}): skip #{credit.percent}% " <>
+      "from #{credit.skill_name}"
+  end
+
+  defp text(lines) do
+    """
+    #{@shown}. These steps carry a skip credit that nobody has checked:
+    #{Enum.join(lines, "\n")}
+
+    Go through them one at a time, largest first. For each: call show_code with a short piece \
+    of the target skill (a config file, a command or a short scenario for a skill that is not \
+    code), then ask one question that real carry-over would answer. Do not teach before my \
+    answer. After my reply, call record_skip_check with a verdict, the words of mine that \
+    decided it, quoted, and one sentence why.\
+    """
+  end
+
+  @doc "Asks the coach on `transport` to start the check."
+  @spec request(pid()) :: :ok | {:error, term()}
+  def request(transport),
+    do: Phoenix.PubSub.broadcast(Switchback.PubSub, topic(transport), :check_skips)
+
+  @doc "Subscribes the calling process to skip-check requests on this transport."
+  @spec subscribe(pid()) :: :ok | {:error, term()}
+  def subscribe(transport), do: Phoenix.PubSub.subscribe(Switchback.PubSub, topic(transport))
+
+  defp topic(transport), do: "coach_skip_check:" <> inspect(transport)
 
   @doc "The reply button for a learner who cannot answer; its text is the reply, so it meets the quote rule."
   @spec dont_know() :: String.t()

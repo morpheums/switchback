@@ -10,6 +10,7 @@ defmodule SwitchbackWeb.CoachLive do
   alias Switchback.Coach
   alias Switchback.Coach.Error
   alias Switchback.Coach.Retry
+  alias Switchback.Coach.SkipCheck
   alias Switchback.Coach.Walkthrough
   alias SwitchbackWeb.CoachComponents
   alias SwitchbackWeb.CoachPage
@@ -23,6 +24,7 @@ defmodule SwitchbackWeb.CoachLive do
     if connected?(socket) do
       CoachPage.subscribe(transport_pid(socket))
       Walkthrough.subscribe(transport_pid(socket))
+      SkipCheck.subscribe(transport_pid(socket))
     end
 
     socket =
@@ -83,7 +85,8 @@ defmodule SwitchbackWeb.CoachLive do
   def handle_event("retry", _params, %{assigns: %{turn: %{error: error} = turn}} = socket)
       when error != nil do
     if socket.assigns.run_ref == nil and socket.assigns.status in [:ready, :rejected] do
-      {:noreply, run(socket, %{turn | error: nil, text: nil, replies: [], working: true})}
+      {:noreply,
+       run(socket, %{turn | error: nil, text: nil, replies: [], code: [], working: true})}
     else
       {:noreply, socket}
     end
@@ -116,6 +119,8 @@ defmodule SwitchbackWeb.CoachLive do
     {:noreply, check_levels(socket)}
   end
 
+  def handle_info(:check_skips, socket), do: {:noreply, check_skips(socket)}
+
   def handle_info(:coach_run_ended, socket), do: {:noreply, socket}
 
   def handle_info({:coach_page, page}, socket) do
@@ -135,7 +140,8 @@ defmodule SwitchbackWeb.CoachLive do
       | working: false,
         error: nil,
         text: result.text,
-        replies: result.replies
+        replies: result.replies,
+        code: result.code
     }
 
     {:noreply,
@@ -152,25 +158,44 @@ defmodule SwitchbackWeb.CoachLive do
     do: {:noreply, finish_failed(socket, Error.new(:crashed))}
 
   defp check_levels(socket) do
+    check_flow(socket, "check your levels", "Every level is already confirmed.", fn scope ->
+      Walkthrough.starter(scope)
+    end)
+    |> case do
+      {:begin, text} -> begin_turn(socket, text, shown: Walkthrough.shown())
+      {:note, socket} -> socket
+    end
+  end
+
+  defp check_skips(socket) do
+    none = "No step with a skip credit is left to check."
+
+    case check_flow(socket, "check what you can skip", none, &SkipCheck.starter/1) do
+      {:begin, text} -> begin_turn(socket, text, shown: SkipCheck.shown())
+      {:note, socket} -> socket
+    end
+  end
+
+  defp check_flow(socket, doing, none, starter) do
     cond do
       can_send?(socket) ->
-        case Walkthrough.starter(socket.assigns.current_scope) do
-          {:ok, text} -> begin_turn(socket, text, shown: Walkthrough.shown())
-          :none -> assign(socket, levels_note: "Every level is already confirmed.")
+        case starter.(socket.assigns.current_scope) do
+          {:ok, text} -> {:begin, text}
+          :none -> {:note, assign(socket, levels_note: none)}
         end
 
       socket.assigns.status == :off ->
-        assign(socket, levels_note: "The coach is off, so it cannot check your levels.")
+        {:note, assign(socket, levels_note: "The coach is off, so it cannot #{doing}.")}
 
       socket.assigns.status == :rejected ->
-        assign(socket,
-          levels_note: "The coach's API key was rejected, so it cannot check your levels."
-        )
+        {:note,
+         assign(socket,
+           levels_note: "The coach's API key was rejected, so it cannot #{doing}."
+         )}
 
       true ->
-        assign(socket,
-          levels_note: "The coach is busy right now. Try again in a moment."
-        )
+        {:note,
+         assign(socket, levels_note: "The coach is busy right now. Try again in a moment.")}
     end
   end
 
@@ -207,6 +232,7 @@ defmodule SwitchbackWeb.CoachLive do
       error: nil,
       text: nil,
       replies: [],
+      code: [],
       chosen: nil
     }
 
