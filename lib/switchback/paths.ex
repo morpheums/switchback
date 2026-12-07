@@ -258,6 +258,23 @@ defmodule Switchback.Paths do
     end
   end
 
+  @doc "The plan as it would be with one goal skill at `level`; the saved target is untouched."
+  @spec preview_target(Scope.t(), pos_integer(), 1..5) ::
+          {:ok, Plan.t()} | {:error, :no_goal | :not_in_goal}
+  def preview_target(%Scope{} = scope, skill_id, level) do
+    with {:ok, inputs} <- inputs(scope),
+         true <-
+           Enum.any?(inputs.goal.skills, &(&1.skill_id == skill_id)) || {:error, :not_in_goal} do
+      skills =
+        Enum.map(
+          inputs.goal.skills,
+          &if(&1.skill_id == skill_id, do: %{&1 | target_level: level}, else: &1)
+        )
+
+      {:ok, build(put_in(inputs.goal.skills, skills), logged_minutes(scope))}
+    end
+  end
+
   @doc """
   Stores `plan` as the learner's next version and broadcasts it.
 
