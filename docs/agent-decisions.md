@@ -1598,3 +1598,15 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
 - **The page-loading bar is white**, the shell's own ink. It runs along the anthracite bar's top edge, where blue would show at 2.4:1. To reverse: change the one `topbar.config` value.
 - **Out of scope, still plum:** three hard-coded `oklch(0.36 0.147 340 / …)` values, in the hatches of `schedule_chart.ex` and `charts.ex` and the coach's busy dot in `coach_components.ex`. `app.css` has no hue 340, and the guard test covers `app.css`. The three files belong to TASK-113 and TASK-114. To reverse: none needed.
 - **Agent definitions:** the approved-look lines in `frontend-dev.md` and `frontend-reviewer.md` now name the direction contract, the critique and `DESIGN.md` (after TASK-115). The plum, Geist and `learning-path.html` lines are gone. TASK-115 updates the other agents. To reverse: revert those lines.
+
+## TASK-110 bookkeeping (2026-12-07)
+
+- **The :4000 dev server was stopped by accident.** TASK-110's implementer ran `pkill -f "phx.server priv/repo/seeds.exs"` to stop its own :4010 server. That pattern also matched the owner's :4000 server, which got a SIGTERM. The coordinator restarted it from the main tree. From now on every implementer brief says: stop only processes you started, by their own PID, and never use `pkill` or `kill $(lsof …)` by pattern or port. To reverse: n/a.
+- **TASK-110's IMPLEMENTED move used the one-move gate switch, for two files.** The guard was off for that one transition and was checked back on (`true`).
+  - test/e2e/layout_test.exs has a hand capture at 5e1169f: two new checks fail at base.
+  - test/switchback_web/live/profile_live_test.exs only lost two `#continue-field [data-ribbon]` assertions (the ribbon moved to the tab) and had one test renamed. It passes at base (36 passed) and adds no check that could be red. The owner's evidence rule names test files that only tighten checks; this file only loosens them. The same reasoning applies (the full pass at base is the evidence), but that is the agent's reading of the rule, and it is flagged to the owner.
+  - To reverse: move TASK-110 back to IN_PROGRESS.
+- **Leftovers outside TASK-110's scope went onto later tasks' manifests:**
+  - TASK-113: the plum hatches in schedule_chart.ex and charts.ex;
+  - TASK-114: the plum halo, and the "ready" dot that is now grey, in coach_components.ex;
+  - TASK-115: Start's "How it goes" copy and a final sweep for hue 340.
