@@ -1909,3 +1909,9 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
 - **Chunk C: chapter crossfade is a `.Chapter` hook, with the first page load told apart by a flag on `<html>`.** The first chapter to mount sets `data-sb-arrived`; every later chapter (a live navigation) fades the head and the block after it from 0.6 over 180 ms. A first load, and a first move from a page with no chapter, do not fade. To reverse: delete the hook.
 - **Chunk C: the Saved toast's check is an inline SVG path drawn by a stroke animation, on every toast.** The row wash is the toast hook flashing the saved row's cells in the family colour (14 percent, 600 ms, fading out), because the wash needs the row to be updated and the toast appears with it. 600 ms is above the 150 to 200 ms of the other transitions; a wash that short cannot be seen. To reverse: restore `hero-check-micro` and drop `wash`.
 - **Chunk C: hover.** Route rows, Skill profile rows and Progress rows already took a background only. Path's step rows had no hover; they now take `--color-sunken` on hover and focus within, never a shadow. Profile rows also take it on focus within. Template tiles keep their 1 px lift. To reverse: drop the two `#steps-table` lines.
+- **After chunk C, the coordinator added `gap_components.ex` to TASK-114's Files modified.**
+  - Gap's lede saving (`#gap-lede`) is one of the totals the plan says to tween, and it lives there. The scope guard stopped chunk C's edit.
+  - Chunk C's two e2e tween cases waited with `Process.sleep(400)`, which AGENTS.md forbids, and one of them failed once. A follow-up replaces the sleeps with a state the hook sets while it runs.
+  - Chunk C made some early edits through Python heredocs instead of the Edit tool. Every file it touched is in scope; `git diff --name-only` was checked.
+
+  To reverse: drop the path.
