@@ -1319,6 +1319,7 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
   - The blocker is a test asserting Tailwind classes in `gap_live_test.exs`. It comes from 476dbca, part of Group 12's rework. That commit was outside this unit, and Group 12's board had already approved it.
   - The deletion is now a REQUIRED item on TASK-105 (item 7). There it gets the full-base-pass evidence a tighten-only change needs.
   - Reverse: re-open TASK-095 and delete the test there.
+  - Scope, stated outright: nazgul/reviews/GROUP-13/diff.patch shows three `gap_live_test.exs` hunks only because TASK-096's base (8ecb3dc) predates Group 12's rework. They are Group 12 base drift from 476dbca, an ancestor of 88f3f85, and belong to no TASK-096 to 099 file list.
 - **Rejoined D8 to D11 with the template's own separator, not new lines.**
   - TASK-097 had joined each entry's "Agent's role" and "Commits" lines with " - " to keep the work log under 200 lines.
   - Restoring the line breaks would make it exactly 200 lines. So the two fields are now joined with " · ", which the template already uses for When · Area and Commits · Looking back.
