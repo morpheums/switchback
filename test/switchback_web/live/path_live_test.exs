@@ -235,6 +235,74 @@ defmodule SwitchbackWeb.PathLiveTest do
     end
   end
 
+  describe "the route card" do
+    test "comes before the schedule, and its key names only the families in use", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, view, html} = live(conn, ~p"/path")
+
+      {route, _} = :binary.match(html, "id=\"steps-section\"")
+      {schedule, _} = :binary.match(html, "id=\"schedule-card\"")
+      assert route < schedule
+
+      assert has_element?(view, "#steps-section #route-key [data-family=tool]")
+      refute has_element?(view, "#route-key [data-family=language]")
+      assert has_element?(view, "#route-key [data-here]")
+      refute has_element?(view, "#route-key [data-interchange]")
+    end
+
+    test "the key adds the interchange entry once a known skill shortens a step", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills, [{"Phoenix", 3}, {"Elixir", 3}])
+      Learners.put_profile_skill(scope, %{skill_id: skills["Docker"].id, level: 3})
+
+      Repo.insert!(%Transfer{
+        from_id: skills["Docker"].id,
+        to_id: skills["Phoenix"].id,
+        percent: 40
+      })
+
+      {:ok, view, _html} = live(conn, ~p"/path")
+      assert has_element?(view, "#route-key [data-interchange]")
+    end
+
+    test "each step's sub line carries its session count", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, plan} = Paths.current(scope)
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      for slot <- Paths.path_steps(plan) do
+        sub = view |> element("#step-#{slot.step.skill_id} [data-part=sub]") |> render() |> text()
+        assert sub =~ "#{slot.sessions} session"
+      end
+    end
+
+    test "an open step lays its facts out as labelled rows", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      elixir = skills["Elixir"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+      view |> element("#open-#{elixir}") |> render_click()
+
+      for row <- ~w(needs-first helped-by time why-here) do
+        assert has_element?(view, "#step-detail-#{elixir} dd##{row}-#{elixir}")
+      end
+    end
+  end
+
   describe "an open step" do
     test "names the known skill that shortens it, with the share it skips", %{
       conn: conn,

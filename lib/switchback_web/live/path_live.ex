@@ -387,6 +387,18 @@ defmodule SwitchbackWeb.PathLive do
       />
 
       <.path_views pinned={@pinned}>
+        <.steps_section
+          :if={@plan && !@nothing?}
+          plan={@plan}
+          rows={@rows}
+          pinned={@pinned}
+          missing_step={@missing_step}
+          status={@status}
+          action_error={@action_error}
+          rule={@rule}
+          numbers={@numbers}
+          today={@today}
+        />
         <.schedule_card
           :if={@plan && !@nothing?}
           plan={@plan}
@@ -402,18 +414,6 @@ defmodule SwitchbackWeb.PathLive do
           pinned={@pinned}
           today={@today}
           current_scope={@current_scope}
-        />
-        <.steps_section
-          :if={@plan && !@nothing?}
-          plan={@plan}
-          rows={@rows}
-          pinned={@pinned}
-          missing_step={@missing_step}
-          status={@status}
-          action_error={@action_error}
-          rule={@rule}
-          numbers={@numbers}
-          today={@today}
         />
       </.path_views>
     </Layouts.app>

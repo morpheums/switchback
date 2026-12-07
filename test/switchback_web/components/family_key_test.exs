@@ -36,4 +36,17 @@ defmodule SwitchbackWeb.FamilyKeyTest do
     assert count(key(id: "family-key"), "#family-key [data-learn]") == 0
     assert count(key(id: "family-key", learn: true), "#family-key [data-learn]") == 1
   end
+
+  test "kinds limits the families shown, and here and interchange add their entries" do
+    doc = key(id: "route-key", kinds: [:tool, :language])
+
+    assert count(doc, "#route-key [data-family]") == 2
+    assert count(doc, "#route-key [data-family=framework]") == 0
+    assert count(doc, "#route-key [data-here]") == 0
+    assert count(doc, "#route-key [data-interchange]") == 0
+
+    doc = key(id: "route-key", kinds: [:tool], here: true, interchange: true)
+    assert count(doc, "#route-key [data-here] [aria-hidden=true]") == 1
+    assert count(doc, "#route-key [data-interchange] [aria-hidden=true]") == 1
+  end
 end

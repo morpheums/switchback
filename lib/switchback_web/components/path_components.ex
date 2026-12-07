@@ -266,38 +266,43 @@ defmodule SwitchbackWeb.PathComponents do
     assigns =
       assign(assigns,
         tab_stop_id: tab_stop_id(assigns.pinned, assigns.rows),
-        last_kind: assigns.rows |> List.last() |> then(&(&1 && &1.skill.kind)) || :tool
+        last_kind: assigns.rows |> List.last() |> then(&(&1 && &1.skill.kind)) || :tool,
+        kinds: assigns.rows |> Enum.map(& &1.skill.kind) |> Enum.uniq(),
+        interchange?: Enum.any?(assigns.rows, &(&1.helper != nil))
       )
 
     ~H"""
-    <section id="steps-section" aria-labelledby="steps-heading">
-      <div class="flex flex-wrap items-baseline gap-x-3 px-1 pb-3">
-        <h2 id="steps-heading" class="text-title font-semibold tracking-title">
-          Steps<span class="ml-1.5 font-normal text-muted">{length(@rows)}</span>
-        </h2>
-        <p :if={@pinned} id="pin-line" class="text-small text-ink-2">
-          Pinned: <b class="font-semibold text-ink">{pinned_name(@rows, @pinned)}</b>
-          ·
-          <button
-            id="clear-pin"
-            type="button"
-            phx-click="clear_pin"
-            class="cursor-pointer underline underline-offset-2 hover:text-ink"
-          >Clear</button>
-        </p>
-      </div>
+    <.card id="steps-section" aria-labelledby="steps-heading">
+      <.card_head id="steps-heading" title="Your route" count={length(@rows)}>
+        <LevelLine.family_key
+          id="route-key"
+          kinds={@kinds}
+          here
+          interchange={@interchange?}
+        />
+      </.card_head>
+      <p :if={@pinned} id="pin-line" class="px-5 pb-2 text-small text-ink-2">
+        Pinned: <b class="font-semibold text-ink">{pinned_name(@rows, @pinned)}</b>
+        ·
+        <button
+          id="clear-pin"
+          type="button"
+          phx-click="clear_pin"
+          class="cursor-pointer underline underline-offset-2 hover:text-ink"
+        >Clear</button>
+      </p>
       <p
         :if={@missing_step}
         id="step-missing"
         role="status"
-        class="px-1 pb-2 text-small text-ink-2"
+        class="px-5 pb-2 text-small text-ink-2"
       >
         No step {@missing_step}
       </p>
       <div
         id="steps-status"
         role="status"
-        class="mb-2 flex min-h-0 flex-wrap items-center gap-x-3 text-small text-ink-2 empty:hidden"
+        class="mx-5 mb-2 flex min-h-0 flex-wrap items-center gap-x-3 text-small text-ink-2 empty:hidden"
       >
         <%= if @status do %>
           <span>{@status.text}</span>
@@ -305,7 +310,7 @@ defmodule SwitchbackWeb.PathComponents do
         <% end %>
       </div>
       <.action_error id="path-action-error" message={@action_error} />
-      <div class="relative overflow-x-auto [container:steps/inline-size]">
+      <div class="relative overflow-x-auto px-2 pb-2 [container:steps/inline-size]">
         <table id="steps-table" class="w-full min-w-185 table-fixed border-collapse text-small">
           <caption class="sr-only">
             The steps in the order you learn them, drawn as one line with a station per step: a double ring where a skill you know shortens the step. Level, dates and hours. Open a step for what it needs first, the math and the why.
@@ -365,7 +370,7 @@ defmodule SwitchbackWeb.PathComponents do
           </tfoot>
         </table>
       </div>
-    </section>
+    </.card>
     """
   end
 
@@ -379,7 +384,6 @@ defmodule SwitchbackWeb.PathComponents do
       true -> Enum.join(names, ", ")
     end
   end
-
 
   defp tab_stop_id(nil, [%{id: id} | _rows]), do: id
   defp tab_stop_id(pinned, _rows), do: pinned
@@ -579,6 +583,9 @@ defmodule SwitchbackWeb.PathComponents do
                 <span class={["font-label", LevelLine.family_text(@row.skill.kind)]}>
                   {LevelLine.family_name(@row.skill.kind)}
                 </span>
+                <span :if={@row.slot.sessions > 0}>
+                  · {Format.plural(@row.slot.sessions, "session")}
+                </span>
                 <span :if={@row.current?} id="today-tag" class="font-semibold text-ink">
                   · Today<span class="sr-only">, continue here</span>
                 </span>
@@ -700,9 +707,11 @@ defmodule SwitchbackWeb.PathComponents do
             Nothing you know
           <% end %>
         </dd>
+        <dt class="text-caption font-label text-muted">Time</dt>
+        <dd id={"time-#{@row.id}"} class="text-ink-2">{@row.estimate.reason}</dd>
+        <dt class="text-caption font-label text-muted">Why here</dt>
+        <dd id={"why-here-#{@row.id}"} class="max-w-[62ch] text-ink-2">{@row.step.reason}</dd>
       </dl>
-      <p class="text-small text-muted">{@row.estimate.reason}</p>
-      <p class="max-w-[62ch] text-small leading-relaxed text-ink-2">{@row.step.reason}</p>
       <div class="flex flex-wrap gap-2">
         <.button
           id={"move-up-#{@row.id}"}

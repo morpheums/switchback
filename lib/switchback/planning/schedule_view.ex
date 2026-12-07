@@ -177,8 +177,8 @@ defmodule Switchback.Planning.ScheduleView do
   defp summary(nil, _today, weeks), do: "Schedule: #{weeks} weeks, one bar per step."
 
   defp summary(finish, today, weeks) do
-    from = Calendar.strftime(today, "%a %-d %b")
-    to = Calendar.strftime(finish, "%a %-d %b" <> year(finish, today))
+    from = Calendar.strftime(today, "%a %-d %b %Y")
+    to = Calendar.strftime(finish, "%a %-d %b %Y")
 
     "Schedule: #{weeks} #{if weeks == 1, do: "week", else: "weeks"} from #{from}, finish #{to}, one bar per step."
   end

@@ -8,7 +8,6 @@ defmodule SwitchbackWeb.ProfileComponents do
   """
   use SwitchbackWeb, :html
 
-
   import SwitchbackWeb.LevelLine, only: [level_line: 1, family_fill: 1]
   import SwitchbackWeb.SkillEditor, only: [skill_editor: 1, level_choice: 1]
 

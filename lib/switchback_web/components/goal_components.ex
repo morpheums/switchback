@@ -8,7 +8,6 @@ defmodule SwitchbackWeb.GoalComponents do
   """
   use SwitchbackWeb, :html
 
-
   alias Switchback.Learners.{Goal, Scope}
   alias Switchback.Skills
   alias SwitchbackWeb.DistanceBadge

@@ -288,12 +288,22 @@ defmodule SwitchbackWeb.LevelLine do
   @doc "What each family colour means: its swatch, drawn as the line and stop it labels, then its name."
   attr :id, :string, required: true
   attr :learn, :boolean, default: false, doc: "adds the dashed still-to-learn entry"
+  attr :kinds, :list, default: nil, doc: "the families to show; all of them when nil"
+  attr :here, :boolean, default: false, doc: "adds the you-are-here entry"
+  attr :interchange, :boolean, default: false, doc: "adds the shortened-by-what-you-know entry"
   attr :rest, :global
 
   def family_key(assigns) do
+    shown = assigns.kinds || Switchback.Skills.Skill.kinds()
+
     assigns =
       assign(assigns,
-        families: Enum.map(Switchback.Skills.Skill.kinds(), &{&1, family_name(&1)})
+        families:
+          for(
+            kind <- Switchback.Skills.Skill.kinds(),
+            kind in shown,
+            do: {kind, family_name(kind)}
+          )
       )
 
     ~H"""
@@ -322,6 +332,23 @@ defmodule SwitchbackWeb.LevelLine do
           <circle cx="11" cy="5" r="3.75" fill="white" stroke="var(--line)" stroke-width="2.5" />
         </svg>
         {name}
+      </li>
+      <li :if={@here} data-here class="inline-flex items-center gap-1.5 whitespace-nowrap">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="shrink-0">
+          <circle cx="8" cy="8" r="7" fill="var(--color-signal)" />
+        </svg>
+        You are here
+      </li>
+      <li
+        :if={@interchange}
+        data-interchange
+        class="inline-flex items-center gap-1.5 whitespace-nowrap"
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="shrink-0">
+          <circle cx="8" cy="8" r="6.5" fill="white" stroke="var(--color-ink)" stroke-width="1.5" />
+          <circle cx="8" cy="8" r="3.5" fill="white" stroke="var(--color-ink)" stroke-width="1.5" />
+        </svg>
+        Shortened by what you know
       </li>
       <li :if={@learn} data-learn class="inline-flex items-center gap-1.5 whitespace-nowrap">
         <svg width="26" height="10" viewBox="0 0 26 10" aria-hidden="true" class="shrink-0">
