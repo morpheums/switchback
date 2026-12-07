@@ -33,6 +33,15 @@ defmodule Switchback.Skills.Rubric do
   @spec names() :: [String.t()]
   def names, do: Enum.map(@levels, & &1.name)
 
+  @doc ~s(One reply button per level, lowest first: its years without "about", as in "4 to 7 years".)
+  @spec year_replies() :: [String.t()]
+  def year_replies do
+    for %{years: years} <- @levels do
+      {first, rest} = years |> String.replace_prefix("about ", "") |> String.split_at(1)
+      String.upcase(first) <> rest
+    end
+  end
+
   @doc "The line under the levels: years are one input, never the whole score."
   @spec note() :: String.t()
   def note, do: @data["note"]

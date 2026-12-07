@@ -101,9 +101,21 @@ defmodule Switchback.Coach.ToolSpecs do
       }),
       spec(
         "offer_replies",
-        "Show reply buttons. They render below your whole reply, after its text, so put the question in the text.",
+        "Show reply buttons. They render below your whole reply, after its text, so put the question in the text. " <>
+          "Kind years shows one button per level rubric line, its years as in 4 to 7 years, and ignores replies.",
         %{
-          replies: %{type: "array", items: %{type: "string"}}
+          kind: %{
+            type: "string",
+            enum: ["answers", "years"],
+            description:
+              "years for any question on years of use or depth of experience; answers otherwise."
+          },
+          replies: %{
+            type: ["array", "null"],
+            items: %{type: "string"},
+            description:
+              "Short answers, at most 5, each 1 to 60 characters. Null with kind years."
+          }
         }
       ),
       spec(

@@ -13,5 +13,6 @@ defmodule Switchback.Coach.PromptTest do
     assert system =~ "which rubric line"
     assert system =~ "ask how many years and what they built"
     assert system =~ "never from repo data alone"
+    assert system =~ "offer_replies with kind years"
   end
 end

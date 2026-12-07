@@ -17,6 +17,7 @@ Where the build agent leaves things that need the owner. Remove an item once it 
 - **Fault switch:** on `/dev/demo`, timeout, 500, 429 and garbage each give the designed message. Check the scripted reply starts with "Scripted stand-in, not the real coach."
 - **Coach metrics:** after a demo run, open `/dev/dashboard/metrics` and check the call, retry and failure metrics.
 - **Level rubric (TASK-080, D17):** run `mix switchback.live`. "L6 CV" now also checks that each CV-derived row's evidence cites years or job dates. Then, with the coach, answer a level question without years and check it asks for them and names the rubric line before setting the level.
+- **Year buttons (TASK-108, D17):** on the next keyed run, ask the coach to check a level and see that its years question shows five buttons, "Under 1 year" to "7 years or more", from the rubric.
 - **JSON API:** `curl -H "Authorization: Bearer <resume token>" http://localhost:4000/api/profile` (and `/api/gap`, `/api/path`). Never paste a real token into a file.
 
 ## Look in a browser (1440 and 390 px; keyboard and reduced motion too)

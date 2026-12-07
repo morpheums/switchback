@@ -9,6 +9,7 @@ defmodule Switchback.Coach.Tools do
   alias Switchback.Coach.SkipCheck, as: CoachSkipCheck
   alias Switchback.Learners.{Learner, Scope}
   alias Switchback.Planning.Step
+  alias Switchback.Skills.Rubric
 
   require Logger
 
@@ -168,6 +169,10 @@ defmodule Switchback.Coach.Tools do
       {:ok, %{status: "recorded", skill_id: id, minutes: minutes}}
     end
   end
+
+  # Year buttons come from the rubric, never the model: its own buckets once stopped at 4+.
+  defp run("offer_replies", _scope, %{"kind" => "years"}, _opts),
+    do: {:ok, %{replies: Rubric.year_replies()}}
 
   defp run("offer_replies", _scope, input, _opts) do
     replies = input["replies"]
