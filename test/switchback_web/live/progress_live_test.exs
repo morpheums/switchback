@@ -494,4 +494,23 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       refute has_element?(path, "#step-#{skills["Docker"].id}")
     end
   end
+
+  test "a goal the coach sets elsewhere updates the open page", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    {:ok, view, _html} = live(conn, ~p"/progress")
+    assert has_element?(view, "#progress-no-path")
+
+    {:ok, _} =
+      Switchback.Coach.Tools.dispatch(scope, "set_goal", %{
+        "kind" => "project",
+        "title" => "Ship the API",
+        "skills" => [%{"skill_id" => skills["Phoenix"].id, "target_level" => 3}]
+      })
+
+    refute has_element?(view, "#progress-no-path")
+    assert has_element?(view, "#progress-card")
+  end
 end

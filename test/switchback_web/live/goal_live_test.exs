@@ -483,4 +483,26 @@ defmodule SwitchbackWeb.GoalLiveTest do
       assert previous == to_string(Enum.at(ids, -2))
     end
   end
+
+  test "a goal the coach sets elsewhere updates the open page and the shell", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    {:ok, view, _html} = live(conn, ~p"/goal")
+    assert has_element?(view, "header #no-goal")
+
+    docker = skills["Docker"].id
+
+    {:ok, %{status: "saved"}} =
+      Switchback.Coach.Tools.dispatch(scope, "set_goal", %{
+        "kind" => "project",
+        "title" => "Ship the API",
+        "skills" => [%{"skill_id" => docker, "target_level" => 3}]
+      })
+
+    assert has_element?(view, "header #running-head", "Ship the API")
+    assert has_element?(view, "#goal-title")
+    assert has_element?(view, "#goal-skill-#{docker}")
+  end
 end

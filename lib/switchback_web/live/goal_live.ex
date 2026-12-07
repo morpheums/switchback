@@ -3,6 +3,7 @@ defmodule SwitchbackWeb.GoalLive do
   use SwitchbackWeb, :live_view
 
   alias Switchback.Learners
+  alias Switchback.Paths
   alias Switchback.Skills
   alias Switchback.Tiers
   alias SwitchbackWeb.ActionError
@@ -21,6 +22,8 @@ defmodule SwitchbackWeb.GoalLive do
 
   @impl true
   def mount(_params, _session, socket) do
+    if connected?(socket), do: Paths.subscribe(socket.assigns.current_scope)
+
     templates = Skills.list_templates()
 
     socket =
@@ -254,6 +257,9 @@ defmodule SwitchbackWeb.GoalLive do
 
   defp manual_form(params, errors), do: to_form(params, as: :manual, errors: errors)
   defp add_form(q), do: to_form(%{"q" => q}, as: :add)
+
+  @impl true
+  def handle_info({:plan_changed, _version}, socket), do: {:noreply, load(socket)}
 
   defp load(socket) do
     scope = socket.assigns.current_scope

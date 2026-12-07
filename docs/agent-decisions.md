@@ -1739,3 +1739,10 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   J-14 to J-19 are after the deadline. To reverse: cancel TASK-118 to TASK-125, delete the "Code-quality panel folds" sections, and point TASK-112 back at TASK-117.
 - **J-5 to J-7 run after the restyle, not before as the panel suggested.** The owner approved that order, and J-6 splits `Paths` with `defdelegate`, so callers do not change either way. TASK-122 moves any functions the restyle adds to `Paths` into their new home. To reverse: make TASK-112 depend on TASK-123, and TASK-121 on TASK-120.
 - **TASK-118 to TASK-120 sit in Group 18, and TASK-121 to TASK-125 in a new Group 19.** The pre-restyle items share Group 18's one review board, so no extra review lands before the deadline. The optional items get their own board, so Group 18's review does not wait on them.
+
+## TASK-118: open pages follow a goal changed elsewhere (2026-12-07)
+
+- **The fix reuses the plan-change broadcast; no context change.** The coach's set-goal tool already ends in `Paths.current_with_version`, which broadcasts `{:plan_changed, _}` whenever the plan differs, so Goal and Profile now subscribe to it on connected mount and reload. To reverse: drop the `Paths.subscribe` call and the `handle_info` clause in each of `goal_live.ex` and `profile_live.ex`.
+- **Profile got the same fix, because its test failed at the base.** Gap and Progress already subscribed and their new tests passed at the base. Profile also reassigns its `goal` on the broadcast, since mount was the only place that read it.
+- **Known limit: a goal change that leaves the plan identical sends no broadcast**, so an open page stays as it was until the next event. Widening that means broadcasting from `Learners.set_goal`, which is outside this task's files.
+- **The tests change the goal and profile through `Coach.Tools.dispatch`, as the coach does**, not through `Learners.set_goal` alone, which never broadcasts.

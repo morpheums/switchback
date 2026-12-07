@@ -2,7 +2,7 @@ defmodule SwitchbackWeb.ProfileLive do
   @moduledoc "Skill profile: one table of what you know, by family, with evidence and Confirm on request (UX-51, UX-16, UX-17, UX-31)."
   use SwitchbackWeb, :live_view
 
-  alias Switchback.{Coach, Learners}
+  alias Switchback.{Coach, Learners, Paths}
   alias Switchback.Coach.Walkthrough
   alias Switchback.Skills
   alias Switchback.Skills.Skill
@@ -44,7 +44,10 @@ defmodule SwitchbackWeb.ProfileLive do
 
   @impl true
   def mount(params, _session, socket) do
-    if connected?(socket), do: Walkthrough.subscribe(transport_pid(socket))
+    if connected?(socket) do
+      Paths.subscribe(socket.assigns.current_scope)
+      Walkthrough.subscribe(transport_pid(socket))
+    end
 
     socket =
       Enum.reduce(@kinds, socket, fn kind, acc ->
@@ -270,6 +273,13 @@ defmodule SwitchbackWeb.ProfileLive do
     do: {:noreply, ProfileImport.total(socket, run, total)}
 
   def handle_info({:import_total, _ref, _total}, socket), do: {:noreply, socket}
+
+  def handle_info({:plan_changed, _version}, socket),
+    do:
+      {:noreply,
+       socket
+       |> assign(goal: Learners.get_goal(socket.assigns.current_scope))
+       |> load(reset: true)}
 
   def handle_info(:coach_run_ended, socket), do: {:noreply, load(socket, reset: true)}
 
