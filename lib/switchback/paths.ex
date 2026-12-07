@@ -28,7 +28,7 @@ defmodule Switchback.Paths do
 
   @doc "The schedule slots still to learn: steps already at target are left out."
   @spec path_steps(Planning.Plan.t()) :: [struct()]
-  def path_steps(plan), do: Enum.filter(plan.schedule.steps, &Step.open?(&1.step))
+  def path_steps(plan), do: Layout.open_slots(plan)
 
   @doc """
   The current plan with its stored version and the diff to the version before it.

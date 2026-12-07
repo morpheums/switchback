@@ -283,7 +283,7 @@ defmodule SwitchbackWeb.PathLive do
     case result do
       {:ok, %{plan: plan, version: version, diff: diff}} ->
         route = Paths.route(scope, plan)
-        rows = rows(plan, route)
+        rows = Layout.path_rows(plan, route)
 
         assign(socket,
           plan: plan,
@@ -313,41 +313,6 @@ defmodule SwitchbackWeb.PathLive do
           today_info: nil,
           history: []
         )
-    end
-  end
-
-  # Steps already at target stay in the plan with no hours; the table lists only what is left to learn.
-  defp rows(plan, route) do
-    rows = build_rows(plan, route)
-    entries = Enum.map(rows, &%{number: &1.number, name: &1.step.skill_name, needs: &1.needs})
-
-    for {row, hint} <- Enum.zip(rows, Layout.move_hints(entries)) do
-      Map.merge(row, %{up_hint: hint.up, down_hint: hint.down})
-    end
-  end
-
-  defp build_rows(plan, route) do
-    slots = Paths.path_steps(plan)
-    routed = Map.new(route.rows, &{&1.skill.skill_id, &1})
-
-    for {slot, number} <- Enum.with_index(slots, 1) do
-      step = slot.step
-      routed = Map.fetch!(routed, step.skill_id)
-
-      %{
-        id: step.skill_id,
-        number: number,
-        step: step,
-        skill: routed.skill,
-        status: routed.status,
-        slot: slot,
-        estimate: plan.estimates[step.skill_id],
-        current?: number == 1,
-        last?: number == length(slots),
-        needs: routed.needs_first,
-        helper: routed.helper,
-        saves: routed.saves
-      }
     end
   end
 
