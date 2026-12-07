@@ -450,6 +450,36 @@ defmodule Switchback.Coach.ToolsTest do
              )
   end
 
+  test "record_progress stores the coach as source with the note, and refuses a long note", %{
+    scope: scope,
+    elixir: elixir
+  } do
+    input = %{"skill_id" => elixir.id, "minutes" => 20, "evidence" => "GenServer counter passes"}
+    assert {:ok, %{status: "recorded"}} = Tools.dispatch(scope, "record_progress", input)
+
+    assert [%{source: :coach, evidence: "GenServer counter passes"}] =
+             Repo.all(Switchback.Paths.SessionLog)
+
+    long = %{input | "evidence" => String.duplicate("x", 301)}
+    assert {:error, message} = Tools.dispatch(scope, "record_progress", long)
+    assert message =~ "evidence"
+  end
+
+  test "record_progress without a note, or with a null one, stores none", %{
+    scope: scope,
+    elixir: elixir
+  } do
+    input = %{"skill_id" => elixir.id, "minutes" => 20, "evidence" => nil}
+    assert {:ok, _} = Tools.dispatch(scope, "record_progress", input)
+    assert [%{source: :coach, evidence: nil}] = Repo.all(Switchback.Paths.SessionLog)
+  end
+
+  test "the record_progress spec lists evidence as a required nullable string" do
+    spec = Enum.find(ToolSpecs.specs(), &(&1.name == "record_progress"))
+    assert "evidence" in Enum.map(spec.input_schema.required, &to_string/1)
+    assert %{type: ["string", "null"], maxLength: 300} = spec.input_schema.properties.evidence
+  end
+
   test "record_progress refuses bad minutes and skills the learner cannot see", %{
     scope: scope,
     other: other,

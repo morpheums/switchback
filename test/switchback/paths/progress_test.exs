@@ -344,6 +344,38 @@ defmodule Switchback.Paths.ProgressTest do
     end
   end
 
+  describe "who logged a session" do
+    test "the coach's note and source are stored, and a repeat the same day replaces them", %{
+      scope: scope,
+      big: big
+    } do
+      assert {:ok, %{source: :coach, evidence: "4 of 4 tests pass", minutes: 20}} =
+               Paths.record_minutes(scope, big.id, 20, @today,
+                 source: :coach,
+                 evidence: "4 of 4 tests pass"
+               )
+
+      assert {:ok, %{source: :editor, evidence: nil, minutes: 35}} =
+               Paths.record_minutes(scope, big.id, 35, @today, source: :editor)
+
+      assert [%{minutes: 35, source: :editor}] = Repo.all(SessionLog)
+    end
+
+    test "a page-logged session reads as yours", %{scope: scope, big: big} do
+      set_goal(scope, [big])
+      assert {:ok, %{source: :you, evidence: nil}} = Paths.record_session(scope, @today)
+    end
+
+    test "a note over 300 characters is refused and nothing is logged", %{scope: scope, big: big} do
+      long = String.duplicate("x", 301)
+
+      assert {:error, %Ecto.Changeset{errors: [evidence: _]}} =
+               Paths.record_minutes(scope, big.id, 20, @today, evidence: long)
+
+      assert Repo.all(SessionLog) == []
+    end
+  end
+
   test "without a goal there is nothing to log", %{scope: scope} do
     assert {:error, :no_goal} = Paths.record_session(scope, @today)
     assert {:error, :no_goal} = Paths.session_state(scope, @today)
