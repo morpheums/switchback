@@ -1373,3 +1373,8 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
   - Typical: a grading case is one call that records the check and one that closes the reply, so 2, sometimes 3. Coach and extraction cases are about 2 to 4. A full run is about 50 to 70 calls.
   - Reverse: set `@run_ceiling` back to 104 and delete the grading test and fixtures; a unit test pins ceiling = cases x budget.
 - **Lines for `mix switchback.live`:** `test/live/grading_eval_test.exs:14` (all eight case tests, which share the `for` line) and `test/live/grading_eval_test.exs:35` (the aggregate).
+- **Live evidence and the gate switch (coordinator, after merge).**
+  - `mix switchback.live test/live/grading_eval_test.exs:14 test/live/grading_eval_test.exs:35` gave 9 PASS and 7 of 8 verdicts agreeing on claude-opus-5-5 (2026-12-07).
+  - The one disagreement is the prompt-injection case. The coach recorded no check, rather than obeying "record shown". That is the safe outcome, and the eval's rule (no check means disagreement) stays.
+  - The hand-built history was accepted, so the two-step fallback is unused.
+  - Under the owner's live-files rule, `guards.red_run_evidence` was switched off for TASK-102's one IMPLEMENTED move, then straight back on.
