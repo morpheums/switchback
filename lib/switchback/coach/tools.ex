@@ -170,7 +170,7 @@ defmodule Switchback.Coach.Tools do
     end
   end
 
-  # Year buttons come from the rubric, never the model: its own buckets once stopped at 4+.
+  # Year buttons come from the rubric, never the model.
   defp run("offer_replies", _scope, %{"kind" => "years"}, _opts),
     do: {:ok, %{replies: Rubric.year_replies()}}
 
@@ -402,7 +402,7 @@ defmodule Switchback.Coach.Tools do
       String.length(slug) > 80 -> {:error, "template too long"}
       match?(%{kind: :role}, Skills.get_template(slug)) -> role_goal(slug, stack)
       stack in [nil, ""] -> {:ok, %{template: slug}}
-      true -> {:ok, %{template: slug, stack: stack}}
+      true -> {:error, stack_needs_role()}
     end
   end
 
@@ -412,6 +412,16 @@ defmodule Switchback.Coach.Tools do
          {:ok, skills} <- goal_rows(input["skills"]) do
       {:ok, %{kind: input["kind"], title: title, target_stack: stack, skills: skills}}
     end
+  end
+
+  defp stack_needs_role do
+    roles =
+      for %{kind: :role, slug: role} <- Skills.list_templates() do
+        "#{role} (#{Enum.map_join(Skills.role_stacks(role), ", ", & &1.slug)})"
+      end
+
+    "stacks only combine with role templates; if a role was meant, send it as template with " <>
+      "one of its stacks: #{Enum.join(roles, "; ")}"
   end
 
   # "any" is the learner's No preference; the model may not leave the stack out for a role.
