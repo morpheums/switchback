@@ -1548,3 +1548,21 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
 - **red-run.sh copies test files from the tree it is given, which is the main tree by default.** Before a task merges, that tree still holds the old tests, so the base run proves nothing. It might pass (TASK-109's first try: 35 passed, nothing written) or fail for some unrelated reason (TASK-107's and TASK-108's first captures). From TASK-109 on, a capture before the merge runs with `--project-root=<task worktree> --state-root=<main tree>`. The TASK-107 and TASK-108 entries were captured again from the main tree after their merges, with their merged tests. Every task in this group also has a per-case hand capture recorded in its manifest. Those name each failing test and its reason, which red-run.sh's ExUnit output does not. To reverse: none needed; the old entries are replaced.
 - **Two unpushed commit messages were reworded; no tree changed.** TASK-108's commit was e4c5d43 and is now b8562a3: its subject ran into its body. The merge commit is now 9d8bfe3: it carried git's "# Conflicts" lines. CLAUDE.md forbids amending pushed commits, and neither commit had been pushed. To reverse: nothing to undo, since the trees are identical.
 - **TASK-109's IMPLEMENTED move used the one-move gate switch** under the owner's standing go-ahead. The guard was off for that one transition and was checked back on (`true`). Its only uncovered file was test/e2e/layout_test.exs. The hand capture at 9d8bfe3 is in the manifest: both new width checks fail at base, at 1280 and at 1440. To reverse: move TASK-109 back to IN_PROGRESS.
+
+## Group 17 follow-ups go into Group 18 (2026-12-07)
+
+- **The GROUP-17 board approved (seven of seven), and its non-blocking follow-ups go to the Group 18 tasks that already touch those files.**
+  - TASK-111: the Saved toast is a polite status region.
+  - TASK-112:
+    - an empty `stacks` list no longer crashes;
+    - `role_stacks/1` is written plainly, so `lib/switchback/skills.ex` is added to its scope;
+    - the skill count in `skills_test.exs` is pinned as a literal;
+    - the Other stacks toggle still works by keyboard.
+  - TASK-113: the Helped-by explanation can be reached without hover, and a test pins the `data-basis` hook.
+  - TASK-114:
+    - a non-role template given a stack is refused;
+    - the comment that narrates history is cut;
+    - the number of year buttons is decided deliberately;
+    - `lib/switchback/coach/tools.ex` and `test/switchback/coach/*_test.exs` are added to its scope.
+  - To reverse: drop the "Group 17 follow-ups" section and the added paths from each manifest.
+- **Not taken:** `Seed.goal_templates!/0` decodes the JSON on each call, but it runs a handful of times per page and costs microseconds. QA's item 7 is red-run.sh writing entries with no case name for ExUnit. That is a limit of the tool, not of this app. It went to the improvements backlog, and the hand captures in each manifest name the cases. To reverse: add a memoised read in `Seed`.
