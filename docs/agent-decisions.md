@@ -1869,3 +1869,21 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - So `guards.red_run_evidence` was set to false for the one IN_PROGRESS → IMPLEMENTED move, then set back to true, which was checked.
 
   The owner ordered this standing practice on 2026-12-07. To reverse: move the task back and capture the e2e file another way.
+
+## TASK-114: Progress, coach and motion (2026-12-08)
+- **The coordinator widened TASK-114's Files modified at claim.**
+  - Exact paths for new tests: `study_days_test.exs`, `progress_view_test.exs` and `coach_page_test.exs`.
+  - Files the moved code now lives in:
+    - `level_line.ex`, for the station and level line on Today's session;
+    - `goal_chooser.ex`, which holds the goal skills stream that gets the row motion;
+    - `page_context.ex`;
+    - `planning/layout.ex`.
+
+  To reverse: drop the paths.
+- **TASK-114 runs in four chunks:**
+  - A: Progress to the approved `progress.html`, with the J-10 and J-11 Progress folds and the `tools.ex` follow-ups;
+  - B: the coach on open, with D15;
+  - C: motion;
+  - D: evidence.
+
+  It is one task too large for one implementer's turn budget. To reverse: nothing to undo; it is how the work is cut.
