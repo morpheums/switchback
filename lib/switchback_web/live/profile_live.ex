@@ -1026,12 +1026,12 @@ defmodule SwitchbackWeb.ProfileLive do
           {@source_label}
         </span>
       </td>
-      <td class={td()}>
+      <td class="h-12 border-b border-line px-3 py-1.5 align-middle">
         <.form
           id={@entry.form.id}
           for={@entry.form}
           phx-change="update_row"
-          class="inline-flex items-center gap-2.5"
+          class="flex flex-wrap items-center gap-x-2.5 gap-y-1"
         >
           <input type="hidden" name={@entry.form[:skill_id].name} value={@entry.skill_id} />
           <span id={"levels-label-#{@entry.skill_id}"} class="sr-only">{@entry.name} level</span>
@@ -1077,7 +1077,7 @@ defmodule SwitchbackWeb.ProfileLive do
           <span
             :if={!@entry.confirmed}
             data-inferred
-            class="inline-flex h-5 items-center rounded-full border border-dashed border-ink-2 px-1.75 text-tick font-semibold text-ink-2"
+            class="inline-flex h-5 shrink-0 items-center rounded-full border border-dashed border-ink-2 px-1.75 text-tick font-semibold whitespace-nowrap text-ink-2"
           >
             Estimate
           </span>
