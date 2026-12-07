@@ -1326,3 +1326,8 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
 - **D20 brought up to date.**
   - It now names `todays_session` (added in TASK-098) among the five tools.
   - It says the editor's skip check still requires the learner's words (since f5a607a), which the server cannot check against a reply.
+- **Copy token is the dialog's one primary action.**
+  - It now uses the `solid` variant and gets the first focus (`autofocus`), so Enter copies. Close stays quiet.
+  - Reverse: drop `variant="solid" autofocus` in agent_connect.ex.
+- **No change for `/dev/demo`.**
+  - The review said Copy token would crash the demo page. It cannot: the account menu, and the dialog inside it, render only with a learner scope (`layouts.ex:211`), and `DemoLive` passes none.
