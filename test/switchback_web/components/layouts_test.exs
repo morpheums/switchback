@@ -147,7 +147,7 @@ defmodule SwitchbackWeb.LayoutsTest do
   end
 
   describe "the running head" do
-    test "sits in the top bar as Your goal, with Change goal, and no name, home stack or distance" do
+    test "sits in the top bar as Your goal with its distance badge and Change goal, and no name or home stack" do
       goal = %Goal{title: "Learn Elixir", target_stack: "Learn Elixir"}
       doc = scoped_shell(goal)
 
@@ -155,7 +155,15 @@ defmodule SwitchbackWeb.LayoutsTest do
       assert attribute(doc, "header #running-head #change-goal", "href") == ["/goal"]
       refute text(doc, "#running-head") =~ "Ana"
       refute text(doc, "#running-head") =~ "TypeScript (Node.js)"
-      assert LazyHTML.query(doc, "main #running-head, [data-distance]") |> Enum.empty?()
+      assert LazyHTML.query(doc, "main #running-head") |> Enum.empty?()
+      assert LazyHTML.query(doc, "header #running-head [data-distance=far]") |> Enum.count() == 1
+    end
+
+    test "a goal with no measurable distance shows no badge" do
+      doc = scoped_shell(%Goal{title: "Ship it", target_stack: nil})
+
+      assert text(doc, "header #running-head") =~ "Ship it"
+      assert LazyHTML.query(doc, "[data-distance]") |> Enum.empty?()
     end
 
     test "without a goal the bar says so and offers Set a goal" do
