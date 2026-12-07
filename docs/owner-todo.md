@@ -13,6 +13,7 @@ Where the build agent leaves things that need the owner. Remove an item once it 
 - **Smoke run:** `mix switchback.smoke`. It writes key-free fixtures to `test/support/fixtures/anthropic/live/` and prints latencies. Check the fixtures for anything private before committing. Pick the recording's model and effort from the latency (design 16.3). A 429 is not provoked: record one only if it happens.
 - **Coach checks (design 15):** the five capabilities end to end; the coach fills a profile, sets a goal, refuses one reorder and makes another when you insist (try a move against the recommended order on Learning path).
 - **No key and wrong key:** start with no key, then a wrong key. Expect a clear message, no crash, and every page working by hand.
+- **Skip check (addition 11):** with a learner who has no imported repo, run "Check what I can skip" on Gap analysis. Get one `shown` and one `not_shown`: the hours move the right way, each with its banner line, and "Clear check" restores the generic estimate. Then with no key: every credit reads "generic estimate" and the check action says why it is off.
 - **Fault switch:** on `/dev/demo`, timeout, 500, 429 and garbage each give the designed message. Check the scripted reply starts with "Scripted stand-in, not the real coach."
 - **Coach metrics:** after a demo run, open `/dev/dashboard/metrics` and check the call, retry and failure metrics.
 - **Level rubric (TASK-080, D17):** run `mix switchback.live`. "L6 CV" now also checks that each CV-derived row's evidence cites years or job dates. Then, with the coach, answer a level question without years and check it asks for them and names the rubric line before setting the level.
@@ -81,6 +82,7 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
 - **Main holds the build:** the feature branch is merged into `main` with a plain merge commit (no squash), and `main` is the default branch judges see.
 - **Fresh clone:** clone into a new folder, follow only the README (`mix setup`, `mix phx.server`) with no key, and open the app.
 - **Cut the video** (under 3 minutes, every row of design section 11).
+- **Video outline:** the addition's section 9 replaces design section 11; follow `docs/video-outline.md`.
 - **Make the repo public** (`gh repo edit --visibility public --accept-visibility-change-consequences`). It is private now and the build never changes that.
 - **Submit.**
 - Fill in the work log's "Looking back" line.
