@@ -222,7 +222,7 @@ defmodule Switchback.Coach.Tools do
       else: coach_check(scope, input, opts)
   end
 
-  # The editor's agent: the server never sees the conversation, so the reply and quote rules cannot apply.
+  # The editor's agent: the server never sees the conversation, so it cannot check the quote against a reply.
   defp editor_check(scope, input) do
     with {:ok, id} <- parse_id(input["skill_id"]),
          {:ok, _name} <- skippable(scope, id),

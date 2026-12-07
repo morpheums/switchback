@@ -104,28 +104,28 @@ The first command should list the commits for that decision. The second should s
 - **Context:** the path must stay right after every change to skills, goal, order or time, and later versions must be comparable. Options: store the path and edit it in place; recompute it from stored data each time.
 - **Choice:** `Planning.plan/5` takes the profile, goal, graph, preferences and today, and returns a `%Plan{}`. Only `Paths.current/1` loads data, and `Clock.today/0` is the one place that reads the date, with a dev-only day offset. The far-stack factor applies only to the language step of the target stack, as on the reference page.
 - **Why:** a derived path cannot drift from its inputs, and a property test can prove that planning twice gives the same plan. Trade-off: every change re-plans, and a stored version keeps only the embedded fields.
-- **Agent's role:** the agent chose the distance rule and the best-transfer tie-break (highest percent times level, then lowest skill id), and wrote the tests first. - **Commits:** daae969 · **Looking back:**
+- **Agent's role:** the agent chose the distance rule and the best-transfer tie-break (highest percent times level, then lowest skill id), and wrote the tests first. · **Commits:** daae969 · **Looking back:**
 
 ### D9. Our own Claude client and failure strategy
 - **When:** day 1 · **Area:** coach
 - **Context:** the coach is the one outside dependency that can fail, and the page must show each failure state and stay usable by hand. Options: `req_llm`; Req's built-in retry; a thin Req client with our own retry.
 - **Choice:** `Coach.Anthropic` posts to `/v1/messages` with `retry: false` and an explicit `receive_timeout`. A recursive function asks the pure `Coach.Retry.decide/2`, sleeps through an injected function and tells the caller it is retrying. Every outcome becomes a `%Coach.Error{}` by status and error type, never by text. Each attempt is a telemetry span. The key comes from `config/runtime.exs`, is never logged, and never appears in an error.
 - **Why:** Req's retry has one `max_retries`, follows `Retry-After` without a cap and tells the page nothing. Our own loop gives each failure row its own policy and a visible notice, and a test per row proves it. Trade-off: about 150 lines to maintain, and the spend-limit marker needs the live check.
-- **Agent's role:** the agent wrote the seven failure-row tests and the log-capture test first, then the client. - **Commits:** 957c37b · **Looking back:**
+- **Agent's role:** the agent wrote the seven failure-row tests and the log-capture test first, then the client. · **Commits:** 957c37b · **Looking back:**
 
 ### D10. Coach tools mirror the UI and are bound to the session's learner
 - **When:** day 1 · **Area:** coach
 - **Context:** the model can call tools, and its input is untrusted. A tool that took a learner id, or skipped the UI's validation, would let one learner's chat reach another's data. Options: tools with their own queries; tools that take a learner id and check it; tools that call the same contexts as the buttons with the learner from the scope.
 - **Choice:** `Coach.Tools.dispatch/3` matches known tool-name strings (never `String.to_atom`), takes the learner from the `%Scope{}` only, picks fields out of the input by name, and calls the same context functions and changesets as the UI. Skill ids go through `Skills.fetch_skill/2`, so another learner's custom skill is refused. Each call is one transaction, so a failure changes nothing. Coach profile rows use `record_profile_skill` with source `:coach`. Reorder returns the Planner's refusal or pushback as data.
 - **Why:** one validation path means a tool cannot do what a button cannot. Trade-off: the tool surface only grows when a context function exists first.
-- **Agent's role:** the agent wrote the tests first, including the foreign-skill and other-learner-id cases, then the module. - **Commits:** c0d3bb9 · **Looking back:**
+- **Agent's role:** the agent wrote the tests first, including the foreign-skill and other-learner-id cases, then the module. · **Commits:** c0d3bb9 · **Looking back:**
 
 ### D11. GitHub intake is deterministic, bounded and cached
 - **When:** day 1 · **Area:** intake
 - **Context:** the import must work with the AI off, survive a bad repo, and fit the 60 requests an hour GitHub allows without a token. Options: let the coach read GitHub; read it in code with no cache; read it in code and cache per username.
 - **Choice:** `Switchback.GitHub` reads the account, repos, trees for the 10 latest non-fork repos, and manifests from the raw host, over Req. Per-repo reads run under `Task.Supervisor.async_stream_nolink` with a timeout and `on_timeout: :kill_task`, so a crash or hang skips that repo and reports it. Every size is capped (100 repos, 5000 tree entries, 200 KB a manifest) and the username is checked against GitHub's rules before it reaches a URL. A complete import is cached for an hour in `github_cache`, keyed by lowercase username; a partial one is not, so a retry can fill the gap.
 - **Why:** the same account gives the same profile, a failing repo cannot take the page down, and a second import costs no quota. Trade-off: the cache stores the trimmed repo data, including manifests, as JSON.
-- **Agent's role:** the agent chose to cache only complete imports and to keep a skipped repo's metadata, and wrote the failure row 13 and 14 tests first. - **Commits:** d51c5d3 · **Looking back:**
+- **Agent's role:** the agent chose to cache only complete imports and to keep a skipped repo's metadata, and wrote the failure row 13 and 14 tests first. · **Commits:** d51c5d3 · **Looking back:**
 
 ### D12. Look redesigned after owner review
 - **When:** day 1 · **Area:** UX / design
@@ -187,7 +187,7 @@ The first command should list the commits for that decision. The second should s
 ### D20. The agent endpoint: hand-written, over the coach's tools
 - **When:** day 4 · **Area:** coach / integrations
 - **Context:** a coding agent should read the learner's path and report work with no API key on our side. No library was confirmed to follow the July 2026 revision of the Model Context Protocol, which dropped `initialize`, sessions and `ping` for `server/discover` and per-request headers; Tidewave hand-writes its own. Options: a hex package; a hand-written plug; a proxy to Tidewave.
-- **Choice:** about 150 lines by hand, matching D9: `POST /mcp` takes the same bearer resume token as the JSON API, checks `Origin`, answers both handshakes, and sends four tools (`read_overview`, `search_skills`, `record_progress`, `record_skip_check`) through `Coach.Tools.dispatch/4`, so D10's validation and scoping are shared. The learner comes only from the token. The editor's progress logs `source: :editor` and its skip check forces that source, skips the reply and quote rules, and stores plan versions by the editor. Stateless: no session id.
+- **Choice:** about 150 lines by hand, matching D9: `POST /mcp` takes the same bearer resume token as the JSON API, checks `Origin`, answers both handshakes, and sends five tools (`read_overview`, `search_skills`, `record_progress`, `record_skip_check`, and the editor-only `todays_session`) through `Coach.Tools.dispatch/4`, so D10's validation and scoping are shared. The learner comes only from the token. The editor's progress logs `source: :editor`. Its skip check forces that source and still requires the learner's own words, which the server cannot check against a reply. Plan versions it causes are stored as the editor's. Stateless: no session id.
 - **Why:** the shapes come from the specification pages, not a dependency that may lag them, and a tool cannot do what a button cannot. Trade-off: we track the protocol ourselves. To reverse: delete the `/mcp` routes, `McpController` and `lib/switchback_web/mcp/`; the plugs and tools stay in use.
 - **Commits:** `git log --grep="Decision: D20"`
 
