@@ -42,6 +42,21 @@ defmodule SwitchbackWeb.AgentConnectTest do
     refute dialog =~ prefix
   end
 
+  test "the hand-copy field is hidden, empty and read-only until the hook fills it", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/profile")
+
+    assert has_element?(view, "#agent-token-manual[hidden]")
+    assert has_element?(view, "#agent-token-field[readonly]")
+    refute has_element?(view, "#agent-token-field[value]")
+  end
+
+  test "Copy token is the dialog's focused primary action", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/profile")
+
+    assert has_element?(view, "#agent-token-copy[autofocus]")
+    refute has_element?(view, "#agent-connect-close[autofocus]")
+  end
+
   test "Copy token asks the server, which replies with this learner's token", %{
     conn: conn,
     learner: learner

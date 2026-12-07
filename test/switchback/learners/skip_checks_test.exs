@@ -54,6 +54,27 @@ defmodule Switchback.Learners.SkipChecksTest do
              Learners.list_skip_checks(a)
   end
 
+  test "restoring a check whose skill was deleted fails with an error, not a raise", %{
+    a: a,
+    theirs: _
+  } do
+    gone =
+      Repo.insert!(%Skill{
+        name: "Gone",
+        slug: "gone",
+        kind: :tool,
+        base_hours: 1.0,
+        learner_id: a.learner.id
+      })
+
+    {:ok, _} = Learners.record_skip_check(a, attrs(gone))
+    {:ok, cleared} = Learners.clear_skip_check(a, gone.id)
+    Repo.delete!(gone)
+
+    assert {:error, :unknown_skill} = Learners.restore_skip_check(a, cleared)
+    assert Learners.list_skip_checks(a) == []
+  end
+
   test "a second check for the same skill replaces the first", %{a: a, ecto: ecto} do
     {:ok, _} = Learners.record_skip_check(a, attrs(ecto))
 

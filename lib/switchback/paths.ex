@@ -53,7 +53,8 @@ defmodule Switchback.Paths do
 
   @doc "Puts back a check `clear_skip_check/2` returned and stores the resulting plan version, in one transaction."
   @spec restore_skip_check(Scope.t(), Learners.SkipCheck.t()) ::
-          {:ok, Learners.SkipCheck.t()} | {:error, Ecto.Changeset.t() | :no_goal | term()}
+          {:ok, Learners.SkipCheck.t()}
+          | {:error, Ecto.Changeset.t() | :unknown_skill | :no_goal | term()}
   def restore_skip_check(%Scope{} = scope, %Learners.SkipCheck{} = row),
     do: with_version(scope, fn -> Learners.restore_skip_check(scope, row) end)
 

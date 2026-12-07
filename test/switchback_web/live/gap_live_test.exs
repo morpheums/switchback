@@ -597,6 +597,7 @@ defmodule SwitchbackWeb.GapLiveTest do
       assert Learners.list_skip_checks(scope) == []
       refute has_element?(view, "#check-detail-#{phoenix}")
       assert has_element?(view, "#gap-toast", "Cleared the check on Phoenix")
+      refute has_element?(view, "#gap-toast", "generic estimate")
     end
 
     test "a clear_check event with no id says nothing changed instead of crashing", %{

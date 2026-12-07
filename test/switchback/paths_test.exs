@@ -159,6 +159,19 @@ defmodule Switchback.PathsTest do
       assert hd(versions).author == :you
     end
 
+    test "restoring for a learner with no goal rolls the check back", %{
+      scope: scope,
+      skill_id: id
+    } do
+      {:ok, check} = Paths.clear_skip_check(scope, id)
+      {:ok, other} = Learners.create_learner()
+      other = Scope.for_learner(other)
+
+      assert {:error, :no_goal} = Paths.restore_skip_check(other, check)
+      assert Learners.list_skip_checks(other) == []
+      assert Paths.versions(other) == []
+    end
+
     test "clearing a check that is not there changes nothing", %{scope: scope, skill_id: id} do
       {:ok, _} = Paths.clear_skip_check(scope, id)
       before = length(Paths.versions(scope))

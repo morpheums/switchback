@@ -44,6 +44,8 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
 - **Gap analysis skipped line and helpers (TASK-047):** the line reads "Skipped, you know it:", and the "Helped by" column can name a parent, child, sibling or nearby-language skill.
 - **Arguing about the order (TASK-049):** move a step ahead of its hard prerequisite on Learning path. It should refuse with the coach's text and offer "I already know X" and "Drop Y from my goal". Click each and check the path updates.
 - **Account menu:** with clipboard access denied (or over plain http), "Copy resume link" keeps the popover open with "Could not copy" and the link selected.
+- **Gap analysis "Helped by" column at 900 px (TASK-105):** screenshot it at the 900 px minimum width with a row that has a helper. The skill name, bar, percent and source label should not squeeze their text into an ellipsis too early.
+- **Connect your coding agent dialog (TASK-105):** with clipboard access denied, Copy token shows "Could not copy" with the token in a selected field; the button is disabled and busy while it runs; focus lands on Copy token, not Close.
 - **Calendar export:** download the `.ics` from the budget drawer, import it into a calendar app, check one event per session with the right dates and titles.
 - **Close the browser and reopen:** the app lands on today's session for the same learner; the resume link does the same in a private window.
 - **The new look (D12):** open `docs/design/learning-path.html` and `docs/design/screens.html` and say if the book look is right.
