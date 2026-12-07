@@ -79,7 +79,8 @@ defmodule Switchback.Coach.Tools do
     Paths.current_with_version(scope, author: if(source == :editor, do: :editor, else: :coach))
   rescue
     error ->
-      Logger.warning("coach #{name}: plan version not stored: #{Exception.message(error)}")
+      # The class only: a message can quote the learner's words.
+      Logger.warning("coach #{name}: plan version not stored: #{inspect(error.__struct__)}")
   end
 
   defp run("read_overview", scope, _input, _opts) do

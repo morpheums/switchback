@@ -372,6 +372,8 @@ defmodule Switchback.Coach.ToolsTest do
       end)
 
     assert log =~ "plan version not stored"
+    assert log =~ "Exqlite.Error"
+    refute log =~ "disk full"
     assert Learners.get_learner(scope.learner.id).minutes_per_day == 45
   end
 

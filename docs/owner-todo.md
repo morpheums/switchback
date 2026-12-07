@@ -15,7 +15,6 @@ Where the build agent leaves things that need the owner. Remove an item once it 
 - **No key and wrong key:** start with no key, then a wrong key. Expect a clear message, no crash, and every page working by hand.
 - **Fault switch:** on `/dev/demo`, timeout, 500, 429 and garbage each give the designed message. Check the scripted reply starts with "Scripted stand-in, not the real coach."
 - **Coach metrics:** after a demo run, open `/dev/dashboard/metrics` and check the call, retry and failure metrics.
-- **Grading eval (TASK-102, piece D):** run `mix switchback.live` with the key after piece D. If grading agrees on fewer than seven of eight, revise the starter text once (`Switchback.Coach.SkipCheck`) and run again.
 - **Level rubric (TASK-080, D17):** run `mix switchback.live`. "L6 CV" now also checks that each CV-derived row's evidence cites years or job dates. Then, with the coach, answer a level question without years and check it asks for them and names the rubric line before setting the level.
 - **JSON API:** `curl -H "Authorization: Bearer <resume token>" http://localhost:4000/api/profile` (and `/api/gap`, `/api/path`). Never paste a real token into a file.
 
@@ -119,3 +118,4 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
   - `lib/switchback/github.ex:84` logs `inspect(reason)` of a cache-write error; a changeset there would print the GitHub username and repo payload. Log only a tag.
   - Dev only: the default `:debug` level prints Ecto query params (display names, skills, GitHub cache payloads) and Req redirect URLs naming GitHub accounts; LiveView 1.2's crash report prints full socket assigns. Keep these terminals out of recordings.
 - **Push refused (2026-12-06).** `git push origin` for the feature branch returns 403 "Write access to repository not granted". `gh auth status` shows the active login is a `GITHUB_TOKEN` environment variable, and git pushes through the credential manager. The agent did not touch either. Commits from 750b80b on are local only; once credentials are fixed, `git push origin feat/FEAT-001-build-switchback-as-specified-in-docs-superpowers-` sends them all.
+- **CI status (TASK-105):** `gh run list` answers 403 with the agent's token ("Resource not accessible by personal access token"), so the build could not read CI. Open the Actions tab; the last pushed commit is 8dae210 (TASK-084), so CI says nothing yet about the addition. Push is held until you have tested locally.
