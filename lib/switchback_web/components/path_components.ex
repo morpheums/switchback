@@ -12,7 +12,7 @@ defmodule SwitchbackWeb.PathComponents do
   import SwitchbackWeb.GapComponents, only: [credit_source: 1]
   import SwitchbackWeb.PlanComponents, only: [count: 2, date: 1]
   import SwitchbackWeb.ScheduleChart
-  import SwitchbackWeb.SessionComponents, only: [session_field: 1, today_link: 1]
+  import SwitchbackWeb.SessionComponents, only: [session_link: 1]
 
   alias Switchback.Paths
   alias SwitchbackWeb.{Format, LevelLine, PathBudget}
@@ -27,7 +27,6 @@ defmodule SwitchbackWeb.PathComponents do
   attr :saved_hours, :integer, required: true
   attr :today, Date, required: true
   attr :today_info, :any, default: nil
-  attr :error?, :boolean, required: true
   attr :current_scope, :map, required: true
 
   def path_chapter(assigns) do
@@ -75,16 +74,8 @@ defmodule SwitchbackWeb.PathComponents do
             Back to Goal <.icon name="hero-arrow-right" class="size-3.5" />
           </.button>
         </.continue_field>
-        <.session_field
-          :if={today_session?(@today_info)}
-          today={@today_info}
-          date={@today}
-          minutes={@current_scope.learner.minutes_per_day}
-          error?={@error?}
-          early?={false}
-        />
-        <.today_link
-          :if={@plan && !@nothing? && !today_session?(@today_info)}
+        <.session_link
+          :if={@plan && !@nothing?}
           today={@today_info}
           date={@today}
           minutes={@current_scope.learner.minutes_per_day}
@@ -389,8 +380,6 @@ defmodule SwitchbackWeb.PathComponents do
     end
   end
 
-  defp today_session?(%{session: %{prompt?: false}}), do: true
-  defp today_session?(_today), do: false
 
   defp tab_stop_id(nil, [%{id: id} | _rows]), do: id
   defp tab_stop_id(pinned, _rows), do: pinned

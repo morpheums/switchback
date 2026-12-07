@@ -35,8 +35,7 @@ defmodule SwitchbackWeb.PathLive do
         history_open?: false,
         budget_open?: false,
         minutes_error: nil,
-        days_message: nil,
-        error?: false
+        days_message: nil
       )
       |> assign_budget_form(%{})
       |> load()
@@ -53,26 +52,6 @@ defmodule SwitchbackWeb.PathLive do
   end
 
   @impl true
-  def handle_event("log_session", _params, socket) do
-    case Paths.record_session(socket.assigns.current_scope, Clock.today()) do
-      {:ok, _log} -> {:noreply, socket |> assign(error?: false) |> load()}
-      {:error, _reason} -> {:noreply, assign(socket, error?: true)}
-    end
-  end
-
-  def handle_event("undo_session", _params, socket) do
-    case Paths.undo_session(socket.assigns.current_scope, Clock.today()) do
-      :ok ->
-        {:noreply, load(socket)}
-
-      {:error, _reason} ->
-        {:noreply,
-         socket
-         |> ActionError.fail("That step has already changed. Nothing changed here.")
-         |> load()}
-    end
-  end
-
   def handle_event(event, %{"id" => id}, socket) when event in ~w(toggle pin) do
     pinned = socket.assigns.pinned
 
@@ -398,7 +377,6 @@ defmodule SwitchbackWeb.PathLive do
         saved_hours={@saved_hours}
         today={@today}
         today_info={@today_info}
-        error?={@error?}
         current_scope={@current_scope}
       />
 

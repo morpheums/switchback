@@ -202,7 +202,7 @@ defmodule SwitchbackWeb.PathLiveTest do
              |> Enum.count() == 1
     end
 
-    test "the continue field holds today's session, and Done for today logs it", %{
+    test "the continue field goes to today's session, which is logged on Progress check", %{
       conn: conn,
       scope: scope,
       skills: skills
@@ -211,20 +211,14 @@ defmodule SwitchbackWeb.PathLiveTest do
       {:ok, _} = Learners.set_time_budget(scope, %{weekdays: [1, 2, 3, 4, 5, 6, 7]})
       {:ok, view, _html} = live(conn, ~p"/path")
 
-      assert has_element?(view, "#continue-field-title", "Today: ")
-      assert has_element?(view, "#done-today", "Done for today")
-      refute has_element?(view, "#done-early")
+      assert has_element?(view, "section#continue-field #to-progress")
+      refute has_element?(view, "#done-today")
 
-      view |> element("#done-today") |> render_click()
-
-      assert has_element?(view, "#session-logged")
-      assert {:ok, %{logged_today?: true}} = Paths.session_state(scope, Switchback.Clock.today())
-
-      view |> element("#undo-session") |> render_click()
-      assert has_element?(view, "#done-today")
+      view |> element("#to-progress") |> render_click()
+      assert_redirect(view, ~p"/progress")
     end
 
-    test "on a day off the field says so and offers Study anyway", %{
+    test "on a day off the field still goes to Progress check, with no Study anyway", %{
       conn: conn,
       scope: scope,
       skills: skills
@@ -236,8 +230,8 @@ defmodule SwitchbackWeb.PathLiveTest do
       {:ok, view, _html} = live(conn, ~p"/path")
 
       assert has_element?(view, "#continue-field-title", "Day off today")
-      assert has_element?(view, "#study-anyway")
-      refute has_element?(view, "#done-today")
+      assert has_element?(view, "#to-progress")
+      refute has_element?(view, "#study-anyway")
     end
   end
 

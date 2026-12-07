@@ -15,7 +15,6 @@ defmodule SwitchbackWeb.GapLive do
 
   import SwitchbackWeb.PlanComponents, only: [load_error: 1, load_failed?: 1]
   import SwitchbackWeb.RouteRows
-  import SwitchbackWeb.SessionComponents, only: [today_for: 2, today_link: 1]
 
   @default_level 3
   @custom_level 2
@@ -297,7 +296,6 @@ defmodule SwitchbackWeb.GapLive do
     assign(socket,
       goal: goal,
       marks: marks,
-      today_info: today_for(scope, marks),
       plan: plan,
       route: layout,
       checks: Map.new(Learners.list_skip_checks(scope), &{&1.skill_id, &1}),
@@ -388,14 +386,8 @@ defmodule SwitchbackWeb.GapLive do
               Set a goal <.icon name="hero-arrow-right" class="size-3.5" />
             </.button>
           </.continue_field>
-          <.today_link
-            :if={@goal && @plan && !@nothing? && @marks.ribbon == :progress}
-            today={@today_info}
-            date={@today}
-            minutes={@current_scope.learner.minutes_per_day}
-          />
           <.continue_field
-            :if={@goal && @plan && !@nothing? && @marks.ribbon != :progress}
+            :if={@goal && @plan && !@nothing?}
             title="Next: your learning path"
             meta={finish_line(@plan, @current_scope, @today)}
           >

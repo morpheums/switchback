@@ -179,7 +179,17 @@ defmodule SwitchbackWeb.Layouts do
                   :if={@ribbon == key}
                   class="sr-only"
                 >, continue here</span>
-                <.ribbon :if={@ribbon == key} class="absolute top-0 right-1.5" />
+                <span
+                  :if={@ribbon == :progress and key == :progress}
+                  id="today-marker"
+                  class="rounded-[4px] bg-on-shell px-1.5 py-0.5 text-tick leading-none font-heavy text-shell"
+                >
+                  Today
+                </span>
+                <.ribbon
+                  :if={@ribbon == key and key != :progress}
+                  class="absolute top-0 right-1.5"
+                />
                 <span
                   :if={@active == key}
                   aria-hidden="true"

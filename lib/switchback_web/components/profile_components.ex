@@ -8,7 +8,6 @@ defmodule SwitchbackWeb.ProfileComponents do
   """
   use SwitchbackWeb, :html
 
-  import SwitchbackWeb.SessionComponents, only: [today_link: 1]
 
   import SwitchbackWeb.LevelLine, only: [level_line: 1, family_fill: 1]
   import SwitchbackWeb.SkillEditor, only: [skill_editor: 1, level_choice: 1]
@@ -26,8 +25,8 @@ defmodule SwitchbackWeb.ProfileComponents do
 
   attr :total, :integer, required: true
   attr :unconfirmed, :integer, required: true
-  attr :marks, :map, required: true
-  attr :today_info, :any, default: nil
+  attr :marks, :map, default: nil, doc: "no longer read; the live view still passes it"
+  attr :today_info, :any, default: nil, doc: "no longer read; the live view still passes it"
   attr :check_levels?, :boolean, required: true
   attr :current_scope, :map, required: true
 
@@ -53,14 +52,8 @@ defmodule SwitchbackWeb.ProfileComponents do
         Add the skills you know. A level read from GitHub, a CV or the coach is marked Estimate until you confirm it.
       </p>
       <:field>
-        <.today_link
-          :if={@marks.ribbon == :progress}
-          today={@today_info}
-          date={Switchback.Clock.today()}
-          minutes={@current_scope.learner.minutes_per_day}
-        />
         <.continue_field
-          :if={@marks.ribbon != :progress and @total == 0}
+          :if={@total == 0}
           title="First: add a skill"
           meta="Search for one below, then pick its level."
         >
@@ -69,7 +62,7 @@ defmodule SwitchbackWeb.ProfileComponents do
           </.button>
         </.continue_field>
         <.continue_field
-          :if={@marks.ribbon != :progress and @total > 0}
+          :if={@total > 0}
           title="Next: set your goal"
           meta={
             if(@check_levels?,

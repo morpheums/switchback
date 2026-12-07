@@ -116,12 +116,20 @@ defmodule SwitchbackWeb.LayoutsTest do
 
   describe "the bookmark ribbon" do
     test "marks exactly one stage tab, with the words for screen readers" do
-      doc = shell(%{ribbon: :progress})
+      doc = shell(%{ribbon: :path})
 
       assert LazyHTML.query(doc, "nav#stages [data-ribbon]") |> Enum.count() == 1
-      assert LazyHTML.query(doc, "#stage-progress [data-ribbon]") |> Enum.count() == 1
+      assert LazyHTML.query(doc, "#stage-path [data-ribbon]") |> Enum.count() == 1
+      assert text(doc, "#stage-path") =~ ", continue here"
+      refute text(doc, "#stage-progress") =~ "continue here"
+    end
+
+    test "on Progress check it is a Today marker, with the same words for screen readers" do
+      doc = shell(%{ribbon: :progress})
+
+      assert LazyHTML.query(doc, "#stage-progress #today-marker") |> Enum.count() == 1
+      assert LazyHTML.query(doc, "nav#stages [data-ribbon]") |> Enum.count() == 0
       assert text(doc, "#stage-progress") =~ ", continue here"
-      refute text(doc, "#stage-path") =~ "continue here"
     end
   end
 

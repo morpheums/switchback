@@ -595,7 +595,7 @@ defmodule SwitchbackWeb.GoalLiveTest do
       assert has_element?(view, "#stages #stage-gap [data-ribbon]")
     end
 
-    test "once a path exists the continue field points at Progress check", %{
+    test "once a path exists the continue field still points at the gap", %{
       conn: conn,
       scope: scope
     } do
@@ -605,8 +605,8 @@ defmodule SwitchbackWeb.GoalLiveTest do
 
       {:ok, view, _html} = live(conn, ~p"/goal")
 
-      assert has_element?(view, "section#continue-field #to-progress")
-      refute has_element?(view, "#to-gap")
+      assert has_element?(view, "section#continue-field #to-gap")
+      refute has_element?(view, "#to-progress")
     end
 
     test "with no goal there is no Change goal toggle, the chooser is open and Choose a goal leads to it",
