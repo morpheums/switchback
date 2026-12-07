@@ -115,7 +115,9 @@
     "Docker": "docker",
     "GraphQL": "graphql",
     "GitHub Actions": "githubactions",
-    "Kubernetes": "kubernetes"
+    "Kubernetes": "kubernetes",
+    "HTML": "html5",
+    "CSS": "css"
   },
   "added": [
     {"name": "Elixir", "kind": "language", "base_hours": 60, "parent": null},
