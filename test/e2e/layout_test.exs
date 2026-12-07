@@ -79,10 +79,10 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
     assert_near(g["frame"]["width"], g["window"])
   end
 
-  defp open_profile_row(conn) do
+  defp open_profile_row(conn, attrs \\ %{}) do
     scope = learner_with_goal([{"Elixir", 3}])
     [%{skill_id: id}] = Learners.list_goal_skills(scope)
-    {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: id, level: 3})
+    {:ok, _} = Learners.put_profile_skill(scope, Map.merge(%{skill_id: id, level: 3}, attrs))
 
     conn
     |> sign_in(scope)
@@ -93,9 +93,7 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
     |> then(&{&1, id})
   end
 
-  @tag browser_context_opts: [viewport: %{width: 1440, height: 900}]
-  test "an open skill row spans the table when no skill has years", %{conn: conn} do
-    {conn, id} = open_profile_row(conn)
+  defp measure_spans(conn, id) do
     test = self()
 
     evaluate(
@@ -103,8 +101,8 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
       """
       (() => {
         const right = (el) => el.getBoundingClientRect().right;
-        const row = document.querySelector('#toggle-#{id}').closest('tr');
-        return {table: right(document.querySelector('#skills-table')), cell: right(row.lastElementChild)};
+        const detail = document.querySelector('#toggle-#{id}').closest('tr').nextElementSibling;
+        return {table: right(document.querySelector('#skills-table')), cell: right(detail.lastElementChild)};
       })()
       """,
       &send(test, {:spans, &1})
@@ -114,26 +112,77 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
     assert_near(spans["cell"], spans["table"])
   end
 
+  defp toggle_ring(conn, id) do
+    test = self()
+
+    evaluate(
+      conn,
+      """
+      (async () => {
+        const toggle = document.querySelector('#toggle-#{id}');
+        for (let i = 0; i < 40 && document.activeElement !== toggle; i++) await new Promise((r) => setTimeout(r, 25));
+        return {focused: document.activeElement === toggle, ring: toggle.matches(':focus-visible'), outline: getComputedStyle(toggle).outlineStyle, marked: toggle.hasAttribute('data-pointer-focus')};
+      })()
+      """,
+      &send(test, {:focus, &1})
+    )
+  end
+
+  @tag browser_context_opts: [viewport: %{width: 1440, height: 900}]
+  test "the detail row spans the table when no skill has years or a last-used date", %{conn: conn} do
+    {conn, id} = open_profile_row(conn)
+    measure_spans(conn, id)
+  end
+
+  @tag browser_context_opts: [viewport: %{width: 1440, height: 900}]
+  test "the detail row spans the table when only Years is hidden", %{conn: conn} do
+    {conn, id} = open_profile_row(conn, %{last_used_on: ~D[2024-05-01]})
+    measure_spans(conn, id)
+  end
+
   @tag browser_context_opts: [viewport: %{width: 1440, height: 900}]
   test "focus moved by the page after a mouse click shows no keyboard ring", %{conn: conn} do
     {conn, id} = open_profile_row(conn)
-    test = self()
 
     conn
     |> press("#confirm-#{id}", "Shift")
     |> click("#confirm-#{id}")
     |> refute_has("#confirm-#{id}")
-    |> evaluate(
-      """
-      (async () => {
-        const toggle = document.querySelector('#toggle-#{id}');
-        for (let i = 0; i < 40 && document.activeElement !== toggle; i++) await new Promise((r) => setTimeout(r, 25));
-        return {focused: document.activeElement === toggle, ring: toggle.matches(':focus-visible')};
-      })()
-      """,
-      &send(test, {:focus, &1})
-    )
+    |> toggle_ring(id)
 
     assert_receive {:focus, %{"focused" => true, "ring" => false}}
+  end
+
+  @tag browser_context_opts: [viewport: %{width: 1440, height: 900}]
+  test "focus moved by the page after a key press shows the keyboard ring", %{conn: conn} do
+    {conn, id} = open_profile_row(conn)
+
+    conn
+    |> press("#confirm-#{id}", "Enter")
+    |> refute_has("#confirm-#{id}")
+    |> toggle_ring(id)
+
+    assert_receive {:focus, %{"focused" => true, "ring" => true, "outline" => outline}}
+    refute outline == "none"
+  end
+
+  @tag browser_context_opts: [viewport: %{width: 1440, height: 900}]
+  test "a key press clears the pointer mark on a toggle focused by the page after a click", %{
+    conn: conn
+  } do
+    {conn, id} = open_profile_row(conn)
+
+    conn
+    |> click("#confirm-#{id}")
+    |> refute_has("#confirm-#{id}")
+    |> toggle_ring(id)
+
+    assert_receive {:focus, %{"focused" => true, "marked" => true}}
+
+    conn
+    |> press("#toggle-#{id}", "ArrowRight")
+    |> toggle_ring(id)
+
+    assert_receive {:focus, %{"marked" => false}}
   end
 end

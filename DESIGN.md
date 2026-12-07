@@ -82,7 +82,8 @@ These principles settle open questions:
   --color-primary: oklch(0.36 0.147 340);
   --color-primary-hover: oklch(0.30 0.14 340);
   --color-primary-tint: oklch(0.935 0.04 340);
-  --color-level-1: oklch(0.64 0.115 340);
+  /* level-1 is 4.2:1 on white, 3.8:1 on sunken, 3.4:1 on primary-tint; the rest are darker */
+  --color-level-1: oklch(0.60 0.12 340);
   --color-level-2: oklch(0.565 0.128 340);
   --color-level-3: oklch(0.49 0.137 340);
   --color-level-4: oklch(0.425 0.143 340);
@@ -530,7 +531,7 @@ The skill map was replaced by route rows at the owner's request after the review
 | Last used | 104 px, right | "Dec 2026" |
 | (Details) | 48 px | A chevron button |
 
-- **Open row.** One at a time. The row takes the ground fill, and a detail row under it holds a `sunken` well with the evidence sentence, the level as a control (3.17), a years input, and Confirm and Remove.
+- **Open row.** One at a time. The row takes the `sunken` plum wash, the same surface as the detail well under it, so the two read as one unit. The well holds the evidence sentence, the level as a control (3.17), a years input, and Confirm and Remove.
 - **Card head.** "Your skills 11", the import line (3.20), "+ Add a skill" and "Confirm all 4 inferred". Confirm all ends with a toast, "Confirmed 2 inferred skills.", with Undo.
 - **Errors** (3.29). Years outside 0 to 80: "Enter 0 to 80 years." No level: "Choose a level from 1 to 5." Both from one Confirm: the summary "2 things to fix" leads the card. A save that does not reach the database puts the row back to its saved values and says so in the well, as an alert: "Could not save Express.js. It is back to level 3, 3 years: make the change again."
 - **Empty.** "No skills yet. Add the ones you know, or go back to Start to read GitHub or a CV."
@@ -539,7 +540,7 @@ The skill map was replaced by route rows at the owner's request after the review
 
 ### 3.17 Level meter
 
-- Five 14 x 8 cells, radius 2, gap 2, held cells filled in the colour of the meter's own level (`level-1` light to `level-5` deep plum, one sequential scale; each is at least 3:1 on white), the rest `line`. A 4 · Strong meter is all `level-4`. The segment count and the word still carry the level, so colour is never the only cue.
+- Five 14 x 8 cells, radius 2, gap 2, held cells filled in the colour of the meter's own level (`level-1` light to `level-5` deep plum, one sequential scale; `level-1` is 4.2:1 on white, 3.8:1 on `sunken` and 3.4:1 on `primary-tint`, so every step holds 3:1 on all three), the rest `line`. A 4 · Strong meter is all `level-4`. The segment count and the word still carry the level, so colour is never the only cue.
 - Estimate levels draw hatched cells in the same level colour (ring and stripes), plus the "Estimate" tag.
 - As a control it is a `radiogroup` (for example "Elixir target level") of five `role="radio"` cells named "3, Working", with one tab stop. Arrows change it, and the value is spoken with its level word: Novice, Beginner, Working, Strong, Expert. Control cells are 20 x 8 with a 4 px gap, and each has a 24 x 24 hit area. Unchecked control cells take the page fill with a 1 px line-graph ring, so they keep 3:1 against any surface (WCAG 1.4.11). With an error the group gets `aria-invalid` and a 2 px danger outline, and "No level" replaces the word.
 - On Gap analysis the same meter shows have against need: held cells filled, cells still to learn outlined (3.13).

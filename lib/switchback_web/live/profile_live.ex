@@ -882,7 +882,8 @@ defmodule SwitchbackWeb.ProfileLive do
                   scope="col"
                   class={[
                     th(),
-                    "text-right group-data-no-years/skills:invisible group-data-no-years/skills:border-0 group-data-no-years/skills:px-0"
+                    "text-right",
+                    hide_years()
                   ]}
                 >
                   Years
@@ -891,7 +892,8 @@ defmodule SwitchbackWeb.ProfileLive do
                   scope="col"
                   class={[
                     th(),
-                    "text-right group-data-no-last-used/skills:invisible group-data-no-last-used/skills:border-0 group-data-no-last-used/skills:px-0"
+                    "text-right",
+                    hide_last_used()
                   ]}
                 >
                   Last used
@@ -985,7 +987,17 @@ defmodule SwitchbackWeb.ProfileLive do
   end
 
   defp th, do: "h-8.5 truncate border-b border-line-strong px-3"
-  defp td, do: "h-12 truncate border-b border-line px-3 align-middle whitespace-nowrap"
+  defp td_wrapping, do: "h-12 overflow-hidden border-b border-line px-3 align-middle"
+  defp td, do: [td_wrapping(), "truncate whitespace-nowrap"]
+
+  defp hide_years,
+    do:
+      "group-data-no-years/skills:invisible group-data-no-years/skills:border-0 group-data-no-years/skills:px-0"
+
+  defp hide_last_used,
+    do:
+      "group-data-no-last-used/skills:invisible group-data-no-last-used/skills:border-0 group-data-no-last-used/skills:px-0"
+
   defp rubric_td, do: "border-b border-line px-3 py-2.5 text-left align-top text-ink-2"
 
   defp home_clause(%{learner: %{home_stack: stack}}) when is_binary(stack),
@@ -1018,7 +1030,7 @@ defmodule SwitchbackWeb.ProfileLive do
     assigns = assign(assigns, source_label: source_label, source_icon: source_icon)
 
     ~H"""
-    <tr id={@id} class={@entry.open? && "[&>*]:border-b-transparent [&>*]:bg-ground"}>
+    <tr id={@id} class={@entry.open? && "[&>*]:border-b-transparent [&>*]:bg-sunken"}>
       <th scope="row" class={[td(), "text-left font-normal"]}>
         <span class="flex items-center gap-2">
           <.skill_icon icon={@entry.icon} kind={@entry.kind} custom={@entry.custom?} />
@@ -1041,7 +1053,7 @@ defmodule SwitchbackWeb.ProfileLive do
           {@source_label}
         </span>
       </td>
-      <td class="h-12 border-b border-line px-3 py-1.5 align-middle">
+      <td class={[td_wrapping(), "py-1.5"]}>
         <.form
           id={@entry.form.id}
           for={@entry.form}
@@ -1117,7 +1129,8 @@ defmodule SwitchbackWeb.ProfileLive do
         id={"years-cell-#{@entry.skill_id}"}
         class={[
           td(),
-          "text-right font-semibold text-ink group-data-no-years/skills:invisible group-data-no-years/skills:border-0 group-data-no-years/skills:px-0"
+          "text-right font-semibold text-ink",
+          hide_years()
         ]}
       >
         <.dash :if={is_nil(@entry.years)} label="no years given" />
@@ -1127,7 +1140,8 @@ defmodule SwitchbackWeb.ProfileLive do
         id={"last-used-cell-#{@entry.skill_id}"}
         class={[
           td(),
-          "text-right group-data-no-last-used/skills:invisible group-data-no-last-used/skills:border-0 group-data-no-last-used/skills:px-0"
+          "text-right",
+          hide_last_used()
         ]}
       >
         <.dash :if={is_nil(@entry.last_used_on)} label="not known" />
