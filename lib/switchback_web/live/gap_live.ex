@@ -93,18 +93,14 @@ defmodule SwitchbackWeb.GapLive do
   end
 
   def handle_event("pin", %{"id" => id}, socket) do
-    pinned = socket.assigns.pinned
-
-    with {:ok, id} <- Params.parse_id(id),
-         number when is_integer(number) <- numbers(socket.assigns.route)[id] do
-      to = if id == pinned, do: ~p"/gap", else: ~p"/gap?step=#{number}"
-      {:noreply, push_patch(socket, to: to)}
-    else
-      _ -> {:noreply, socket}
+    case Params.pin_target(id, numbers(socket.assigns.route), socket.assigns.pinned) do
+      {:ok, step} -> {:noreply, push_patch(socket, to: pin_path(step))}
+      :error -> {:noreply, socket}
     end
   end
 
-  def handle_event("clear_pin", _params, socket), do: {:noreply, push_patch(socket, to: ~p"/gap")}
+  def handle_event("clear_pin", _params, socket),
+    do: {:noreply, push_patch(socket, to: pin_path(nil))}
 
   def handle_event("toggle_unused", _params, socket),
     do: {:noreply, update(socket, :show_unused?, &(!&1))}
@@ -271,6 +267,9 @@ defmodule SwitchbackWeb.GapLive do
   def handle_info({:plan_changed, _version}, socket), do: {:noreply, load(socket)}
   def handle_info(:coach_run_ended, socket), do: {:noreply, load(socket)}
   def handle_info(:check_levels, socket), do: {:noreply, socket}
+
+  defp pin_path(nil), do: ~p"/gap"
+  defp pin_path(step), do: ~p"/gap?step=#{step}"
 
   defp load(socket) do
     scope = socket.assigns.current_scope

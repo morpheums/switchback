@@ -30,6 +30,21 @@ defmodule SwitchbackWeb.Params do
 
   def step_from_number(_raw, _numbers), do: {nil, nil}
 
+  @doc """
+  What a click on a step does to the `?step=` pin: `{:ok, number}` to pin it, `{:ok, nil}` to
+  unpin it when it is the pinned one, `:error` for an id that is not a step on the page.
+  """
+  @spec pin_target(term(), %{optional(pos_integer()) => pos_integer()}, pos_integer() | nil) ::
+          {:ok, pos_integer() | nil} | :error
+  def pin_target(raw_id, numbers, pinned) do
+    with {:ok, id} <- parse_id(raw_id),
+         number when is_integer(number) <- numbers[id] do
+      {:ok, if(id == pinned, do: nil, else: number)}
+    else
+      _ -> :error
+    end
+  end
+
   defp pin(nil, number), do: {nil, number}
   defp pin(id, _number), do: {id, nil}
 

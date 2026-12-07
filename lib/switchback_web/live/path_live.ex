@@ -54,19 +54,14 @@ defmodule SwitchbackWeb.PathLive do
 
   @impl true
   def handle_event(event, %{"id" => id}, socket) when event in ~w(toggle pin) do
-    pinned = socket.assigns.pinned
-
-    with {:ok, id} <- Params.parse_id(id),
-         number when is_integer(number) <- socket.assigns.numbers[id] do
-      to = if id == pinned, do: ~p"/path", else: ~p"/path?step=#{number}"
-      {:noreply, push_patch(socket, to: to)}
-    else
-      _ -> {:noreply, socket}
+    case Params.pin_target(id, socket.assigns.numbers, socket.assigns.pinned) do
+      {:ok, step} -> {:noreply, push_patch(socket, to: pin_path(step))}
+      :error -> {:noreply, socket}
     end
   end
 
   def handle_event("clear_pin", _params, socket),
-    do: {:noreply, push_patch(socket, to: ~p"/path")}
+    do: {:noreply, push_patch(socket, to: pin_path(nil))}
 
   def handle_event("move", %{"id" => id, "dir" => dir}, socket) when dir in ~w(up down) do
     with {:ok, id} <- Params.parse_id(id),
@@ -197,6 +192,9 @@ defmodule SwitchbackWeb.PathLive do
       do: {:ok, neighbour.step.position},
       else: :error
   end
+
+  defp pin_path(nil), do: ~p"/path"
+  defp pin_path(step), do: ~p"/path?step=#{step}"
 
   defp request_move(socket, id, position, dir, insist?) do
     scope = socket.assigns.current_scope

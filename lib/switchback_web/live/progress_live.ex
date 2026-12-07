@@ -53,12 +53,10 @@ defmodule SwitchbackWeb.ProgressLive do
   def handle_event("pin", %{"id" => id}, socket) do
     numbers = Map.new(socket.assigns.rows, &{&1.id, &1.number})
 
-    with {:ok, id} <- Params.parse_id(id),
-         number when is_integer(number) <- numbers[id] do
-      to = if id == socket.assigns.pinned, do: ~p"/progress", else: ~p"/progress?step=#{number}"
-      {:noreply, push_patch(socket, to: to)}
-    else
-      _ -> {:noreply, socket}
+    case Params.pin_target(id, numbers, socket.assigns.pinned) do
+      {:ok, nil} -> {:noreply, push_patch(socket, to: ~p"/progress")}
+      {:ok, step} -> {:noreply, push_patch(socket, to: ~p"/progress?step=#{step}")}
+      :error -> {:noreply, socket}
     end
   end
 
