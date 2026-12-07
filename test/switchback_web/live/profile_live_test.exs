@@ -747,4 +747,31 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       assert has_element?(view, "#skills-table[data-no-last-used]")
     end
   end
+
+  test "a skill the coach records elsewhere appears on the open page", %{
+    conn: conn,
+    scope: scope,
+    elixir: elixir,
+    docker: docker
+  } do
+    {:ok, _} =
+      Learners.set_goal(scope, %{
+        kind: :project,
+        title: "Ship the API",
+        skills: [%{skill_id: elixir.id, target_level: 3}]
+      })
+
+    {:ok, view, _html} = live(conn, ~p"/profile")
+    refute has_element?(view, "#skill-#{elixir.id}")
+
+    {:ok, _} =
+      Switchback.Coach.Tools.dispatch(scope, "update_profile", %{
+        "action" => "set",
+        "skill_id" => elixir.id,
+        "level" => 2
+      })
+
+    assert has_element?(view, "#skill-#{elixir.id}")
+    refute has_element?(view, "#skill-#{docker.id}")
+  end
 end
