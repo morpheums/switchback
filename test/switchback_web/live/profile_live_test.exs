@@ -49,7 +49,7 @@ defmodule SwitchbackWeb.ProfileLiveTest do
   end
 
   @tag :capture_log
-  test "a thin GitHub import shows a notice that opens an inferred row; a rich one hides it", %{
+  test "a thin GitHub import shows a notice that opens an estimate row; a rich one hides it", %{
     conn: conn
   } do
     js =
@@ -254,7 +254,7 @@ defmodule SwitchbackWeb.ProfileLiveTest do
     assert render(view) =~ "Elixir level"
   end
 
-  test "an unconfirmed row says Inferred and one Confirm confirms only it", %{
+  test "an unconfirmed row is marked Estimate and one Confirm confirms only it", %{
     conn: conn,
     scope: scope,
     elixir: elixir,
@@ -631,11 +631,12 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       assert has_element?(view, "#github-import-form")
     end
 
-    test "a GitHub row's empty Years and Last used cells are read as words, not a dash", %{
-      conn: conn,
-      scope: scope,
-      elixir: elixir
-    } do
+    test "an empty Years and Last used cell is announced in words and its dash is hidden from readers",
+         %{
+           conn: conn,
+           scope: scope,
+           elixir: elixir
+         } do
       record!(scope, elixir, %{source: :github})
       {:ok, view, _html} = live(conn, ~p"/profile")
 

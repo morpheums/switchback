@@ -209,8 +209,10 @@ defmodule Switchback.Learners do
 
     :ok
   rescue
-    e in Exqlite.Error ->
-      Logger.warning("GitHub import: skills not saved: #{Exception.message(e)}")
+    e in [Exqlite.Error, DBConnection.ConnectionError] ->
+      # Only the first line: a bind-time error can quote a value.
+      first_line = e |> Exception.message() |> String.split("\n", parts: 2) |> hd()
+      Logger.warning("GitHub import: skills not saved: #{first_line}")
       :error
   end
 
