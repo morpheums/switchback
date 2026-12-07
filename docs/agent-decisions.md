@@ -1201,3 +1201,9 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **Why:** these numbers match the Progress page, which lists open steps. The name says what they count, so the coach does not report them as the whole path.
   - **How to reverse:** rename the two keys back, and add finished steps' logged sessions from `Paths` if the coach should report a whole-path total.
 - **Cleanups.** The `update_profile` comment moved to its clause, `Enum.sum_by/2` (Elixir 1.18+, checked on this install) replaces the sums, the `offer_replies` description says the buttons render below the whole reply, and `coach_components.ex` matches tuples instead of `elem/2`.
+
+## TASK-088: ProfileLive split
+
+- **The call:** `ProfileLive` went from 1,243 to 486 lines. Markup moved to `SwitchbackWeb.ProfileComponents` (`profile_chapter`, `skills_tools`, `github_import`, `add_panel`, `skills_table`, `level_rubric`, `entry`, each with attrs; no LiveComponents). The import state changes moved to the plain module `SwitchbackWeb.ProfileImport`; the `handle_event`, `handle_info` and `handle_async` clauses stay in the LiveView and delegate. `th`/`td`/`rubric_td` stay separate, as they differ. `row_problems/2` is public on `ProfileComponents` because the LiveView's `first_invalid` also uses it.
+- **Why:** the extra `profile_chapter` and `skills_tools` components were needed to get under about 500; the card head's `:tools` slot lives inside `skills_tools` because a slot cannot be passed through from the LiveView.
+- **How to reverse:** revert the TASK-088 commit; no data or route changed.
