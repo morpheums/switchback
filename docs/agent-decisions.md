@@ -1303,3 +1303,12 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
   - Success and failure are said in the status text ("Token copied..." or "Could not copy the token. Try again."), not by colour alone.
 - **No scope, no token.** `AgentToken` replies `%{}` without a scope, so the dialog says it could not copy, rather than the LiveView crashing.
 - **The prompt line** says `/switchback:today`. That form comes from a docs summary, so the owner's check (owner-todo, Editor path) is marked unverified.
+
+## TASK-100: coach usage telemetry and prompt caching
+
+- **Shapes and sources.** Top-level `cache_control` of type `ephemeral` (automatic caching, no beta header, minimum 512 tokens on claude-opus-5-5), the `usage` fields (`input_tokens`, `output_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`, nested `cache_creation`, `speed`) and top-level `speed: "fast"` come from https://platform.claude.com/docs/en/build-with-claude/prompt-caching and https://platform.claude.com/docs/en/build-with-claude/fast-mode, read through the platform docs server and checked against the claude-api skill. Reverse: none needed; change `prepare/1` if the docs change.
+- **Top-level caching, not block markers.** One breakpoint that moves with the conversation, and the fixed prompt plus tools are well over 512 tokens. Reverse: delete the `cache_control` line in `prepare/1`.
+- **Model from the reply.** The usage event's `model` is the reply's `"model"` (server-side fallbacks can answer on another model), else the request's. Reverse: read `body["model"]` only in `emit_usage/2`.
+- **Missing counts are 0.** A missing or non-integer count is 0; a reply without a `usage` map emits nothing and still returns `{:ok, body}`.
+- **Sum metrics tagged by model.** Four `sum/2` metrics in `SwitchbackWeb.Telemetry.metrics/0`. Reverse: delete them.
+- **COACH_SPEED: exactly "fast".** Trimmed and downcased, it must equal `fast`; anything else sends no `speed` key, so a typo cannot cost double or fail on a model without fast mode. Reverse: remove `put_speed/1`, the runtime.exs line and the `.env.example` lines.

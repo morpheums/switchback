@@ -77,6 +77,97 @@ defmodule Switchback.Coach.AnthropicTest do
     end
   end
 
+  defp sent_body do
+    assert_received {:request, conn}
+    {:ok, raw, _} = Plug.Conn.read_body(conn)
+    Jason.decode!(raw)
+  end
+
+  defp capture_usage do
+    id = {__MODULE__, make_ref()}
+    test = self()
+
+    :telemetry.attach(
+      id,
+      [:switchback, :coach, :usage],
+      fn _, measure, meta, _ -> send(test, {:usage, measure, meta}) end,
+      nil
+    )
+
+    on_exit(fn -> :telemetry.detach(id) end)
+  end
+
+  test "the request asks for automatic caching at the top level" do
+    reply(200, Fixture.message())
+    assert {:ok, _} = call()
+    assert sent_body()["cache_control"] == %{"type" => "ephemeral"}
+  end
+
+  test "a reply with usage emits one usage event with the four counts and the model that ran" do
+    capture_usage()
+    reply(200, %{Fixture.message() | "model" => "claude-fallback-x"})
+
+    assert {:ok, _} = call()
+
+    assert_received {:usage, measure, meta}
+
+    assert measure == %{
+             input_tokens: 120,
+             output_tokens: 45,
+             cache_read_input_tokens: 1800,
+             cache_creation_input_tokens: 300
+           }
+
+    assert meta == %{model: "claude-fallback-x"}
+    refute_received {:usage, _, _}
+  end
+
+  test "a missing or non-integer count is zero, and no model in the reply uses the request's" do
+    capture_usage()
+    message = Map.delete(Fixture.message(), "model")
+    reply(200, %{message | "usage" => %{"input_tokens" => "7", "output_tokens" => 3}})
+
+    assert {:ok, _} = call()
+
+    assert_received {:usage, measure, %{model: "claude-opus-5-5"}}
+
+    assert measure == %{
+             input_tokens: 0,
+             output_tokens: 3,
+             cache_read_input_tokens: 0,
+             cache_creation_input_tokens: 0
+           }
+  end
+
+  test "a reply without usage still succeeds and emits no usage event" do
+    capture_usage()
+    reply(200, Map.delete(Fixture.message(), "usage"))
+
+    assert {:ok, %{"id" => "msg_fixture"}} = call()
+    refute_received {:usage, _, _}
+  end
+
+  test "a failed attempt emits no usage event" do
+    capture_usage()
+    reply(401, Fixture.error("authentication_error", "bad key"))
+
+    assert {:error, _} = call()
+    refute_received {:usage, _, _}
+  end
+
+  test "speed is sent only when COACH_SPEED is exactly fast" do
+    reply(200, Fixture.message())
+    previous = Application.get_env(:switchback, :coach_speed)
+    on_exit(fn -> Application.put_env(:switchback, :coach_speed, previous) end)
+
+    for {configured, sent} <-
+          [{"fast", "fast"}, {" FAST ", "fast"}, {nil, nil}, {"", nil}, {"faster", nil}] do
+      Application.put_env(:switchback, :coach_speed, configured)
+      assert {:ok, _} = call()
+      assert Map.get(sent_body(), "speed") == sent
+    end
+  end
+
   test "failure row 1: no key attempts no request" do
     reply(200, Fixture.message())
 

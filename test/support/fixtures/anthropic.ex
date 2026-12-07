@@ -15,7 +15,18 @@ defmodule Switchback.Fixtures.Anthropic do
       "role" => "assistant",
       "model" => "claude-opus-5-5",
       "content" => [%{"type" => "text", "text" => "Hi there."}],
-      "stop_reason" => "end_turn"
+      "stop_reason" => "end_turn",
+      "usage" => %{
+        "input_tokens" => 120,
+        "output_tokens" => 45,
+        "cache_read_input_tokens" => 1800,
+        "cache_creation_input_tokens" => 300,
+        "cache_creation" => %{
+          "ephemeral_5m_input_tokens" => 300,
+          "ephemeral_1h_input_tokens" => 0
+        },
+        "speed" => "standard"
+      }
     }
   end
 

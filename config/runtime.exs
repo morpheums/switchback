@@ -13,6 +13,7 @@ end
 
 config :switchback, :anthropic_api_key, System.get_env("ANTHROPIC_API_KEY")
 config :switchback, :coach_model, System.get_env("COACH_MODEL", "claude-opus-5-5")
+config :switchback, :coach_speed, System.get_env("COACH_SPEED")
 
 config :switchback, Switchback.GitHub,
   token: System.get_env("GITHUB_TOKEN"),
