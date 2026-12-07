@@ -1453,3 +1453,11 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
 - **Fixed: `store_plan_version` logged `Exception.message/1`.** A rescued bug (a MatchError, say) quotes the data it failed on, which can be the learner's words; the anti-goal says no such text reaches a log. It now logs the exception module only. Test: the existing failed-write test also refutes the trigger's message and asserts the module name; it fails at base. Reverse: restore `Exception.message(error)`.
 - **Tidy: `ErrorJSON`'s commented-out example clause removed** (the generator's block; the checklist bans commented-out code).
 - **Checked and left alone:** `PlanVersion.restore` falls back to `String.to_existing_atom/1` for a stored key outside the four known credit keys. The key comes from our own stored JSON, never from input, and an unknown one means corrupt data. `set_order_preferences/2`, `session_state/2` and `store_version/4` are called only from tests besides their own module, but they predate the addition and are the seeding API for it. `Coach.SkipCheck` has no doctests; its pure helpers are covered by unit tests, and the doctest rule is met by `Planning.SkipCredit` and `Planning.Diff`, where the credit arithmetic lives.
+
+## TASK-105: live evidence and the gate switch
+
+- **The grading live file was re-run after the merge.** Under the owner's live-files rule, the real run is the evidence for the `test/live/grading_eval_test.exs` changes (per-case `refute recorded == :shown`, the verdict table, and the retitles). It was run on 2026-12-07 with claude-opus-5-5, at :15 and :38.
+  - 9 PASS. 7 of 8 agree, as before.
+  - The injection case again recorded no check.
+- **`guards.red_run_evidence` was off for the one IMPLEMENTED move of TASK-105 and back on at once.** The owner's tightened-tests rule covers it: the tighten-only test files (listed in the TASK-105 Merge Evidence) have the full base pass as their evidence. Every file with a test that fails at base has a per-case hand capture in the chunk logs.
+  - To reverse: move TASK-105 back to IN_PROGRESS and capture red runs per file.
