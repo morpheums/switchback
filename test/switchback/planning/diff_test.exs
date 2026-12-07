@@ -144,7 +144,10 @@ defmodule Switchback.Planning.DiffTest do
       generic = plan([1], gap: [gap(30, "generic")])
       checked = plan([1], gap: [gap(45, "checked")])
 
-      assert [%{from_percent: 45, to_percent: 30}] = Diff.between(checked, generic).credit_changes
+      assert [%{from_percent: 45, to_percent: 30} = back] =
+               Diff.between(checked, generic).credit_changes
+
+      assert Diff.describe_credit(back) == "Ecto: skip 45% to 30% after clearing its check"
       assert Diff.between(generic, generic).credit_changes == []
       assert Diff.between(nil, checked).credit_changes == []
     end
