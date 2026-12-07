@@ -40,7 +40,7 @@ defmodule SwitchbackWeb.E2E.CoachTest do
     |> press("#coach-input", "Enter")
     |> assert_has("#coach-turn [data-role=coach]", text: "Hello from the coach.")
 
-    sent = "[Page: Skill profile · Today: #{Date.utc_today()}]\nline one\nline two"
+    sent = "[Page: Skill profile · Today: #{Switchback.Clock.today()}]\nline one\nline two"
     assert %{"messages" => [%{"content" => ^sent}]} = last_request()
   end
 
@@ -66,7 +66,9 @@ defmodule SwitchbackWeb.E2E.CoachTest do
     |> refute_has("#coach-page-divider")
 
     assert %{"messages" => messages} = last_request()
-    assert List.last(messages)["content"] =~ "[Page: Gap analysis · Today: #{Date.utc_today()}]\n"
+
+    assert List.last(messages)["content"] =~
+             "[Page: Gap analysis · Today: #{Switchback.Clock.today()}]\n"
   end
 
   test "E7: a scripted coach run moves a step, and Learning path redraws in the order", %{

@@ -113,7 +113,7 @@
 @media (max-width: 760px) { :root { --pad: 18px; } }
 
 /* --gutter uses 100%, so it holds only on full-width or fixed boxes; banner fills run full width. */
-#connection-bar [role], #app-bars [role] { padding-inline: var(--gutter); }
+#connection-bar > div > [role], #app-bars > [role] { padding-inline: var(--gutter); }
 
 @custom-variant phx-click-loading (.phx-click-loading&, .phx-click-loading &);
 @custom-variant phx-submit-loading (.phx-submit-loading&, .phx-submit-loading &);

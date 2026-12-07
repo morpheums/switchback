@@ -134,11 +134,13 @@ defmodule Switchback.Coach.Loop do
 
   # A question can sit in an earlier message of the run, beside its offer_replies call.
   defp run_text(messages) do
-    messages
-    |> Enum.filter(&(&1["role"] == "assistant"))
-    |> Enum.map(&text(&1["content"]))
-    |> Enum.reject(&(String.trim(&1) == ""))
-    |> Enum.join("\n\n")
+    kept =
+      for %{"role" => "assistant", "content" => content} <- messages,
+          trimmed = content |> text() |> String.trim(),
+          trimmed != "",
+          do: trimmed
+
+    Enum.join(kept, "\n\n")
   end
 
   defp text(content) do

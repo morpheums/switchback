@@ -725,7 +725,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - Call: the Gap lede sentence is built by `GapLive.standing/1`: zero clauses are dropped ("All 5 are new to you.", "You already have all of them.").
 - Call: step badges are solid plum with a white number everywhere (DESIGN.md 203, 397); amber for a partial step in the Path steps list, as in Gap and the schedule. Skill icons added to the Path steps list (UX-60). Reverse: restore `bg-primary-soft` on the three badges.
 - Call: the schedule's weekly gridlines stay (DESIGN.md says a 1 px repeating line) at 55% strength. A January month too narrow for the full year shows a short year ("Jan ’27"). Dates in the Path steps list carry the year when the range crosses a year.
-- Call: Skill profile hides Years and Last used when every row is empty by collapsing the column to width 0 with `data-no-years` and `data-no-last-used` on the table, because the rows are streams and cannot re-render on a column change. The cells stay in the DOM, clipped.
+- Call: Skill profile hides Years and Last used when every row is empty by collapsing the column to width 0 with `data-no-years` and `data-no-last-used` on the table, because the rows are streams and cannot re-render on a column change. The cells stay in the DOM, clipped. Superseded by the TASK-084 entry "The folded Years and Last used columns leave the accessibility tree".
 - Call: Gap's "Needs first" column is 19% (was 13%) and Step 18% (was 19%); DESIGN.md 465-467 lists the old widths.
 - Call: the Start CV zone, with the AI off, reads "Reading a CV needs the AI coach". The Progress table head reads "Sessions".
 - NOT DONE (scope guard): bar labels and sentences in the schedule (`label: "7 Dec → 31 May"`) are built in `lib/switchback/planning/schedule_view.ex`, which is outside TASK-057's file list, so the year is still missing there and in the bar's aria-label when a bar crosses a year. The fix is two lines in `short/1` (add the year when start and end years differ); it needs the file list widened.
@@ -1103,8 +1103,8 @@ Format: date, the call, why, and how to reverse it if you disagree.
 ## TASK-084: import save follow-ups (logging, test wording, Skill profile a11y)
 
 - **The import insert catches every `Exqlite.Error`, on purpose.**
-  - **The call:** `Learners.insert_imported/1` rescues any `Exqlite.Error` (busy, disk full, constraint, a bug in the statement), logs "GitHub import: skills not saved:" plus `Exception.message/1`, and returns `:error`. The redundant `Repo.transaction` around the one `insert_all` is gone: a single statement is already all-or-nothing in SQLite.
-  - **Why:** whatever the cause, the person sees "N skills could not be saved" and the import never crashes the page. The log keeps the cause for the owner. The message is SQLite's text and the statement with `?` placeholders, so no skill name, evidence or other row data reaches the log.
+  - **The call:** `Learners.insert_imported/1` rescues any `Exqlite.Error` (busy, disk full, constraint, a bug in the statement) and, from TASK-082, `DBConnection.ConnectionError`, logs "GitHub import: skills not saved:" plus the first line of `Exception.message/1`, and returns `:error`. The redundant `Repo.transaction` around the one `insert_all` is gone: a single statement is already all-or-nothing in SQLite.
+  - **Why:** whatever the cause, the person sees "N skills could not be saved" and the import never crashes the page. The log keeps the cause for the owner. The message is SQLite's text and the statement with `?` placeholders, so row data is not expected in it; TASK-082 keeps only the first line, since a bind-time error could quote a value.
   - **How to reverse:** narrow the rescue to the expected messages (for example `%Exqlite.Error{message: "database is locked" <> _}`) and let anything else raise.
 - **The mixed "Added N, M could not be saved" result is unreachable, so it has no page test.**
   - **The call:** no test drives a mix of saved and invalid rows through the page.
@@ -1114,6 +1114,25 @@ Format: date, the call, why, and how to reverse it if you disagree.
   - **The call:** with `data-no-years` (or `data-no-last-used`) on the table, the column's `col`, header and cells get `display: none` instead of width 0 and no padding. Last used got the same fix as Years because it folds the same way. Empty cells read "no years given" and "not known" behind an `aria-hidden` dash.
   - **Why:** a 0-width column still announced "Years" and a dash in every row. Checked in headless Chromium: with the `col` hidden as well, the Last used header and cell line up at 104 px and Years is absent from the accessibility snapshot. Firefox and WebKit builds for this Playwright version were not installed, so they were not checked.
   - **How to reverse:** put back `group-data-no-years/skills:w-0` on the `col` and `:px-0` on the header and cells (same for last used).
+
+## TASK-082: coach follow-ups
+
+- **D18: the coach can no longer confirm a level on its own.**
+  - **The call:** `update_profile` takes only `set` and `remove`. `confirm` and `confirm_all` left the coach's tool and its schema; the Confirm and Confirm all buttons on Skill profile stay. The one way the coach confirms is `set` with basis `answer`, which the levels-check starter allows only after the person's reply.
+  - **Why:** the two actions confirmed rows with no reply from the person, the silent change D18 forbids. The tool cannot see whether a reply came before an `answer` set (the model supplies the basis), so the prompt and starter carry that rule and a CV read still forces an estimate.
+  - **How to reverse:** add the two actions back to the enum and to `run("update_profile", ...)`.
+- **The read tool carries the facts the starters ask for.**
+  - **The call:** `read_overview` returns `path` rows with `hours_left`, `sessions_done` and `sessions_planned` (nil for a finished step), and a `schedule` map: finish date, hours left, sessions done and planned, days with a session, study days behind and the next session. Minutes a day and study days (ISO, 1 is Monday) were already in `budget`; the tool description now says so. It is built from `Paths.current/1` and `Paths.progress/3` for the scope's learner, at most 40 steps. No starter was reworded: each is answerable from these fields.
+  - **Why:** the Progress and Gap starters had no numbers to answer from.
+  - **How to reverse:** return `path_view/1`'s old row list and drop `schedule`.
+- **With the coach off no divider renders.** The caption went with the starters. A marker already in the log stays.
+- **Log items carry `kind: :marker | :turn`, and `CoachPage` pages are maps with `name` and `starters`.** No `Map.has_key?` dispatch or `elem/2` is left.
+- **"Check my levels" says so when it cannot start.**
+  - **The call:** when the coach is busy, off or rejected, or no estimate is left, the panel shows a one-line note (`coach-levels-note`) until the next message.
+  - **Why:** the button used to do nothing.
+  - **How to reverse:** make `check_levels/1` return the socket unchanged.
+- **Small ones.** Undo toast anchors at `--gutter` like the copy toast, and both cap at `100%-2rem`, not `100vw`. The banner padding rule matches `#connection-bar > div > [role]` (the bars sit inside the wait and fail wrappers) and `#app-bars > [role]`. The drawer sets `aria-expanded` on `#coach-toggle` only. `Coach.Loop.run_text/1` trims each kept message. A lone estimate reads "Confirm this estimate".
+- **Skipped:** deleting `CV.instruction/0`; `test/switchback/intake/cv_test.exs` and `test/switchback_web/live/start_live_test.exs` call it and are outside this task's files.
 
 ## Tightened test files and the evidence gate (owner standing rule, 2026-12-06)
 
