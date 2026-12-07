@@ -1857,3 +1857,9 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
 - **Chunk C2: one pin helper, `Params.pin_target/3`, shared by Gap, Path and Progress.** It returns the step number to pin, nil to unpin, or `:error`; each page keeps its own `~p` path. Path uses no streams, so "named streams" had nothing to apply to. Reverse: inline the three `with` blocks.
 - **Chunk C2: Path's typed attrs use structs only where the value is never nil.** `goal` stays `:any` (nil with no goal; a struct attr is matched at runtime). Reverse: set the types back to `:any`.
 - **Chunk C2: the budget form is built from `Learners.change_time_budget/2`, which did not exist.** `PathBudget` kept its own 10 to 240 range and last-day rules; it now asks the changeset (`to_form(changeset, as: :budget, action: :validate)`) and keeps only the two messages. The form params `minutes` and `other` ride along in the changeset's params so the drawer markup is unchanged. Reverse: restore `parse_minutes/1` and the `[day]` clause.
+- **C2 changed two files outside TASK-113's Files modified, and the coordinator recorded them afterwards.**
+  - `lib/switchback_web/params.ex` already existed (TASK-014). C2 added `pin_target/3` to it as the one pin helper (J-11).
+  - C2 created `test/switchback_web/params_test.exs` beside it.
+
+  The guard did not stop either write, and C2's report said no out-of-scope file was needed. The change belongs in `Params`, so it stays. Both paths are now on the manifest, so the record matches the diff. To reverse: revert 0f3c0ce.
+- **Known limit carried to the Group 18 review: Progress takes `today` from the socket assign (C2, `PageContext`).** A Progress page left open past midnight shows the old date until it next loads. It was a clock read in render before.
