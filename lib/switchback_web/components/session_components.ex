@@ -91,6 +91,16 @@ defmodule SwitchbackWeb.SessionComponents do
               <.icon name="hero-check-circle" class="size-4" />
               Logged: {@session.step.skill_name}, session {@session.number} of {@session.planned}
             </span>
+            <span id="session-source" class="text-on-primary-muted">
+              {logged_by(@session.log.source)}
+            </span>
+            <span
+              :if={@session.log.evidence}
+              id="session-evidence"
+              class="basis-full text-on-primary-muted"
+            >
+              {@session.log.evidence}
+            </span>
             <span class="text-on-primary-muted">
               Next session {short_date(@today.next_session)}.
             </span>
@@ -123,6 +133,10 @@ defmodule SwitchbackWeb.SessionComponents do
     </.continue_field>
     """
   end
+
+  defp logged_by(:you), do: "by you"
+  defp logged_by(:coach), do: "by the coach"
+  defp logged_by(:editor), do: "by your coding agent"
 
   attr :today, :map, default: nil, doc: "`Paths.today/2`, or nil"
   attr :date, Date, required: true

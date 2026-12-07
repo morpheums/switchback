@@ -90,6 +90,38 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       |> LazyHTML.attribute("data-skill")
     end
 
+    test "a coach-logged session names the coach and shows its note", %{
+      conn: conn,
+      scope: scope
+    } do
+      {:ok, %{step: %{skill_id: id}}} = Paths.session_state(scope, Clock.today())
+
+      {:ok, _} =
+        Paths.record_minutes(scope, id, 20, Clock.today(),
+          source: :coach,
+          evidence: "<b>4 of 4</b> tests pass"
+        )
+
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert text(view, "#session-source") =~ "by the coach"
+      assert text(view, "#session-evidence") =~ "<b>4 of 4</b> tests pass"
+    end
+
+    test "an agent-logged session says by your coding agent, and a page-logged one by you", %{
+      conn: conn,
+      scope: scope
+    } do
+      {:ok, view, _html} = live(conn, "/progress")
+      assert text(view, "#session-source") =~ "by you"
+      refute has_element?(view, "#session-evidence")
+
+      {:ok, %{step: %{skill_id: id}}} = Paths.session_state(scope, Clock.today())
+      {:ok, _} = Paths.record_minutes(scope, id, 20, Clock.today(), source: :editor)
+      {:ok, view, _html} = live(conn, "/progress")
+      assert text(view, "#session-source") =~ "by your coding agent"
+    end
+
     test "?step= takes the badge number and marks that step's bars and no others", %{conn: conn} do
       {:ok, plain, _html} = live(conn, ~p"/progress")
       [first, second | _] = row_ids(plain)

@@ -89,7 +89,12 @@ defmodule Switchback.Coach.ToolSpecs do
       }),
       spec("record_progress", "Record minutes spent on a skill.", %{
         skill_id: %{type: "integer"},
-        minutes: %{type: "integer"}
+        minutes: %{type: "integer"},
+        evidence: %{
+          type: ["string", "null"],
+          description: "One short line on what was done, or null.",
+          maxLength: @max_text
+        }
       }),
       spec(
         "offer_replies",

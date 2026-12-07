@@ -375,17 +375,17 @@ defmodule Switchback.Paths do
 
   One per skill per day: a second call the same day returns the session already logged.
   """
-  @spec record_session(Scope.t(), Date.t()) ::
+  @spec record_session(Scope.t(), Date.t(), keyword()) ::
           {:ok, SessionLog.t()} | {:error, :no_goal | :no_step | Ecto.Changeset.t()}
-  def record_session(%Scope{learner: learner} = scope, %Date{} = today) do
+  def record_session(%Scope{learner: learner} = scope, %Date{} = today, opts \\ []) do
     with {:ok, plan} <- current(scope),
          %{skill_id: skill_id} <- current_step(plan) do
       key = [learner_id: learner.id, skill_id: skill_id, on: today]
       minutes = Learners.refresh_learner(scope).minutes_per_day
 
       with {:ok, _row} <-
-             %SessionLog{learner_id: learner.id, skill_id: skill_id}
-             |> SessionLog.changeset(%{on: today, minutes: minutes})
+             %SessionLog{learner_id: learner.id, skill_id: skill_id, source: source(opts)}
+             |> SessionLog.changeset(%{on: today, minutes: minutes, evidence: opts[:evidence]})
              |> Repo.insert(on_conflict: :nothing, conflict_target: Keyword.keys(key)) do
         {:ok, Repo.get_by!(SessionLog, key)}
       end
@@ -398,21 +398,35 @@ defmodule Switchback.Paths do
   @doc """
   Sets the minutes spent on a skill on `day`, replacing any logged for that day so a repeat
   does not double-count. The skill must be one the learner can see.
+
+  Options: `:source` (`:you` by default, `:coach` or `:editor`) and a short `:evidence` note.
+  The latest writer of the day's row is the one named.
   """
-  @spec record_minutes(Scope.t(), term(), term(), Date.t()) ::
+  @spec record_minutes(Scope.t(), term(), term(), Date.t(), keyword()) ::
           {:ok, SessionLog.t()} | {:error, :unknown_skill | Ecto.Changeset.t()}
-  def record_minutes(%Scope{learner: learner} = scope, skill_id, minutes, %Date{} = day) do
+  def record_minutes(
+        %Scope{learner: learner} = scope,
+        skill_id,
+        minutes,
+        %Date{} = day,
+        opts \\ []
+      ) do
+    source = source(opts)
+    evidence = opts[:evidence]
+
     with {:ok, skill} <- visible_skill(scope, skill_id),
          {:ok, _row} <-
-           %SessionLog{learner_id: learner.id, skill_id: skill.id}
-           |> SessionLog.changeset(%{on: day, minutes: minutes})
+           %SessionLog{learner_id: learner.id, skill_id: skill.id, source: source}
+           |> SessionLog.changeset(%{on: day, minutes: minutes, evidence: evidence})
            |> Repo.insert(
-             on_conflict: [set: [minutes: minutes]],
+             on_conflict: [set: [minutes: minutes, source: source, evidence: evidence]],
              conflict_target: [:learner_id, :skill_id, :on]
            ) do
       {:ok, Repo.get_by!(SessionLog, learner_id: learner.id, skill_id: skill.id, on: day)}
     end
   end
+
+  defp source(opts), do: Keyword.get(opts, :source, :you)
 
   defp visible_skill(scope, skill_id) do
     case Skills.fetch_skill(scope, skill_id) do
@@ -683,6 +697,7 @@ defmodule Switchback.Paths do
       %{skill_id: skill_id} = step ->
         estimate = plan.estimates[skill_id]
         logged = Map.get(logged_minutes(scope), skill_id, 0)
+        log = logged_on(scope, skill_id, today)
 
         {:ok,
          %{
@@ -691,7 +706,8 @@ defmodule Switchback.Paths do
            planned_minutes: (estimate.total + estimate.logged) * 60,
            logged_minutes: logged,
            remaining_hours: estimate.total,
-           logged_today?: logged_on?(scope, skill_id, today)
+           logged_today?: log != nil,
+           log: log
          }}
     end
   end
@@ -765,8 +781,8 @@ defmodule Switchback.Paths do
     |> Map.new()
   end
 
-  defp logged_on?(%Scope{learner: %{id: id}}, skill_id, day) do
-    Repo.exists?(
+  defp logged_on(%Scope{learner: %{id: id}}, skill_id, day) do
+    Repo.one(
       from s in SessionLog,
         where: s.learner_id == ^id and s.skill_id == ^skill_id and s.on == ^day
     )

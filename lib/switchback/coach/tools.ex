@@ -164,7 +164,11 @@ defmodule Switchback.Coach.Tools do
   defp run("record_progress", scope, input, _opts) do
     with {:ok, id} <- parse_id(input["skill_id"]),
          {:ok, minutes} <- minutes(input["minutes"]),
-         {:ok, _row} <- Paths.record_minutes(scope, id, minutes, Clock.today()) do
+         {:ok, _row} <-
+           Paths.record_minutes(scope, id, minutes, Clock.today(),
+             source: :coach,
+             evidence: note(input["evidence"])
+           ) do
       {:ok, %{status: "recorded", skill_id: id, minutes: minutes}}
     end
   end
@@ -525,6 +529,15 @@ defmodule Switchback.Coach.Tools do
 
   defp position(n) when is_integer(n) and n in 1..1000, do: {:ok, n}
   defp position(_n), do: {:error, "position must be an integer from 1 to 1000"}
+
+  defp note(value) when is_binary(value) do
+    case String.trim(value) do
+      "" -> nil
+      trimmed -> trimmed
+    end
+  end
+
+  defp note(_value), do: nil
 
   defp minutes(n) when is_integer(n) and n in 1..1440, do: {:ok, n}
   defp minutes(_n), do: {:error, "minutes must be an integer from 1 to 1440"}
