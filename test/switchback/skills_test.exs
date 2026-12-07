@@ -58,7 +58,33 @@ defmodule Switchback.SkillsTest do
       ~w(TypeScript JavaScript Python PHP Ruby Java C# Kotlin Scala Swift Dart Golang Rust C++ Elixir Clojure)
 
     stack_skills = for %{kind: :stack} = t <- templates, do: hd(t.skills).skill
-    assert Enum.sort(stack_skills) == Enum.sort(tier_stacks)
+    assert tier_stacks -- stack_skills == []
+  end
+
+  test "every role's stacks resolve to stack templates, and Frontend engineer · React holds React.js once" do
+    roles = for %{kind: :role} = t <- Skills.list_templates(), do: t
+    assert length(roles) == 8
+
+    for role <- roles do
+      stacks = Skills.role_stacks(role.slug)
+      assert stacks != [], role.slug
+      assert Enum.map(stacks, & &1.slug) == role.stacks
+      assert Enum.all?(stacks, &(&1.kind == :stack))
+    end
+
+    react = Skills.get_template("frontend-engineer", "stack-react")
+    assert react.name == "Frontend engineer · React"
+    assert [%{level: 4}] = Enum.filter(react.skills, &(&1.skill == "React.js"))
+
+    for role <- ["frontend-engineer", "fullstack-engineer"] do
+      refute Enum.any?(Skills.get_template(role).skills, &(&1.skill == "React.js")), role
+    end
+  end
+
+  test "a role combines only with a stack on its list" do
+    assert Skills.get_template("frontend-engineer", "stack-elixir") == nil
+    assert Skills.get_template("backend-engineer", "stack-react") == nil
+    assert Skills.get_template("frontend-engineer", "stack-vue").name == "Frontend engineer · Vue"
   end
 
   test "a role with a stack takes both skill sets once each, at the higher target level" do
@@ -147,7 +173,8 @@ defmodule Switchback.SkillsTest do
       assert Map.has_key?(Skills.graph(a).skills, mine.id)
       refute Map.has_key?(Skills.graph(b).skills, mine.id)
       refute Map.has_key?(Skills.graph(nil).skills, mine.id)
-      assert map_size(Skills.graph(b).skills) == 110
+      shared = length(Seed.kit_skills!()) + length(Seed.overlay!()["added"])
+      assert map_size(Skills.graph(b).skills) == shared
     end
 
     test "create_custom_skill/2 stores hard prerequisites the learner can see", %{a: a, b: b} do

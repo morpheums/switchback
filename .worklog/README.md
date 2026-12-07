@@ -138,9 +138,9 @@ The first command should list the commits for that decision. The second should s
 ### D13. Role goals pick a stack
 - **When:** day 2 · **Area:** product / goals
 - **Context:** design 4 has role templates and stack templates as separate goals. I wanted "Backend engineer · Elixir", not a generic backend role.
-- **Choice:** a role template plus a stack template from the same JSON, no new skill data. Skills are the union, once each, at the higher target level. Choosing a role offers the stack; "Any stack" keeps the plain role. The coach's set_goal takes the same pair.
+- **Choice:** a role template plus a stack template from the same JSON. Skills are the union, once each, at the higher target level. Each role lists its own stacks, recommended first; the page offers only those, the rest behind "Other stacks", and a quiet "Any stack" keeps the plain role. Frontend and full-stack get framework stacks (React, Vue, Angular, Svelte; Svelte joins the overlay as in D5). The coach asks for the stack with reply buttons before set_goal, and sends any only after "No preference"; the server refuses a role with no stack.
 - **Why:** a role says what you do and the stack says where. The goal stores the stack as its target, so the distance badge and the gap work unchanged.
-- **Commits:** 376e03d
+- **Commits:** 376e03d · `git log --grep="Decision: D13"`
 
 ### D14. GitHub import reads your own private repos
 - **When:** day 2 · **Area:** intake

@@ -4,6 +4,7 @@ defmodule Switchback.Coach.ToolsTest do
   alias Switchback.Coach.{Tools, ToolSpecs}
   alias Switchback.Learners
   alias Switchback.Learners.Scope
+  alias Switchback.Skills
   alias Switchback.Skills.{Prerequisite, Skill}
 
   setup do
@@ -250,10 +251,48 @@ defmodule Switchback.Coach.ToolsTest do
     assert [%{confirmed: false}] = Learners.list_profile(scope)
   end
 
-  test "set_goal from a template slug", %{scope: scope} do
-    slug = hd(Switchback.Skills.list_templates()).slug
-    assert {:ok, %{status: "saved"}} = Tools.dispatch(scope, "set_goal", %{"template" => slug})
-    assert Learners.get_goal(scope).template_key == slug
+  test "set_goal from a stack template needs no stack", %{scope: scope} do
+    input = %{"template" => "stack-elixir", "stack" => nil}
+    assert {:ok, %{status: "saved"}} = Tools.dispatch(scope, "set_goal", input)
+    assert Learners.get_goal(scope).template_key == "stack-elixir"
+  end
+
+  test "set_goal with a role and no stack asks for one and keeps the old goal", %{
+    scope: scope,
+    elixir: elixir
+  } do
+    goal(scope, [elixir])
+
+    for input <- [
+          %{"template" => "backend-engineer"},
+          %{"template" => "backend-engineer", "stack" => ""}
+        ] do
+      assert {:error, message} = Tools.dispatch(scope, "set_goal", input)
+      assert message =~ "offer_replies"
+      for s <- Skills.role_stacks("backend-engineer"), do: assert(message =~ s.slug)
+    end
+
+    assert Learners.get_goal(scope).title == "Ship"
+  end
+
+  test "set_goal with stack any saves the plain role", %{scope: scope} do
+    input = %{"template" => "backend-engineer", "stack" => "any"}
+
+    assert {:ok, %{status: "saved", title: "Backend engineer"}} =
+             Tools.dispatch(scope, "set_goal", input)
+
+    assert %{template_key: "backend-engineer", target_stack: nil} = Learners.get_goal(scope)
+  end
+
+  test "the set_goal spec lists each role's stacks from the templates, recommended first" do
+    spec = Enum.find(ToolSpecs.specs(), &(&1.name == "set_goal"))
+    text = spec.input_schema.properties.stack.description
+
+    for %{kind: :role, slug: role} <- Skills.list_templates() do
+      [first | _] = slugs = Enum.map(Skills.role_stacks(role), & &1.slug)
+      assert text =~ "#{role}: #{first}"
+      for slug <- slugs, do: assert(text =~ slug)
+    end
   end
 
   test "set_goal combines a role with a stack template", %{scope: scope, elixir: elixir} do
@@ -268,12 +307,15 @@ defmodule Switchback.Coach.ToolsTest do
     assert elixir.id in Enum.map(Learners.list_goal_skills(scope), & &1.skill_id)
   end
 
-  test "set_goal refuses an unknown stack and keeps the old goal", %{scope: scope, elixir: elixir} do
+  test "set_goal refuses a stack that is not on the role's list and names the role's stacks", %{
+    scope: scope,
+    elixir: elixir
+  } do
     goal(scope, [elixir])
-    input = %{"template" => "backend-engineer", "stack" => "stack-cobol"}
+    input = %{"template" => "frontend-engineer", "stack" => "stack-elixir"}
 
     assert {:error, message} = Tools.dispatch(scope, "set_goal", input)
-    assert message =~ "unknown stack template"
+    for s <- Skills.role_stacks("frontend-engineer"), do: assert(message =~ s.slug)
     assert Learners.get_goal(scope).title == "Ship"
   end
 
@@ -531,8 +573,11 @@ defmodule Switchback.Coach.ToolsTest do
 
     assert {:error, _} = Tools.dispatch(scope, "offer_replies", %{"replies" => []})
 
-    too_many = for n <- 1..9, do: "r#{n}"
-    assert {:error, _} = Tools.dispatch(scope, "offer_replies", %{"replies" => too_many})
+    five = for n <- 1..5, do: "r#{n}"
+    assert {:ok, %{replies: ^five}} = Tools.dispatch(scope, "offer_replies", %{"replies" => five})
+
+    assert {:error, _} =
+             Tools.dispatch(scope, "offer_replies", %{"replies" => five ++ ["r6"]})
   end
 
   test "unknown tool name is an error and never creates an atom", %{scope: scope} do

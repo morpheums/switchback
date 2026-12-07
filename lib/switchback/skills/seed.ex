@@ -20,7 +20,10 @@ defmodule Switchback.Skills.Seed do
   @external_resource @overlay_path
   @overlay_json File.read!(@overlay_path)
 
-  @doc "Reads the goal templates from `priv/data/goal_templates.json`, roles then stacks."
+  @doc """
+  Reads the goal templates from `priv/data/goal_templates.json`, roles then stacks. A role's
+  `:stacks` lists the stack slugs that fit it, recommended first; a stack's is empty.
+  """
   def goal_templates! do
     data = Jason.decode!(@templates_json)
     templates(data["roles"], :role) ++ templates(data["stacks"], :stack)
@@ -37,11 +40,12 @@ defmodule Switchback.Skills.Seed do
   end
 
   defp templates(rows, kind) do
-    for %{"slug" => slug, "name" => name, "skills" => skills} <- rows do
+    for %{"slug" => slug, "name" => name, "skills" => skills} = row <- rows do
       %{
         slug: slug,
         name: name,
         kind: kind,
+        stacks: Map.get(row, "stacks", []),
         skills: Enum.map(skills, &%{skill: &1["skill"], level: &1["level"]})
       }
     end

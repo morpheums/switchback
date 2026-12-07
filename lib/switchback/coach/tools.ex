@@ -23,7 +23,7 @@ defmodule Switchback.Coach.Tools do
 
   @max_title 160
   @max_goal_skills 40
-  @max_replies 4
+  @max_replies 5
   @max_reply 60
   @coach_confidence 80
   @sources [:coach, :cv, :answer]
@@ -391,18 +391,13 @@ defmodule Switchback.Coach.Tools do
   end
 
   defp goal_attrs(%{"template" => slug} = input) when is_binary(slug) and slug != "" do
+    stack = input["stack"]
+
     cond do
-      String.length(slug) > 80 ->
-        {:error, "template too long"}
-
-      input["stack"] in [nil, ""] ->
-        {:ok, %{template: slug}}
-
-      stack_slug?(input["stack"]) ->
-        {:ok, %{template: slug, stack: input["stack"]}}
-
-      true ->
-        {:error, "unknown stack template; stacks are: " <> template_slugs(:stack)}
+      String.length(slug) > 80 -> {:error, "template too long"}
+      match?(%{kind: :role}, Skills.get_template(slug)) -> role_goal(slug, stack)
+      stack in [nil, ""] -> {:ok, %{template: slug}}
+      true -> {:ok, %{template: slug, stack: stack}}
     end
   end
 
@@ -414,13 +409,27 @@ defmodule Switchback.Coach.Tools do
     end
   end
 
-  defp stack_slug?(slug) when is_binary(slug),
-    do: match?(%{kind: :stack}, Skills.get_template(slug))
+  # "any" is the learner's No preference; the model may not leave the stack out for a role.
+  defp role_goal(role, stack) do
+    slugs = Enum.map(Skills.role_stacks(role), & &1.slug)
+    listed = Enum.join(slugs, ", ")
 
-  defp stack_slug?(_slug), do: false
+    cond do
+      stack == "any" ->
+        {:ok, %{template: role}}
 
-  defp template_slugs(kind),
-    do: for(%{kind: ^kind, slug: slug} <- Skills.list_templates(), do: slug) |> Enum.join(", ")
+      stack in slugs ->
+        {:ok, %{template: role, stack: stack}}
+
+      stack in [nil, ""] ->
+        {:error,
+         "#{role} needs a stack: ask the learner with offer_replies (#{listed}, recommended " <>
+           "first, at most four, plus No preference); send any only after No preference"}
+
+      true ->
+        {:error, "that stack does not fit #{role}; its stacks are: #{listed}"}
+    end
+  end
 
   defp goal_rows(nil), do: {:ok, []}
 
