@@ -31,7 +31,7 @@ Calm, precise and honest about time. Easy to read and follow comes first: one th
 1. Evidence before questions. Show what was inferred and why, and let the person correct it.
 2. The graph is the product. The skill graph, the gap and the route are drawn, not described.
 3. Every number has a reason. Hours, skips and order each carry their why.
-4. The AI is a colleague, not a gate. Everything it does, the person can do by hand, and its failures are plain and calm.
+4. The AI is a colleague, not a gate. Nothing is blocked without it, and anything it records can be cleared by hand. Its failures are plain and calm.
 5. Twenty minutes is the unit. Today's session is always one action away.
 
 ## Accessibility & Inclusion

@@ -1385,3 +1385,10 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
 - **Call:** the extensions table counts eleven, numbered 1 to 11: the six additions first, then the existing five. The three unbuilt ones carry no number. Reverse by reordering rows.
 - **Call:** the CV import row has no module of its own to point at, since the coach reads the CV through the intake code, so it points at `lib/switchback/intake*`.
 - **Call:** the with-and-without table has four rows and says "Recorded by hand" for progress without a key. Reverse by editing the table.
+
+## TASK-104: the product principle, the video outline and the work log check
+
+- **Principle 4 wording.** It now reads "Nothing is blocked without it, and anything it records can be cleared by hand", keeping "a colleague, not a gate" and "plain and calm". The old "Everything it does, the person can do by hand" is false for grading. To reverse: restore the old sentence.
+- **Setup table is a second table.** The section 9 table is copied unchanged and the per-shot setup sits in its own table, so the copy stays word for word.
+- **Editor-shot server.** Marked "keyed or keyless" because the editor path needs no key; the clock is the fallback when no session is due.
+- **Work log and CLAUDE.md.** Checked, unchanged: CLAUDE.md names both designs; D1 to D20 are present in order, D19 and D20 match the code, 196 lines.
