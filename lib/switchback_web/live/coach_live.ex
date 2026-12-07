@@ -12,6 +12,7 @@ defmodule SwitchbackWeb.CoachLive do
   alias Switchback.Coach.Retry
   alias Switchback.Coach.SkipCheck
   alias Switchback.Coach.Walkthrough
+  alias Switchback.Learners
   alias SwitchbackWeb.CoachComponents
   alias SwitchbackWeb.CoachPage
   alias SwitchbackWeb.LearnerAuth
@@ -31,7 +32,8 @@ defmodule SwitchbackWeb.CoachLive do
       socket
       |> assign(
         status: Coach.status(),
-        failed: nil,
+        on: stored_on(socket.assigns.current_scope),
+        switch_note: nil,
         history: [],
         run_ref: nil,
         turn: nil,
@@ -84,7 +86,8 @@ defmodule SwitchbackWeb.CoachLive do
 
   def handle_event("retry", _params, %{assigns: %{turn: %{error: error} = turn}} = socket)
       when error != nil do
-    if socket.assigns.run_ref == nil and socket.assigns.status in [:ready, :rejected] do
+    if socket.assigns.run_ref == nil and socket.assigns.on and
+         socket.assigns.status in [:ready, :rejected] do
       {:noreply,
        run(socket, %{turn | error: nil, text: nil, replies: [], code: [], working: true})}
     else
@@ -95,18 +98,17 @@ defmodule SwitchbackWeb.CoachLive do
   def handle_event("retry", _params, socket), do: {:noreply, socket}
 
   def handle_event("stop", _params, %{assigns: %{run_ref: ref}} = socket) when ref != nil do
-    turn = fail_turn(socket.assigns.turn, :stopped)
-
-    socket =
-      socket
-      |> cancel_async(:run, {:shutdown, :cancel})
-      |> assign(run_ref: nil, status: :ready, failed: nil, focus: socket.assigns.focus + 1)
-      |> put_turn(turn)
-
-    {:noreply, socket}
+    {:noreply, socket |> stop_run() |> assign(focus: socket.assigns.focus + 1)}
   end
 
   def handle_event("stop", _params, socket), do: {:noreply, socket}
+
+  # With no key the switch is locked Off and the stored choice waits for one.
+  def handle_event("switch", _params, %{assigns: %{status: :off}} = socket),
+    do: {:noreply, socket}
+
+  def handle_event("switch", _params, socket),
+    do: {:noreply, put_on(socket, !socket.assigns.on)}
 
   @impl true
   def handle_info({:coach_progress, ref, event}, %{assigns: %{run_ref: ref}} = socket) do
@@ -146,7 +148,7 @@ defmodule SwitchbackWeb.CoachLive do
 
     {:noreply,
      socket
-     |> assign(history: result.history, run_ref: nil, status: :ready, failed: nil)
+     |> assign(history: result.history, run_ref: nil, status: :ready)
      |> put_turn(turn)
      |> run_ended()}
   end
@@ -158,13 +160,10 @@ defmodule SwitchbackWeb.CoachLive do
     do: {:noreply, finish_failed(socket, Error.new(:crashed))}
 
   defp check_levels(socket) do
-    result =
-      check_flow(socket, "check your levels", "Every level is already confirmed.", fn scope ->
-        Walkthrough.starter(scope)
-      end)
+    none = "Every level is already confirmed."
 
-    case result do
-      {:begin, text} -> begin_turn(socket, text, shown: Walkthrough.shown())
+    case check_flow(socket, "check your levels", none, &Walkthrough.starter/1) do
+      {:begin, socket, text} -> begin_turn(socket, text, shown: Walkthrough.shown())
       {:note, socket} -> socket
     end
   end
@@ -173,33 +172,37 @@ defmodule SwitchbackWeb.CoachLive do
     none = "No step with a skip credit is left to check."
 
     case check_flow(socket, "check what you can skip", none, &SkipCheck.starter/1) do
-      {:begin, text} -> begin_turn(socket, text, shown: SkipCheck.shown())
+      {:begin, socket, text} -> begin_turn(socket, text, shown: SkipCheck.shown())
       {:note, socket} -> socket
     end
   end
 
   defp check_flow(socket, doing, none, starter) do
-    cond do
-      can_send?(socket) ->
-        case starter.(socket.assigns.current_scope) do
-          {:ok, text} -> {:begin, text}
-          :none -> {:note, assign(socket, levels_note: none)}
-        end
+    socket = wake(socket)
 
-      socket.assigns.status == :off ->
-        {:note, assign(socket, levels_note: "The coach is off, so it cannot #{doing}.")}
-
-      socket.assigns.status == :rejected ->
-        {:note,
-         assign(socket,
-           levels_note: "The coach's API key was rejected, so it cannot #{doing}."
-         )}
-
-      true ->
-        {:note,
-         assign(socket, levels_note: "The coach is busy right now. Try again in a moment.")}
+    if can_send?(socket) do
+      case starter.(socket.assigns.current_scope) do
+        {:ok, text} -> {:begin, socket, text}
+        :none -> {:note, assign(socket, levels_note: none)}
+      end
+    else
+      {:note, assign(socket, levels_note: cannot(socket.assigns, doing))}
     end
   end
+
+  # A page's coach button is the learner asking for the coach, so it turns a switched-off coach on.
+  defp wake(%{assigns: %{on: false, status: status}} = socket) when status != :off,
+    do: put_on(socket, true)
+
+  defp wake(socket), do: socket
+
+  defp cannot(%{status: :off}, doing), do: "The coach is off, so it cannot #{doing}."
+
+  defp cannot(%{status: :rejected}, doing),
+    do: "The coach's API key was rejected, so it cannot #{doing}."
+
+  defp cannot(%{on: false}, _doing), do: nil
+  defp cannot(_assigns, _doing), do: "The coach is busy right now. Try again in a moment."
 
   defp run_ended(socket) do
     Walkthrough.run_ended(transport_pid(socket))
@@ -207,8 +210,37 @@ defmodule SwitchbackWeb.CoachLive do
   end
 
   defp can_send?(socket) do
-    socket.assigns.run_ref == nil and socket.assigns.status == :ready and
+    socket.assigns.run_ref == nil and socket.assigns.status == :ready and socket.assigns.on and
       socket.assigns.current_scope != nil
+  end
+
+  defp stored_on(nil), do: true
+  defp stored_on(scope), do: scope.learner.coach_on
+
+  defp put_on(socket, on) do
+    case store_on(socket.assigns.current_scope, on) do
+      :ok when on -> assign(socket, on: true, switch_note: nil)
+      :ok -> socket |> stop_run() |> assign(on: false, switch_note: nil)
+      :error -> assign(socket, switch_note: "Not saved")
+    end
+  end
+
+  defp store_on(nil, _on), do: :ok
+
+  defp store_on(scope, on) do
+    case Learners.set_coach_on(scope, on) do
+      {:ok, _learner} -> :ok
+      {:error, _reason} -> :error
+    end
+  end
+
+  defp stop_run(%{assigns: %{run_ref: nil}} = socket), do: socket
+
+  defp stop_run(socket) do
+    socket
+    |> cancel_async(:run, {:shutdown, :cancel})
+    |> assign(run_ref: nil, status: :ready)
+    |> put_turn(fail_turn(socket.assigns.turn, :stopped))
   end
 
   defp begin_turn(socket, text, opts \\ []) do
@@ -263,7 +295,7 @@ defmodule SwitchbackWeb.CoachLive do
     opts = [ref: ref, caller: caller, replied: turn.replied] ++ Coach.run_opts()
 
     socket
-    |> assign(run_ref: ref, status: :busy, failed: nil)
+    |> assign(run_ref: ref, status: :busy)
     |> put_turn(turn)
     |> start_async(:run, fn -> Coach.run(scope, history, turn.sent, opts) end,
       supervisor: Switchback.TaskSupervisor
@@ -302,15 +334,15 @@ defmodule SwitchbackWeb.CoachLive do
     row = CoachComponents.row_for(error)
     turn = fail_turn(socket.assigns.turn, row, CoachComponents.detail_for(error))
 
-    {status, failed} =
+    status =
       case error.kind do
-        :auth -> {:rejected, :rejected}
-        :no_key -> {:off, nil}
-        _ -> {:ready, :unfinished}
+        :auth -> :rejected
+        :no_key -> :off
+        _ -> :ready
       end
 
     socket
-    |> assign(run_ref: nil, status: status, failed: failed)
+    |> assign(run_ref: nil, status: status)
     |> put_turn(turn)
     |> run_ended()
   end
@@ -320,42 +352,70 @@ defmodule SwitchbackWeb.CoachLive do
 
   @impl true
   def render(assigns) do
+    assigns =
+      assign(assigns,
+        active: on?(assigns.on, assigns.status),
+        reason: reason(assigns.status, assigns.switch_note)
+      )
+
     ~H"""
     <aside
       id="coach-panel"
       aria-label="AI coach"
-      class="sticky top-(--shell-h) h-[calc(100vh-var(--shell-h))] min-h-120 max-[1179px]:static max-[1179px]:h-full"
+      data-switch={if(@active, do: "on", else: "off")}
+      class="sticky top-(--shell-h) flex h-[calc(100vh-var(--shell-h))] min-h-120 flex-col max-[1179px]:static max-[1179px]:h-full"
     >
-      <div class="flex h-full flex-col in-data-[coach=folded]:min-[1180px]:hidden">
-        <div class="flex h-[54px] flex-none items-center gap-2.5 border-b border-coach-line pr-3.5 pl-5">
-          <h2 class="flex items-center gap-[9px] text-title font-bold">
-            <.icon name="hero-chat-bubble-oval-left-ellipsis" class="size-4.5 text-ink-2" /> AI coach
-          </h2>
-          <CoachComponents.status id="coach-status" status={@status} class="ml-auto" />
-          <button
-            type="button"
-            data-coach-action="fold"
-            aria-label="Fold the AI coach to the side"
-            class="grid size-8 place-items-center rounded-sm text-ink-2 hover:bg-ink/6 max-[1179px]:hidden"
-          >
-            <.icon name="hero-chevron-double-right" class="size-4" />
-          </button>
-          <button
-            type="button"
-            data-coach-action="drawer-close"
-            aria-label="Close the AI coach"
-            class="hidden size-8 place-items-center rounded-sm text-ink-2 hover:bg-ink/6 max-[1179px]:grid"
-          >
-            <.icon name="hero-x-mark" class="size-4" />
-          </button>
-        </div>
+      <div class="flex h-[54px] flex-none items-center gap-2.5 border-b border-coach-line pr-3.5 pl-5 rail:h-auto rail:flex-col rail:gap-3 rail:border-b-0 rail:px-0 rail:py-3">
+        <h2
+          id="coach-title"
+          class="mr-auto flex items-center gap-[9px] text-title font-bold rail:sr-only"
+        >
+          <.icon name="hero-chat-bubble-oval-left-ellipsis" class="size-4.5 text-ink-2" /> AI coach
+        </h2>
+        <CoachComponents.status
+          :if={@status in [:busy, :retrying, :rejected]}
+          id="coach-status"
+          status={@status}
+        />
+        <p
+          :if={@reason}
+          id="coach-switch-reason"
+          class="text-caption font-semibold text-ink-2 rail:rotate-180 rail:py-1.5 rail:[writing-mode:vertical-rl]"
+        >
+          <span class="hidden rail:inline" aria-hidden="true">AI coach · </span>{@reason}
+        </p>
+        <CoachComponents.switch
+          id="coach-switch"
+          on={@active}
+          locked={@status == :off}
+          labelledby="coach-title"
+          describedby={@reason && "coach-switch-reason"}
+          class="rail:-order-1"
+        />
+        <span
+          :if={!@reason}
+          aria-hidden="true"
+          class="hidden rotate-180 py-1.5 text-caption font-semibold text-ink-2 [writing-mode:vertical-rl] rail:block"
+        >
+          AI coach · Off
+        </span>
+        <button
+          type="button"
+          data-coach-action="drawer-close"
+          aria-label="Close the AI coach"
+          class="hidden size-8 place-items-center rounded-sm text-ink-2 hover:bg-ink/6 max-[1179px]:grid"
+        >
+          <.icon name="hero-x-mark" class="size-4" />
+        </button>
+      </div>
+      <%!-- Hidden, never removed: the log is a stream the server does not keep. --%>
+      <div id="coach-chat" hidden={!@active} class="flex min-h-0 flex-1 flex-col">
         <div
           id="coach-log"
           role="log"
           aria-live="polite"
           class="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4"
         >
-          <CoachComponents.notice :if={@status == :off} id="coach-off" row={:no_key} />
           <div id="coach-turns" phx-update="stream" class="flex flex-col gap-4">
             <div :if={@status != :off} id="coach-empty" class="hidden only:block">
               <CoachComponents.message text="Paste a CV or a job ad here and I will turn it into skills you can check." />
@@ -385,11 +445,19 @@ defmodule SwitchbackWeb.CoachLive do
           focus={@focus}
         />
       </div>
-
-      <CoachComponents.rail status={@status} failed={@failed} />
+      <div :if={!@active} class="flex-1 px-5 py-4 min-[1180px]:hidden">
+        <CoachComponents.notice :if={@status == :off} id="coach-off" row={:no_key} />
+        <CoachComponents.notice :if={@status != :off} id="coach-switched-off" row={:switched_off} />
+      </div>
     </aside>
     """
   end
+
+  defp on?(on, status), do: on and status != :off
+
+  defp reason(_status, note) when is_binary(note), do: note
+  defp reason(:off, nil), do: "No API key"
+  defp reason(_status, nil), do: nil
 
   defp describedby(status) when status in [:busy, :retrying], do: "coach-hint"
   defp describedby(:off), do: "coach-off"

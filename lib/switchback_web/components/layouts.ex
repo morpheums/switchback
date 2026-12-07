@@ -234,12 +234,10 @@ defmodule SwitchbackWeb.Layouts do
 
     <div
       id="frame"
-      phx-hook=".CoachFold"
-      data-coach-default={if Switchback.Coach.status() == :ready, do: "open", else: "folded"}
+      phx-hook=".CoachDrawer"
       class={[
         "group/frame mx-auto grid max-w-(--frame-max) grid-cols-[minmax(0,1fr)] items-start transition-[grid-template-columns] duration-240 ease-out",
-        @coach &&
-          "min-[1180px]:grid-cols-[minmax(0,1fr)_var(--coach-w)] in-data-[coach=folded]:min-[1180px]:grid-cols-[minmax(0,1fr)_var(--rail-w)]"
+        @coach && "min-[1180px]:grid-cols-[minmax(0,1fr)_var(--coach-w)]"
       ]}
     >
       <main
@@ -267,14 +265,10 @@ defmodule SwitchbackWeb.Layouts do
 
     <.flash_group flash={@flash} />
 
-    <script :type={Phoenix.LiveView.ColocatedHook} name=".CoachFold">
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".CoachDrawer">
       export default {
         mounted() {
           const root = document.documentElement
-          const key = "switchback:coach"
-          const saved = localStorage.getItem(key)
-          // The learner's own choice wins; with the AI off the panel starts as the rail.
-          if ((saved ?? this.el.dataset.coachDefault) === "folded") root.dataset.coach = "folded"
 
           const closeDrawer = () => {
             if (root.dataset.drawer !== "open") return
@@ -296,11 +290,9 @@ defmodule SwitchbackWeb.Layouts do
             const target = e.target.closest("[data-coach-action]")
             if (!target) return
             const action = target.dataset.coachAction
-            if (action === "fold" || action === "unfold") {
-              root.dataset.coach = action === "fold" ? "folded" : "open"
-              localStorage.setItem(key, root.dataset.coach)
-              // Below 1180 px the panel is a drawer, so showing it means opening the drawer.
-              if (action === "unfold" && target.dataset.coachDrawer !== undefined && matchMedia("(max-width: 1179px)").matches) openDrawer()
+            // A page's coach button turns the coach on from the server; below 1180 px it also opens the drawer.
+            if (action === "unfold") {
+              if (target.dataset.coachDrawer !== undefined && matchMedia("(max-width: 1179px)").matches) openDrawer()
             } else if (action === "drawer-open") {
               openDrawer()
             } else if (action === "drawer-close") {

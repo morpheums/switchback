@@ -76,19 +76,47 @@ defmodule SwitchbackWeb.CoachLiveTest do
   describe "mounting" do
     test "the sticky coach gets its learner from the session", %{conn: conn} do
       coach = mount_coach(conn)
-      assert has_element?(coach, "#coach-status", "AI on")
+      assert has_element?(coach, "#coach-switch[role=switch][aria-checked=true]")
       assert has_element?(coach, "#coach-input:not([disabled])")
     end
 
-    test "the panel defaults to its rail while the AI is off, and stays open when it is on", %{
-      conn: conn
+    test "the switch turns the coach Off for later mounts too, and On shows the same log", %{
+      conn: conn,
+      learner: learner
     } do
-      {:ok, on, _html} = live(conn, ~p"/profile")
-      assert has_element?(on, "#frame[data-coach-default=open]")
+      stub_json(Fixture.text("Hello."))
+      coach = mount_coach(conn)
+      send_message(coach, "Hi")
+      render_async(coach, @await)
 
-      Application.put_env(:switchback, :anthropic_api_key, nil)
-      {:ok, off, _html} = live(conn, ~p"/profile")
-      assert has_element?(off, "#frame[data-coach-default=folded]")
+      coach |> element("#coach-switch") |> render_click()
+      assert has_element?(coach, "#coach-switch[aria-checked=false]")
+      assert has_element?(coach, "#coach-chat[hidden]")
+      refute Learners.get_learner(learner.id).coach_on
+
+      {:ok, gap, _html} = live(conn, ~p"/gap")
+      later = find_live_child(gap, "coach-live")
+      assert has_element?(later, "#coach-switch[aria-checked=false]")
+      assert has_element?(later, "#coach-chat[hidden]")
+
+      coach |> element("#coach-switch") |> render_click()
+      assert has_element?(coach, "#coach-switch[aria-checked=true]")
+      refute has_element?(coach, "#coach-chat[hidden]")
+      assert has_element?(coach, "#coach-chat #coach-turns [data-role=coach]", "Hello.")
+    end
+
+    test "a switch that cannot save leaves the coach as it was and says so", %{
+      conn: conn,
+      learner: learner
+    } do
+      coach = mount_coach(conn)
+      Switchback.Repo.delete!(learner)
+
+      coach |> element("#coach-switch") |> render_click()
+      assert has_element?(coach, "#coach-switch[aria-checked=true]")
+      assert has_element?(coach, "#coach-switch[aria-describedby=coach-switch-reason]")
+      assert has_element?(coach, "#coach-switch-reason")
+      refute has_element?(coach, "#coach-chat[hidden]")
     end
 
     test "a reply from the model shows as an AI coach message", %{conn: conn} do
@@ -294,7 +322,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert_receive {:DOWN, ^ref, :process, ^task, _}
 
       assert has_element?(coach, "#coach-notice", "Stopped.")
-      assert has_element?(coach, "#coach-status", "AI on")
+      refute has_element?(coach, "#coach-status")
       assert has_element?(coach, "#coach-input:not([disabled])")
       refute has_element?(coach, "#coach-notice-action")
 
@@ -310,6 +338,50 @@ defmodule SwitchbackWeb.CoachLiveTest do
       render_async(coach, @await)
       assert_receive {:body, %{"messages" => [only]}}
       assert only["content"] == sent("Skill profile", "Again")
+    end
+
+    test "turning the coach Off stops a run, Try again starts nothing while Off, and On shows the stop",
+         %{conn: conn} do
+      stub_hang()
+      coach = mount_coach(conn)
+      send_message(coach, "Make it 30 minutes a day.")
+      assert_receive {:in_flight, task}
+      ref = Process.monitor(task)
+
+      coach |> element("#coach-switch") |> render_click()
+      assert_receive {:DOWN, ^ref, :process, ^task, _}
+      assert has_element?(coach, "#coach-switch[aria-checked=false]")
+
+      render_hook(coach, "retry", %{})
+      refute_receive {:in_flight, _}, 100
+
+      coach |> element("#coach-switch") |> render_click()
+      assert has_element?(coach, "#coach-chat #coach-notice", "Stopped.")
+      refute has_element?(coach, "#coach-status")
+    end
+
+    test "while Off, hand-built send, starter and reply events start no run", %{conn: conn} do
+      script([
+        Fixture.tool_use([{"offer_replies", %{"replies" => ["A little"]}}]),
+        Fixture.text("Do you use Kubernetes?")
+      ])
+
+      coach = mount_coach(conn)
+      send_message(coach, "Hi")
+      render_async(coach, @await)
+      assert has_element?(coach, "#coach-replies button", "A little")
+      navigate(coach, :gap)
+      _ = drain_requests()
+
+      coach |> element("#coach-switch") |> render_click()
+      render_hook(coach, "send", %{"message" => "Typed anyway"})
+      render_hook(coach, "starter", %{"text" => hd(CoachPage.starters(:gap))})
+      render_hook(coach, "reply", %{"text" => "A little", "turn" => "t1"})
+      render_async(coach, @await)
+
+      refute_received {:request, _}
+      refute has_element?(coach, "[data-role=you]", "Typed anyway")
+      refute has_element?(coach, "[id^=coach-answered]")
     end
 
     test "stale progress messages are ignored", %{conn: conn} do
@@ -348,11 +420,22 @@ defmodule SwitchbackWeb.CoachLiveTest do
   end
 
   describe "failures" do
-    test "failure row 1: no key", %{conn: conn} do
+    test "failure row 1: no key", %{conn: conn, learner: learner} do
       Application.put_env(:switchback, :anthropic_api_key, nil)
       coach = mount_coach(conn)
 
-      assert has_element?(coach, "#coach-status", "AI off")
+      assert has_element?(
+               coach,
+               "#coach-switch[aria-checked=false][aria-disabled=true]:not([disabled])"
+             )
+
+      assert has_element?(coach, "#coach-switch[aria-describedby=coach-switch-reason]")
+      assert has_element?(coach, "#coach-switch-reason")
+
+      render_hook(coach, "switch", %{})
+      assert has_element?(coach, "#coach-switch[aria-checked=false]")
+      assert has_element?(coach, "#coach-chat[hidden]")
+      assert Learners.get_learner(learner.id).coach_on
 
       assert has_element?(
                coach,
@@ -376,19 +459,12 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert has_element?(coach, "#coach-notice", "The API key was rejected.")
       assert has_element?(coach, "#coach-notice", "The coach stays off until you try again.")
       assert has_element?(coach, "#coach-input[disabled]")
-      assert has_element?(coach, "#coach-rail-label", "AI coach · Key rejected")
-      assert has_element?(coach, "#coach-rail-dot[data-failed]")
-
-      assert has_element?(
-               coach,
-               "#coach-rail-open[aria-label='Open the AI coach. Key rejected: the last request failed.']"
-             )
 
       stub_json(Fixture.text("Fine now."))
       coach |> element("#coach-notice-action", "Try again") |> render_click()
       render_async(coach, @await)
 
-      assert has_element?(coach, "#coach-status", "AI on")
+      refute has_element?(coach, "#coach-status")
       refute has_element?(coach, "#coach-notice")
       assert has_element?(coach, "#coach-log", "Fine now.")
       assert has_element?(coach, "#coach-log [data-role=you]", "Make it 30 minutes a day.")
@@ -409,8 +485,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
              )
 
       assert has_element?(coach, "#coach-input:not([disabled])")
-      assert has_element?(coach, "#coach-status", "AI on")
-      assert has_element?(coach, "#coach-rail-label", "AI coach · Did not finish")
+      refute has_element?(coach, "#coach-status")
     end
 
     test "failure row 4: the spend limit stops at once and says so", %{conn: conn} do
@@ -424,7 +499,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert has_element?(coach, "#coach-notice", "The spend limit was reached.")
       refute has_element?(coach, "#coach-notice", "tries")
       refute has_element?(coach, "#coach-notice-action")
-      assert has_element?(coach, "#coach-status", "AI on")
+      refute has_element?(coach, "#coach-status")
     end
 
     test "failure row 5: a server error after 3 tries offers Try again", %{conn: conn} do
@@ -435,7 +510,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
       assert has_element?(coach, "#coach-notice", "The API did not answer after 3 tries.")
       assert has_element?(coach, "#coach-notice-action", "Try again")
-      assert has_element?(coach, "#coach-status", "AI on")
+      refute has_element?(coach, "#coach-status")
     end
 
     test "a failed turn that is no longer the newest keeps its notice but loses Try again", %{
@@ -547,8 +622,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
              )
 
       assert has_element?(coach, "#coach-notice-action", "Try again")
-      assert has_element?(coach, "#coach-status", "AI on")
-      assert has_element?(coach, "#coach-rail-label", "AI coach · Did not finish")
+      refute has_element?(coach, "#coach-status")
       assert has_element?(coach, "#coach-input:not([disabled])")
     end
   end
@@ -708,7 +782,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
       assert has_element?(coach, "#coach-turns #coach-turn [data-role=coach]", "Done.")
       assert has_element?(coach, "#coach-turns ~ #coach-page-divider", "Now on Learning path")
-      assert has_element?(coach, "#coach-status", "AI on")
+      refute has_element?(coach, "#coach-status")
     end
 
     test "a page announces itself only on its own tab's transport, where its coach listens", %{
@@ -877,6 +951,25 @@ defmodule SwitchbackWeb.CoachLiveTest do
       render_async(coach, @await)
 
       assert [%{level: 3, source: :answer, confirmed: true}] = Learners.list_profile(scope)
+    end
+
+    test "with the coach switched Off, the button turns it On and starts the check", %{
+      conn: conn,
+      learner: learner
+    } do
+      script([Fixture.text("Is level 2 right?")])
+      {:ok, view, _html} = live(conn, ~p"/profile")
+      coach = find_live_child(view, "coach-live")
+      Req.Test.allow(Switchback.Coach.Anthropic, self(), coach.pid)
+      coach |> element("#coach-switch") |> render_click()
+
+      view |> element("#check-levels") |> render_click()
+      render_async(coach, @await)
+
+      assert has_element?(coach, "#coach-switch[aria-checked=true]")
+      refute has_element?(coach, "#coach-chat[hidden]")
+      assert [%{"messages" => [_starter]}] = drain_requests()
+      assert Learners.get_learner(learner.id).coach_on
     end
 
     test "the button says so in the panel when the coach is busy", %{conn: conn} do

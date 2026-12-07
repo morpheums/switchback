@@ -395,6 +395,16 @@ defmodule Switchback.Learners do
     scope |> refresh_learner() |> Learner.budget_changeset(attrs) |> Repo.update()
   end
 
+  @doc "Stores whether the learner keeps the AI coach on. Returns the updated learner, or `:not_found` once it is gone."
+  @spec set_coach_on(Scope.t(), boolean()) ::
+          {:ok, Learner.t()} | {:error, :not_found | Ecto.Changeset.t()}
+  def set_coach_on(%Scope{learner: %Learner{id: id}}, on?) when is_boolean(on?) do
+    case Repo.get(Learner, id) do
+      nil -> {:error, :not_found}
+      learner -> learner |> Ecto.Changeset.change(coach_on: on?) |> Repo.update()
+    end
+  end
+
   @doc "Stores the learner's preferred skill order as skill ids. Returns the updated learner."
   @spec set_order_preferences(Scope.t(), [pos_integer()]) :: learner_result()
   def set_order_preferences(%Scope{learner: %Learner{id: id}} = scope, skill_ids)

@@ -11,6 +11,7 @@ defmodule Switchback.Learners.Learner do
     field :weekdays, {:array, :integer}, default: [1, 2, 3, 4, 5]
     field :order_preferences, {:array, :integer}, default: []
     field :order_waivers, {:array, {:array, :integer}}, default: []
+    field :coach_on, :boolean, default: true
     field :last_seen_at, :utc_datetime
 
     timestamps(type: :utc_datetime)
@@ -18,7 +19,7 @@ defmodule Switchback.Learners.Learner do
 
   @type t :: %__MODULE__{}
 
-  @doc "Profile fields only. The time budget goes through `budget_changeset/2`; waivers are never cast."
+  @doc "Profile fields only. The time budget goes through `budget_changeset/2`; waivers and `coach_on` are never cast."
   def changeset(learner, attrs) do
     learner
     |> cast(attrs, [:display_name, :home_stack, :order_preferences])

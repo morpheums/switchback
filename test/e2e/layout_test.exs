@@ -80,12 +80,12 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
   end
 
   @tag browser_context_opts: [viewport: %{width: 1920, height: 1080}]
-  test "folded, the rail still sits at the frame's right edge", %{conn: conn} do
+  test "switched off, the coach is a rail at the frame's right edge", %{conn: conn} do
     g =
       conn
       |> open_profile()
-      |> press("#coach-panel [data-coach-action=fold]", "Enter")
-      |> assert_has("html[data-coach=folded] #coach-rail-open")
+      |> press("#coach-switch", "Enter")
+      |> assert_has("#coach-switch[aria-checked=false]")
       |> geometry()
 
     assert g["coach"]["width"] < 100
