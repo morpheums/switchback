@@ -1915,3 +1915,6 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - Chunk C made some early edits through Python heredocs instead of the Edit tool. Every file it touched is in scope; `git diff --name-only` was checked.
 
   To reverse: drop the path.
+- **Chunk C follow-up: the tween hook sets `data-tweening` while a numeric count runs, and the tween tests wait on it.** It is set synchronously in `updated()` and removed when the frame writes the server's text (or on `stop()`); reduced motion never sets it. The crossfade (dates) does not set it. To reverse: drop the attribute and the `:not([data-tweening])` selectors.
+- **Chunk C follow-up: the goal-row test waits in the page, with a 3 s deadline, for the row's animation.** `phx-mounted` runs after the patch, so reading `window.animated` right after the row appears was racy (it failed once in five runs). It is a requestAnimationFrame poll on page state, not a sleep. To reverse: read `window.animated` directly.
+- **Chunk C follow-up: the Gap lede saving is `<.tween id="gap-saved-hours" unit=" h">`.** `gap_components.ex` gets the component through `use SwitchbackWeb, :html`, so no import line was needed. The existing LiveView test now also asserts the id holds the server's value.
