@@ -53,9 +53,30 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
     assert_near(g["coach"]["right"], g["frame"]["right"])
     assert_near(g["inner"]["left"], g["frame"]["left"])
     assert_near(g["inner"]["right"], g["frame"]["right"])
-    assert_near(g["brand"]["left"], g["head"]["left"])
     assert g["stages"]["left"] >= g["brand"]["right"]
-    assert g["stages"]["right"] <= g["inner"]["right"] + 1
+    assert g["head"]["left"] >= g["stages"]["right"]
+    assert g["head"]["right"] <= g["inner"]["right"] + 1
+  end
+
+  @tag browser_context_opts: [viewport: %{width: 390, height: 844}]
+  test "at 390 every stage tab shows a visible name, not a bare disc", %{conn: conn} do
+    test = self()
+
+    conn
+    |> sign_in(learner_with_goal([{"Elixir", 3}]))
+    |> visit(~p"/profile")
+    |> assert_has(".phx-connected #stage-progress")
+    |> evaluate(
+      """
+      Array.from(document.querySelectorAll('#stages a')).map((tab) =>
+        Array.from(tab.querySelectorAll('span')).some((s) => s.children.length === 0 && s.textContent.trim().length > 1 && s.getBoundingClientRect().width > 8)
+      )
+      """,
+      &send(test, {:named, &1})
+    )
+
+    assert_receive {:named, named}
+    assert named == [true, true, true, true]
   end
 
   @tag browser_context_opts: [viewport: %{width: 1920, height: 1080}]

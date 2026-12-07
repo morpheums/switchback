@@ -2,9 +2,6 @@ defmodule SwitchbackWeb.Layouts do
   @moduledoc "App shell, root layout and flash group."
   use SwitchbackWeb, :html
 
-  alias Switchback.Tiers
-  alias SwitchbackWeb.DistanceBadge
-
   embed_templates "layouts/*"
 
   @sprite_path Path.expand("../../../priv/static/images/skill-icons.svg", __DIR__)
@@ -15,16 +12,17 @@ defmodule SwitchbackWeb.Layouts do
   def skill_sprite, do: Phoenix.HTML.raw(@sprite)
 
   @stages [
-    profile: "Skill profile",
-    gap: "Gap analysis",
-    path: "Learning path",
-    progress: "Progress check"
+    profile: {"Skill profile", "Profile"},
+    gap: {"Goal & gap", "Goal & gap"},
+    path: {"Learning path", "Path"},
+    progress: {"Progress check", "Progress"}
   ]
 
-  defp stage_path(:profile), do: ~p"/profile"
-  defp stage_path(:gap), do: ~p"/gap"
-  defp stage_path(:path), do: ~p"/path"
-  defp stage_path(:progress), do: ~p"/progress"
+  defp stage_path(:profile, _goal), do: ~p"/profile"
+  defp stage_path(:gap, nil), do: ~p"/goal"
+  defp stage_path(:gap, _goal), do: ~p"/gap"
+  defp stage_path(:path, _goal), do: ~p"/path"
+  defp stage_path(:progress, _goal), do: ~p"/progress"
 
   @doc "Whether the learner has a profile and a stored path. Queries, so call it from a LiveView, never a component."
   @spec stage_facts(Switchback.Learners.Scope.t()) :: %{profile?: boolean(), path?: boolean()}
@@ -60,8 +58,8 @@ defmodule SwitchbackWeb.Layouts do
   end
 
   @doc """
-  Renders the app shell: skip links, the plum band with the four stage tabs (UX-2, UX-37),
-  the running head (UX-38), the reading column and the coach column (UX-46).
+  Renders the app shell: skip links, the top bar with the four stage tabs and the goal,
+  the work column and the coach column.
 
   ## Examples
 
@@ -90,8 +88,13 @@ defmodule SwitchbackWeb.Layouts do
     doc: "the one stage tab that holds the place to continue (UX-47); nil on Start"
 
   attr :goal, :any, default: nil, doc: "the learner's `%Goal{}` for the running head, or nil"
-  attr :on_goal, :boolean, default: false, doc: "true on the Goal page, whose head links back"
+  attr :goal_link, :boolean, default: true, doc: "false on Goal, where Change goal would lead"
   attr :head, :boolean, default: true, doc: "false leaves out the running head (Start)"
+
+  attr :stage_links, :boolean,
+    default: true,
+    doc: "false shows the stage names as plain text (Start, before there are skills)"
+
   slot :bar, doc: "an app-wide bar under the shell"
   attr :coach, :boolean, default: true, doc: "false renders the page without the coach column"
   attr :hero, :string, default: "main content", doc: "the name the first skip link announces"
@@ -107,96 +110,108 @@ defmodule SwitchbackWeb.Layouts do
       <a :if={@coach} id="skip-coach" href="#coach" class={skip_class()}>Skip to AI coach</a>
     </div>
 
-    <header class="sticky top-0 z-(--z-shell) bg-shell text-on-shell max-[760px]:static">
+    <header class="sticky top-0 z-(--z-shell) bg-shell text-on-shell max-[1179px]:static">
       <div
         id="shell-inner"
-        class="mx-auto flex h-(--shell-h) max-w-(--frame-max) items-center gap-7 px-(--pad) max-[760px]:h-auto max-[760px]:flex-wrap max-[760px]:gap-x-3 max-[760px]:pt-2"
+        class="mx-auto flex h-(--shell-h) max-w-(--frame-max) items-stretch gap-x-8 px-(--pad) max-[1179px]:h-auto max-[1179px]:flex-wrap max-[1023px]:gap-x-3 max-[1023px]:px-0"
       >
         <.link
           navigate={~p"/"}
           id="brand"
           aria-label="Switchback, home"
-          class="flex items-center gap-2.5 text-title font-heavy tracking-title text-on-shell focus-visible:outline-on-shell"
+          class="flex h-(--shell-h) items-center gap-2.5 text-[18px] font-heavy tracking-title text-on-shell focus-visible:-outline-offset-4 focus-visible:outline-on-shell max-[1023px]:flex-1 max-[1023px]:px-(--pad) max-[760px]:h-13"
         >
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 26 26"
-            fill="none"
-            aria-hidden="true"
-            class="text-ribbon"
-          >
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
             <path
-              d="M3 21h14a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h14"
-              stroke="currentColor"
+              d="M4 18.5h9.5a3 3 0 0 0 0-6h-5a3 3 0 0 1 0-6H18"
+              class="stroke-on-shell"
               stroke-width="2.4"
               stroke-linecap="round"
-              stroke-linejoin="round"
             />
-            <path
-              d="M19.5 1.8 23.2 5l-3.7 3.2"
-              stroke="currentColor"
-              stroke-width="2.4"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
+            <circle cx="4" cy="18.5" r="2.2" class="fill-on-shell" />
+            <circle cx="18" cy="6.5" r="2.6" class="fill-shell stroke-on-shell" stroke-width="2" />
           </svg>
           Switchback
         </.link>
         <nav
           id="stages"
           aria-label="Stages"
-          class="flex h-full overflow-x-auto [scrollbar-width:none] max-[760px]:order-3 max-[760px]:-mx-(--pad) max-[760px]:h-11.5 max-[760px]:w-[calc(100%+var(--pad)*2)]"
+          class="flex overflow-x-auto [scrollbar-width:none] max-[1023px]:order-3 max-[1023px]:w-full max-[1023px]:border-t max-[1023px]:border-shell-hover"
         >
-          <.link
-            :for={{{key, label}, index} <- @stages}
-            id={"stage-#{key}"}
-            navigate={stage_path(key)}
-            aria-current={@active == key && "page"}
-            data-trail={(@on_goal and key == :profile) && ""}
-            class={[
-              "relative flex h-full items-center gap-2 px-3.5 font-medium whitespace-nowrap transition-colors duration-150 ease-out hover:bg-shell-hover hover:text-on-shell focus-visible:-outline-offset-4 focus-visible:outline-on-shell",
-              if(@active == key, do: "font-semibold text-on-shell", else: "text-on-shell-muted")
-            ]}
-          >
-            <span
-              aria-hidden="true"
-              class={[
-                "grid size-5 place-items-center rounded-full text-tick font-heavy",
-                cond do
-                  @active == key -> "bg-on-shell text-shell"
-                  key in @done -> "bg-on-shell/14 text-on-shell"
-                  true -> "shadow-[inset_0_0_0_1px_var(--color-on-shell-muted)]"
-                end
-              ]}
-            >
-              <.icon :if={key in @done and @active != key} name="hero-check-micro" class="size-3" />
-              <span :if={key not in @done or @active == key}>{index}</span>
-            </span>
-            <span class={@active != key && "max-[760px]:sr-only"}>{label}</span><span
-              :if={key in @done}
-              class="sr-only"
-            >, done</span><span
-              :if={@ribbon == key}
-              class="sr-only"
-            >, continue here</span><span
-              :if={@on_goal and key == :profile}
-              class="sr-only"
-            >, you are on Goal</span>
-            <.ribbon :if={@ribbon == key} class="absolute top-0 left-4.5" />
-            <span
-              :if={@active == key}
-              aria-hidden="true"
-              class="absolute inset-x-3.5 bottom-0 h-0.75 rounded-t-[3px] bg-on-shell"
-            />
-            <span
-              :if={@on_goal and key == :profile}
-              aria-hidden="true"
-              class="absolute inset-x-3.5 bottom-0 h-0.5 rounded-t-[2px] bg-on-shell/55"
-            />
-          </.link>
+          <ol class="flex max-[1023px]:grid max-[1023px]:w-full max-[1023px]:grid-cols-4">
+            <li :for={{{key, {label, short}}, index} <- @stages} class="flex">
+              <.link
+                :if={@stage_links}
+                id={"stage-#{key}"}
+                navigate={stage_path(key, @goal)}
+                aria-current={@active == key && "page"}
+                class={[
+                  "relative flex w-full items-center gap-2.5 px-3.5 whitespace-nowrap transition-colors duration-(--dur-fast) ease-out hover:bg-on-shell/6 hover:text-on-shell focus-visible:-outline-offset-4 focus-visible:outline-on-shell",
+                  tab_layout(),
+                  if(@active == key,
+                    do: "font-semibold text-on-shell",
+                    else: "font-medium text-on-shell-muted"
+                  )
+                ]}
+              >
+                <span
+                  aria-hidden="true"
+                  class={[
+                    "grid size-5.5 shrink-0 place-items-center rounded-full text-tick leading-none font-heavy",
+                    cond do
+                      @active == key -> "bg-signal text-on-shell"
+                      key in @done -> "bg-on-shell/14 text-on-shell"
+                      true -> "shadow-[inset_0_0_0_1.5px_var(--color-line-graph)]"
+                    end
+                  ]}
+                >
+                  <.icon
+                    :if={key in @done and @active != key}
+                    name="hero-check-micro"
+                    class="size-3.5"
+                  />
+                  <span :if={key not in @done or @active == key}>{index}</span>
+                </span>
+                <.tab_label label={label} short={short} /><span
+                  :if={key in @done}
+                  class="sr-only"
+                >, done</span><span
+                  :if={@ribbon == key}
+                  class="sr-only"
+                >, continue here</span>
+                <.ribbon :if={@ribbon == key} class="absolute top-0 right-1.5" />
+                <span
+                  :if={@active == key}
+                  aria-hidden="true"
+                  class="absolute inset-x-2.5 bottom-0 h-0.75 rounded-t-[2px] bg-signal"
+                />
+              </.link>
+              <span
+                :if={!@stage_links}
+                id={"stage-#{key}"}
+                class={[
+                  "flex w-full items-center gap-2.5 px-3.5 font-medium whitespace-nowrap text-on-shell-muted",
+                  tab_layout()
+                ]}
+              >
+                <span
+                  aria-hidden="true"
+                  class="grid size-5.5 shrink-0 place-items-center rounded-full text-tick leading-none font-heavy shadow-[inset_0_0_0_1.5px_var(--color-line-graph)]"
+                >
+                  {index}
+                </span>
+                <.tab_label label={label} short={short} />
+              </span>
+            </li>
+          </ol>
+          <span :if={!@stage_links} class="sr-only">, available after you add your skills</span>
         </nav>
-        <div class="ml-auto flex items-center gap-2">
+        <.running_head
+          :if={@current_scope && @head}
+          goal={@goal}
+          link={@goal_link}
+        />
+        <div class="flex items-center gap-2 max-[1179px]:ml-auto max-[1023px]:order-2 max-[1023px]:pr-(--pad)">
           <button
             :if={@coach}
             id="coach-toggle"
@@ -204,9 +219,10 @@ defmodule SwitchbackWeb.Layouts do
             aria-controls="coach"
             aria-expanded="false"
             data-coach-action="drawer-open"
-            class="hidden h-8.5 items-center gap-2 rounded-md border border-on-shell/28 px-3 text-small font-label text-on-shell hover:bg-shell-hover focus-visible:outline-on-shell max-[1179px]:inline-flex"
+            class="hidden h-9 items-center gap-2 rounded-md border border-on-shell/28 px-3 text-small font-semibold text-on-shell transition-colors duration-(--dur-fast) hover:bg-on-shell/8 focus-visible:outline-on-shell max-[1179px]:inline-flex"
           >
-            AI coach
+            <.icon name="hero-chat-bubble-oval-left" class="size-4" />
+            <span class="max-[760px]:hidden">AI coach</span><span class="min-[761px]:hidden">Coach</span>
           </button>
           <.account :if={@current_scope} scope={@current_scope} />
         </div>
@@ -231,12 +247,6 @@ defmodule SwitchbackWeb.Layouts do
         tabindex="-1"
         class="flex min-w-0 flex-col gap-5 px-(--pad) pt-4.5 pb-14 focus:outline-none [&>*]:min-w-0"
       >
-        <.running_head
-          :if={@current_scope && @head}
-          scope={@current_scope}
-          goal={@goal}
-          on_goal={@on_goal}
-        />
         {render_slot(@inner_block)}
       </main>
 
@@ -539,67 +549,51 @@ defmodule SwitchbackWeb.Layouts do
 
   defp account_initial(_scope), do: "Y"
 
-  attr :scope, :map, required: true
+  attr :label, :string, required: true
+  attr :short, :string, required: true
+
+  defp tab_label(assigns) do
+    ~H"""
+    <span class="max-[1023px]:sr-only">{@label}</span><span
+      aria-hidden="true"
+      class="min-[1024px]:hidden"
+    >{@short}</span>
+    """
+  end
+
+  defp tab_layout do
+    "h-(--shell-h) max-[1023px]:h-12 max-[1023px]:justify-center max-[760px]:h-15 max-[760px]:flex-col max-[760px]:gap-1 max-[760px]:px-1 max-[760px]:text-small"
+  end
+
   attr :goal, :any, default: nil
-  attr :on_goal, :boolean, default: false
+  attr :link, :boolean, required: true
 
   defp running_head(assigns) do
-    learner = assigns.scope.learner
-
-    distance =
-      assigns.goal && Tiers.distance_to_stack(learner.home_stack, assigns.goal.target_stack)
-
-    assigns =
-      assign(assigns,
-        learner: learner,
-        distance: distance,
-        who: learner.display_name || "You"
-      )
-
     ~H"""
     <p
-      :if={@on_goal}
+      :if={@goal}
       id="running-head"
-      class="flex flex-wrap items-center gap-x-4.5 gap-y-1 pr-6 text-small text-muted"
+      class={head_class()}
     >
-      <span>
-        <strong class="font-semibold text-ink">{@who}</strong><span :if={@learner.home_stack}>, from
-        <strong class="font-semibold text-ink">{@learner.home_stack}</strong></span>
+      <span class="min-w-0 truncate">
+        <span class="text-on-shell-muted">Your goal:</span>
+        <strong class="font-semibold text-on-shell">{Switchback.Tiers.target_name(@goal.title)}</strong>
       </span>
-      <.link id="back-to-profile" navigate={~p"/profile"} class={quiet_link()}>
-        Back to Skill profile
-      </.link>
-      <span id="goal-here" aria-current="page" class="font-semibold text-ink">You are on Goal</span>
+      <.link :if={@link} id="change-goal" navigate={~p"/goal"} class={bar_link()}>Change goal</.link>
     </p>
-    <p
-      :if={!@on_goal and @goal}
-      id="running-head"
-      class="flex flex-wrap items-center gap-x-4.5 gap-y-1 pr-6 text-small text-muted"
-    >
-      <span>
-        <strong class="font-semibold text-ink">{@who}</strong><span :if={@learner.home_stack}>, from <strong class="font-semibold text-ink">{@learner.home_stack}</strong></span>, to
-        <strong class="font-semibold text-ink">{Switchback.Tiers.target_name(@goal.title)}</strong>
-      </span>
-      <DistanceBadge.badge :if={@distance} distance={@distance} />
-      <.link id="change-goal" navigate={~p"/goal"} class={quiet_link()}>Change goal</.link>
-    </p>
-    <p
-      :if={!@on_goal and !@goal}
-      id="no-goal"
-      class="flex flex-wrap items-center gap-x-4.5 gap-y-1 pr-6 text-small text-muted"
-    >
-      <span>
-        <strong class="font-semibold text-ink">{@who}</strong><span :if={@learner.home_stack}>, from
-        <strong class="font-semibold text-ink">{@learner.home_stack}</strong></span>
-      </span>
-      <span>No goal yet</span>
-      <.link id="set-goal" navigate={~p"/goal"} class={quiet_link()}>Set a goal</.link>
+    <p :if={!@goal} id="no-goal" class={head_class()}>
+      <span class="text-on-shell-muted">No goal yet</span>
+      <.link :if={@link} id="set-goal" navigate={~p"/goal"} class={bar_link()}>Set a goal</.link>
     </p>
     """
   end
 
-  defp quiet_link do
-    "rounded-xs text-ink-2 underline decoration-line-strong underline-offset-3 hover:text-ink hover:decoration-muted"
+  defp head_class do
+    "ml-auto flex min-w-0 items-center gap-x-3.5 text-small whitespace-nowrap max-[1179px]:order-4 max-[1179px]:w-full max-[1179px]:border-t max-[1179px]:border-shell-hover max-[1179px]:py-2.5 max-[1023px]:px-(--pad)"
+  end
+
+  defp bar_link do
+    "shrink-0 rounded-xs text-on-shell-muted underline decoration-on-shell-muted/60 underline-offset-3 transition-colors duration-(--dur-fast) hover:text-on-shell hover:decoration-on-shell focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-shell"
   end
 
   defp skip_class do

@@ -1,9 +1,24 @@
 defmodule SwitchbackWeb.DesignSystemTest do
   use SwitchbackWeb.ConnCase, async: false
 
-  test "the Geist font is served, with its licence beside it", %{conn: conn} do
-    assert conn |> get("/fonts/GeistVF.woff2") |> response(200)
-    assert build_conn() |> get("/fonts/OFL.txt") |> response(200) =~ "SIL OPEN FONT LICENSE"
+  test "Source Sans 3 is served in both subsets, with its licence beside it", %{conn: conn} do
+    assert conn |> get("/fonts/source-sans-3-latin.woff2") |> response(200)
+    assert build_conn() |> get("/fonts/source-sans-3-latin-ext.woff2") |> response(200)
+
+    licence = build_conn() |> get("/fonts/OFL.txt") |> response(200)
+    assert licence =~ "SIL OPEN FONT LICENSE"
+    assert licence =~ "Reserved Font Name 'Source'"
+  end
+
+  test "no plum hue is left in the theme, and signal red is used only by the primary button and the current tab" do
+    refute File.read!("assets/css/app.css") =~ ~r/oklch\([^)]*\s340\s*[)\/]/
+
+    homes =
+      for path <- Path.wildcard("lib/**/*.{ex,heex}"),
+          File.read!(path) =~ ~r/-signal(-press)?\b/,
+          do: Path.basename(path)
+
+    assert Enum.sort(homes) == ["core_components.ex", "layouts.ex"]
   end
 
   test "app.css carries the theme and no daisyUI" do

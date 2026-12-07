@@ -59,7 +59,7 @@ defmodule SwitchbackWeb.CoreComponents do
   @doc """
   Renders a button, or a link when `href`, `navigate` or `patch` is given.
 
-  Variants: `go` (white, inside the continue field), `solid` (plum, the three buttons on Start), `default`, `small`, `quiet`, `icon`, `danger`.
+  Variants: `go` (signal red, a stage's one primary action), `solid` (anthracite, the three buttons on Start), `default`, `small`, `quiet`, `icon`, `danger`.
   While a `phx-click` is in flight the spinner shows and the width is kept (UX-36).
   """
   attr :rest, :global, include: ~w(href navigate patch method download name value disabled type)
@@ -76,7 +76,7 @@ defmodule SwitchbackWeb.CoreComponents do
     assigns =
       assign(assigns, :classes, [
         button_class(assigns.variant),
-        assigns.variant not in ~w(go solid) && @focus,
+        assigns.variant != "solid" && @focus,
         assigns.class
       ])
 
@@ -106,7 +106,7 @@ defmodule SwitchbackWeb.CoreComponents do
   defp button_class("solid"), do: "btn-go--solid"
 
   defp button_class("go") do
-    "inline-flex h-11 cursor-pointer items-center gap-2 rounded-md bg-white pr-4.5 pl-4 text-[15px] font-heavy whitespace-nowrap text-primary shadow-lift transition duration-150 ease-out hover:-translate-y-px hover:bg-primary-tint focus-visible:outline-white focus-visible:outline-offset-3 aria-busy:pointer-events-none"
+    "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-signal bg-signal px-4 text-base font-semibold whitespace-nowrap text-white shadow-signal transition-[background-color,border-color,translate] duration-(--dur-fast) ease-out hover:border-signal-press hover:bg-signal-press active:translate-y-px aria-busy:pointer-events-none"
   end
 
   defp button_class("small") do
@@ -126,10 +126,10 @@ defmodule SwitchbackWeb.CoreComponents do
   end
 
   defp button_class(_default) do
-    "inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-md border border-line-strong bg-page px-3 text-small font-label whitespace-nowrap text-ink transition-colors duration-150 hover:border-muted hover:bg-sunken aria-expanded:border-ink-2 aria-expanded:bg-sunken disabled:cursor-not-allowed disabled:bg-sunken disabled:text-muted"
+    "inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-md border border-line-strong bg-page px-3 text-small font-label whitespace-nowrap text-ink shadow-[0_1px_2px_oklch(0.2_0.006_256/0.05)] transition-[border-color,background-color,box-shadow] duration-(--dur-fast) ease-out hover:border-line-graph hover:shadow-[0_2px_6px_-2px_oklch(0.2_0.006_256/0.18)] aria-expanded:border-ink-2 aria-expanded:bg-sunken disabled:cursor-not-allowed disabled:bg-sunken disabled:text-muted disabled:shadow-none"
   end
 
-  @doc "The bookmark ribbon: where to continue. Decoration only; the words come from screen-reader text beside it."
+  @doc "The continue-here marker, in a neutral grey (red means you are here). Decoration only; the words come from screen-reader text beside it."
   attr :class, :any, default: nil
 
   def ribbon(assigns) do
@@ -180,7 +180,7 @@ defmodule SwitchbackWeb.CoreComponents do
     """
   end
 
-  @doc "The continue field: the only saturated region and the only home of the plum primary (UX-39)."
+  @doc "The continue field: the chapter head's action group, with its title and meta as one quiet line above the actions."
   attr :id, :string, default: "continue-field"
   attr :title, :string, required: true
   attr :meta, :string, default: nil
@@ -191,40 +191,41 @@ defmodule SwitchbackWeb.CoreComponents do
     <section
       id={@id}
       aria-labelledby={"#{@id}-title"}
-      class="relative rounded-lg bg-primary px-5 py-4.5 text-white shadow-continue"
+      class="flex min-w-0 flex-col items-end gap-2.5 text-right max-[900px]:items-start max-[900px]:text-left"
     >
-      <.ribbon class="absolute top-0 right-5.5" />
-      <h2 id={"#{@id}-title"} class="pr-7 text-lead leading-snug font-semibold tracking-lead">
-        {@title}
-      </h2>
-      <p :if={@meta} class="mt-0.5 text-small text-on-primary-muted">{@meta}</p>
-      <div class="mt-3.5 flex min-h-11 flex-wrap items-center gap-x-3.5 gap-y-2">
+      <p class="text-small text-muted">
+        <span id={"#{@id}-title"} class="font-semibold text-ink-2">{@title}</span><span :if={@meta}> · {@meta}</span>
+      </p>
+      <div
+        :if={@inner_block != []}
+        class="flex min-h-10 flex-wrap items-center justify-end gap-x-3.5 gap-y-2 max-[900px]:justify-start"
+      >
         {render_slot(@inner_block)}
       </div>
     </section>
     """
   end
 
-  @doc "The chapter head: the heading and lede on the left, the continue field on the right (DESIGN 2)."
+  @doc "The chapter head: the heading and lede on the left, the continue field's actions on the right, on the ground."
   slot :inner_block, required: true, doc: "heading, lede and small context"
   slot :field, required: true, doc: "the continue field"
 
   def chapter(assigns) do
     ~H"""
-    <div class="grid grid-cols-[minmax(0,1fr)_minmax(340px,440px)] items-start gap-x-10 gap-y-5 max-[900px]:grid-cols-1 min-[1281px]:grid-cols-[minmax(0,1fr)_minmax(360px,440px)]">
-      <div class="pt-1.5">{render_slot(@inner_block)}</div>
-      {render_slot(@field)}
+    <div class="flex items-end justify-between gap-x-10 gap-y-4 max-[900px]:flex-col max-[900px]:items-stretch">
+      <div class="min-w-0 flex-1 pt-1.5">{render_slot(@inner_block)}</div>
+      <div class="max-w-[460px] min-w-0 max-[900px]:max-w-none">{render_slot(@field)}</div>
     </div>
     """
   end
 
-  @doc "A page-coloured card on the endpaper; the one hero of a screen."
+  @doc "A white card on the grey ground, with a hairline and a soft offset elevation."
   attr :rest, :global
   slot :inner_block, required: true
 
   def card(assigns) do
     ~H"""
-    <section class="rounded-lg border border-line bg-page shadow-card" {@rest}>
+    <section class="rounded-lg border border-line-strong bg-page shadow-card" {@rest}>
       {render_slot(@inner_block)}
     </section>
     """
