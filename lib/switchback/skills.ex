@@ -107,10 +107,7 @@ defmodule Switchback.Skills do
           {:ok, struct()} | {:error, Ecto.Changeset.t() | :unknown_prerequisite}
   def create_custom_skill(%Scope{learner: %{id: learner_id}} = scope, attrs) when is_map(attrs) do
     {required, attrs} = Map.pop(attrs, :prerequisites, [])
-    base = attrs |> Map.get(:name, "") |> to_string() |> slugify()
-
-    changeset =
-      Skill.custom_changeset(%Skill{learner_id: learner_id}, attrs, "mine-#{learner_id}-#{base}")
+    changeset = change_custom_skill(scope, attrs)
 
     Repo.transact(fn ->
       with {:ok, skill} <- Repo.insert(changeset),
@@ -118,6 +115,17 @@ defmodule Switchback.Skills do
         {:ok, skill}
       end
     end)
+  end
+
+  @doc "The changeset a custom-skill form validates against; nothing is written."
+  @spec change_custom_skill(Scope.t(), map()) :: Ecto.Changeset.t()
+  def change_custom_skill(%Scope{learner: %{id: learner_id}}, attrs) when is_map(attrs) do
+    Skill.custom_changeset(%Skill{learner_id: learner_id}, attrs, custom_slug(learner_id, attrs))
+  end
+
+  defp custom_slug(learner_id, attrs) do
+    name = Map.get(attrs, :name) || Map.get(attrs, "name") || ""
+    "mine-#{learner_id}-#{slugify(to_string(name))}"
   end
 
   @doc "The 1 to 5 level rubric: name, years, depth and recency per level, lowest first."
@@ -164,15 +172,13 @@ defmodule Switchback.Skills do
   @doc "The stack templates that fit a role, recommended first; empty for any other slug."
   @spec role_stacks(String.t()) :: [map()]
   def role_stacks(role_slug) do
-    templates = list_templates()
+    by_slug = Map.new(list_templates(), &{&1.slug, &1})
 
-    case Enum.find(templates, &(&1.slug == role_slug and &1.kind == :role)) do
-      %{stacks: slugs} ->
-        for slug <- slugs,
-            %{kind: :stack} = t <- [Enum.find(templates, &(&1.slug == slug))],
-            do: t
+    case by_slug[role_slug] do
+      %{kind: :role, stacks: slugs} ->
+        slugs |> Enum.map(&by_slug[&1]) |> Enum.filter(&match?(%{kind: :stack}, &1))
 
-      nil ->
+      _ ->
         []
     end
   end

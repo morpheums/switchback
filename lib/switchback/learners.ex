@@ -350,6 +350,11 @@ defmodule Switchback.Learners do
   defp template_stack(%{kind: :stack, name: name}), do: name
   defp template_stack(_template), do: nil
 
+  @doc "The changeset a goal form validates against; nothing is written."
+  @spec change_goal(Scope.t(), map()) :: Ecto.Changeset.t()
+  def change_goal(%Scope{learner: %Learner{id: id}}, attrs) when is_map(attrs),
+    do: Goal.changeset(%Goal{learner_id: id}, attrs)
+
   @doc "Adds a goal skill, or brings back a removed one at the new level. The goal must exist."
   @spec add_goal_skill(Scope.t(), map()) :: {:ok, GoalSkill.t()} | {:error, term()}
   def add_goal_skill(%Scope{learner: %Learner{id: id}} = scope, attrs) when is_map(attrs) do
