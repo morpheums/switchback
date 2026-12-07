@@ -101,7 +101,7 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
     assert_near(g["frame"]["width"], g["window"])
   end
 
-  defp open_gap_with_helper(conn) do
+  defp open_gap_with_helper(conn, ready \\ ".phx-connected #coach-input:not([disabled])") do
     scope = learner_with_goal([{"Phoenix", 3}])
     [%{skill_id: phoenix}] = Learners.list_goal_skills(scope)
 
@@ -124,7 +124,7 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
       conn
       |> sign_in(scope)
       |> visit(~p"/gap")
-      |> assert_has(".phx-connected #coach-input:not([disabled])")
+      |> assert_has(ready)
       |> assert_has("#helped-by-#{phoenix} [data-part=helper]")
 
     {conn, phoenix}
@@ -162,6 +162,27 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
   @tag browser_context_opts: [viewport: %{width: 1440, height: 900}]
   test "at 1440 with the coach open, Gap's helping skill name shows whole", %{conn: conn} do
     conn |> open_gap_with_helper() |> assert_helper_name_whole()
+  end
+
+  @tag browser_context_opts: [viewport: %{width: 390, height: 844}]
+  test "at 390 Gap does not scroll sideways, and its rows stack", %{conn: conn} do
+    test = self()
+    {conn, phoenix} = open_gap_with_helper(conn, ".phx-connected #route-rows")
+
+    evaluate(
+      conn,
+      """
+      (async () => {
+        await document.fonts.ready;
+        const rows = document.querySelector('#route-rows');
+        const step = document.querySelector('#gap-row-#{phoenix}');
+        return [document.documentElement.scrollWidth - document.documentElement.clientWidth, rows.scrollWidth - rows.clientWidth, getComputedStyle(step).display];
+      })()
+      """,
+      &send(test, {:overflow, &1})
+    )
+
+    assert_receive {:overflow, [0, 0, "flex"]}
   end
 
   defp open_profile_row(conn, attrs \\ %{}) do

@@ -1816,3 +1816,10 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
 
   To reverse: drop the paths from the manifest.
 - **TASK-113 runs in four chunks: Gap, Path drawing, Path behaviour and folds, then evidence.** TASK-112's single implementer ran out of turns partway through, and this task is larger. To reverse: nothing to undo; it is dispatch order only.
+- **Chunk A: Gap's rows keep their seven columns (Needs first and Saves stay), unlike the mockup's five.** The pin, Needed-first and per-row saving behaviour and their ids are in the acceptance criteria. Reverse: fold the two cells into the open row's detail.
+- **Chunk A: rows stack by a container query on `#route-rows` at 900 px, not a 760 px viewport query.** Seven columns need about 900 px, and with the coach open at 1180 to 1366 the work area is 740 to 920 px. Reverse: change the `@container rows` width in app.css.
+- **Chunk A: the summary's split comes from `Layout.known_split/1`**: from zero is hours plus saves, at the level is the skipped skills' cost, carried over is the credit hours (new `carry` on each row), part-way is the rest. Reverse: drop `carry` and the function.
+- **Chunk A: the was/now figures are what the page showed before the last change that moved the hours**, held until the page is left. Reverse: reset `was` on each load.
+- **Chunk A: the Helped-by basis is visible words ("generic estimate", "checked", "reported by your coding agent") and the helper name wraps, so no `title` tooltip remains.** Reverse: restore the compact icon variant.
+- **Chunk A: `level_meter/1` and `station/1` live in `level_line.ex`** for Path to reuse; the HTML and CSS slugs are in the overlay's icons map, which is how `skill_icon` finds them. Dimmed stations and meters take grey through `!important` custom properties, since the family colour is set inline.
+- **Chunk A: transfer-2 and transfer-3 tokens added** for the summary's lighter teals.

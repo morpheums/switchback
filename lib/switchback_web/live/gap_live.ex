@@ -8,7 +8,7 @@ defmodule SwitchbackWeb.GapLive do
   alias Switchback.Paths
   alias Switchback.Planning.{Gap, Layout}
   alias Switchback.Skills
-  alias SwitchbackWeb.{ActionError, Format, Params, SkillSearch, Undo}
+  alias SwitchbackWeb.{ActionError, Format, LevelLine, Params, SkillSearch, Undo}
 
   import SwitchbackWeb.GapComponents,
     only: [add_panel: 1, check_skips: 1, first_invalid: 1, page_head: 1, summary: 1]
@@ -433,6 +433,7 @@ defmodule SwitchbackWeb.GapLive do
         <.card aria-labelledby="route-title">
           <.action_error id="gap-action-error" message={@action_error} />
           <.card_head id="route-title" title="Your route">
+            <LevelLine.family_key id="gap-key" learn />
             <:tools>
               <.button
                 id="add-goal-skill-toggle"

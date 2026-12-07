@@ -47,7 +47,7 @@ defmodule SwitchbackWeb.RouteRows do
         </caption>
         <colgroup>
           <col style="width: 21%" />
-          <col style="width: 150px" />
+          <col style="width: 176px" />
           <col style="width: 16%" />
           <col />
           <col style="width: 72px" />
@@ -283,7 +283,7 @@ defmodule SwitchbackWeb.RouteRows do
         </button>
       </th>
       <td data-cell="have" class={td()}>
-        <span class="inline-flex items-center gap-2.5">
+        <span class="inline-flex items-center gap-2.5 whitespace-nowrap">
           <LevelLine.level_meter held={@row.held} target={@row.target} kind={@row.skill.kind} />
           <span aria-hidden="true" class="text-ink-2 tabular-nums">{@row.held} → {@row.target}</span>
           <span class="sr-only">level {@row.held} of target {@row.target}</span>
@@ -293,6 +293,7 @@ defmodule SwitchbackWeb.RouteRows do
         id={"needs-first-#{@row.skill.skill_id}"}
         data-cell="needs"
         data-label="Needs first"
+        data-empty={@row.needs_first == [] && ""}
         class={td()}
       >
         <span :if={@row.needs_first == []} class="text-muted"><.dash label="Nothing" /></span>
@@ -316,6 +317,7 @@ defmodule SwitchbackWeb.RouteRows do
         id={"helped-by-#{@row.skill.skill_id}"}
         data-cell="helped"
         data-label="Helped by"
+        data-empty={(!@row.helper and @row.status == :missing) && ""}
         class={td()}
       >
         <span :if={@row.helper} class="@container block max-w-100">
@@ -363,6 +365,7 @@ defmodule SwitchbackWeb.RouteRows do
         data-part="saving"
         data-cell="saves"
         data-label="Saves"
+        data-empty={@row.saves == 0 && ""}
         class={[td(), "text-right font-semibold text-transfer"]}
       >
         <.hours_saved hours={@row.saves} />
