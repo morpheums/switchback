@@ -1944,3 +1944,9 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - The main tree's dev database was one migration behind (20261207152844). The owner's `mix dev` runs migrations, so their next start catches it up.
 
   To reverse: run the captures against :4000 after the owner restarts it.
+- **Coordinator added `lib/switchback_web/profile_editor.ex` to TASK-115's Files modified during fix chunk 1.**
+  - `ProfileEditor.suggest/2` holds the years-against-level rule that both the editor and the row mark call.
+  - Its `change/2` and `form/1` hold the draft's `last_used`, which the month and year selects need.
+  - The scope guard stopped the first dispatch before any source change. The second dispatch carries on from its red tests.
+
+  To reverse: drop the path.
