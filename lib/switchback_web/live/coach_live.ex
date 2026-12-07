@@ -51,7 +51,7 @@ defmodule SwitchbackWeb.CoachLive do
     text = String.trim(text)
 
     if text != "" and can_send?(socket) do
-      {:noreply, begin_turn(socket, text)}
+      {:noreply, begin_turn(socket, text, replied: true)}
     else
       {:noreply, socket}
     end
@@ -60,7 +60,7 @@ defmodule SwitchbackWeb.CoachLive do
   def handle_event("reply", %{"text" => text, "turn" => id}, socket) do
     if can_send?(socket) and match?(%{id: ^id}, socket.assigns.turn) do
       turn = %{socket.assigns.turn | chosen: text}
-      {:noreply, socket |> assign(turn: turn) |> begin_turn(text)}
+      {:noreply, socket |> assign(turn: turn) |> begin_turn(text, replied: true)}
     else
       {:noreply, socket}
     end
@@ -152,15 +152,25 @@ defmodule SwitchbackWeb.CoachLive do
     do: {:noreply, finish_failed(socket, Error.new(:crashed))}
 
   defp check_levels(socket) do
-    if can_send?(socket) do
-      case Walkthrough.starter(socket.assigns.current_scope) do
-        {:ok, text} -> begin_turn(socket, text, Walkthrough.shown())
-        :none -> assign(socket, levels_note: "Every level is already confirmed.")
-      end
-    else
-      assign(socket,
-        levels_note: "The coach cannot start the check right now. Try again in a moment."
-      )
+    cond do
+      can_send?(socket) ->
+        case Walkthrough.starter(socket.assigns.current_scope) do
+          {:ok, text} -> begin_turn(socket, text, shown: Walkthrough.shown())
+          :none -> assign(socket, levels_note: "Every level is already confirmed.")
+        end
+
+      socket.assigns.status == :off ->
+        assign(socket, levels_note: "The coach is off, so it cannot check your levels.")
+
+      socket.assigns.status == :rejected ->
+        assign(socket,
+          levels_note: "The coach's API key was rejected, so it cannot check your levels."
+        )
+
+      true ->
+        assign(socket,
+          levels_note: "The coach is busy right now. Try again in a moment."
+        )
     end
   end
 
@@ -174,7 +184,7 @@ defmodule SwitchbackWeb.CoachLive do
       socket.assigns.current_scope != nil
   end
 
-  defp begin_turn(socket, text, shown \\ nil) do
+  defp begin_turn(socket, text, opts \\ []) do
     count = socket.assigns.turn_count + 1
 
     socket =
@@ -189,7 +199,8 @@ defmodule SwitchbackWeb.CoachLive do
       id: "t#{count}",
       kind: :turn,
       current: true,
-      user: shown || text,
+      user: opts[:shown] || text,
+      replied: opts[:replied] == true,
       sent: CoachPage.line(socket.assigns.page, Clock.today()) <> text,
       lines: [],
       working: true,
@@ -221,7 +232,7 @@ defmodule SwitchbackWeb.CoachLive do
     scope = socket.assigns.current_scope
     history = socket.assigns.history
     caller = self()
-    opts = [ref: ref, caller: caller] ++ Coach.run_opts()
+    opts = [ref: ref, caller: caller, replied: turn.replied] ++ Coach.run_opts()
 
     socket
     |> assign(run_ref: ref, status: :busy, failed: nil)

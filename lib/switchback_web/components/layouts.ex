@@ -275,7 +275,7 @@ defmodule SwitchbackWeb.Layouts do
             toggle?.focus()
           }
 
-          const openDrawer = (target) => {
+          const openDrawer = () => {
             root.dataset.drawer = "open"
             document.getElementById("main")?.setAttribute("inert", "")
             document.getElementById("coach-toggle")?.setAttribute("aria-expanded", "true")
@@ -290,9 +290,9 @@ defmodule SwitchbackWeb.Layouts do
               root.dataset.coach = action === "fold" ? "folded" : "open"
               localStorage.setItem(key, root.dataset.coach)
               // Below 1180 px the panel is a drawer, so showing it means opening the drawer.
-              if (action === "unfold" && target.dataset.coachDrawer !== undefined && matchMedia("(max-width: 1179px)").matches) openDrawer(target)
+              if (action === "unfold" && target.dataset.coachDrawer !== undefined && matchMedia("(max-width: 1179px)").matches) openDrawer()
             } else if (action === "drawer-open") {
-              openDrawer(target)
+              openDrawer()
             } else if (action === "drawer-close") {
               closeDrawer()
             }

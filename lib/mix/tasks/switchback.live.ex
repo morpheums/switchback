@@ -116,6 +116,9 @@ defmodule Mix.Tasks.Switchback.Live do
 
   defp verdict!(text) do
     case Regex.run(~r/(\d+) PASS, (\d+) FAIL, (\d+) UNAVAILABLE\b/, text) do
+      [_, "0", "0", "0"] ->
+        Mix.raise("Live run not clean: 0 PASS, so no test ran.")
+
       [_, _pass, "0", "0"] ->
         :ok
 

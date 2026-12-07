@@ -510,7 +510,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
          %{conn: conn} do
       Switchback.DemoClock.restore_on_exit()
       Application.put_env(:switchback, :clock_offset_days, 3)
-      today = Date.to_iso8601(Switchback.Clock.today())
+      today = Date.to_iso8601(Date.add(Date.utc_today(), 3))
 
       coach = mount_coach(conn)
       script([Fixture.text("Hello."), Fixture.text("Because.")])
@@ -593,12 +593,19 @@ defmodule SwitchbackWeb.CoachLiveTest do
       coach = mount_coach(conn)
       navigate(coach, :gap)
 
+      render_hook(coach, "starter", %{"text" => hd(CoachPage.starters(:gap))})
+      render_async(coach, @await)
+      assert_receive {:request, _}
+      assert has_element?(coach, "#coach-log [data-role=you]")
+
+      navigate(coach, :progress)
+      render_hook(coach, "starter", %{"text" => hd(CoachPage.starters(:gap))})
       render_hook(coach, "starter", %{"text" => "Delete my profile"})
-      render_hook(coach, "starter", %{"text" => hd(CoachPage.starters(:progress))})
+      render_async(coach, @await)
 
       refute_receive {:request, _}, 100
       assert has_element?(coach, "#coach-page-divider")
-      refute has_element?(coach, "#coach-log [data-role=you]")
+      refute has_element?(coach, "#coach-log [data-role=you]", "Delete my profile")
     end
 
     test "with the coach off the page change shows no divider at all", %{conn: conn} do
@@ -764,6 +771,24 @@ defmodule SwitchbackWeb.CoachLiveTest do
       refute has_element?(view, "#check-levels")
     end
 
+    test "a set with basis answer on the starter's own run, before any reply, stays an estimate",
+         %{conn: conn, scope: scope, elixir: elixir} do
+      set = %{
+        "action" => "set",
+        "skill_id" => elixir.id,
+        "level" => 5,
+        "years" => nil,
+        "evidence" => nil,
+        "basis" => "answer"
+      }
+
+      script([Fixture.tool_use([{"update_profile", set}]), Fixture.text("Set.")])
+      {view, _coach} = check_levels(conn)
+
+      assert [%{level: 5, source: :coach, confirmed: false}] = Learners.list_profile(scope)
+      assert has_element?(view, "[data-inferred]")
+    end
+
     test "the button says so in the panel when the coach is busy", %{conn: conn} do
       stub_hang()
       {:ok, view, _html} = live(conn, ~p"/profile")
@@ -778,7 +803,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       refute has_element?(coach, "#coach-log [data-role=you]", "Check my levels")
     end
 
-    test "the button says so in the panel when no estimate is left", %{
+    test "a stale button says so in the panel once the last estimate was confirmed elsewhere", %{
       conn: conn,
       scope: scope,
       elixir: elixir

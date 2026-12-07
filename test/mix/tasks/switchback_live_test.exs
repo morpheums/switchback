@@ -87,6 +87,9 @@ defmodule Mix.Tasks.Switchback.LiveTest do
       assert_raise Mix.Error, ~r/no "N PASS/, fn -> Live.check_summary!(dir) end
     end
 
+    summary.("Live run: 0 PASS, 0 FAIL, 0 UNAVAILABLE, 0 SKIPPED\n")
+    assert_raise Mix.Error, ~r/0 PASS/, fn -> Live.check_summary!(dir) end
+
     File.rm!(Path.join(dir, "summary.txt"))
     assert_raise Mix.Error, ~r/no summary/, fn -> Live.check_summary!(dir) end
   end

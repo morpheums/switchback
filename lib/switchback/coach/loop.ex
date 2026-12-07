@@ -5,7 +5,8 @@ defmodule Switchback.Coach.Loop do
 
   Options: `:ref` (tags every progress message), `:caller` (pid, default self), `:now`
   (0-arity, monotonic ms), `:max_turns`, `:deadline_ms`, `:source` (how profile skills are
-  labelled, default `:coach`), plus the `Coach.Anthropic` options.
+  labelled, default `:coach`), `:replied` (the server saw the person reply, which lets a basis `answer` set confirm a row;
+  defaults to whether there is earlier history), plus the `Coach.Anthropic` options.
   Progress goes to the caller as `{:coach_progress, ref, {:tool, name, :ok | :error}}` and
   `{:coach_progress, ref, {:retrying, error, n, delay_ms}}`.
   """
@@ -42,6 +43,7 @@ defmodule Switchback.Coach.Loop do
       now: now,
       stop_at: now.() + Keyword.get(opts, :deadline_ms, @deadline_ms),
       max_turns: Keyword.get(opts, :max_turns, @max_turns),
+      replied: Keyword.get(opts, :replied, history != []),
       ref: opts[:ref],
       caller: Keyword.get(opts, :caller, self())
     }
@@ -106,7 +108,13 @@ defmodule Switchback.Coach.Loop do
       name = to_string(call["name"])
 
       {block, tick, replies} =
-        case Tools.dispatch(state.scope, name, call["input"], Keyword.take(state.opts, [:source])) do
+        case Tools.dispatch(
+               state.scope,
+               name,
+               call["input"],
+               source: state.opts[:source],
+               replied: state.replied
+             ) do
           {:ok, result} ->
             {result_block(call, Jason.encode!(result), false), :ok,
              offered(name, result, replies)}
