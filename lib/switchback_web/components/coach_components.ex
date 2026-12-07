@@ -132,14 +132,15 @@ defmodule SwitchbackWeb.CoachComponents do
         <p><b class="font-semibold">{@copy.bold}</b></p>
         <p :if={@copy.plain} class="mt-1 text-ink-2">{@copy.plain}</p>
         <.button
-          :if={@copy.action && @live}
+          :for={{event, label} <- List.wrap(@copy.action)}
+          :if={@live}
           id={"#{@id}-action"}
           type="button"
           variant="small"
-          phx-click={elem(@copy.action, 0)}
+          phx-click={event}
           class="mt-2"
         >
-          {elem(@copy.action, 1)}
+          {label}
         </.button>
       </div>
     </div>
@@ -334,10 +335,15 @@ defmodule SwitchbackWeb.CoachComponents do
     """
   end
 
-  defp tool_text(%{state: :done, tool: tool}), do: tool |> tool_words() |> elem(0)
+  defp tool_text(%{state: :done, tool: tool}) do
+    {done, _failed} = tool_words(tool)
+    done
+  end
 
-  defp tool_text(%{state: :failed, tool: tool}),
-    do: "Not done: " <> (tool |> tool_words() |> elem(1))
+  defp tool_text(%{state: :failed, tool: tool}) do
+    {_done, failed} = tool_words(tool)
+    "Not done: " <> failed
+  end
 
   defp tool_words(tool), do: Map.get(@tools, tool, {"Ran #{tool}", "run #{tool}"})
 

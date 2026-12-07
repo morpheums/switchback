@@ -77,7 +77,7 @@ defmodule Switchback.Coach.ToolsTest do
       assert step.sessions_done == 0
       assert step.sessions_planned == 12
       assert schedule.hours_left == 4
-      assert schedule.sessions_planned == 12
+      assert schedule.open_sessions_planned == 12
       assert {:ok, _} = Date.from_iso8601(schedule.finish_date)
     end
 
@@ -89,8 +89,28 @@ defmodule Switchback.Coach.ToolsTest do
                Tools.dispatch(scope, "read_overview", %{})
 
       assert step.sessions_done == 3
-      assert schedule.sessions_done == 3
+      assert schedule.open_sessions_done == 3
       assert schedule.days_with_a_session == 1
+    end
+
+    test "the schedule totals are named for open steps and leave a finished step out", %{
+      scope: scope,
+      elixir: elixir,
+      phoenix: phoenix
+    } do
+      goal(scope, [elixir, phoenix])
+      input = %{"skill_id" => elixir.id, "minutes" => 60}
+      assert {:ok, _} = Tools.dispatch(scope, "record_progress", input)
+      {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: elixir.id, level: 3})
+
+      assert {:ok, %{path: [finished, open], schedule: schedule}} =
+               Tools.dispatch(scope, "read_overview", %{})
+
+      assert finished.skill_id == elixir.id
+      assert finished.sessions_done == nil
+      assert schedule.open_sessions_done == open.sessions_done
+      assert schedule.open_sessions_planned == open.sessions_planned
+      refute Map.has_key?(schedule, :sessions_done)
     end
 
     test "another learner's progress never shows", %{scope: scope, other: other, elixir: elixir} do
@@ -99,7 +119,7 @@ defmodule Switchback.Coach.ToolsTest do
       {:ok, _} =
         Tools.dispatch(other, "record_progress", %{"skill_id" => elixir.id, "minutes" => 60})
 
-      assert {:ok, %{schedule: %{sessions_done: 0, days_with_a_session: 0}}} =
+      assert {:ok, %{schedule: %{open_sessions_done: 0, days_with_a_session: 0}}} =
                Tools.dispatch(scope, "read_overview", %{})
     end
 

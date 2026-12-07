@@ -38,6 +38,7 @@ defmodule SwitchbackWeb.CoachLive do
         page: CoachPage.from_session(session),
         divider: nil,
         levels_note: nil,
+        levels_pending: false,
         form: to_form(%{"message" => ""})
       )
       |> stream(:log, [])
@@ -51,7 +52,7 @@ defmodule SwitchbackWeb.CoachLive do
     text = String.trim(text)
 
     if text != "" and can_send?(socket) do
-      {:noreply, begin_turn(socket, text, replied: true)}
+      {:noreply, begin_turn(socket, text, replied: socket.assigns.levels_pending)}
     else
       {:noreply, socket}
     end
@@ -60,7 +61,11 @@ defmodule SwitchbackWeb.CoachLive do
   def handle_event("reply", %{"text" => text, "turn" => id}, socket) do
     if can_send?(socket) and match?(%{id: ^id}, socket.assigns.turn) do
       turn = %{socket.assigns.turn | chosen: text}
-      {:noreply, socket |> assign(turn: turn) |> begin_turn(text, replied: true)}
+
+      {:noreply,
+       socket
+       |> assign(turn: turn)
+       |> begin_turn(text, replied: socket.assigns.levels_pending)}
     else
       {:noreply, socket}
     end
@@ -72,7 +77,7 @@ defmodule SwitchbackWeb.CoachLive do
   def handle_event("starter", %{"text" => text}, %{assigns: %{divider: page}} = socket)
       when page != nil do
     if can_send?(socket) and text in CoachPage.starters(page) do
-      {:noreply, begin_turn(socket, text)}
+      {:noreply, socket |> assign(levels_pending: false) |> begin_turn(text)}
     else
       {:noreply, socket}
     end
@@ -155,8 +160,11 @@ defmodule SwitchbackWeb.CoachLive do
     cond do
       can_send?(socket) ->
         case Walkthrough.starter(socket.assigns.current_scope) do
-          {:ok, text} -> begin_turn(socket, text, shown: Walkthrough.shown())
-          :none -> assign(socket, levels_note: "Every level is already confirmed.")
+          {:ok, text} ->
+            socket |> assign(levels_pending: true) |> begin_turn(text, shown: Walkthrough.shown())
+
+          :none ->
+            assign(socket, levels_note: "Every level is already confirmed.")
         end
 
       socket.assigns.status == :off ->
