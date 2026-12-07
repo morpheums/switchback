@@ -10,7 +10,7 @@ defmodule SwitchbackWeb.DesignSystemTest do
     assert licence =~ "Reserved Font Name 'Source'"
   end
 
-  test "no plum hue is left in the theme, and signal red is used only by the primary button and the current tab" do
+  test "no plum hue is left in the theme, and signal red is used only by the primary button, the current tab and the current step" do
     refute File.read!("assets/css/app.css") =~ ~r/oklch\([^)]*\s340\s*[)\/]/
 
     homes =
@@ -18,7 +18,7 @@ defmodule SwitchbackWeb.DesignSystemTest do
           File.read!(path) =~ ~r/-signal(-press)?\b/,
           do: Path.basename(path)
 
-    assert Enum.sort(homes) == ["core_components.ex", "layouts.ex"]
+    assert Enum.sort(homes) == ["core_components.ex", "goal_chooser.ex", "layouts.ex"]
   end
 
   test "app.css carries the theme and no daisyUI" do

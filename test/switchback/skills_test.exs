@@ -81,6 +81,30 @@ defmodule Switchback.SkillsTest do
     end
   end
 
+  test "goal_parts/1 names the stack then the role a goal was built from, and nothing for no template" do
+    assert [%{key: :stack, title: "From the Elixir stack", names: stack_names}, role] =
+             Skills.goal_parts("backend-engineer+stack-elixir")
+
+    assert role.key == :role and role.title == "From the Backend engineer role"
+    assert "Phoenix" in stack_names and "SQL" in role.names
+
+    assert [%{key: :stack}] = Skills.goal_parts("stack-go")
+    assert [%{key: :role}] = Skills.goal_parts("backend-engineer")
+    assert Skills.goal_parts(nil) == []
+    assert Skills.goal_parts("not-a-template") == []
+  end
+
+  test "stack_groups/1 puts a stack under Frameworks when its first skill is a framework" do
+    stacks = Enum.filter(Skills.list_templates(), &(&1.kind == :stack))
+    {languages, frameworks} = Skills.stack_groups(stacks)
+
+    assert Enum.map(frameworks, & &1.slug) ==
+             ~w(stack-react stack-vue stack-angular stack-svelte)
+
+    assert length(languages) == 16
+    assert Enum.all?(languages, &String.starts_with?(&1.slug, "stack-"))
+  end
+
   test "a role combines only with a stack on its list" do
     assert Skills.get_template("frontend-engineer", "stack-elixir") == nil
     assert Skills.get_template("backend-engineer", "stack-react") == nil
@@ -173,8 +197,18 @@ defmodule Switchback.SkillsTest do
       assert Map.has_key?(Skills.graph(a).skills, mine.id)
       refute Map.has_key?(Skills.graph(b).skills, mine.id)
       refute Map.has_key?(Skills.graph(nil).skills, mine.id)
-      shared = length(Seed.kit_skills!()) + length(Seed.overlay!()["added"])
-      assert map_size(Skills.graph(b).skills) == shared
+      assert map_size(Skills.graph(b).skills) == 111
+    end
+
+    test "change_custom_skill/2 validates without writing and carries the owner's slug", %{a: a} do
+      good = Skills.change_custom_skill(a, %{name: "Gleam", kind: :language, base_hours: 30})
+      assert good.valid?
+      assert Ecto.Changeset.get_field(good, :slug) == "mine-#{a.learner.id}-gleam"
+
+      bad = Skills.change_custom_skill(a, %{name: "", kind: :language, base_hours: 0})
+      assert Keyword.has_key?(bad.errors, :name)
+      assert Keyword.has_key?(bad.errors, :base_hours)
+      assert Repo.get_by(Skill, slug: "mine-#{a.learner.id}-gleam") == nil
     end
 
     test "create_custom_skill/2 stores hard prerequisites the learner can see", %{a: a, b: b} do

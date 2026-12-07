@@ -1,7 +1,6 @@
 defmodule SwitchbackWeb.GoalComponents do
   @moduledoc """
-  The Goal page's markup: the heading and its next-step field, the template chooser with the manual
-  form, and the goal-skills card with its table.
+  The Goal page's markup: the heading and its next-step field, and the goal-skills card with its table.
 
   The host LiveView handles `"pick_template"`, `"pick_stack"`, `"confirm_template"`,
   `"cancel_template"`, `"set_manual"`, `"search"`, `"add_result"`, `"set_level"`, `"remove"`,
@@ -12,19 +11,25 @@ defmodule SwitchbackWeb.GoalComponents do
   import SwitchbackWeb.SessionComponents, only: [today_link: 1]
 
   alias Switchback.Clock
+  alias Switchback.Learners.{Goal, Scope}
   alias Switchback.Skills
-  alias Switchback.Tiers
   alias SwitchbackWeb.DistanceBadge
+  alias SwitchbackWeb.LevelLine
+  alias SwitchbackWeb.SkillSearch
 
   @level_names Skills.level_names()
-  @suggested_count 5
 
-  attr :goal, :any, required: true
+  attr :goal, Goal, default: nil
   attr :total, :integer, required: true
-  attr :distance, :any, default: nil
+  attr :distance, :atom, default: nil, values: [nil, :close, :medium, :far]
   attr :marks, :map, required: true
+
+  attr :picking, :boolean,
+    default: false,
+    doc: "a stack is picked, so its own button is the one action"
+
   attr :today_info, :any, default: nil
-  attr :current_scope, :map, required: true
+  attr :current_scope, Scope, required: true
 
   def goal_chapter(assigns) do
     ~H"""
@@ -41,7 +46,7 @@ defmodule SwitchbackWeb.GoalComponents do
           else: "described by hand"}. It needs <b class="font-semibold text-ink">{@total} skills</b>.
       </p>
       <p :if={!@goal} class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
-        Choose what you are aiming at, then say how well you need each skill.
+        Pick the stack you are switching to, then a role for it. You can tune each skill's target after.
       </p>
       <div id="distance-slot" class="mt-2.5">
         <DistanceBadge.badge :if={@distance} distance={@distance} />
@@ -63,23 +68,32 @@ defmodule SwitchbackWeb.GoalComponents do
           </.button>
         </.continue_field>
         <.continue_field
-          :if={!@goal}
+          :if={!@goal && !@picking}
           title="First: choose a goal"
-          meta="Picking a template sets it straight away. Or describe it yourself."
-        />
+          meta="Pick a stack and a role to set it. Or describe it yourself."
+        >
+          <.button
+            id="choose-goal"
+            type="button"
+            variant="go"
+            phx-click={JS.focus_first(to: "#stack-tiles")}
+          >
+            Choose a goal <.icon name="hero-arrow-down" class="size-3.5" />
+          </.button>
+        </.continue_field>
       </:field>
     </.chapter>
     """
   end
 
-  attr :goal, :any, required: true
+  attr :goal, Goal, default: nil
   attr :total, :integer, required: true
-  attr :action_error, :any, default: nil
-  attr :add_form, :any, required: true
+  attr :action_error, :string, default: nil
+  attr :add_form, Phoenix.HTML.Form, required: true
   attr :results?, :boolean, required: true
   attr :searched?, :boolean, required: true
-  attr :results, :any, required: true
-  attr :goal_skills, :any, required: true
+  attr :results, Phoenix.LiveView.LiveStream, required: true
+  attr :goal_skills, Phoenix.LiveView.LiveStream, required: true
 
   def skills_card(assigns) do
     assigns = assign(assigns, level_names: @level_names)
@@ -88,6 +102,7 @@ defmodule SwitchbackWeb.GoalComponents do
     <.card :if={@total > 0 or @goal} aria-labelledby="skills-title">
       <.action_error id="goal-action-error" message={@action_error} />
       <.card_head id="skills-title" title="Goal skills" count={@total}>
+        <LevelLine.family_key id="family-key" />
         <:tools>
           <.button
             :if={@goal}
@@ -106,56 +121,13 @@ defmodule SwitchbackWeb.GoalComponents do
         </:tools>
       </.card_head>
 
-      <div
+      <SkillSearch.panel
         :if={@goal}
-        id="add-goal-skill-panel"
-        hidden
-        class="mx-5 mb-3.5 rounded-md bg-sunken px-4 py-3.5"
-      >
-        <.form
-          id="add-goal-skill-form"
-          for={@add_form}
-          phx-change="search"
-          phx-submit="search"
-          autocomplete="off"
-        >
-          <.input
-            id="add-goal-skill-q"
-            field={@add_form[:q]}
-            type="search"
-            label="Add a skill to the goal"
-            placeholder="Search skills, for example Docker"
-            phx-debounce="150"
-            wrapper_class="mb-0"
-            class="block h-9 w-full max-w-md rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
-          />
-        </.form>
-        <p
-          :if={@searched? and not @results?}
-          id="search-empty"
-          class="mt-1.5 text-small text-muted"
-        >
-          No skill matches that name, or it is already in your goal.
-        </p>
-        <ul
-          id="search-results"
-          phx-update="stream"
-          aria-label="Matching skills"
-          class={["mt-2 flex flex-wrap gap-2", !@results? && "hidden"]}
-        >
-          <li :for={{dom_id, skill} <- @results} id={dom_id}>
-            <.button
-              id={"result-button-#{skill.id}"}
-              type="button"
-              variant="small"
-              phx-click="add_result"
-              phx-value-id={skill.id}
-            >
-              <.icon name="hero-plus-micro" class="size-3" /> {skill.name}
-            </.button>
-          </li>
-        </ul>
-      </div>
+        add_form={@add_form}
+        results?={@results?}
+        searched?={@searched?}
+        results={@results}
+      />
 
       <div class="relative overflow-x-auto px-5 pb-4.5">
         <table id="goal-table" class="w-full min-w-160 table-fixed border-collapse text-small">
@@ -177,10 +149,10 @@ defmodule SwitchbackWeb.GoalComponents do
             </tr>
           </thead>
           <tbody id="goal-skills" phx-update="stream">
-            <.goal_row
-              :for={{dom_id, row} <- @goal_skills}
+            <.goal_item
+              :for={{dom_id, item} <- @goal_skills}
               id={dom_id}
-              row={row}
+              item={item}
               level_names={@level_names}
             />
           </tbody>
@@ -190,285 +162,108 @@ defmodule SwitchbackWeb.GoalComponents do
     """
   end
 
+  @doc false
+  def placement(parts, name) do
+    case Enum.find_index(parts, &(name in &1.names)) do
+      nil ->
+        own = if parts == [], do: nil, else: "Added by you"
+        %{group: %{key: :own, index: length(parts), title: own}, position: 0}
+
+      index ->
+        part = Enum.at(parts, index)
+
+        %{
+          group: %{key: part.key, index: index, title: part.title},
+          position: Enum.find_index(part.names, &(&1 == name))
+        }
+    end
+  end
+
   defp gap_path, do: ~p"/gap"
 
-  attr :goal, :any, required: true
-  attr :roles, :list, required: true
-  attr :stacks, :list, required: true
-  attr :manual_form, :any, required: true
-  attr :pending, :any, default: nil
-  attr :role, :any, default: nil
-  attr :role_stacks, :list, default: [], doc: "the chosen role's stacks, recommended first"
+  attr :id, :string, required: true
+  attr :item, :map, required: true
+  attr :level_names, :list, required: true
 
-  def change_goal(assigns) do
-    {suggested, more_roles} = Enum.split(assigns.roles, @suggested_count)
-    {recommended, other_stacks} = Enum.split(assigns.role_stacks, 1)
+  defp goal_item(%{item: %{header: _}} = assigns) do
+    ~H"""
+    <tr id={@id}>
+      <th
+        colspan="4"
+        scope="rowgroup"
+        class="border-t border-line px-3 pt-2.5 pb-1 text-left text-caption font-semibold text-muted first:border-t-0"
+      >
+        {@item.header}
+      </th>
+    </tr>
+    """
+  end
 
-    assigns =
-      assign(assigns,
-        suggested: suggested,
-        more_roles: more_roles,
-        more_stacks: assigns.stacks,
-        recommended: List.first(recommended),
-        other_stacks: other_stacks,
-        selected: selected_key(assigns.goal, assigns.pending, assigns.role)
-      )
+  defp goal_item(%{item: %{draft: _}} = assigns) do
+    assigns = assign(assigns, row: assigns.item.draft, impact: assigns.item.impact)
 
     ~H"""
-    <section id="goal-chooser" aria-labelledby="change-goal-lead" class="flex flex-col gap-3.5">
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-small text-ink-2">
-        <span id="change-goal-lead">
-          <b class="font-semibold text-ink">{if @goal, do: "Change goal.", else: "Choose a goal."}</b>
-          Pick a role and its stack, or a new stack, describe a project, or paste a job ad to the coach.
-        </span>
-        <.button
-          id="change-goal-toggle"
-          type="button"
-          class="ml-auto"
-          aria-controls="change-goal-panel"
-          aria-expanded={to_string(is_nil(@goal))}
-          phx-click={
-            JS.toggle_attribute({"hidden", "hidden"}, to: "#change-goal-panel")
-            |> JS.toggle_attribute({"aria-expanded", "true", "false"})
-          }
-        >
-          Change goal <.icon name="hero-chevron-down-micro" class="size-3.5" />
-        </.button>
-      </div>
-
-      <div
-        id="change-goal-panel"
-        hidden={!is_nil(@goal)}
-        class="rounded-lg border border-line bg-page px-5 py-4.5 shadow-card"
-      >
-        <h2 id="templates-title" class="text-title font-semibold tracking-title">
-          Start from a template
-        </h2>
-        <div class="mt-4">
-          <.template_list
-            id="suggested-templates"
-            templates={@suggested}
-            selected={@selected}
-          />
-        </div>
-        <.button
-          id="more-templates-toggle"
-          type="button"
-          class="mt-3"
-          aria-controls="more-templates"
-          aria-expanded="false"
-          phx-click={
-            JS.toggle_attribute({"hidden", "hidden"}, to: "#more-templates")
-            |> JS.toggle_attribute({"aria-expanded", "true", "false"})
-          }
-        >
-          More templates <.icon name="hero-chevron-down-micro" class="size-3.5" />
-        </.button>
-        <div id="more-templates" hidden>
-          <.template_group
-            id="role-templates"
-            title="Roles"
-            templates={@more_roles}
-            selected={@selected}
-          />
-          <.template_group
-            id="stack-templates"
-            title="New stacks"
-            templates={@more_stacks}
-            selected={@selected}
-          />
-        </div>
+    <tr id={@id} class="bg-sunken">
+      <td colspan="4" class="px-3 pb-3">
         <div
-          :if={@role}
-          id="stack-step"
-          role="group"
-          aria-labelledby="stack-step-text"
-          class="mt-4 rounded-md bg-sunken px-4 py-3"
+          id={"target-bar-#{@row.skill_id}"}
+          class="sticky left-3 flex max-w-[calc(100vw-5.5rem)] flex-wrap items-center gap-x-4 gap-y-2 text-small text-ink-2 min-[900px]:static min-[900px]:max-w-none"
         >
-          <p id="stack-step-text" class="text-small">
-            <b class="font-semibold">{@role.name}</b>
-            in which stack? Its skills join the role's, and the higher target level wins.
-          </p>
-          <div class="mt-2.5 flex flex-wrap items-center gap-2">
-            <.button
-              id={"stack-choice-#{@recommended.slug}"}
-              type="button"
-              phx-click="pick_stack"
-              phx-value-slug={@recommended.slug}
-            >
-              {Tiers.target_name(@recommended.name)}
-              <span class="font-normal text-muted">Recommended</span>
-            </.button>
-            <.button
-              :if={@other_stacks != []}
-              id="other-stacks-toggle"
-              type="button"
-              variant="small"
-              aria-controls="other-stacks"
-              aria-expanded="false"
-              phx-click={
-                JS.toggle_attribute({"hidden", "hidden"}, to: "#other-stacks")
-                |> JS.toggle_attribute({"aria-expanded", "true", "false"})
-              }
-            >
-              Other stacks <.icon name="hero-chevron-down-micro" class="size-3.5" />
-            </.button>
-          </div>
-          <ul :if={@other_stacks != []} id="other-stacks" hidden class="mt-2 flex flex-wrap gap-2">
-            <li :for={s <- @other_stacks}>
-              <.button
-                id={"stack-choice-#{s.slug}"}
-                type="button"
-                variant="small"
-                phx-click="pick_stack"
-                phx-value-slug={s.slug}
-              >
-                {Tiers.target_name(s.name)}
-              </.button>
-            </li>
-          </ul>
-          <p class="mt-2 flex flex-wrap items-center gap-x-1 text-small text-ink-2">
-            <.button
-              id="stack-choice-any"
-              type="button"
-              variant="quiet"
-              class="-ml-1.5"
-              aria-describedby="stack-any-note"
-              phx-click="pick_stack"
-              phx-value-slug="any"
-            >
-              Any stack
-            </.button>
-            <span id="stack-any-note">keeps the role's skills only, with no language or framework added.</span>
-          </p>
-        </div>
-        <div
-          :if={@pending}
-          id="template-confirm"
-          role="group"
-          aria-labelledby="template-confirm-text"
-          class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md bg-sunken px-4 py-3"
-        >
-          <p id="template-confirm-text" class="text-small">
-            Replace your goal with <b class="font-semibold">{@pending.name}</b>? Its skills and levels take the place of the current ones.
-          </p>
-          <.button
-            id="template-confirm-yes"
-            type="button"
-            variant="default"
-            phx-click="confirm_template"
+          <p
+            :if={@impact}
+            id={"target-impact-#{@row.skill_id}"}
+            data-hours-from={elem(@impact.hours, 0)}
+            data-hours-to={elem(@impact.hours, 1)}
+            class="min-w-0 flex-1 basis-80"
           >
-            Replace goal
-          </.button>
+            <b class="font-semibold text-ink">{@row.name} target {@impact.from} → {@impact.to}.</b>
+            Your path: {elem(@impact.hours, 0)} h → <b class="font-semibold text-ink">{elem(@impact.hours, 1)} h</b>{finish_text(
+              @impact.finish
+            )}.
+          </p>
+          <span class="inline-flex items-center gap-1.75 whitespace-nowrap">
+            <span aria-hidden="true" class="size-2 rounded-full bg-partial-edge"></span>
+            Unsaved changes
+          </span>
           <.button
-            id="template-confirm-cancel"
+            id={"cancel-target-#{@row.skill_id}"}
             type="button"
             variant="small"
-            phx-click="cancel_template"
+            phx-click="cancel_level"
+            phx-value-id={@row.skill_id}
           >
-            Keep my goal
+            Cancel
+          </.button>
+          <.button
+            id={"apply-target-#{@row.skill_id}"}
+            type="submit"
+            form={@row.form.id}
+            variant="small"
+            class="!border-shell !bg-shell !text-white hover:!border-shell-hover hover:!bg-shell-hover"
+          >
+            Apply
           </.button>
         </div>
-        <p id="job-ad-hint" class="mt-4 text-small text-muted">
-          Have a job ad? Paste it to the AI coach and it will turn it into goal skills.
-        </p>
-
-        <h2 id="manual-heading" class="mt-6 text-title font-semibold tracking-title">
-          Or describe it yourself
-        </h2>
-        <.form
-          id="manual-goal-form"
-          for={@manual_form}
-          phx-submit="set_manual"
-          class="mt-3 grid max-w-[520px] gap-1"
-        >
-          <.input
-            id="manual-title"
-            field={@manual_form[:title]}
-            type="text"
-            label="Goal title"
-            placeholder="Backend developer, Elixir"
-            maxlength="160"
-          />
-          <.input
-            id="manual-kind"
-            field={@manual_form[:kind]}
-            type="select"
-            label="Kind"
-            value={@manual_form[:kind].value || "role"}
-            options={[{"Role", "role"}, {"Project", "project"}, {"New stack", "stack"}]}
-          />
-          <.input
-            id="manual-stack"
-            field={@manual_form[:target_stack]}
-            type="text"
-            label="Target stack (optional)"
-            placeholder="Elixir"
-            maxlength="80"
-          />
-          <div>
-            <.button
-              id="manual-submit"
-              type="submit"
-              variant="default"
-              phx-disable-with="Saving…"
-            >
-              {if @goal, do: "Replace my goal", else: "Set this goal"}
-            </.button>
-          </div>
-        </.form>
-      </div>
-    </section>
+      </td>
+    </tr>
     """
   end
 
-  attr :id, :string, required: true
-  attr :title, :string, required: true
-  attr :templates, :list, required: true
-  attr :selected, :string, default: nil
+  defp goal_item(assigns), do: goal_row(assign(assigns, row: assigns.item))
 
-  defp template_group(assigns) do
-    ~H"""
-    <div :if={@templates != []} class="mt-4">
-      <h3 class="mb-2 text-caption font-semibold text-muted">{@title}</h3>
-      <.template_list id={@id} templates={@templates} selected={@selected} />
-    </div>
-    """
-  end
+  defp finish_text({from, to}) when not is_nil(from) and not is_nil(to),
+    do: ", arrive #{date(from)} → #{date(to)}"
 
-  attr :id, :string, required: true
-  attr :templates, :list, required: true
-  attr :selected, :string, default: nil
+  defp finish_text(_), do: ""
 
-  defp template_list(assigns) do
-    ~H"""
-    <ul id={@id} class="flex flex-wrap gap-2">
-      <li :for={t <- @templates}>
-        <.button
-          id={"template-#{t.slug}"}
-          type="button"
-          variant="small"
-          phx-click="pick_template"
-          phx-value-slug={t.slug}
-          aria-pressed={to_string(selected?(t, @selected))}
-        >
-          {t.name}
-        </.button>
-      </li>
-    </ul>
-    """
-  end
+  defp date(date), do: Calendar.strftime(date, "%a %-d %b %Y")
 
-  defp selected_key(_goal, _pending, %{slug: slug}), do: slug
-  defp selected_key(_goal, %{slug: slug}, nil), do: slug
-  defp selected_key(%{template_key: key}, nil, nil), do: key
-  defp selected_key(_goal, _pending, _role), do: nil
+  defp have_text(%{have: nil}), do: "new to you"
 
-  # A role-in-a-stack key is "role+stack", so its role button reads as chosen too.
-  defp selected?(_template, nil), do: false
+  defp have_text(%{have: have, saved: saved}) when have >= saved,
+    do: "you have #{have}, at target"
 
-  defp selected?(template, key),
-    do: key == template.slug or String.starts_with?(key, template.slug <> "+")
+  defp have_text(%{have: have}), do: "you have #{have}, below target"
 
   attr :id, :string, required: true
   attr :row, :map, required: true
@@ -476,11 +271,21 @@ defmodule SwitchbackWeb.GoalComponents do
 
   defp goal_row(assigns) do
     ~H"""
-    <tr id={@id}>
+    <tr id={@id} class={@row.draft? && "bg-sunken"}>
       <th scope="row" class={[td(), "text-left font-normal"]}>
         <span class="flex items-center gap-2">
           <.skill_icon icon={@row.icon} kind={@row.kind} custom={@row.custom?} />
-          <span class="truncate text-base font-semibold text-ink" title={@row.name}>{@row.name}</span>
+          <span class="min-w-0">
+            <span class="block truncate text-base font-semibold text-ink" title={@row.name}>
+              {@row.name}
+            </span>
+            <span class="block truncate text-caption text-muted">
+              <span class={["font-semibold", LevelLine.family_text(@row.kind)]}>
+                {LevelLine.family_name(@row.kind)}
+              </span>
+              · {have_text(@row)}
+            </span>
+          </span>
           <span
             :if={@row.custom?}
             id={"source-#{@row.skill_id}"}
@@ -502,41 +307,39 @@ defmodule SwitchbackWeb.GoalComponents do
           id={@row.form.id}
           for={@row.form}
           phx-change="set_level"
-          class="inline-flex items-center gap-2.5"
+          phx-submit="apply_level"
+          class="flex flex-col items-start gap-2"
         >
           <input type="hidden" name={@row.form[:skill_id].name} value={@row.skill_id} />
           <span id={"target-label-#{@row.skill_id}"} class="sr-only">{@row.name} target level</span>
-          <div
-            id={"targets-#{@row.skill_id}"}
-            role="radiogroup"
-            aria-labelledby={"target-label-#{@row.skill_id}"}
-            aria-describedby={@row.errors != [] && "target-#{@row.skill_id}-error"}
-            class="flex"
-          >
-            <%= for n <- 1..5 do %>
-              <input
-                type="radio"
-                class="peer sr-only"
-                id={"target-#{@row.skill_id}-#{n}"}
-                name={@row.form[:level].name}
-                value={n}
-                checked={@row.level == n}
-              />
-              <label
-                for={"target-#{@row.skill_id}-#{n}"}
-                class="flex size-6 cursor-pointer items-center justify-center rounded-xs peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-ink"
-              >
-                <span class="sr-only">{n}, {Enum.at(@level_names, n - 1)}</span>
-                <span
-                  aria-hidden="true"
-                  class={["w-5", meter_cell(n <= @row.level, false, @row.level)]}
+          <div class="relative">
+            <LevelLine.level_line level={@row.level} kind={@row.kind} aria-hidden="true" />
+            <div
+              id={"targets-#{@row.skill_id}"}
+              role="radiogroup"
+              aria-labelledby={"target-label-#{@row.skill_id}"}
+              aria-describedby={@row.errors != [] && "target-#{@row.skill_id}-error"}
+              class="absolute top-1/2 left-0 h-6 w-24 -translate-y-1/2"
+            >
+              <%= for {x, n} <- Enum.with_index(LevelLine.stops(), 1) do %>
+                <input
+                  type="radio"
+                  class="peer sr-only"
+                  id={"target-#{@row.skill_id}-#{n}"}
+                  name={@row.form[:level].name}
+                  value={n}
+                  checked={@row.level == n}
                 />
-              </label>
-            <% end %>
+                <label
+                  for={"target-#{@row.skill_id}-#{n}"}
+                  style={"left: #{x - 12}px"}
+                  class="absolute top-0 flex size-6 cursor-pointer items-center justify-center rounded-full peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-ink"
+                >
+                  <span class="sr-only">{n}, {Enum.at(@level_names, n - 1)}</span>
+                </label>
+              <% end %>
+            </div>
           </div>
-          <span class="text-small text-ink-2" aria-hidden="true">
-            {@row.level} · {Enum.at(@level_names, @row.level - 1)}
-          </span>
         </.form>
         <p
           :if={@row.errors != []}
@@ -563,5 +366,5 @@ defmodule SwitchbackWeb.GoalComponents do
     """
   end
 
-  defp td, do: "h-12 truncate border-b border-line px-3 align-middle whitespace-nowrap"
+  defp td, do: "h-14 truncate border-b border-line px-3 align-middle whitespace-nowrap"
 end

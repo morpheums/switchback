@@ -38,6 +38,68 @@ defmodule Switchback.PathsTest do
            )
   end
 
+  describe "preview_target/3" do
+    setup %{scope: scope} do
+      elixir =
+        Repo.insert!(%Skill{name: "Elixir", slug: "elixir", kind: :language, base_hours: 100.0})
+
+      {:ok, _} =
+        Learners.set_goal(scope, %{
+          kind: :project,
+          title: "Ship",
+          skills: [%{skill_id: elixir.id, target_level: 4}]
+        })
+
+      {:ok, _} =
+        Learners.set_time_budget(scope, %{minutes_per_day: 60, weekdays: [1, 2, 3, 4, 5]})
+
+      %{elixir: elixir}
+    end
+
+    test "a lower target gives fewer hours and an earlier finish, and writes nothing", %{
+      scope: scope,
+      elixir: elixir
+    } do
+      {:ok, now} = Paths.current(scope)
+
+      assert {:ok, lower} = Paths.preview_target(scope, elixir.id, 2)
+
+      assert lower.total_hours < now.total_hours
+      assert Date.compare(lower.finish_date, now.finish_date) == :lt
+      assert {:ok, ^now} = Paths.current(scope)
+      assert [%{target_level: 4}] = Learners.list_goal_skills(scope)
+      assert Paths.versions(scope) == []
+    end
+
+    test "target_impact/3 pairs the hours and finish date now with the changed ones", %{
+      scope: scope,
+      elixir: elixir
+    } do
+      {:ok, now} = Paths.current(scope)
+      {:ok, lower} = Paths.preview_target(scope, elixir.id, 2)
+
+      assert {:ok, %{hours: hours, finish: finish}} = Paths.target_impact(scope, elixir.id, 2)
+      assert hours == {now.total_hours, lower.total_hours}
+      assert finish == {now.finish_date, lower.finish_date}
+      assert {:error, :not_in_goal} = Paths.target_impact(scope, elixir.id + 1, 2)
+    end
+
+    test "the saved level previews as the current plan", %{scope: scope, elixir: elixir} do
+      {:ok, now} = Paths.current(scope)
+      assert {:ok, ^now} = Paths.preview_target(scope, elixir.id, 4)
+    end
+
+    test "refuses a learner without a goal and a skill outside the goal", %{
+      scope: scope,
+      elixir: elixir
+    } do
+      assert {:error, :not_in_goal} = Paths.preview_target(scope, elixir.id + 1, 2)
+
+      {:ok, other} = Learners.create_learner()
+      assert {:error, :no_goal} = Paths.preview_target(Scope.for_learner(other), elixir.id, 2)
+    end
+  end
+
   test "a custom skill of the learner is planned, so the graph carries it", %{scope: scope} do
     custom =
       Repo.insert!(%Skill{

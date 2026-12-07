@@ -25,11 +25,12 @@ defmodule SwitchbackWeb.E2E.FailureRowsTest do
     conn
     |> sign_in(scope)
     |> visit(~p"/goal")
-    |> assert_has(".phx-connected #manual-title")
+    |> assert_has(".phx-connected #more-templates-toggle")
     |> assert_has("#coach-switch[aria-checked=false][aria-disabled=true]")
     |> assert_has("#coach-switch-reason")
     |> press("#coach-switch", "Enter")
     |> assert_has("#coach-switch[aria-checked=false]")
+    |> click("#more-templates-toggle")
     |> type("#manual-title", "Platform work")
     |> click("#manual-submit")
     |> assert_has("#goal-title", text: "Platform work")

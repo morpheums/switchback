@@ -24,6 +24,22 @@ defmodule Switchback.LearnersTest do
     assert Learners.get_learner(nil) == nil
   end
 
+  describe "change_goal/2" do
+    test "is valid for a titled goal and names what a blank title or a bad kind lacks", %{
+      scope: scope
+    } do
+      assert Learners.change_goal(scope, %{kind: :project, title: "Ship it"}).valid?
+
+      errors = Learners.change_goal(scope, %{"kind" => "nonsense", "title" => " "}).errors
+      assert Keyword.has_key?(errors, :title)
+      assert Keyword.has_key?(errors, :kind)
+    end
+
+    test "a title past 160 characters is refused", %{scope: scope} do
+      refute Learners.change_goal(scope, %{kind: :role, title: String.duplicate("a", 161)}).valid?
+    end
+  end
+
   describe "discard_unstarted/1" do
     test "deletes a learner with no goal", %{learner: learner, scope: scope} do
       assert :ok = Learners.discard_unstarted(scope)

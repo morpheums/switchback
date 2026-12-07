@@ -62,7 +62,9 @@ defmodule SwitchbackWeb.CoreComponents do
   Variants: `go` (signal red, a stage's one primary action), `solid` (anthracite, the three buttons on Start), `default`, `small`, `quiet`, `icon`, `danger`.
   While a `phx-click` is in flight the spinner shows and the width is kept (UX-36).
   """
-  attr :rest, :global, include: ~w(href navigate patch method download name value disabled type)
+  attr :rest, :global,
+    include: ~w(href navigate patch method download name value disabled type form)
+
   attr :class, :any, default: nil
 
   attr :variant, :string,
@@ -106,7 +108,7 @@ defmodule SwitchbackWeb.CoreComponents do
   defp button_class("solid"), do: "btn-go--solid"
 
   defp button_class("go") do
-    "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-signal bg-signal px-4 text-base font-semibold whitespace-nowrap text-white shadow-signal transition-[background-color,border-color,translate] duration-(--dur-fast) ease-out hover:border-signal-press hover:bg-signal-press active:translate-y-px aria-busy:pointer-events-none"
+    "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-signal bg-signal px-4 text-base font-semibold whitespace-nowrap text-white shadow-signal transition-[background-color,border-color,translate] duration-(--dur-fast) ease-out hover:border-signal-press hover:bg-signal-press motion-safe:active:translate-y-px aria-busy:pointer-events-none"
   end
 
   defp button_class("small") do
@@ -114,11 +116,11 @@ defmodule SwitchbackWeb.CoreComponents do
   end
 
   defp button_class("quiet") do
-    "inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-md px-1.5 text-small font-label text-ink-2 underline decoration-line-strong underline-offset-3 transition-colors duration-150 hover:bg-sunken hover:decoration-muted disabled:cursor-not-allowed disabled:text-muted disabled:no-underline"
+    "inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-md px-1.5 text-small font-label text-ink-2 underline decoration-line-strong underline-offset-3 transition-[background-color,translate] duration-150 hover:bg-sunken motion-safe:active:translate-y-px hover:decoration-muted disabled:cursor-not-allowed disabled:text-muted disabled:no-underline"
   end
 
   defp button_class("icon") do
-    "inline-grid size-8 cursor-pointer place-items-center rounded-sm text-ink-2 transition-colors duration-150 hover:bg-ink/6"
+    "inline-grid size-8 cursor-pointer place-items-center rounded-sm text-ink-2 transition-[background-color,translate] duration-150 hover:bg-ink/6 motion-safe:active:translate-y-px"
   end
 
   defp button_class("danger") do
@@ -126,7 +128,7 @@ defmodule SwitchbackWeb.CoreComponents do
   end
 
   defp button_class(_default) do
-    "inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-md border border-line-strong bg-page px-3 text-small font-label whitespace-nowrap text-ink shadow-[0_1px_2px_oklch(0.2_0.006_256/0.05)] transition-[border-color,background-color,box-shadow] duration-(--dur-fast) ease-out hover:border-line-graph hover:shadow-[0_2px_6px_-2px_oklch(0.2_0.006_256/0.18)] aria-expanded:border-ink-2 aria-expanded:bg-sunken disabled:cursor-not-allowed disabled:bg-sunken disabled:text-muted disabled:shadow-none"
+    "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-line-strong bg-page px-4 text-base font-label whitespace-nowrap text-ink shadow-[0_1px_2px_oklch(0.2_0.006_256/0.05)] transition-[border-color,background-color,box-shadow,translate] duration-(--dur-fast) ease-out motion-safe:active:translate-y-px hover:border-line-graph hover:shadow-[0_2px_6px_-2px_oklch(0.2_0.006_256/0.18)] aria-expanded:border-ink-2 aria-expanded:bg-sunken disabled:cursor-not-allowed disabled:bg-sunken disabled:text-muted disabled:shadow-none"
   end
 
   @doc "The continue-here marker, in a neutral grey (red means you are here). Decoration only; the words come from screen-reader text beside it."
@@ -180,7 +182,11 @@ defmodule SwitchbackWeb.CoreComponents do
     """
   end
 
-  @doc "The continue field: the chapter head's action group, with its title and meta as one quiet line above the actions."
+  @doc """
+  The continue field: the chapter head's action group, with its title and meta as one quiet line above the actions.
+
+  Put the primary action first in the slot: below 760 px the actions stack full width at 44 px, so source order is also the visual and focus order.
+  """
   attr :id, :string, default: "continue-field"
   attr :title, :string, required: true
   attr :meta, :string, default: nil
@@ -191,14 +197,14 @@ defmodule SwitchbackWeb.CoreComponents do
     <section
       id={@id}
       aria-labelledby={"#{@id}-title"}
-      class="flex min-w-0 flex-col items-end gap-2.5 text-right max-[900px]:items-start max-[900px]:text-left"
+      class="flex min-w-0 flex-col items-end gap-2.5 text-right max-[900px]:items-start max-[900px]:text-left max-[760px]:items-stretch"
     >
       <p class="text-small text-muted">
         <span id={"#{@id}-title"} class="font-semibold text-ink-2">{@title}</span><span :if={@meta}> · {@meta}</span>
       </p>
       <div
         :if={@inner_block != []}
-        class="flex min-h-10 flex-wrap items-center justify-end gap-x-3.5 gap-y-2 max-[900px]:justify-start"
+        class="flex min-h-10 flex-wrap items-center justify-end gap-x-3.5 gap-y-2 max-[900px]:justify-start max-[760px]:flex-col max-[760px]:items-stretch max-[760px]:[&>*]:h-11 max-[760px]:[&>*]:w-full"
       >
         {render_slot(@inner_block)}
       </div>
@@ -260,26 +266,6 @@ defmodule SwitchbackWeb.CoreComponents do
   def level_class(4), do: "meter-l4"
   def level_class(5), do: "meter-l5"
   def level_class(_), do: nil
-
-  @doc false
-  def meter_cell(on?, inferred?, level) do
-    [
-      "block h-2 w-3.5 rounded-[2px] transition-colors duration-150",
-      cond do
-        on? and inferred? ->
-          [
-            level_class(level),
-            "bg-page shadow-[inset_0_0_0_1.5px_var(--meter)] bg-[repeating-linear-gradient(90deg,var(--meter)_0_2px,transparent_2px_4px)]"
-          ]
-
-        on? ->
-          [level_class(level), "bg-(--meter)"]
-
-        true ->
-          "bg-line"
-      end
-    ]
-  end
 
   @doc """
   Renders an input with label and error messages.
@@ -452,6 +438,9 @@ defmodule SwitchbackWeb.CoreComponents do
 
   defp focus_ring, do: @focus
 
+  defp focus_ring_on_shell,
+    do: "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+
   attr :id, :string, required: true
   attr :errors, :list, required: true
 
@@ -575,7 +564,8 @@ defmodule SwitchbackWeb.CoreComponents do
   end
 
   @doc """
-  A success toast with an optional Undo (UX-61). Never for an error.
+  A success toast with an optional Undo (UX-61), an anthracite strip in the page flow under the page head. Never for an error.
+  It is the one live region of a save: nothing else on the page should announce the same text.
   The `.Toast` hook sends `on_close` after 8 s, holds the clock while the toast is hovered or focused,
   and restarts it when a newer toast replaces this one (WCAG 2.2.1).
   """
@@ -590,22 +580,44 @@ defmodule SwitchbackWeb.CoreComponents do
       id={@id}
       role="status"
       phx-hook=".Toast"
+      phx-remove={
+        JS.hide(
+          transition:
+            {"transition-[opacity,translate] duration-200 ease-out motion-reduce:transition-none",
+             "opacity-100 translate-y-0", "opacity-0 translate-y-2.5 motion-reduce:translate-y-0"},
+          time: 200
+        )
+      }
       data-close={@on_close}
-      class="fixed bottom-4 left-(--gutter) z-(--z-pop) flex max-w-[calc(100%-2rem)] items-center gap-2 rounded-[10px] border border-line-strong bg-page py-2 pr-2 pl-3 text-small shadow-pop motion-safe:animate-[toast-in_150ms_ease-out]"
+      class="mt-1 mb-4 flex w-fit max-w-full items-center gap-3 rounded-[10px] bg-shell py-1.5 pr-2 pl-3.5 text-base text-on-shell shadow-[0_2px_6px_-2px_oklch(0.2_0.006_256/0.3)] motion-safe:animate-[toast-in_150ms_ease-out] max-[760px]:w-full max-[760px]:text-small"
     >
-      <.icon name="hero-check-circle" class="size-4 shrink-0 text-target" />
+      <span
+        aria-hidden="true"
+        class="grid size-5.5 shrink-0 place-items-center rounded-full bg-white text-shell"
+      >
+        <.icon name="hero-check-micro" class="size-3.5" />
+      </span>
       <p class="min-w-0 flex-1">{render_slot(@inner_block)}</p>
-      <.button :if={@on_undo} id={"#{@id}-undo"} type="button" variant="small" phx-click={@on_undo}>
-        Undo
-      </.button>
+      <button
+        :if={@on_undo}
+        id={"#{@id}-undo"}
+        type="button"
+        phx-click={@on_undo}
+        class={[
+          "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-[7px] border border-white/30 px-3 text-small font-semibold text-white transition-[background-color,translate] duration-150 hover:bg-white/10 motion-safe:active:translate-y-px",
+          focus_ring_on_shell()
+        ]}
+      >
+        <.icon name="hero-arrow-uturn-left-micro" class="size-3.5" /> Undo
+      </button>
       <button
         id={"#{@id}-close"}
         type="button"
         aria-label="Close"
         phx-click={@on_close}
         class={[
-          "grid size-7 cursor-pointer place-items-center rounded-sm text-muted hover:bg-sunken hover:text-ink",
-          focus_ring()
+          "grid size-7 shrink-0 cursor-pointer place-items-center rounded-sm text-on-shell-muted hover:bg-white/10 hover:text-white",
+          focus_ring_on_shell()
         ]}
       >
         <.icon name="hero-x-mark" class="size-4" />

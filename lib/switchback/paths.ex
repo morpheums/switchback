@@ -258,6 +258,38 @@ defmodule Switchback.Paths do
     end
   end
 
+  @doc "The plan as it would be with one goal skill at `level`; the saved target is untouched."
+  @spec preview_target(Scope.t(), pos_integer(), 1..5) ::
+          {:ok, Plan.t()} | {:error, :no_goal | :not_in_goal}
+  def preview_target(%Scope{} = scope, skill_id, level) do
+    with {:ok, inputs} <- inputs(scope),
+         true <-
+           Enum.any?(inputs.goal.skills, &(&1.skill_id == skill_id)) || {:error, :not_in_goal} do
+      skills =
+        Enum.map(
+          inputs.goal.skills,
+          &if(&1.skill_id == skill_id, do: %{&1 | target_level: level}, else: &1)
+        )
+
+      {:ok, build(put_in(inputs.goal.skills, skills), logged_minutes(scope))}
+    end
+  end
+
+  @doc "Hours and finish date now and with `skill_id` at `level`, as `{now, with_change}` pairs; nothing is stored."
+  @spec target_impact(Scope.t(), pos_integer(), 1..5) ::
+          {:ok, %{hours: {integer(), integer()}, finish: {Date.t() | nil, Date.t() | nil}}}
+          | {:error, :no_goal | :not_in_goal}
+  def target_impact(%Scope{} = scope, skill_id, level) do
+    with {:ok, now} <- current(scope),
+         {:ok, then} <- preview_target(scope, skill_id, level) do
+      {:ok,
+       %{
+         hours: {now.total_hours, then.total_hours},
+         finish: {now.finish_date, then.finish_date}
+       }}
+    end
+  end
+
   @doc """
   Stores `plan` as the learner's next version and broadcasts it.
 

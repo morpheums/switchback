@@ -210,6 +210,7 @@ defmodule SwitchbackWeb.Layouts do
           :if={@current_scope && @head}
           goal={@goal}
           link={@goal_link}
+          home_stack={@current_scope.learner.home_stack}
         />
         <div class="flex items-center gap-2 max-[1179px]:ml-auto max-[1023px]:order-2 max-[1023px]:pr-(--pad)">
           <button
@@ -559,8 +560,11 @@ defmodule SwitchbackWeb.Layouts do
 
   attr :goal, :any, default: nil
   attr :link, :boolean, required: true
+  attr :home_stack, :string, default: nil
 
   defp running_head(assigns) do
+    assigns = assign(assigns, distance: goal_distance(assigns.home_stack, assigns.goal))
+
     ~H"""
     <p
       :if={@goal}
@@ -571,6 +575,9 @@ defmodule SwitchbackWeb.Layouts do
         <span class="text-on-shell-muted">Your goal:</span>
         <strong class="font-semibold text-on-shell">{Switchback.Tiers.target_name(@goal.title)}</strong>
       </span>
+      <span :if={@distance} class="shrink-0 rounded-full bg-page px-2.5 py-0.5">
+        <SwitchbackWeb.DistanceBadge.badge distance={@distance} />
+      </span>
       <.link :if={@link} id="change-goal" navigate={~p"/goal"} class={bar_link()}>Change goal</.link>
     </p>
     <p :if={!@goal} id="no-goal" class={head_class()}>
@@ -579,6 +586,11 @@ defmodule SwitchbackWeb.Layouts do
     </p>
     """
   end
+
+  defp goal_distance(home, %{target_stack: stack}),
+    do: Switchback.Tiers.distance_to_stack(home, stack)
+
+  defp goal_distance(_home, _goal), do: nil
 
   defp head_class do
     "ml-auto flex min-w-0 items-center gap-x-3.5 text-small whitespace-nowrap max-[1179px]:order-4 max-[1179px]:w-full max-[1179px]:border-t max-[1179px]:border-shell-hover max-[1179px]:py-2.5 max-[1023px]:px-(--pad)"

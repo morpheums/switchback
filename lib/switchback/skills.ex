@@ -105,12 +105,9 @@ defmodule Switchback.Skills do
   """
   @spec create_custom_skill(Scope.t(), map()) ::
           {:ok, struct()} | {:error, Ecto.Changeset.t() | :unknown_prerequisite}
-  def create_custom_skill(%Scope{learner: %{id: learner_id}} = scope, attrs) when is_map(attrs) do
+  def create_custom_skill(%Scope{} = scope, attrs) when is_map(attrs) do
     {required, attrs} = Map.pop(attrs, :prerequisites, [])
-    base = attrs |> Map.get(:name, "") |> to_string() |> slugify()
-
-    changeset =
-      Skill.custom_changeset(%Skill{learner_id: learner_id}, attrs, "mine-#{learner_id}-#{base}")
+    changeset = change_custom_skill(scope, attrs)
 
     Repo.transact(fn ->
       with {:ok, skill} <- Repo.insert(changeset),
@@ -118,6 +115,17 @@ defmodule Switchback.Skills do
         {:ok, skill}
       end
     end)
+  end
+
+  @doc "The changeset a custom-skill form validates against; nothing is written."
+  @spec change_custom_skill(Scope.t(), map()) :: Ecto.Changeset.t()
+  def change_custom_skill(%Scope{learner: %{id: learner_id}}, attrs) when is_map(attrs) do
+    Skill.custom_changeset(%Skill{learner_id: learner_id}, attrs, custom_slug(learner_id, attrs))
+  end
+
+  defp custom_slug(learner_id, attrs) do
+    name = Map.get(attrs, :name) || Map.get(attrs, "name") || ""
+    "mine-#{learner_id}-#{slugify(to_string(name))}"
   end
 
   @doc "The 1 to 5 level rubric: name, years, depth and recency per level, lowest first."
@@ -164,18 +172,54 @@ defmodule Switchback.Skills do
   @doc "The stack templates that fit a role, recommended first; empty for any other slug."
   @spec role_stacks(String.t()) :: [map()]
   def role_stacks(role_slug) do
-    templates = list_templates()
+    by_slug = Map.new(list_templates(), &{&1.slug, &1})
 
-    case Enum.find(templates, &(&1.slug == role_slug and &1.kind == :role)) do
-      %{stacks: slugs} ->
-        for slug <- slugs,
-            %{kind: :stack} = t <- [Enum.find(templates, &(&1.slug == slug))],
-            do: t
+    case by_slug[role_slug] do
+      %{kind: :role, stacks: slugs} ->
+        slugs |> Enum.map(&by_slug[&1]) |> Enum.filter(&match?(%{kind: :stack}, &1))
 
-      nil ->
+      _ ->
         []
     end
   end
+
+  @doc "Splits stack templates into `{languages, frameworks}`: a framework is a stack whose first skill is one."
+  @spec stack_groups([map()]) :: {[map()], [map()]}
+  def stack_groups(stacks) do
+    overlay = Seed.overlay!()
+    shared = Map.new(overlay["skills"], fn {name, row} -> {name, row["kind"]} end)
+    kinds = Enum.into(overlay["added"], shared, &{&1["name"], &1["kind"]})
+
+    Enum.split_with(stacks, fn %{skills: [%{skill: first} | _]} -> kinds[first] != "framework" end)
+  end
+
+  @doc """
+  The template parts a goal was built from, the stack first: `%{key:, title:, names:}`.
+  Empty for a goal with no template.
+  """
+  @spec goal_parts(String.t() | nil) :: [map()]
+  def goal_parts(nil), do: []
+
+  def goal_parts(template_key) do
+    template_key
+    |> String.split("+")
+    |> Enum.map(&get_template/1)
+    |> Enum.reject(&is_nil/1)
+    |> Enum.map(&goal_part/1)
+    |> Enum.sort_by(&(&1.key != :stack))
+  end
+
+  defp goal_part(%{kind: :stack} = template),
+    do: %{
+      key: :stack,
+      title: "From the #{Tiers.target_name(template.name)} stack",
+      names: names(template)
+    }
+
+  defp goal_part(template),
+    do: %{key: :role, title: "From the #{template.name} role", names: names(template)}
+
+  defp names(template), do: Enum.map(template.skills, & &1.skill)
 
   @doc "A role template combined with one of its own stacks, or nil for any other pair."
   @spec get_template(String.t(), String.t()) :: map() | nil
