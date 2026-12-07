@@ -6,7 +6,7 @@ defmodule Switchback.Planning do
   plan, and nothing here reads the database or the clock; `Switchback.Paths` loads the data.
   """
 
-  alias Switchback.Planning.{Estimate, Gap, Plan, Planner, Schedule}
+  alias Switchback.Planning.{Estimate, Gap, Plan, Planner, Schedule, SkipCredit}
   alias Switchback.Skills.Graph
   alias Switchback.Tiers
 
@@ -17,7 +17,9 @@ defmodule Switchback.Planning do
 
   `goal` is `%{skills: [goal skills], target_stack: stack or nil}`. `prefs` is a map with
   optional `:minutes_per_day`, `:weekdays`, `:order_preferences`, `:order_waivers` (`[{dependent, prerequisite}]`), `:home_stack` and
-  `:logged_minutes` (`%{skill_id => minutes}`).
+  `:logged_minutes` (`%{skill_id => minutes}`) and `:skip_checks`
+  (`%{skill_id => %{verdict:, source:}}`), applied once to the gap items' skip credit right
+  after the gap analysis, so every consumer sees the same credit.
 
   The distance factor applies only to a language step, from the home stack to the goal's
   target stack, as in the reference page where only the Elixir step shows the far-stack hours.
@@ -26,7 +28,10 @@ defmodule Switchback.Planning do
   """
   @spec plan([struct()], goal(), Graph.t(), map(), Date.t()) :: Plan.t()
   def plan(profile, %{skills: goal_skills} = goal, %Graph{} = graph, prefs, %Date{} = today) do
-    gap_items = Gap.analyze(profile, goal_skills, graph)
+    gap_items =
+      profile
+      |> Gap.analyze(goal_skills, graph)
+      |> apply_checks(Map.get(prefs, :skip_checks, %{}))
 
     steps =
       Planner.plan(
@@ -60,6 +65,18 @@ defmodule Switchback.Planning do
       schedule: schedule,
       estimates: estimates
     }
+  end
+
+  defp apply_checks(items, checks) do
+    Enum.map(items, fn item ->
+      case Map.fetch(checks, item.skill_id) do
+        {:ok, check} ->
+          %{item | skip_credit: SkipCredit.check(item.skip_credit, check, item.skill_name)}
+
+        :error ->
+          item
+      end
+    end)
   end
 
   defp distance(home, target) when is_binary(home) and is_binary(target),

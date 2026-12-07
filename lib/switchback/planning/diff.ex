@@ -4,7 +4,9 @@ defmodule Switchback.Planning.Diff do
 
   Entries are maps with `:skill_id`, `:skill_name`, `:from`, `:to` (positions, nil when
   absent on that side) and `:reason` (nil for kept steps). Kept, added and moved are in new
-  position order, removed in old position order. A step is moved only when its order
+  position order, removed in old position order. `credit_changes` lists the skip credits whose
+  percent moved because of a check (`:skill_id`, `:skill_name`, `:from_percent`, `:to_percent`,
+  `:reason`), from the stored gap items; a check never creates a credit, so both sides have one. A step is moved only when its order
   relative to the other surviving steps changed, so removing one step does not move the rest.
   """
 
@@ -14,6 +16,7 @@ defmodule Switchback.Planning.Diff do
             added: [],
             removed: [],
             moved: [],
+            credit_changes: [],
             finish_shift_days: nil,
             hours_delta: 0
 
@@ -24,11 +27,19 @@ defmodule Switchback.Planning.Diff do
           to: pos_integer() | nil,
           reason: String.t() | nil
         }
+  @type credit_change :: %{
+          skill_id: pos_integer(),
+          skill_name: String.t() | nil,
+          from_percent: pos_integer(),
+          to_percent: pos_integer(),
+          reason: String.t() | nil
+        }
   @type t :: %__MODULE__{
           kept: [entry()],
           added: [entry()],
           removed: [entry()],
           moved: [entry()],
+          credit_changes: [credit_change()],
           finish_shift_days: integer() | nil,
           hours_delta: integer()
         }
@@ -99,6 +110,7 @@ defmodule Switchback.Planning.Diff do
       added: Enum.reverse(added),
       removed: removed,
       moved: Enum.reverse(moved),
+      credit_changes: credit_changes(old, new),
       finish_shift_days: finish_shift(old, new),
       hours_delta: new.total_hours - if(old, do: old.total_hours, else: 0)
     }
@@ -110,7 +122,8 @@ defmodule Switchback.Planning.Diff do
     parts =
       Enum.map(diff.moved, &"#{&1.skill_name} moved to step #{numbers[&1.skill_id] || &1.to}") ++
         Enum.map(diff.added, &"#{&1.skill_name} added") ++
-        Enum.map(diff.removed, &"#{&1.skill_name} removed")
+        Enum.map(diff.removed, &"#{&1.skill_name} removed") ++
+        Enum.map(diff.credit_changes, &describe_credit/1)
 
     case parts do
       [] -> "the hours changed."
@@ -118,10 +131,16 @@ defmodule Switchback.Planning.Diff do
     end
   end
 
-  @doc "True when nothing was added, removed or moved and the finish date and hours are unchanged."
+  @doc "One credit change as a line, e.g. \"Ecto: skip 30% to 45% after a check\"."
+  @spec describe_credit(credit_change()) :: String.t()
+  def describe_credit(%{skill_name: name, from_percent: from, to_percent: to}),
+    do: "#{name}: skip #{from}% to #{to}% after a check"
+
+  @doc "True when nothing was added, removed or moved, no credit changed, and the finish date and hours are unchanged."
   @spec empty?(t()) :: boolean()
   def empty?(%__MODULE__{} = d) do
-    d.added == [] and d.removed == [] and d.moved == [] and d.hours_delta == 0 and
+    d.added == [] and d.removed == [] and d.moved == [] and d.credit_changes == [] and
+      d.hours_delta == 0 and
       d.finish_shift_days in [nil, 0]
   end
 
@@ -132,6 +151,26 @@ defmodule Switchback.Planning.Diff do
       old_rank[id] == new_rank[id] -> {[entry(prev, step, nil) | k], a, m}
       new_rank[id] < old_rank[id] -> {k, a, [entry(prev, step, moved_reason(:earlier)) | m]}
       true -> {k, a, [entry(prev, step, moved_reason(:later)) | m]}
+    end
+  end
+
+  defp credit_changes(nil, _new), do: []
+
+  defp credit_changes(old, new) do
+    old_credits =
+      for %{skip_credit: %{} = c} = item <- old.gap_items, into: %{}, do: {item.skill_id, c}
+
+    for %{skip_credit: %{} = to} = item <- new.gap_items,
+        from = old_credits[item.skill_id],
+        from.percent != to.percent,
+        Map.get(from, :basis) == "checked" or Map.get(to, :basis) == "checked" do
+      %{
+        skill_id: item.skill_id,
+        skill_name: item.skill_name,
+        from_percent: from.percent,
+        to_percent: to.percent,
+        reason: to.reason
+      }
     end
   end
 

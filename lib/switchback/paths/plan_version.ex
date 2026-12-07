@@ -6,6 +6,9 @@ defmodule Switchback.Paths.PlanVersion do
 
   alias Switchback.Planning.{GapItem, Plan}
 
+  # Keeps the credit keys loaded as atoms before `String.to_existing_atom/1` meets them.
+  @credit_keys [:basis, :verdict, :check_source, :generic_percent]
+
   schema "plan_versions" do
     field :number, :integer
     field :cause, :string
@@ -43,7 +46,18 @@ defmodule Switchback.Paths.PlanVersion do
 
   @doc "The plan content that decides whether a new version is due; the finish date moves with today."
   @spec comparable(Plan.t()) :: Plan.t()
-  def comparable(%Plan{} = plan), do: %{content(plan) | finish_date: nil}
+  def comparable(%Plan{} = plan) do
+    plan = content(plan)
+    %{plan | finish_date: nil, gap_items: Enum.map(plan.gap_items, &generic_defaults/1)}
+  end
+
+  # A credit stored before checks existed reads as the same generic credit, so it stores no new version.
+  defp generic_defaults(%GapItem{skip_credit: %{percent: percent} = credit} = item) do
+    defaults = %{basis: "generic", verdict: nil, check_source: nil, generic_percent: percent}
+    %{item | skip_credit: Map.merge(defaults, credit)}
+  end
+
+  defp generic_defaults(item), do: item
 
   @doc "Puts back the atom keys JSON turned into strings."
   @spec restore(t()) :: t()
@@ -58,6 +72,8 @@ defmodule Switchback.Paths.PlanVersion do
 
   defp restore_item(item), do: item
 
-  defp to_existing_atom(key) when is_binary(key), do: String.to_existing_atom(key)
+  defp to_existing_atom(key) when is_binary(key),
+    do: Enum.find(@credit_keys, &(Atom.to_string(&1) == key)) || String.to_existing_atom(key)
+
   defp to_existing_atom(key), do: key
 end

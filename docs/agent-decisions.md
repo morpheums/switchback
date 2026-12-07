@@ -1226,3 +1226,9 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **The call:** `record_skip_check/2` reads `skill_id` and `source` from atom keys only and drops them before the changeset casts, so string-keyed user params can never set them; a missing source defaults to `:coach` and an unknown one is refused as `:unknown_skill`. The upsert is `on_conflict: {:replace, [...]}` on `[learner_id, skill_id]` with `returning: true`. `PlanVersion.build/5` takes the author as an optional fifth argument; `restore_version` keeps `:you`. D19 fits the work log at about 192 lines, so no older entry was touched.
 - **Why:** it is the smallest shape that keeps programmatic fields out of the cast; shortening other entries was not needed to stay under 200.
 - **How to reverse:** revert the TASK-091 commit and run the migration's rollback; it drops the table and the `author` column.
+
+## TASK-092: skip check pure core
+
+- **The call:** `SkipCredit.check/3` takes the target skill's name as a third argument (the credit holds the source skill, not the target, and the reason needs both). `:not_shown` halves with `div(percent, 2)` (rounds down, floor 1). The adjustment always starts from `generic_percent`, so re-checking is idempotent. `verdict` and `check_source` are strings in the credit, so a restored version equals the fresh plan and `store_if_changed` sees no false change. `PlanVersion.restore/1` finds the four new keys from a fixed atom list, then falls back to `String.to_existing_atom/1`. `Diff.credit_changes` lists a skill only when its percent moved and either side is checked; `describe/2` appends the credit lines.
+- **Why:** atom verdicts would restore as strings and make every stored checked plan look changed; rounding down never overstates a skip.
+- **How to reverse:** revert the TASK-092 commit; stored versions without the new keys keep restoring.

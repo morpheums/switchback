@@ -58,4 +58,48 @@ defmodule Switchback.PathsTest do
     assert {:ok, %Plan{steps: [step]}} = Paths.current(scope)
     assert step.skill_id == custom.id
   end
+
+  test "a recorded check lowers the step's hours and clearing it restores the generic credit", %{
+    scope: scope
+  } do
+    ruby = Repo.insert!(%Skill{name: "Ruby", slug: "ruby", kind: :language, base_hours: 40.0})
+
+    elixir =
+      Repo.insert!(%Skill{name: "Elixir", slug: "elixir2", kind: :language, base_hours: 40.0})
+
+    Repo.insert!(%Switchback.Skills.Transfer{from_id: ruby.id, to_id: elixir.id, percent: 30})
+    {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: ruby.id, level: 3})
+
+    {:ok, _} =
+      Learners.set_goal(scope, %{
+        kind: :project,
+        title: "Ship",
+        skills: [%{skill_id: elixir.id, target_level: 3}]
+      })
+
+    hours = fn ->
+      {:ok, plan} = Paths.current(scope)
+      {plan.estimates[elixir.id].total, hd(plan.gap_items).skip_credit}
+    end
+
+    {generic_hours, generic} = hours.()
+    assert generic && generic.basis == "generic"
+
+    {:ok, _} =
+      Learners.record_skip_check(scope, %{
+        skill_id: elixir.id,
+        verdict: :shown,
+        question: "q",
+        answer: "a",
+        reason: "r"
+      })
+
+    {checked_hours, checked} = hours.()
+    assert checked.basis == "checked"
+    assert checked.percent == generic.percent + 15
+    assert checked_hours < generic_hours
+
+    {:ok, _} = Learners.clear_skip_check(scope, elixir.id)
+    assert hours.() == {generic_hours, generic}
+  end
 end

@@ -111,4 +111,42 @@ defmodule Switchback.Planning.DiffTest do
       assert Enum.sort(Enum.map(diff.removed, & &1.skill_id)) == Enum.sort(old_ids -- new_ids)
     end
   end
+
+  describe "credit changes" do
+    defp gap(percent, basis, reason \\ "r") do
+      credit = %{percent: percent, basis: basis, reason: reason}
+
+      %GapItem{
+        skill_id: 1,
+        skill_name: "Ecto",
+        held_level: 0,
+        target_level: 3,
+        status: :missing,
+        skip_credit: credit
+      }
+    end
+
+    test "plans that differ only by a check report one change" do
+      old = plan([1], gap: [gap(30, "generic")])
+      new = plan([1], gap: [gap(45, "checked", "shown in a check")])
+      diff = Diff.between(old, new)
+
+      assert [%{skill_id: 1, skill_name: "Ecto", from_percent: 30, to_percent: 45} = change] =
+               diff.credit_changes
+
+      assert change.reason == "shown in a check"
+      assert Diff.describe_credit(change) == "Ecto: skip 30% to 45% after a check"
+      assert Diff.describe(diff, %{}) =~ "Ecto: skip 30% to 45% after a check"
+      refute Diff.empty?(diff)
+    end
+
+    test "clearing a check reports the way back, and equal credits report nothing" do
+      generic = plan([1], gap: [gap(30, "generic")])
+      checked = plan([1], gap: [gap(45, "checked")])
+
+      assert [%{from_percent: 45, to_percent: 30}] = Diff.between(checked, generic).credit_changes
+      assert Diff.between(generic, generic).credit_changes == []
+      assert Diff.between(nil, checked).credit_changes == []
+    end
+  end
 end
