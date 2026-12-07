@@ -12,6 +12,7 @@ defmodule SwitchbackWeb.GoalLive do
   alias SwitchbackWeb.SkillSearch
   alias SwitchbackWeb.Undo
 
+  import SwitchbackWeb.GoalChooser, only: [change_goal: 1]
   import SwitchbackWeb.GoalComponents
   import SwitchbackWeb.SessionComponents, only: [today_for: 2]
 
@@ -424,22 +425,6 @@ defmodule SwitchbackWeb.GoalLive do
         )
     }
     |> Map.merge(placement(parts, skill.name))
-  end
-
-  defp placement(parts, name) do
-    case Enum.find_index(parts, &(name in &1.names)) do
-      nil ->
-        own = if parts == [], do: nil, else: "Added by you"
-        %{group: %{key: :own, index: length(parts), title: own}, position: 0}
-
-      index ->
-        part = Enum.at(parts, index)
-
-        %{
-          group: %{key: part.key, index: index, title: part.title},
-          position: Enum.find_index(part.names, &(&1 == name))
-        }
-    end
   end
 
   @impl true

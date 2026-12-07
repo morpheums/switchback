@@ -18,7 +18,7 @@ defmodule SwitchbackWeb.DesignSystemTest do
           File.read!(path) =~ ~r/-signal(-press)?\b/,
           do: Path.basename(path)
 
-    assert Enum.sort(homes) == ["core_components.ex", "goal_components.ex", "layouts.ex"]
+    assert Enum.sort(homes) == ["core_components.ex", "goal_chooser.ex", "layouts.ex"]
   end
 
   test "app.css carries the theme and no daisyUI" do
