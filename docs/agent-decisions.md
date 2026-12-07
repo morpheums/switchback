@@ -1509,3 +1509,9 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
 - **The shared-skill count in `skills_test.exs`** (110) is now derived from the kit and overlay lengths, not bumped to 111. To reverse: write the literal back.
 - **D13's Commits field** now reads `376e03d · git log --grep="Decision: D13"`, so this commit is found too. D17 is untouched: this change does not touch the rubric. To reverse: restore the field.
 - **Left alone:** with no saved goal, a refused stack (or template) sets the action error, but `#goal-action-error` sits in the skills card, which renders only once a goal exists. The page never offers an unfit stack, so only a crafted event reaches it. This predates the task.
+
+## Red-run captures need the deps path (2026-12-07)
+
+- **What was wrong.** red-run.sh runs the base in its own detached worktree, and that worktree has no `deps/`. Without help, `mix test` there fails on missing dependencies. The script then records "FAILED without naming a case", which is a red that proves nothing. The TASK-105 entries of that shape came from this. That task's real per-case evidence is its hand captures and chunk logs.
+- **The fix, from TASK-107 on.** Run red-run.sh with `MIX_DEPS_PATH` set to the main tree's `deps` and `MIX_BUILD_ROOT` set to a separate scratch build folder, so the base compiles and the tests really run. The coordinator also re-runs the same files by hand at the base and records each failing case in the manifest, because red-run.sh does not read ExUnit's case names. To reverse: drop the two variables (the captures go back to proving nothing).
+- **e2e files still can't be captured by red-run.sh.** Their asset build needs `deps/` and `_build/playwright` inside the checkout. Each one gets a hand capture at the base instead (TASK-107: E11 fails at 1895e44 with `#stack-choice-stack-typescript:focus` not found). The IMPLEMENTED move then needs the owner's one-move gate switch, as TASK-105's did.
