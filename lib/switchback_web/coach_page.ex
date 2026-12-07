@@ -11,25 +11,42 @@ defmodule SwitchbackWeb.CoachPage do
   import Phoenix.LiveView, only: [attach_hook: 4, connected?: 1, transport_pid: 1]
 
   @pages %{
-    profile:
-      {"Skill profile",
-       ["Which of my skills look weakest?", "Add a skill I use at work", "Is a level too low?"]},
-    goal:
-      {"Goal",
-       ["Set my goal from a job ad", "What does my goal ask for?", "Drop a skill I do not need"]},
-    gap:
-      {"Gap analysis",
-       [
-         "Which gap should I close first?",
-         "Explain my biggest gap",
-         "I already know one of these"
-       ]},
-    path:
-      {"Learning path",
-       ["Why is the first step first?", "Move a step earlier", "Change my minutes or study days"]},
-    progress:
-      {"Progress check",
-       ["How far along am I?", "Log time I spent today", "I missed a day. What changes?"]}
+    profile: %{
+      name: "Skill profile",
+      starters: [
+        "Which of my skills look weakest?",
+        "Add a skill I use at work",
+        "Is a level too low?"
+      ]
+    },
+    goal: %{
+      name: "Goal",
+      starters: [
+        "Set my goal from a job ad",
+        "What does my goal ask for?",
+        "Drop a skill I do not need"
+      ]
+    },
+    gap: %{
+      name: "Gap analysis",
+      starters: [
+        "Which gap should I close first?",
+        "Explain my biggest gap",
+        "I already know one of these"
+      ]
+    },
+    path: %{
+      name: "Learning path",
+      starters: [
+        "Why is the first step first?",
+        "Move a step earlier",
+        "Change my minutes or study days"
+      ]
+    },
+    progress: %{
+      name: "Progress check",
+      starters: ["How far along am I?", "Log time I spent today", "I missed a day. What changes?"]
+    }
   }
 
   @views %{
@@ -87,11 +104,11 @@ defmodule SwitchbackWeb.CoachPage do
 
   @doc "The page's rubric name."
   @spec name(page()) :: String.t()
-  def name(page), do: @pages |> Map.fetch!(page) |> elem(0)
+  def name(page), do: @pages |> Map.fetch!(page) |> Map.fetch!(:name)
 
   @doc "The page's starter questions."
   @spec starters(page()) :: [String.t()]
-  def starters(page), do: @pages |> Map.fetch!(page) |> elem(1)
+  def starters(page), do: @pages |> Map.fetch!(page) |> Map.fetch!(:starters)
 
   @doc "The context line put before a message: the page, when known, and `today`."
   @spec line(page() | nil, Date.t()) :: String.t()

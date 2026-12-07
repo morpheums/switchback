@@ -37,6 +37,7 @@ defmodule SwitchbackWeb.CoachLive do
         focus: 0,
         page: CoachPage.from_session(session),
         divider: nil,
+        levels_note: nil,
         form: to_form(%{"message" => ""})
       )
       |> stream(:log, [])
@@ -112,12 +113,7 @@ defmodule SwitchbackWeb.CoachLive do
   def handle_info({:coach_progress, _stale, _event}, socket), do: {:noreply, socket}
 
   def handle_info(:check_levels, socket) do
-    with true <- can_send?(socket),
-         {:ok, text} <- Walkthrough.starter(socket.assigns.current_scope) do
-      {:noreply, begin_turn(socket, text, Walkthrough.shown())}
-    else
-      _ -> {:noreply, socket}
-    end
+    {:noreply, check_levels(socket)}
   end
 
   def handle_info(:coach_run_ended, socket), do: {:noreply, socket}
@@ -155,6 +151,19 @@ defmodule SwitchbackWeb.CoachLive do
   def handle_async(:run, {:exit, _reason}, socket),
     do: {:noreply, finish_failed(socket, Error.new(:crashed))}
 
+  defp check_levels(socket) do
+    if can_send?(socket) do
+      case Walkthrough.starter(socket.assigns.current_scope) do
+        {:ok, text} -> begin_turn(socket, text, Walkthrough.shown())
+        :none -> assign(socket, levels_note: "Every level is already confirmed.")
+      end
+    else
+      assign(socket,
+        levels_note: "The coach cannot start the check right now. Try again in a moment."
+      )
+    end
+  end
+
   defp run_ended(socket) do
     Walkthrough.run_ended(transport_pid(socket))
     socket
@@ -174,10 +183,11 @@ defmodule SwitchbackWeb.CoachLive do
         previous -> settle(socket, previous)
       end
 
-    socket = settle_divider(socket, count)
+    socket = socket |> settle_divider(count) |> assign(levels_note: nil)
 
     turn = %{
       id: "t#{count}",
+      kind: :turn,
       current: true,
       user: shown || text,
       sent: CoachPage.line(socket.assigns.page, Clock.today()) <> text,
@@ -202,7 +212,7 @@ defmodule SwitchbackWeb.CoachLive do
 
   defp settle_divider(socket, count) do
     socket
-    |> stream_insert(:log, %{id: "p#{count}", page: socket.assigns.divider})
+    |> stream_insert(:log, %{id: "p#{count}", kind: :marker, page: socket.assigns.divider})
     |> assign(divider: nil)
   end
 
@@ -317,17 +327,20 @@ defmodule SwitchbackWeb.CoachLive do
               Paste a CV or a job ad here and I will turn it into skills you can check.
             </p>
             <div :for={{id, item} <- @streams.log} id={id}>
-              <CoachComponents.page_divider :if={Map.has_key?(item, :page)} page={item.page} />
-              <CoachComponents.turn :if={!Map.has_key?(item, :page)} turn={item} />
+              <CoachComponents.page_divider :if={item.kind == :marker} page={item.page} />
+              <CoachComponents.turn :if={item.kind == :turn} turn={item} />
             </div>
           </div>
           <CoachComponents.page_divider
-            :if={@divider}
+            :if={@divider && @status != :off}
             id="coach-page-divider"
             page={@divider}
-            starters={@status != :off and @current_scope != nil}
+            starters={@current_scope != nil}
             disabled={@status != :ready}
           />
+          <p :if={@levels_note} id="coach-levels-note" class="text-small text-ink-2">
+            {@levels_note}
+          </p>
         </div>
         <CoachComponents.compose
           form={@form}

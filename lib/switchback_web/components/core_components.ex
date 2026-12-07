@@ -567,7 +567,7 @@ defmodule SwitchbackWeb.CoreComponents do
       role="status"
       phx-hook=".Toast"
       data-close={@on_close}
-      class="fixed bottom-4 left-4 z-(--z-pop) flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-[10px] border border-line-strong bg-page py-2 pr-2 pl-3 text-small shadow-pop motion-safe:animate-[toast-in_150ms_ease-out]"
+      class="fixed bottom-4 left-(--gutter) z-(--z-pop) flex max-w-[calc(100%-2rem)] items-center gap-2 rounded-[10px] border border-line-strong bg-page py-2 pr-2 pl-3 text-small shadow-pop motion-safe:animate-[toast-in_150ms_ease-out]"
     >
       <.icon name="hero-check-circle" class="size-4 shrink-0 text-target" />
       <p class="min-w-0 flex-1">{render_slot(@inner_block)}</p>

@@ -32,7 +32,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
     %{conn: init_test_session(conn, %{"learner_id" => learner.id}), learner: learner}
   end
 
-  defp sent(page, text), do: "[Page: #{page} · Today: #{Date.utc_today()}]\n" <> text
+  defp sent(page, text), do: "[Page: #{page} · Today: #{Switchback.Clock.today()}]\n" <> text
 
   defp mount_coach(conn) do
     {:ok, view, _html} = live(conn, ~p"/profile")
@@ -510,7 +510,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
          %{conn: conn} do
       Switchback.DemoClock.restore_on_exit()
       Application.put_env(:switchback, :clock_offset_days, 3)
-      today = Date.utc_today() |> Date.add(3) |> Date.to_iso8601()
+      today = Date.to_iso8601(Switchback.Clock.today())
 
       coach = mount_coach(conn)
       script([Fixture.text("Hello."), Fixture.text("Because.")])
@@ -553,6 +553,62 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert content == sent("Gap analysis", starter)
       assert has_element?(coach, "#coach-turn [data-role=you]", starter)
       refute has_element?(coach, "#coach-starter-0")
+    end
+
+    test "a Progress starter's run reads the sessions, hours and finish date it asks about", %{
+      conn: conn,
+      learner: learner
+    } do
+      scope = Switchback.Learners.Scope.for_learner(learner)
+
+      elixir =
+        Switchback.Repo.insert!(%Switchback.Skills.Skill{
+          name: "Elixir",
+          slug: "elixir",
+          kind: :language,
+          base_hours: 10.0
+        })
+
+      rows = [%{skill_id: elixir.id, target_level: 3}]
+      {:ok, _} = Learners.set_goal(scope, %{kind: :project, title: "Ship", skills: rows})
+      {:ok, _} = Switchback.Paths.record_minutes(scope, elixir.id, 40, Switchback.Clock.today())
+
+      script([Fixture.tool_use([{"read_overview", %{}}]), Fixture.text("Two of twelve done.")])
+      coach = mount_coach(conn)
+      navigate(coach, :progress)
+      coach |> element("#coach-starter-0") |> render_click()
+      render_async(coach, @await)
+
+      assert [_first, %{"messages" => messages}] = drain_requests()
+
+      assert %{"content" => [%{"type" => "tool_result", "content" => json}]} = List.last(messages)
+      assert %{"path" => [step], "schedule" => schedule} = Jason.decode!(json)
+      assert %{"hours_left" => 3, "sessions_done" => 2, "sessions_planned" => 12} = step
+      assert %{"sessions_done" => 2, "hours_left" => 3, "finish_date" => finish} = schedule
+      assert {:ok, _} = Date.from_iso8601(finish)
+    end
+
+    test "a starter event whose text is not in the divider's list sends nothing", %{conn: conn} do
+      script([Fixture.text("Should not be asked.")])
+      coach = mount_coach(conn)
+      navigate(coach, :gap)
+
+      render_hook(coach, "starter", %{"text" => "Delete my profile"})
+      render_hook(coach, "starter", %{"text" => hd(CoachPage.starters(:progress))})
+
+      refute_receive {:request, _}, 100
+      assert has_element?(coach, "#coach-page-divider")
+      refute has_element?(coach, "#coach-log [data-role=you]")
+    end
+
+    test "with the coach off the page change shows no divider at all", %{conn: conn} do
+      Application.put_env(:switchback, :anthropic_api_key, nil)
+      coach = mount_coach(conn)
+
+      navigate(coach, :gap)
+
+      refute has_element?(coach, "#coach-page-divider")
+      refute has_element?(coach, "[data-role=page]")
     end
 
     test "moving page while a run goes leaves it running, and its reply lands above the page name",
@@ -667,7 +723,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       {view, coach}
     end
 
-    test "the button starts the coach on the fixed starter, and a confirming answer confirms the row",
+    test "the button starts the coach on the fixed starter, and the row is confirmed only by a set after the person's reply",
          %{conn: conn, scope: scope, elixir: elixir} do
       set = %{
         "action" => "set",
@@ -678,20 +734,63 @@ defmodule SwitchbackWeb.CoachLiveTest do
         "basis" => "answer"
       }
 
-      script([Fixture.tool_use([{"update_profile", set}]), Fixture.text("Set to Strong.")])
+      script([
+        Fixture.text("Is level 2 right? How many years, and what did you build?"),
+        Fixture.tool_use([{"update_profile", set}]),
+        Fixture.text("Set to Strong.")
+      ])
+
       {view, coach} = check_levels(conn)
 
-      assert [%{"messages" => [%{"role" => "user", "content" => first} | _]} | _] =
-               drain_requests()
-
+      assert [%{"messages" => [%{"role" => "user", "content" => first}]}] = drain_requests()
       assert first =~ "Elixir (skill_id #{elixir.id}): estimate level 2, Beginner"
       assert first =~ "Evidence: 6 repos use it"
       assert first =~ "only after I confirm"
       assert has_element?(coach, "#coach-log [data-role=you]", "Check my levels with the coach")
+      assert [%{level: 2, confirmed: false}] = Learners.list_profile(scope)
 
+      send_message(coach, "Five years, I own the billing service")
+      render_async(coach, @await)
+
+      assert [
+               %{"messages" => [_starter, _question, %{"role" => "user", "content" => reply} | _]}
+               | _
+             ] =
+               drain_requests()
+
+      assert reply =~ "Five years, I own the billing service"
       assert [%{level: 4, source: :answer, confirmed: true}] = Learners.list_profile(scope)
       refute has_element?(view, "[data-inferred]")
       refute has_element?(view, "#check-levels")
+    end
+
+    test "the button says so in the panel when the coach is busy", %{conn: conn} do
+      stub_hang()
+      {:ok, view, _html} = live(conn, ~p"/profile")
+      coach = find_live_child(view, "coach-live")
+      Req.Test.allow(Switchback.Coach.Anthropic, self(), coach.pid)
+      send_message(coach, "Hi")
+      assert_receive {:in_flight, _}
+
+      view |> element("#check-levels") |> render_click()
+
+      assert has_element?(coach, "#coach-levels-note")
+      refute has_element?(coach, "#coach-log [data-role=you]", "Check my levels")
+    end
+
+    test "the button says so in the panel when no estimate is left", %{
+      conn: conn,
+      scope: scope,
+      elixir: elixir
+    } do
+      {:ok, view, _html} = live(conn, ~p"/profile")
+      coach = find_live_child(view, "coach-live")
+      {:ok, _} = Learners.confirm_profile_skill(scope, elixir.id)
+
+      view |> element("#check-levels") |> render_click()
+
+      assert has_element?(coach, "#coach-levels-note")
+      refute_receive {:request, _}, 50
     end
 
     test "an estimate the coach does not confirm stays an estimate", %{

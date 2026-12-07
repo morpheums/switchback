@@ -549,7 +549,8 @@ defmodule SwitchbackWeb.ProfileLive do
         family_names: @family_names,
         level_names: @level_names,
         rubric: @rubric,
-        rubric_note: @rubric_note
+        rubric_note: @rubric_note,
+        check_levels?: assigns.coach? and assigns.unconfirmed > 0
       )
 
     ~H"""
@@ -591,7 +592,7 @@ defmodule SwitchbackWeb.ProfileLive do
             minutes={@current_scope.learner.minutes_per_day}
           />
           <.continue_field
-            :if={@marks.ribbon != :progress and @coach? and @unconfirmed > 0}
+            :if={@marks.ribbon != :progress and @check_levels?}
             id="check-levels-field"
             title="Next: check your levels"
             meta="The coach asks a few questions and sets a level only when you confirm it."
@@ -615,7 +616,7 @@ defmodule SwitchbackWeb.ProfileLive do
             </.link>
           </.continue_field>
           <.continue_field
-            :if={@marks.ribbon != :progress and not (@coach? and @unconfirmed > 0)}
+            :if={@marks.ribbon != :progress and not @check_levels?}
             title="Next: set your goal"
             meta="Your profile is enough to start. Estimates can be confirmed any time."
           >
@@ -667,7 +668,9 @@ defmodule SwitchbackWeb.ProfileLive do
               type="button"
               phx-click="confirm_all"
             >
-              Confirm all {@unconfirmed} estimates
+              {if @unconfirmed == 1,
+                do: "Confirm this estimate",
+                else: "Confirm all #{@unconfirmed} estimates"}
             </.button>
           </:tools>
         </.card_head>
