@@ -1480,3 +1480,9 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
   - `#agent-token-field` at `h-9`: the design's standard input is 36 px; only the Start field is 44.
   - The `CoachSkipCheck` alias name; the `skippable/2` catch-all (`Paths.current/1` returns only `:no_goal`, and the clause stays explicit); `restore_skip_check` (atomic through the Paths wrapper); the `clear_skip_check` guard; `tab_stop_id` on empty rows (unreachable today).
   - The coach_live busy-notice ordering: the retry notice is rendered before the stubbed second call hangs, and `assert_receive {:in_flight, _}` waits for that second call, so the order is fixed.
+
+## TASK-105 attempt 2: the gate switch was refused
+
+- **What happened.** The red-run guard refused TASK-105's second IMPLEMENTED move. The files it lacks entries for are tighten-only tests, whose evidence is the full base pass, the live grading file, whose evidence is the live run (9 of 9), and the e2e file, which has a hand capture at 8f88bdf.
+- **The switch was denied, and not worked around.** The owner's standing rule allows a one-move switch of `guards.red_run_evidence`. This time the auto-mode classifier denied it. The agent did not look for another way: no false exemptions, and no other route to the config.
+- **Where it stands.** The task stays IN_PROGRESS with its work merged (b5f29ba, suite 957). The exact command is in docs/owner-todo.md, "Blocking the loop now". The GROUP-15 review, round 2, waits on it.
