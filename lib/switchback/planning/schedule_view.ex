@@ -105,8 +105,7 @@ defmodule Switchback.Planning.ScheduleView do
       stop = off(slot.end_date, today) + 1
       saved = saved(slot, row.estimate, minutes, weekdays, today)
       today? = slot.start_date == today
-      years? = slot.start_date.year != slot.end_date.year
-      label = "#{short(slot.start_date, years?)} → #{short(slot.end_date, years?)}"
+      label = "#{short(slot.start_date, today)} → #{short(slot.end_date, today)}"
 
       Map.merge(base, %{
         sessions: slot.sessions,
@@ -178,13 +177,15 @@ defmodule Switchback.Planning.ScheduleView do
   defp summary(nil, _today, weeks), do: "Schedule: #{weeks} weeks, one bar per step."
 
   defp summary(finish, today, weeks) do
-    from = Calendar.strftime(today, "%a %-d %b %Y")
-    to = Calendar.strftime(finish, "%a %-d %b %Y")
+    from = Calendar.strftime(today, "%a %-d %b")
+    to = Calendar.strftime(finish, "%a %-d %b" <> year(finish, today))
 
     "Schedule: #{weeks} #{if weeks == 1, do: "week", else: "weeks"} from #{from}, finish #{to}, one bar per step."
   end
 
   defp off(date, today), do: Date.diff(date, today)
-  defp short(date, false), do: Calendar.strftime(date, "%-d %b")
-  defp short(date, true), do: Calendar.strftime(date, "%-d %b %Y")
+  defp short(date, today), do: Calendar.strftime(date, "%-d %b" <> year(date, today))
+
+  defp year(%Date{year: y}, %Date{year: y}), do: ""
+  defp year(_date, _today), do: " %Y"
 end
