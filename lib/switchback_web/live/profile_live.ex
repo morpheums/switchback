@@ -869,8 +869,8 @@ defmodule SwitchbackWeb.ProfileLive do
               <col style="width: 24%" />
               <col style="width: 18%" />
               <col />
-              <col class="w-18 group-data-no-years/skills:hidden" />
-              <col class="w-26 group-data-no-last-used/skills:hidden" />
+              <col class="w-18 group-data-no-years/skills:w-0" />
+              <col class="w-26 group-data-no-last-used/skills:w-0" />
               <col style="width: 48px" />
             </colgroup>
             <thead>
@@ -878,10 +878,22 @@ defmodule SwitchbackWeb.ProfileLive do
                 <th scope="col" class={[th(), "text-left"]}>Skill</th>
                 <th scope="col" class={[th(), "text-left"]}>Source</th>
                 <th scope="col" class={[th(), "text-left"]}>Level</th>
-                <th scope="col" class={[th(), "text-right group-data-no-years/skills:hidden"]}>
+                <th
+                  scope="col"
+                  class={[
+                    th(),
+                    "text-right group-data-no-years/skills:invisible group-data-no-years/skills:border-0 group-data-no-years/skills:px-0"
+                  ]}
+                >
                   Years
                 </th>
-                <th scope="col" class={[th(), "text-right group-data-no-last-used/skills:hidden"]}>
+                <th
+                  scope="col"
+                  class={[
+                    th(),
+                    "text-right group-data-no-last-used/skills:invisible group-data-no-last-used/skills:border-0 group-data-no-last-used/skills:px-0"
+                  ]}
+                >
                   Last used
                 </th>
                 <th scope="col" class={th()}><span class="sr-only">Details</span></th>
@@ -1063,7 +1075,11 @@ defmodule SwitchbackWeb.ProfileLive do
                   aria-hidden="true"
                   class={[
                     "w-5",
-                    meter_cell(n <= @entry.level, n <= @entry.level and !@entry.confirmed)
+                    meter_cell(
+                      n <= @entry.level,
+                      n <= @entry.level and !@entry.confirmed,
+                      @entry.level
+                    )
                   ]}
                 />
               </label>
@@ -1099,14 +1115,20 @@ defmodule SwitchbackWeb.ProfileLive do
       </td>
       <td
         id={"years-cell-#{@entry.skill_id}"}
-        class={[td(), "text-right font-semibold text-ink group-data-no-years/skills:hidden"]}
+        class={[
+          td(),
+          "text-right font-semibold text-ink group-data-no-years/skills:invisible group-data-no-years/skills:border-0 group-data-no-years/skills:px-0"
+        ]}
       >
         <.dash :if={is_nil(@entry.years)} label="no years given" />
         {@entry.years && format_years(@entry.years)}
       </td>
       <td
         id={"last-used-cell-#{@entry.skill_id}"}
-        class={[td(), "text-right group-data-no-last-used/skills:hidden"]}
+        class={[
+          td(),
+          "text-right group-data-no-last-used/skills:invisible group-data-no-last-used/skills:border-0 group-data-no-last-used/skills:px-0"
+        ]}
       >
         <.dash :if={is_nil(@entry.last_used_on)} label="not known" />
         {@entry.last_used_on && Calendar.strftime(@entry.last_used_on, "%b %Y")}

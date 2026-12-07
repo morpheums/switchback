@@ -1179,3 +1179,10 @@ Format: date, the call, why, and how to reverse it if you disagree.
 ## TASK-082 round 2: evidence gate again (tightened-tests rule)
 
 - **The call:** the same four tightened-only files were still uncovered. After the round-2 merge the suite passed 798 and `--only e2e` 19, and live L4 and L7 passed alone (2 PASS, no key-shaped text) with D18 enforced on the server. The coordinator again switched `guards.red_run_evidence` off for the one IN_PROGRESS → IMPLEMENTED move and straight back on.
+
+## TASK-086: plum wash insets and level meters coloured by level (owner decision, 2026-12-06)
+
+- **The call:** `--color-sunken` is `oklch(0.965 0.02 340)` and `--color-primary-tint` `oklch(0.935 0.04 340)`, so wells read as a plum surface and the active step stays a step stronger than its prerequisites. Level meters take one sequential plum scale (`--color-level-1..5`, via `.meter-lN` setting `--meter`); held cells and the Estimate hatch use the meter's own level. The distance badge is unchanged.
+- **Why:** the owner said the inset grey matched the background and the page was black and grey. They picked "Plum wash" and "Coloured by level" from a side-by-side.
+- **Two Skill profile fixes.** The open row ended early because the detail cell's `colspan=6` exceeds the visible columns when `display: none` hides Years and Last used, so the surplus anonymous columns took the free width. Hidden columns now keep their track at zero width with `invisible`, no border or padding. Script focus after a mouse click showed the keyboard ring, so the `.FocusListener` hook tracks pointer vs key and focuses with `focusVisible: false` (plus a `data-pointer-focus` CSS fallback).
+- **How to reverse:** restore `sunken` `oklch(0.918 0.007 75)` and `primary-tint` `oklch(0.965 0.02 340)`, and `bg-ink-2` in `meter_cell`.

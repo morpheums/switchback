@@ -1,6 +1,8 @@
 defmodule SwitchbackWeb.E2E.LayoutTest do
   use SwitchbackWeb.E2ECase
 
+  alias Switchback.Learners
+
   @moduletag :capture_log
 
   @geometry """
@@ -75,5 +77,63 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
 
     assert_near(g["frame"]["left"], 0)
     assert_near(g["frame"]["width"], g["window"])
+  end
+
+  defp open_profile_row(conn) do
+    scope = learner_with_goal([{"Elixir", 3}])
+    [%{skill_id: id}] = Learners.list_goal_skills(scope)
+    {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: id, level: 3})
+
+    conn
+    |> sign_in(scope)
+    |> visit(~p"/profile")
+    |> assert_has(".phx-connected #toggle-#{id}")
+    |> click("#toggle-#{id}")
+    |> assert_has("#toggle-#{id}[aria-expanded=true]")
+    |> then(&{&1, id})
+  end
+
+  @tag browser_context_opts: [viewport: %{width: 1440, height: 900}]
+  test "an open skill row spans the table when no skill has years", %{conn: conn} do
+    {conn, id} = open_profile_row(conn)
+    test = self()
+
+    evaluate(
+      conn,
+      """
+      (() => {
+        const right = (el) => el.getBoundingClientRect().right;
+        const row = document.querySelector('#toggle-#{id}').closest('tr');
+        return {table: right(document.querySelector('#skills-table')), cell: right(row.lastElementChild)};
+      })()
+      """,
+      &send(test, {:spans, &1})
+    )
+
+    assert_receive {:spans, spans}
+    assert_near(spans["cell"], spans["table"])
+  end
+
+  @tag browser_context_opts: [viewport: %{width: 1440, height: 900}]
+  test "focus moved by the page after a mouse click shows no keyboard ring", %{conn: conn} do
+    {conn, id} = open_profile_row(conn)
+    test = self()
+
+    conn
+    |> press("#confirm-#{id}", "Shift")
+    |> click("#confirm-#{id}")
+    |> refute_has("#confirm-#{id}")
+    |> evaluate(
+      """
+      (async () => {
+        const toggle = document.querySelector('#toggle-#{id}');
+        for (let i = 0; i < 40 && document.activeElement !== toggle; i++) await new Promise((r) => setTimeout(r, 25));
+        return {focused: document.activeElement === toggle, ring: toggle.matches(':focus-visible')};
+      })()
+      """,
+      &send(test, {:focus, &1})
+    )
+
+    assert_receive {:focus, %{"focused" => true, "ring" => false}}
   end
 end

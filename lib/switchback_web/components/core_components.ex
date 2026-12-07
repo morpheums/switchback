@@ -152,7 +152,25 @@ defmodule SwitchbackWeb.CoreComponents do
     <script :type={Phoenix.LiveView.ColocatedHook} name=".FocusListener">
       export default {
         mounted() {
-          this.handleEvent("sb:focus", ({to}) => document.querySelector(to)?.focus())
+          this.pointer = false
+          this.onPointer = () => { this.pointer = true }
+          this.onKey = () => { this.pointer = false }
+          addEventListener("pointerdown", this.onPointer, true)
+          addEventListener("keydown", this.onKey, true)
+          this.handleEvent("sb:focus", ({to}) => {
+            const el = document.querySelector(to)
+            if (!el) return
+            // Script focus after a mouse click must not draw the keyboard ring.
+            el.focus(this.pointer ? {focusVisible: false} : undefined)
+            if (this.pointer) {
+              el.setAttribute("data-pointer-focus", "")
+              el.addEventListener("blur", () => el.removeAttribute("data-pointer-focus"), {once: true})
+            }
+          })
+        },
+        destroyed() {
+          removeEventListener("pointerdown", this.onPointer, true)
+          removeEventListener("keydown", this.onKey, true)
         }
       }
     </script>
@@ -228,28 +246,38 @@ defmodule SwitchbackWeb.CoreComponents do
     """
   end
 
-  @doc "A level meter of five cells; `inferred` hatches the held cells (DESIGN 3.17)."
+  @doc "A level meter of five cells in the level's colour; `inferred` hatches the held cells (DESIGN 3.17)."
   attr :level, :integer, required: true
   attr :inferred, :boolean, default: false
 
   def level_meter(assigns) do
     ~H"""
     <span aria-hidden="true" class="inline-flex items-center gap-0.5">
-      <span :for={n <- 1..5} class={meter_cell(n <= @level, @inferred)} />
+      <span :for={n <- 1..5} class={meter_cell(n <= @level, @inferred, @level)} />
     </span>
     """
   end
 
   @doc false
-  def meter_cell(on?, inferred?) do
+  def level_class(1), do: "meter-l1"
+  def level_class(2), do: "meter-l2"
+  def level_class(3), do: "meter-l3"
+  def level_class(4), do: "meter-l4"
+  def level_class(5), do: "meter-l5"
+
+  @doc false
+  def meter_cell(on?, inferred?, level) do
     [
       "block h-2 w-3.5 rounded-[2px] transition-colors duration-150",
       cond do
         on? and inferred? ->
-          "bg-page shadow-[inset_0_0_0_1.5px_var(--color-ink-2)] bg-[repeating-linear-gradient(90deg,var(--color-ink-2)_0_2px,transparent_2px_4px)]"
+          [
+            level_class(level),
+            "bg-page shadow-[inset_0_0_0_1.5px_var(--meter)] bg-[repeating-linear-gradient(90deg,var(--meter)_0_2px,transparent_2px_4px)]"
+          ]
 
         on? ->
-          "bg-ink-2"
+          [level_class(level), "bg-(--meter)"]
 
         true ->
           "bg-line"

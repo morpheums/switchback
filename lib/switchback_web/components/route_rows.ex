@@ -2,7 +2,7 @@ defmodule SwitchbackWeb.RouteRows do
   @moduledoc "The route rows: the Gap analysis hero as one fixed table."
   use Phoenix.Component
 
-  import SwitchbackWeb.CoreComponents, only: [icon: 1, skill_icon: 1]
+  import SwitchbackWeb.CoreComponents, only: [icon: 1, level_class: 1, skill_icon: 1]
 
   alias Switchback.Planning.Layout
 
@@ -389,7 +389,7 @@ defmodule SwitchbackWeb.RouteRows do
     [
       "block h-2 w-3 rounded-[2px] box-border",
       cond do
-        n <= held -> "bg-ink-2"
+        n <= held -> [level_class(held), "bg-(--meter)"]
         n <= target and status == :partial -> "border-[1.5px] border-partial-edge"
         n <= target -> "border-[1.5px] border-primary"
         true -> "border border-line-strong"

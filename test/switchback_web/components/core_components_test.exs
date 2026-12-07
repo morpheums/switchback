@@ -12,6 +12,35 @@ defmodule SwitchbackWeb.CoreComponentsTest do
   defp attribute(doc, selector, name),
     do: doc |> LazyHTML.query(selector) |> LazyHTML.attribute(name)
 
+  describe "level_meter" do
+    defp held_classes(html, level) do
+      html
+      |> doc()
+      |> LazyHTML.query("span[class*='meter-l']")
+      |> Enum.flat_map(&(&1 |> LazyHTML.attribute("class") |> List.first() |> String.split()))
+      |> Enum.filter(&String.starts_with?(&1, "meter-l"))
+      |> Enum.uniq()
+      |> then(&{level, &1})
+    end
+
+    test "held cells carry the colour class of the meter's own level" do
+      two = render_component(&CoreComponents.level_meter/1, level: 2)
+      five = render_component(&CoreComponents.level_meter/1, level: 5)
+
+      assert held_classes(two, 2) == {2, ["meter-l2"]}
+      assert held_classes(five, 5) == {5, ["meter-l5"]}
+      assert count(doc(two), "span[class*='meter-l2']") == 2
+      assert count(doc(five), "span[class*='meter-l5']") == 5
+    end
+
+    test "the estimate hatch follows the same level colour" do
+      html = render_component(&CoreComponents.level_meter/1, level: 4, inferred: true)
+
+      assert held_classes(html, 4) == {4, ["meter-l4"]}
+      assert count(doc(html), "span[class*='meter-l4']") == 4
+    end
+  end
+
   describe "error_summary" do
     defp summary(problems) do
       assigns = %{problems: problems}
