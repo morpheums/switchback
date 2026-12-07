@@ -1167,3 +1167,9 @@ Format: date, the call, why, and how to reverse it if you disagree.
 
 - **The call:** `test/switchback_web/live/gap_live_test.exs`, `test/switchback_web/live/profile_live_test.exs`, `test/e2e/coach_test.exs` and `test/e2e/failure_rows_test.exs` only tighten or rename checks on working behaviour (red-run.sh reports VACUOUS; the e2e files swap `Date.utc_today()` for `Switchback.Clock.today()`), so their full pass at base is the evidence. The other changed test files have real reds. After the merge: suite 795 passed, `--only e2e` 19 passed. On the owner's "Do all yourself" (2026-12-06), the coordinator switched `guards.red_run_evidence` off for the one IN_PROGRESS → IMPLEMENTED move and straight back on; the diagnostic and the `red_run_missing` event still fired.
 - **How to reverse:** none needed; the gate is back on.
+
+## Dev live reload ignores the task worktrees (coordinator, 2026-12-06)
+
+- **The call:** the `live_reload` patterns in `config/runtime.exs` are anchored to the server's own root (`File.cwd!()`), so a save under `.worktrees/` no longer reloads the dev browser. `config/runtime.exs` was added to TASK-082's Files modified for this.
+- **Why:** the owner pressed "Study plan" and got the tool step but no reply. The dev log showed the read tool commit, then `Live reload: .worktrees/TASK-082/lib/switchback_web/live/coach_live.ex`: an implementer's save reloaded the owner's page and ended the run. It had happened 73 times in the session. The unanchored patterns matched worktree paths, because the reloader matches absolute paths.
+- **How to reverse:** restore the three unanchored patterns.

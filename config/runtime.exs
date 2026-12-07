@@ -26,17 +26,21 @@ config :switchback, SwitchbackWeb.Endpoint,
   http: [port: String.to_integer(System.get_env("PORT", "4000"))]
 
 if config_env() == :dev do
-  # Reload browser tabs when matching files change.
+  # Anchored at this tree's root, so a save in a task worktree under .worktrees/ never reloads it.
+  root = "^" <> Regex.escape(File.cwd!()) <> "/"
+
   config :switchback, SwitchbackWeb.Endpoint,
     live_reload: [
       web_console_logger: true,
-      patterns: [
-        # Static assets, except user uploads
-        ~r"priv/static/(?!uploads/).*\.(js|css|png|jpeg|jpg|gif|svg)$"E,
-        # Router, Controllers, LiveViews and LiveComponents
-        ~r"lib/switchback_web/router\.ex$"E,
-        ~r"lib/switchback_web/(controllers|live|components)/.*\.(ex|heex)$"E
-      ]
+      patterns:
+        Enum.map(
+          [
+            "priv/static/(?!uploads/).*\\.(js|css|png|jpeg|jpg|gif|svg)$",
+            "lib/switchback_web/router\\.ex$",
+            "lib/switchback_web/(controllers|live|components)/.*\\.(ex|heex)$"
+          ],
+          &Regex.compile!(root <> &1)
+        )
     ]
 end
 
