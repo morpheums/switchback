@@ -78,7 +78,7 @@ defmodule Switchback.Coach.Tools do
   defp store_plan_version(scope, name, source) do
     Paths.current_with_version(scope, author: if(source == :editor, do: :editor, else: :coach))
   rescue
-    error ->
+    error in [Exqlite.Error, DBConnection.ConnectionError] ->
       # The class only: a message can quote the learner's words.
       Logger.warning("coach #{name}: plan version not stored: #{inspect(error.__struct__)}")
   end
