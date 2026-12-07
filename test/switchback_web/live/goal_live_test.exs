@@ -61,6 +61,20 @@ defmodule SwitchbackWeb.GoalLiveTest do
     view |> element("#stack-choice-#{stack}") |> render_click()
   end
 
+  defp set_target(view, id, level),
+    do: view |> form("#level-form-#{id}", %{"row" => %{"level" => "#{level}"}}) |> render_change()
+
+  defp stored_target(scope, id),
+    do: Enum.find(Learners.list_goal_skills(scope), &(&1.skill_id == id)).target_level
+
+  defp ids(view, selector) do
+    view
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query(selector)
+    |> LazyHTML.attribute("id")
+  end
+
   test "a role with Any stack sets the role's goal skills", %{
     conn: conn,
     scope: scope,
@@ -137,29 +151,98 @@ defmodule SwitchbackWeb.GoalLiveTest do
     assert_push_event(view, "sb:focus", %{to: "#to-gap"})
   end
 
-  test "changing a target level persists", %{conn: conn, scope: scope, skills: skills} do
+  test "a target change stays a draft until Apply, which saves it with an Undo", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
     {:ok, view, _html} = live(conn, ~p"/goal")
     pick_role(view, "backend-engineer")
     id = skills["SQL"].id
+    before = stored_target(scope, id)
+    refute has_element?(view, "#target-bar-#{id}")
 
-    view |> form("#level-form-#{id}", %{"row" => %{"level" => "5"}}) |> render_change()
+    set_target(view, id, 2)
 
-    assert Enum.find(Learners.list_goal_skills(scope), &(&1.skill_id == id)).target_level == 5
-    assert has_element?(view, "#target-#{id}-5[checked]")
+    assert has_element?(view, "#target-bar-#{id} #apply-target-#{id}")
+    assert has_element?(view, "#target-#{id}-2[checked]")
+    assert stored_target(scope, id) == before
 
-    {:ok, again, _html} = live(conn, ~p"/goal")
-    assert has_element?(again, "#target-#{id}-5[checked]")
+    view |> form("#level-form-#{id}") |> render_submit()
+
+    assert stored_target(scope, id) == 2
+    refute has_element?(view, "#target-bar-#{id}")
+    assert has_element?(view, "#goal-toast", "SQL")
+
+    view |> element("#goal-toast-undo") |> render_click()
+    assert stored_target(scope, id) == before
+    assert has_element?(view, "#target-#{id}-#{before}[checked]")
+  end
+
+  test "Cancel drops a drafted target and keeps the saved level", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    {:ok, view, _html} = live(conn, ~p"/goal")
+    pick_role(view, "backend-engineer")
+    id = skills["SQL"].id
+    before = stored_target(scope, id)
+    set_target(view, id, 1)
+
+    view |> element("#cancel-target-#{id}") |> render_click()
+
+    refute has_element?(view, "#target-bar-#{id}")
+    assert has_element?(view, "#target-#{id}-#{before}[checked]")
+    assert stored_target(scope, id) == before
   end
 
   describe "choosing a template" do
-    test "shows five suggestions and keeps the rest behind More templates", %{conn: conn} do
+    test "the groups are Languages, Roles and Frameworks, each one grid of tiles", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/goal")
 
-      doc = view |> render() |> LazyHTML.from_fragment()
-      assert doc |> LazyHTML.query("#suggested-templates button") |> Enum.count() == 5
+      assert length(ids(view, "#language-templates button")) == 16
+      assert length(ids(view, "#role-templates button")) == 8
+
+      assert ids(view, "#framework-templates button") ==
+               ~w(template-stack-react template-stack-vue template-stack-angular template-stack-svelte)
+
       assert has_element?(view, "#more-templates-toggle[aria-controls=more-templates]")
-      assert has_element?(view, "#more-templates[hidden] #template-stack-elixir")
-      refute has_element?(view, "#suggested-templates #template-stack-elixir")
+      assert has_element?(view, "#more-templates[hidden] #framework-templates")
+      refute has_element?(view, "#language-templates #template-stack-react")
+    end
+
+    test "new stacks come first, nearest to the home stack first, each with its distance", %{
+      conn: conn
+    } do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+
+      order = ids(view, "#language-templates button")
+      assert Enum.take(order, 2) == ~w(template-stack-python template-stack-php)
+      assert has_element?(view, "#template-stack-python [data-distance=close]")
+      assert has_element?(view, "#template-stack-go [data-distance=medium]")
+      assert has_element?(view, "#template-stack-elixir [data-distance=far]")
+      assert Enum.find_index(order, &(&1 == "template-stack-elixir")) < 15
+    end
+
+    test "the roles follow the profile, and each tile counts the skills already held", %{
+      conn: conn,
+      scope: scope
+    } do
+      for name <- ~w(JavaScript HTML CSS) do
+        slug = String.downcase(name)
+        skill = Repo.insert!(%Skill{name: name, slug: slug, kind: :tool, base_hours: 5.0})
+        {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: skill.id, level: 3})
+      end
+
+      {:ok, view, _html} = live(conn, ~p"/goal")
+
+      roles = ids(view, "#role-templates button")
+      frontend = Enum.find_index(roles, &(&1 == "template-frontend-engineer"))
+      backend = Enum.find_index(roles, &(&1 == "template-backend-engineer"))
+      assert frontend < backend
+      assert has_element?(view, "#template-frontend-engineer[data-match='3'][data-of='5']")
+      assert has_element?(view, "#template-backend-engineer[data-match='0']")
     end
 
     test "behind a saved goal a new role and stack wait for Replace goal", %{
@@ -247,7 +330,7 @@ defmodule SwitchbackWeb.GoalLiveTest do
     |> render_submit()
 
     assert Learners.get_goal(scope) == nil
-    assert has_element?(view, "#manual-goal-form p", "title")
+    assert has_element?(view, "#manual-title-error")
     assert_push_event(view, "sb:focus", %{to: "#manual-title"})
   end
 
@@ -403,19 +486,26 @@ defmodule SwitchbackWeb.GoalLiveTest do
       refute has_element?(view, "#to-gap")
     end
 
-    test "Change goal is open as the hero with no goal, and folded once there is one", %{
-      conn: conn
-    } do
+    test "with no goal there is no Change goal toggle, the chooser is open and Choose a goal leads to it",
+         %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/goal")
 
+      refute has_element?(view, "#change-goal-toggle")
       refute has_element?(view, "#change-goal-panel[hidden]")
-      assert has_element?(view, "#change-goal-toggle[aria-expanded=true]")
+      assert has_element?(view, "section#continue-field #choose-goal")
+      refute has_element?(view, "#to-gap")
+    end
+
+    test "with a goal Change goal starts collapsed and the gap is the next step", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/goal")
 
       pick_role(view, "backend-engineer")
 
       assert has_element?(view, "#change-goal-panel[hidden]")
       assert has_element?(view, "#change-goal-toggle[aria-expanded=false]")
       assert has_element?(view, "#change-goal-toggle[aria-controls=change-goal-panel]")
+      refute has_element?(view, "#choose-goal")
+      assert has_element?(view, "#to-gap")
     end
 
     test "the goal skills are one table with You have and a target meter", %{
@@ -440,7 +530,8 @@ defmodule SwitchbackWeb.GoalLiveTest do
       {:ok, view, _html} = live(conn, ~p"/goal")
       pick_role(view, "backend-engineer")
       id = skills["SQL"].id
-      view |> form("#level-form-#{id}", %{"row" => %{"level" => "5"}}) |> render_change()
+      set_target(view, id, 5)
+      view |> form("#level-form-#{id}") |> render_submit()
 
       render_hook(view, "add_result", %{"id" => to_string(id)})
 
@@ -456,7 +547,8 @@ defmodule SwitchbackWeb.GoalLiveTest do
       {:ok, view, _html} = live(conn, ~p"/goal")
       pick_role(view, "backend-engineer")
       id = skills["SQL"].id
-      view |> form("#level-form-#{id}", %{"row" => %{"level" => "4"}}) |> render_change()
+      set_target(view, id, 4)
+      view |> form("#level-form-#{id}") |> render_submit()
 
       render_hook(view, "set_level", %{"row" => %{"skill_id" => to_string(id), "level" => "9"}})
 

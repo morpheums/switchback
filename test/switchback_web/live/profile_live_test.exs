@@ -238,7 +238,6 @@ defmodule SwitchbackWeb.ProfileLiveTest do
          %{conn: conn, scope: scope, elixir: elixir} do
       record!(scope, elixir, %{source: :github, level: 2, years: 1.0, evidence: "6 repos use it"})
       {:ok, view, _html} = live(conn, ~p"/profile")
-      assert has_element?(view, "#profile-status[role=status]")
 
       open_row(view, elixir)
       draft(view, elixir, %{"level" => "4", "years" => "6", "last_used" => "2026-04"})
@@ -252,8 +251,12 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       assert [%{level: 4, years: 6.0, last_used_on: ~D[2026-04-01], confirmed: true}] =
                Learners.list_profile(scope)
 
-      assert has_element?(view, "#profile-status", "Saved: Elixir · 4 Strong, 6 years")
-      assert has_element?(view, "#profile-toast", "Saved: Elixir · 4 Strong, 6 years")
+      assert has_element?(
+               view,
+               "#profile-toast[role=status]",
+               "Saved: Elixir · 4 Strong, 6 years"
+             )
+
       assert has_element?(view, "#toggle-#{elixir.id}[aria-expanded=false]")
       assert has_element?(view, "#years-cell-#{elixir.id}", "6")
 

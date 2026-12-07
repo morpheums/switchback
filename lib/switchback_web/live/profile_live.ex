@@ -452,7 +452,6 @@ defmodule SwitchbackWeb.ProfileLive do
         current_scope={@current_scope}
       />
 
-      <p id="profile-status" role="status" class="sr-only">{@toast && @toast.text}</p>
       <.toast :if={@toast} id="profile-toast" on_undo="undo" on_close="close_toast">
         {@toast.text}
       </.toast>

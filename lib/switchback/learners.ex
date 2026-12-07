@@ -355,6 +355,10 @@ defmodule Switchback.Learners do
   def change_goal(%Scope{learner: %Learner{id: id}}, attrs) when is_map(attrs),
     do: Goal.changeset(%Goal{learner_id: id}, attrs)
 
+  @doc "The changeset a target-level edit validates against; nothing is written."
+  @spec change_goal_skill(map()) :: Ecto.Changeset.t()
+  def change_goal_skill(attrs) when is_map(attrs), do: GoalSkill.changeset(%GoalSkill{}, attrs)
+
   @doc "Adds a goal skill, or brings back a removed one at the new level. The goal must exist."
   @spec add_goal_skill(Scope.t(), map()) :: {:ok, GoalSkill.t()} | {:error, term()}
   def add_goal_skill(%Scope{learner: %Learner{id: id}} = scope, attrs) when is_map(attrs) do

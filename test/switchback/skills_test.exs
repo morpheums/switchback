@@ -81,6 +81,17 @@ defmodule Switchback.SkillsTest do
     end
   end
 
+  test "stack_groups/1 puts a stack under Frameworks when its first skill is a framework" do
+    stacks = Enum.filter(Skills.list_templates(), &(&1.kind == :stack))
+    {languages, frameworks} = Skills.stack_groups(stacks)
+
+    assert Enum.map(frameworks, & &1.slug) ==
+             ~w(stack-react stack-vue stack-angular stack-svelte)
+
+    assert length(languages) == 16
+    assert Enum.all?(languages, &String.starts_with?(&1.slug, "stack-"))
+  end
+
   test "a role combines only with a stack on its list" do
     assert Skills.get_template("frontend-engineer", "stack-elixir") == nil
     assert Skills.get_template("backend-engineer", "stack-react") == nil

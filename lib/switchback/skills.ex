@@ -183,6 +183,16 @@ defmodule Switchback.Skills do
     end
   end
 
+  @doc "Splits stack templates into `{languages, frameworks}`: a framework is a stack whose first skill is one."
+  @spec stack_groups([map()]) :: {[map()], [map()]}
+  def stack_groups(stacks) do
+    overlay = Seed.overlay!()
+    shared = Map.new(overlay["skills"], fn {name, row} -> {name, row["kind"]} end)
+    kinds = Enum.into(overlay["added"], shared, &{&1["name"], &1["kind"]})
+
+    Enum.split_with(stacks, fn %{skills: [%{skill: first} | _]} -> kinds[first] != "framework" end)
+  end
+
   @doc "A role template combined with one of its own stacks, or nil for any other pair."
   @spec get_template(String.t(), String.t()) :: map() | nil
   def get_template(role_slug, stack_slug) do

@@ -14,13 +14,13 @@ defmodule SwitchbackWeb.GoalComponents do
   alias Switchback.Clock
   alias Switchback.Learners.{Goal, Scope}
   alias Switchback.Skills
+  alias Switchback.Skills.TemplateRank
   alias Switchback.Tiers
   alias SwitchbackWeb.DistanceBadge
   alias SwitchbackWeb.LevelLine
   alias SwitchbackWeb.SkillSearch
 
   @level_names Skills.level_names()
-  @suggested_count 5
 
   attr :goal, Goal, default: nil
   attr :total, :integer, required: true
@@ -74,7 +74,7 @@ defmodule SwitchbackWeb.GoalComponents do
             id="choose-goal"
             type="button"
             variant="go"
-            phx-click={JS.focus_first(to: "#suggested-templates")}
+            phx-click={JS.focus_first(to: "#language-templates")}
           >
             Choose a goal <.icon name="hero-arrow-down" class="size-3.5" />
           </.button>
@@ -162,41 +162,41 @@ defmodule SwitchbackWeb.GoalComponents do
 
   defp gap_path, do: ~p"/gap"
 
-  attr :goal, :any, required: true
+  attr :goal, Goal, default: nil
   attr :roles, :list, required: true
-  attr :stacks, :list, required: true
-  attr :manual_form, :any, required: true
-  attr :pending, :any, default: nil
-  attr :role, :any, default: nil
+  attr :languages, :list, required: true
+  attr :frameworks, :list, required: true
+  attr :held, :map, required: true, doc: "skill name to the level the learner holds"
+  attr :home_stack, :string, default: nil
+  attr :manual_form, Phoenix.HTML.Form, required: true
+  attr :pending, :map, default: nil
+  attr :role, :map, default: nil
   attr :role_stacks, :list, default: [], doc: "the chosen role's stacks, recommended first"
 
   def change_goal(assigns) do
-    {suggested, more_roles} = Enum.split(assigns.roles, @suggested_count)
-    {recommended, other_stacks} = Enum.split(assigns.role_stacks, 1)
-
     assigns =
       assign(assigns,
-        suggested: suggested,
-        more_roles: more_roles,
-        more_stacks: assigns.stacks,
-        recommended: List.first(recommended),
-        other_stacks: other_stacks,
+        language_tiles: stack_tiles(assigns.languages, assigns.held, assigns.home_stack),
+        framework_tiles: stack_tiles(assigns.frameworks, assigns.held, assigns.home_stack),
+        role_tiles: role_tiles(assigns.roles, assigns.held),
+        recommended: List.first(assigns.role_stacks),
+        other_stacks: Enum.drop(assigns.role_stacks, 1),
         selected: selected_key(assigns.goal, assigns.pending, assigns.role)
       )
 
     ~H"""
-    <section id="goal-chooser" aria-labelledby="change-goal-lead" class="flex flex-col gap-3.5">
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-small text-ink-2">
-        <span id="change-goal-lead">
-          <b class="font-semibold text-ink">{if @goal, do: "Change goal.", else: "Choose a goal."}</b>
-          Pick a role and its stack, or a new stack, describe a project, or paste a job ad to the coach.
-        </span>
+    <section id="goal-chooser" aria-labelledby="chooser-title" class="flex flex-col gap-3.5">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h2 id="chooser-title" class="text-title font-semibold tracking-title">
+          {if @goal, do: "Switch to another goal", else: "Where are you switching to?"}
+        </h2>
         <.button
+          :if={@goal}
           id="change-goal-toggle"
           type="button"
           class="ml-auto"
           aria-controls="change-goal-panel"
-          aria-expanded={to_string(is_nil(@goal))}
+          aria-expanded="false"
           phx-click={
             JS.toggle_attribute({"hidden", "hidden"}, to: "#change-goal-panel")
             |> JS.toggle_attribute({"aria-expanded", "true", "false"})
@@ -211,107 +211,32 @@ defmodule SwitchbackWeb.GoalComponents do
         hidden={!is_nil(@goal)}
         class="rounded-lg border border-line bg-page px-5 py-4.5 shadow-card"
       >
-        <h2 id="templates-title" class="text-title font-semibold tracking-title">
-          Start from a template
-        </h2>
-        <div class="mt-4">
-          <.template_list
-            id="suggested-templates"
-            templates={@suggested}
-            selected={@selected}
-          />
-        </div>
-        <.button
-          id="more-templates-toggle"
-          type="button"
-          class="mt-3"
-          aria-controls="more-templates"
-          aria-expanded="false"
-          phx-click={
-            JS.toggle_attribute({"hidden", "hidden"}, to: "#more-templates")
-            |> JS.toggle_attribute({"aria-expanded", "true", "false"})
-          }
-        >
-          More templates <.icon name="hero-chevron-down-micro" class="size-3.5" />
-        </.button>
-        <div id="more-templates" hidden>
-          <.template_group
-            id="role-templates"
-            title="Roles"
-            templates={@more_roles}
-            selected={@selected}
-          />
-          <.template_group
-            id="stack-templates"
-            title="New stacks"
-            templates={@more_stacks}
-            selected={@selected}
-          />
-        </div>
-        <div
-          :if={@role}
-          id="stack-step"
-          role="group"
-          aria-labelledby="stack-step-text"
-          class="mt-4 rounded-md bg-sunken px-4 py-3"
-        >
-          <p id="stack-step-text" class="text-small">
-            <b class="font-semibold">{@role.name}</b>
-            in which stack? Its skills join the role's, and the higher target level wins.
-          </p>
-          <div class="mt-2.5 flex flex-wrap items-center gap-2">
-            <.button
-              id={"stack-choice-#{@recommended.slug}"}
-              type="button"
-              phx-click="pick_stack"
-              phx-value-slug={@recommended.slug}
-            >
-              {Tiers.target_name(@recommended.name)}
-              <span class="font-normal text-muted">Recommended</span>
-            </.button>
-            <.button
-              :if={@other_stacks != []}
-              id="other-stacks-toggle"
-              type="button"
-              variant="small"
-              aria-controls="other-stacks"
-              aria-expanded="false"
-              phx-click={
-                JS.toggle_attribute({"hidden", "hidden"}, to: "#other-stacks")
-                |> JS.toggle_attribute({"aria-expanded", "true", "false"})
-              }
-            >
-              Other stacks <.icon name="hero-chevron-down-micro" class="size-3.5" />
-            </.button>
-          </div>
-          <ul :if={@other_stacks != []} id="other-stacks" hidden class="mt-2 flex flex-wrap gap-2">
-            <li :for={s <- @other_stacks}>
-              <.button
-                id={"stack-choice-#{s.slug}"}
-                type="button"
-                variant="small"
-                phx-click="pick_stack"
-                phx-value-slug={s.slug}
-              >
-                {Tiers.target_name(s.name)}
-              </.button>
-            </li>
-          </ul>
-          <p class="mt-2 flex flex-wrap items-center gap-x-1 text-small text-ink-2">
-            <.button
-              id="stack-choice-any"
-              type="button"
-              variant="quiet"
-              class="-ml-1.5"
-              aria-describedby="stack-any-note"
-              phx-click="pick_stack"
-              phx-value-slug="any"
-            >
-              Any stack
-            </.button>
-            <span id="stack-any-note">keeps the role's skills only, with no language or framework added.</span>
-          </p>
-        </div>
+        <p :if={@home_stack} id="home-stack-line" class="text-small text-ink-2">
+          From <b class="font-semibold text-ink">{@home_stack}</b>, your home stack on <.link
+            navigate={~p"/profile"}
+            class="underline underline-offset-3"
+          >Skill profile</.link>.
+        </p>
+        <.template_group
+          id="language-templates"
+          title="Languages"
+          hint="New-stack goals, nearest to your home stack first."
+          tiles={@language_tiles}
+          selected={@selected}
+        />
+        <.template_group
+          id="role-templates"
+          title="Roles"
+          hint="Most of the skills you already hold first. A role then asks which stack."
+          tiles={@role_tiles}
+          selected={@selected}
+        />
+        <.stack_step
+          :if={@role && @recommended}
+          role={@role}
+          recommended={@recommended}
+          other_stacks={@other_stacks}
+        />
         <div
           :if={@pending}
           id="template-confirm"
@@ -339,13 +264,36 @@ defmodule SwitchbackWeb.GoalComponents do
             Keep my goal
           </.button>
         </div>
-        <p id="job-ad-hint" class="mt-4 text-small text-muted">
-          Have a job ad? Paste it to the AI coach and it will turn it into goal skills.
-        </p>
 
-        <h2 id="manual-heading" class="mt-6 text-title font-semibold tracking-title">
+        <.button
+          id="more-templates-toggle"
+          type="button"
+          class="mt-5"
+          aria-controls="more-templates"
+          aria-expanded="false"
+          phx-click={
+            JS.toggle_attribute({"hidden", "hidden"}, to: "#more-templates")
+            |> JS.toggle_attribute({"aria-expanded", "true", "false"})
+          }
+        >
+          Other ways to set a goal <.icon name="hero-chevron-down-micro" class="size-3.5" />
+        </.button>
+        <div id="more-templates" hidden>
+          <.template_group
+            id="framework-templates"
+            title="Frameworks"
+            hint="A framework on the language you already use."
+            tiles={@framework_tiles}
+            selected={@selected}
+          />
+          <p id="job-ad-hint" class="mt-4 text-small text-muted">
+            Have a job ad? Paste it to the AI coach and it will turn it into goal skills.
+          </p>
+        </div>
+
+        <h3 id="manual-heading" class="mt-6 text-title font-semibold tracking-title">
           Or describe it yourself
-        </h2>
+        </h3>
         <.form
           id="manual-goal-form"
           for={@manual_form}
@@ -357,7 +305,7 @@ defmodule SwitchbackWeb.GoalComponents do
             field={@manual_form[:title]}
             type="text"
             label="Goal title"
-            placeholder="Backend developer, Elixir"
+            placeholder="e.g. Backend developer, Elixir"
             maxlength="160"
           />
           <.input
@@ -373,7 +321,7 @@ defmodule SwitchbackWeb.GoalComponents do
             field={@manual_form[:target_stack]}
             type="text"
             label="Target stack (optional)"
-            placeholder="Elixir"
+            placeholder="e.g. Elixir"
             maxlength="80"
           />
           <div>
@@ -392,40 +340,134 @@ defmodule SwitchbackWeb.GoalComponents do
     """
   end
 
-  attr :id, :string, required: true
-  attr :title, :string, required: true
-  attr :templates, :list, required: true
-  attr :selected, :string, default: nil
+  attr :role, :map, required: true
+  attr :recommended, :map, required: true
+  attr :other_stacks, :list, required: true
 
-  defp template_group(assigns) do
+  defp stack_step(assigns) do
     ~H"""
-    <div :if={@templates != []} class="mt-4">
-      <h3 class="mb-2 text-caption font-semibold text-muted">{@title}</h3>
-      <.template_list id={@id} templates={@templates} selected={@selected} />
+    <div
+      id="stack-step"
+      role="group"
+      aria-labelledby="stack-step-text"
+      class="mt-5 rounded-lg border border-line bg-sunken px-4 py-3.5"
+    >
+      <p id="stack-step-text" class="text-small">
+        <b class="font-semibold">{@role.name}</b>
+        in which stack? Its skills join the role's, and the higher target level wins.
+      </p>
+      <div class="mt-2.5 flex flex-wrap items-center gap-2">
+        <.button
+          id={"stack-choice-#{@recommended.slug}"}
+          type="button"
+          phx-click="pick_stack"
+          phx-value-slug={@recommended.slug}
+        >
+          {Tiers.target_name(@recommended.name)}
+          <span class="rounded-xs bg-line px-1.5 text-caption font-semibold text-ink-2">
+            Recommended
+          </span>
+        </.button>
+        <.button
+          :if={@other_stacks != []}
+          id="other-stacks-toggle"
+          type="button"
+          aria-controls="other-stacks"
+          aria-expanded="false"
+          phx-click={
+            JS.toggle_attribute({"hidden", "hidden"}, to: "#other-stacks")
+            |> JS.toggle_attribute({"aria-expanded", "true", "false"})
+          }
+        >
+          Other stacks <.icon name="hero-chevron-down-micro" class="size-3.5" />
+        </.button>
+      </div>
+      <ul :if={@other_stacks != []} id="other-stacks" hidden class="mt-2 flex flex-wrap gap-2">
+        <li :for={s <- @other_stacks}>
+          <.button
+            id={"stack-choice-#{s.slug}"}
+            type="button"
+            phx-click="pick_stack"
+            phx-value-slug={s.slug}
+          >
+            {Tiers.target_name(s.name)}
+          </.button>
+        </li>
+      </ul>
+      <p class="mt-2.5 flex flex-wrap items-center gap-x-1 text-small text-ink-2">
+        <.button
+          id="stack-choice-any"
+          type="button"
+          variant="quiet"
+          class="-ml-1.5"
+          aria-describedby="stack-any-note"
+          phx-click="pick_stack"
+          phx-value-slug="any"
+        >
+          Any stack
+        </.button>
+        <span id="stack-any-note">keeps the role's skills only, with no language or framework added.</span>
+      </p>
     </div>
     """
   end
 
+  @distance_order [:close, :medium, :far]
+
+  defp stack_tiles(stacks, held, home) do
+    stacks
+    |> Enum.map(&tile(&1, held, Tiers.distance_to_stack(home, &1.name)))
+    |> Enum.sort_by(&(Enum.find_index(@distance_order, fn d -> d == &1.distance end) || 3))
+  end
+
+  defp role_tiles(roles, held),
+    do: roles |> TemplateRank.rank(held) |> Enum.map(&tile(&1, held, nil))
+
+  defp tile(template, held, distance) do
+    %{
+      template: template,
+      distance: distance,
+      match: TemplateRank.overlap(template, held),
+      of: length(template.skills)
+    }
+  end
+
   attr :id, :string, required: true
-  attr :templates, :list, required: true
+  attr :title, :string, required: true
+  attr :hint, :string, required: true
+  attr :tiles, :list, required: true
   attr :selected, :string, default: nil
 
-  defp template_list(assigns) do
+  defp template_group(assigns) do
     ~H"""
-    <ul id={@id} class="flex flex-wrap gap-2">
-      <li :for={t <- @templates}>
-        <.button
-          id={"template-#{t.slug}"}
-          type="button"
-          variant="small"
-          phx-click="pick_template"
-          phx-value-slug={t.slug}
-          aria-pressed={to_string(selected?(t, @selected))}
-        >
-          {t.name}
-        </.button>
-      </li>
-    </ul>
+    <div :if={@tiles != []} class="mt-5 first:mt-0">
+      <h3 class="text-base font-semibold">
+        {@title} <span class="ml-1 text-small font-normal text-ink-2">{@hint}</span>
+      </h3>
+      <ul
+        id={@id}
+        class="mt-2.5 grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-2.5"
+      >
+        <li :for={tile <- @tiles} class="flex">
+          <button
+            id={"template-#{tile.template.slug}"}
+            type="button"
+            phx-click="pick_template"
+            phx-value-slug={tile.template.slug}
+            aria-pressed={to_string(selected?(tile.template, @selected))}
+            data-match={tile.match}
+            data-of={tile.of}
+            class="flex w-full cursor-pointer flex-col items-start gap-1 rounded-lg border border-line-strong bg-page px-3.5 py-3 text-left transition-[border-color,box-shadow,translate] duration-(--dur-fast) ease-out hover:border-line-graph hover:shadow-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink aria-pressed:border-ink aria-pressed:shadow-[inset_0_0_0_1px_var(--color-ink)] motion-safe:active:translate-y-px"
+          >
+            <span class="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <span class="text-base font-semibold">{Tiers.target_name(tile.template.name)}</span>
+              <DistanceBadge.badge :if={tile.distance} distance={tile.distance} />
+            </span>
+            <span class="text-small text-ink-2">{tile.match} of {tile.of} skills held</span>
+          </button>
+        </li>
+      </ul>
+    </div>
     """
   end
 
@@ -472,7 +514,8 @@ defmodule SwitchbackWeb.GoalComponents do
           id={@row.form.id}
           for={@row.form}
           phx-change="set_level"
-          class="inline-flex items-center gap-2.5"
+          phx-submit="apply_level"
+          class="flex flex-col items-start gap-2"
         >
           <input type="hidden" name={@row.form[:skill_id].name} value={@row.skill_id} />
           <span id={"target-label-#{@row.skill_id}"} class="sr-only">{@row.name} target level</span>
@@ -503,6 +546,33 @@ defmodule SwitchbackWeb.GoalComponents do
                 </label>
               <% end %>
             </div>
+          </div>
+          <div
+            :if={@row.draft?}
+            id={"target-bar-#{@row.skill_id}"}
+            class="flex flex-wrap items-center gap-2 text-small text-ink-2"
+          >
+            <span class="inline-flex items-center gap-1.75 whitespace-nowrap">
+              <span aria-hidden="true" class="size-2 rounded-full bg-partial-edge"></span>
+              Unsaved changes
+            </span>
+            <.button
+              id={"cancel-target-#{@row.skill_id}"}
+              type="button"
+              variant="small"
+              phx-click="cancel_level"
+              phx-value-id={@row.skill_id}
+            >
+              Cancel
+            </.button>
+            <.button
+              id={"apply-target-#{@row.skill_id}"}
+              type="submit"
+              variant="small"
+              class="!border-shell !bg-shell !text-white hover:!border-shell-hover hover:!bg-shell-hover"
+            >
+              Apply
+            </.button>
           </div>
         </.form>
         <p
