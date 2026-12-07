@@ -5,6 +5,7 @@ defmodule SwitchbackWeb.GoalLive do
   alias Switchback.Learners
   alias Switchback.Paths
   alias Switchback.Skills
+  alias Switchback.Skills.TemplateRank
   alias Switchback.Tiers
   alias SwitchbackWeb.ActionError
   alias SwitchbackWeb.Params
@@ -31,7 +32,7 @@ defmodule SwitchbackWeb.GoalLive do
 
     socket =
       socket
-      |> stream_configure(:goal_skills, dom_id: &"goal-skill-#{&1.skill_id}")
+      |> stream_configure(:goal_skills, dom_id: & &1.dom_id)
       |> SkillSearch.init()
       |> assign(
         page_title: "Goal",
@@ -45,6 +46,11 @@ defmodule SwitchbackWeb.GoalLive do
         pending: nil,
         role: nil,
         role_stacks: [],
+        stack: nil,
+        stack_roles: [],
+        stack_role: nil,
+        refs: %{},
+        ways_q: "",
         order: []
       )
       |> load()
@@ -68,6 +74,48 @@ defmodule SwitchbackWeb.GoalLive do
     end
   end
 
+  def handle_event("choose_stack", %{"slug" => slug}, socket) do
+    case Enum.find(socket.assigns.languages, &(&1.slug == slug)) do
+      nil ->
+        {:noreply, ActionError.fail(socket, "That stack could not be used.")}
+
+      stack ->
+        roles = socket.assigns.roles |> Enum.filter(&(slug in &1.stacks)) |> rank(socket)
+        focus = if roles == [], do: "#stack-own", else: "#set-stack-role"
+
+        {:noreply,
+         socket
+         |> assign(stack: stack, stack_roles: roles, stack_role: List.first(roles), role: nil)
+         |> assign(pending: nil, refs: Skills.by_names(skill_names([stack | roles])))
+         |> push_event("sb:focus", %{to: focus})}
+    end
+  end
+
+  def handle_event("change_stack", _params, %{assigns: %{stack: %{slug: slug}}} = socket) do
+    {:noreply,
+     socket
+     |> assign(stack: nil, stack_roles: [], stack_role: nil, pending: nil)
+     |> push_event("sb:focus", %{to: "#stack-tile-#{slug}"})}
+  end
+
+  def handle_event("pick_stack_role", %{"role" => slug}, socket) do
+    case Enum.find(socket.assigns.stack_roles, &(&1.slug == slug)) do
+      nil -> {:noreply, ActionError.fail(socket, "That role does not fit this stack.")}
+      role -> {:noreply, assign(socket, stack_role: role)}
+    end
+  end
+
+  def handle_event(
+        "set_stack_role",
+        %{"role" => slug},
+        %{assigns: %{stack: %{} = stack}} = socket
+      ) do
+    case Skills.get_template(slug, stack.slug) do
+      nil -> {:noreply, ActionError.fail(socket, "That role does not fit this stack.")}
+      template -> choose(assign(socket, role: nil), template)
+    end
+  end
+
   def handle_event("pick_stack", %{"slug" => slug}, %{assigns: %{role: %{} = role}} = socket) do
     template = if slug == "any", do: role, else: Skills.get_template(role.slug, slug)
 
@@ -78,13 +126,16 @@ defmodule SwitchbackWeb.GoalLive do
 
   def handle_event("pick_stack", _params, socket), do: {:noreply, socket}
 
+  def handle_event("ways_search", %{"ways" => %{"q" => q}}, socket),
+    do: {:noreply, assign(socket, ways_q: String.slice(q, 0, 80))}
+
   def handle_event("confirm_template", _params, %{assigns: %{pending: %{} = template}} = socket),
     do: use_template(socket, template)
 
   def handle_event("confirm_template", _params, socket), do: {:noreply, socket}
 
   def handle_event("cancel_template", _params, socket),
-    do: {:noreply, assign(socket, pending: nil, role: nil)}
+    do: {:noreply, assign(socket, pending: nil, role: nil, stack: nil, stack_role: nil)}
 
   def handle_event("set_manual", %{"manual" => params}, socket) do
     scope = socket.assigns.current_scope
@@ -214,6 +265,10 @@ defmodule SwitchbackWeb.GoalLive do
     end
   end
 
+  defp rank(roles, socket), do: TemplateRank.rank(roles, socket.assigns.held)
+
+  defp skill_names(templates), do: templates |> Enum.flat_map(& &1.skills) |> Enum.map(& &1.skill)
+
   defp trim_value({key, value}), do: {key, String.trim(to_string(value))}
 
   defp manual_attrs(changeset) do
@@ -236,7 +291,7 @@ defmodule SwitchbackWeb.GoalLive do
   defp use_template(socket, template) do
     case Learners.set_goal(socket.assigns.current_scope, template_attrs(template)) do
       {:ok, _goal} ->
-        socket = socket |> assign(pending: nil, role: nil) |> load()
+        socket = socket |> assign(pending: nil, role: nil, stack: nil, stack_role: nil) |> load()
         {:noreply, push_event(socket, "sb:focus", %{to: next_step(socket.assigns.marks)})}
 
       {:error, _} ->
@@ -296,7 +351,13 @@ defmodule SwitchbackWeb.GoalLive do
     held = Map.new(profile, &{&1.skill_id, &1.level})
     goal_skills = Learners.list_goal_skills(scope)
     %{row_errors: errors, drafts: drafts} = socket.assigns
-    rows = Enum.map(goal_skills, &build_row(&1, held, errors, drafts))
+    parts = Skills.goal_parts(goal && goal.template_key)
+    impacts = impacts(scope, drafts, goal_skills)
+
+    rows =
+      goal_skills
+      |> Enum.map(&build_row(&1, held, errors, drafts, parts))
+      |> Enum.sort_by(&{&1.group.index, &1.position})
 
     marks = Layouts.stage_marks(Layouts.stage_facts(scope))
 
@@ -311,20 +372,48 @@ defmodule SwitchbackWeb.GoalLive do
       total: length(rows),
       order: Enum.map(rows, & &1.skill_id)
     )
-    |> stream(:goal_skills, rows, reset: true)
+    |> stream(:goal_skills, items(rows, impacts), reset: true)
   end
 
-  defp build_row(%{skill: skill} = goal_skill, held, errors, drafts) do
+  # Group headers and draft impact lines are stream items too, so the table body stays one stream.
+  defp items(rows, impacts) do
+    rows
+    |> Enum.chunk_by(& &1.group.key)
+    |> Enum.flat_map(fn [%{group: group} | _] = chunk ->
+      header =
+        if group.title, do: [%{dom_id: "goal-group-#{group.key}", header: group.title}], else: []
+
+      header ++ Enum.flat_map(chunk, &[&1 | List.wrap(draft_item(&1, impacts))])
+    end)
+  end
+
+  defp draft_item(%{draft?: true, skill_id: id} = row, impacts),
+    do: %{dom_id: "goal-draft-#{id}", draft: row, impact: impacts[id]}
+
+  defp draft_item(_row, _impacts), do: nil
+
+  defp impacts(scope, drafts, goal_skills) do
+    for %{skill_id: id, target_level: saved} <- goal_skills,
+        level = drafts[id],
+        level != saved,
+        {:ok, impact} <- [Paths.target_impact(scope, id, level)],
+        into: %{},
+        do: {id, Map.merge(impact, %{from: saved, to: level})}
+  end
+
+  defp build_row(%{skill: skill} = goal_skill, held, errors, drafts, parts) do
     row_errors = Map.get(errors, skill.id, [])
     level = Map.get(drafts, skill.id, goal_skill.target_level)
 
     %{
+      dom_id: "goal-skill-#{skill.id}",
       skill_id: skill.id,
       name: skill.name,
       kind: skill.kind,
       icon: skill.icon,
       custom?: not is_nil(skill.learner_id),
       have: Map.get(held, skill.id),
+      saved: goal_skill.target_level,
       level: level,
       draft?: level != goal_skill.target_level,
       errors: translate_errors(row_errors, :target_level),
@@ -334,6 +423,23 @@ defmodule SwitchbackWeb.GoalLive do
           id: "level-form-#{skill.id}"
         )
     }
+    |> Map.merge(placement(parts, skill.name))
+  end
+
+  defp placement(parts, name) do
+    case Enum.find_index(parts, &(name in &1.names)) do
+      nil ->
+        own = if parts == [], do: nil, else: "Added by you"
+        %{group: %{key: :own, index: length(parts), title: own}, position: 0}
+
+      index ->
+        part = Enum.at(parts, index)
+
+        %{
+          group: %{key: part.key, index: index, title: part.title},
+          position: Enum.find_index(part.names, &(&1 == name))
+        }
+    end
   end
 
   @impl true
@@ -355,6 +461,7 @@ defmodule SwitchbackWeb.GoalLive do
         total={@total}
         distance={@distance}
         marks={@marks}
+        picking={@stack != nil}
         today_info={@today_info}
         current_scope={@current_scope}
       />
@@ -375,10 +482,15 @@ defmodule SwitchbackWeb.GoalLive do
         pending={@pending}
         role={@role}
         role_stacks={@role_stacks}
+        stack={@stack}
+        stack_roles={@stack_roles}
+        stack_role={@stack_role}
+        refs={@refs}
+        ways_q={@ways_q}
       />
 
-      <p :if={@total == 0} id="goal-empty" class="text-ink-2">
-        No goal skills yet. Pick a template above, or describe a goal and add skills to it.
+      <p :if={@goal && @total == 0} id="goal-empty" class="text-ink-2">
+        This goal has no skills yet. Use Add a skill below.
       </p>
 
       <.skills_card

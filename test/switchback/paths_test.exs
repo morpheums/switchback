@@ -71,6 +71,19 @@ defmodule Switchback.PathsTest do
       assert Paths.versions(scope) == []
     end
 
+    test "target_impact/3 pairs the hours and finish date now with the changed ones", %{
+      scope: scope,
+      elixir: elixir
+    } do
+      {:ok, now} = Paths.current(scope)
+      {:ok, lower} = Paths.preview_target(scope, elixir.id, 2)
+
+      assert {:ok, %{hours: hours, finish: finish}} = Paths.target_impact(scope, elixir.id, 2)
+      assert hours == {now.total_hours, lower.total_hours}
+      assert finish == {now.finish_date, lower.finish_date}
+      assert {:error, :not_in_goal} = Paths.target_impact(scope, elixir.id + 1, 2)
+    end
+
     test "the saved level previews as the current plan", %{scope: scope, elixir: elixir} do
       {:ok, now} = Paths.current(scope)
       assert {:ok, ^now} = Paths.preview_target(scope, elixir.id, 4)

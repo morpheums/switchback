@@ -81,6 +81,19 @@ defmodule Switchback.SkillsTest do
     end
   end
 
+  test "goal_parts/1 names the stack then the role a goal was built from, and nothing for no template" do
+    assert [%{key: :stack, title: "From the Elixir stack", names: stack_names}, role] =
+             Skills.goal_parts("backend-engineer+stack-elixir")
+
+    assert role.key == :role and role.title == "From the Backend engineer role"
+    assert "Phoenix" in stack_names and "SQL" in role.names
+
+    assert [%{key: :stack}] = Skills.goal_parts("stack-go")
+    assert [%{key: :role}] = Skills.goal_parts("backend-engineer")
+    assert Skills.goal_parts(nil) == []
+    assert Skills.goal_parts("not-a-template") == []
+  end
+
   test "stack_groups/1 puts a stack under Frameworks when its first skill is a framework" do
     stacks = Enum.filter(Skills.list_templates(), &(&1.kind == :stack))
     {languages, frameworks} = Skills.stack_groups(stacks)

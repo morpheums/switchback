@@ -197,32 +197,153 @@ defmodule SwitchbackWeb.GoalLiveTest do
     assert stored_target(scope, id) == before
   end
 
+  test "the goal skills are grouped under the stack and the role they came from", %{
+    conn: conn,
+    skills: skills
+  } do
+    {:ok, view, _html} = live(conn, ~p"/goal")
+    pick_role(view, "backend-engineer", "stack-elixir")
+
+    rows = ids(view, "#goal-skills tr")
+    at = &Enum.find_index(rows, fn id -> id == &1 end)
+
+    assert at.("goal-group-stack") < at.("goal-skill-#{skills["Elixir"].id}")
+    assert at.("goal-skill-#{skills["Elixir"].id}") < at.("goal-group-role")
+    assert at.("goal-group-role") < at.("goal-skill-#{skills["SQL"].id}")
+  end
+
+  test "a drafted target previews the path before Apply, and nothing is saved", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    {:ok, view, _html} = live(conn, ~p"/goal")
+    pick_role(view, "backend-engineer")
+    id = skills["Docker"].id
+    refute has_element?(view, "#target-impact-#{id}")
+    {:ok, now} = Switchback.Paths.current(scope)
+
+    set_target(view, id, 1)
+
+    {:ok, lower} = Switchback.Paths.preview_target(scope, id, 1)
+    assert lower.total_hours < now.total_hours
+
+    assert has_element?(
+             view,
+             "#target-impact-#{id}[data-hours-from='#{now.total_hours}'][data-hours-to='#{lower.total_hours}']"
+           )
+
+    assert has_element?(view, "#target-bar-#{id}")
+    assert stored_target(scope, id) != 1
+
+    view |> element("#cancel-target-#{id}") |> render_click()
+    refute has_element?(view, "#target-impact-#{id}")
+  end
+
   describe "choosing a template" do
-    test "the groups are Languages, Roles and Frameworks, each one grid of tiles", %{conn: conn} do
+    test "step 1 names the home stack and groups the language stacks by distance", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/goal")
 
-      assert length(ids(view, "#language-templates button")) == 16
+      assert has_element?(view, "#home-stack-line a[href='/profile']")
+      assert has_element?(view, "#stack-group-close #stack-tile-stack-python[data-match='0']")
+      assert has_element?(view, "#stack-group-close #stack-tile-stack-php")
+      assert has_element?(view, "#stack-group-medium #stack-tile-stack-go")
+      assert has_element?(view, "#stack-group-far #stack-tile-stack-elixir")
+      assert has_element?(view, "#stack-tile-stack-elixir [data-distance=far]")
+      refute has_element?(view, "#stack-tiles #stack-tile-stack-typescript")
+      refute has_element?(view, "#stack-tiles #template-stack-react")
+      assert has_element?(view, "#step-role-later")
+      refute has_element?(view, "#role-card")
+    end
+
+    test "roles and frameworks sit behind Other ways to set a goal", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+
       assert length(ids(view, "#role-templates button")) == 8
 
       assert ids(view, "#framework-templates button") ==
                ~w(template-stack-react template-stack-vue template-stack-angular template-stack-svelte)
 
       assert has_element?(view, "#more-templates-toggle[aria-controls=more-templates]")
+      assert has_element?(view, "#more-templates[hidden] #role-templates")
       assert has_element?(view, "#more-templates[hidden] #framework-templates")
-      refute has_element?(view, "#language-templates #template-stack-react")
+      assert has_element?(view, "#more-templates[hidden] #manual-goal-form")
     end
 
-    test "new stacks come first, nearest to the home stack first, each with its distance", %{
-      conn: conn
-    } do
+    test "the search over Other ways narrows roles, frameworks and other stacks", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/goal")
 
-      order = ids(view, "#language-templates button")
-      assert Enum.take(order, 2) == ~w(template-stack-python template-stack-php)
-      assert has_element?(view, "#template-stack-python [data-distance=close]")
-      assert has_element?(view, "#template-stack-go [data-distance=medium]")
-      assert has_element?(view, "#template-stack-elixir [data-distance=far]")
-      assert Enum.find_index(order, &(&1 == "template-stack-elixir")) < 15
+      view |> form("#ways-search", %{"ways" => %{"q" => "react"}}) |> render_change()
+
+      assert ids(view, "#more-templates button[data-match]") == ["template-stack-react"]
+
+      view |> form("#ways-search", %{"ways" => %{"q" => "engineer"}}) |> render_change()
+
+      assert length(ids(view, "#role-templates button")) == 7
+      refute has_element?(view, "#framework-templates")
+    end
+
+    test "picking a stack collapses step 1 and offers the recommended role", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+
+      view |> element("#stack-tile-stack-elixir") |> render_click()
+
+      refute has_element?(view, "#stack-tiles")
+      assert has_element?(view, "#stack-done [data-distance=far]")
+      assert has_element?(view, "#stack-done #change-stack")
+      assert has_element?(view, "#role-card[data-role=backend-engineer] #set-stack-role")
+      assert has_element?(view, "#stack-own")
+      assert_push_event(view, "sb:focus", %{to: "#set-stack-role"})
+
+      view |> element("#change-stack") |> render_click()
+
+      assert has_element?(view, "#stack-tiles")
+      refute has_element?(view, "#role-card")
+    end
+
+    test "Set my goal sets the role and the stack, and Elixir on its own sets the stack", %{
+      conn: conn,
+      scope: scope
+    } do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+      view |> element("#stack-tile-stack-elixir") |> render_click()
+
+      view |> element("#set-stack-role") |> render_click()
+
+      assert %{title: "Backend engineer · Elixir", kind: :role, target_stack: "Learn Elixir"} =
+               Learners.get_goal(scope)
+
+      refute has_element?(view, "#role-card")
+      assert_push_event(view, "sb:focus", %{to: "#to-gap"})
+
+      view |> element("#stack-tile-stack-go") |> render_click()
+      view |> element("#stack-own") |> render_click()
+      view |> element("#template-confirm-yes") |> render_click()
+
+      assert %{title: "Learn Go", kind: :stack} = Learners.get_goal(scope)
+    end
+
+    test "a stack no role template uses still has its own option as the way on", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+
+      view |> element("#stack-tile-stack-cpp") |> render_click()
+
+      refute has_element?(view, "#role-card")
+      assert has_element?(view, "#stack-own")
+    end
+
+    test "without a home stack every language stack is offered, with the fallback said plainly",
+         %{conn: conn, learner: learner} do
+      learner |> Ecto.Changeset.change(home_stack: nil) |> Repo.update!()
+      {:ok, view, _html} = live(conn, ~p"/goal")
+
+      assert has_element?(view, "#stack-fallback")
+      refute has_element?(view, "#home-stack-line")
+      assert length(ids(view, "#stack-group-all button")) == 16
+      refute has_element?(view, "#stack-tiles [data-distance]")
+
+      view |> element("#stack-tile-stack-elixir") |> render_click()
+      assert has_element?(view, "#role-card[data-role=backend-engineer]")
     end
 
     test "the roles follow the profile, and each tile counts the skills already held", %{
@@ -269,7 +390,8 @@ defmodule SwitchbackWeb.GoalLiveTest do
     test "Keep my goal drops the selection and changes nothing", %{conn: conn, scope: scope} do
       {:ok, view, _html} = live(conn, ~p"/goal")
       pick_role(view, "backend-engineer")
-      view |> element("#template-stack-elixir") |> render_click()
+      view |> element("#stack-tile-stack-elixir") |> render_click()
+      view |> element("#stack-own") |> render_click()
 
       view |> element("#template-confirm-cancel") |> render_click()
 
@@ -337,7 +459,8 @@ defmodule SwitchbackWeb.GoalLiveTest do
   test "a stack goal shows how far it is from the home stack", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/goal")
 
-    view |> element("#template-stack-elixir") |> render_click()
+    view |> element("#stack-tile-stack-elixir") |> render_click()
+    view |> element("#stack-own") |> render_click()
 
     assert has_element?(
              view,

@@ -193,6 +193,34 @@ defmodule Switchback.Skills do
     Enum.split_with(stacks, fn %{skills: [%{skill: first} | _]} -> kinds[first] != "framework" end)
   end
 
+  @doc """
+  The template parts a goal was built from, the stack first: `%{key:, title:, names:}`.
+  Empty for a goal with no template.
+  """
+  @spec goal_parts(String.t() | nil) :: [map()]
+  def goal_parts(nil), do: []
+
+  def goal_parts(template_key) do
+    template_key
+    |> String.split("+")
+    |> Enum.map(&get_template/1)
+    |> Enum.reject(&is_nil/1)
+    |> Enum.map(&goal_part/1)
+    |> Enum.sort_by(&(&1.key != :stack))
+  end
+
+  defp goal_part(%{kind: :stack} = template),
+    do: %{
+      key: :stack,
+      title: "From the #{Tiers.target_name(template.name)} stack",
+      names: names(template)
+    }
+
+  defp goal_part(template),
+    do: %{key: :role, title: "From the #{template.name} role", names: names(template)}
+
+  defp names(template), do: Enum.map(template.skills, & &1.skill)
+
   @doc "A role template combined with one of its own stacks, or nil for any other pair."
   @spec get_template(String.t(), String.t()) :: map() | nil
   def get_template(role_slug, stack_slug) do
