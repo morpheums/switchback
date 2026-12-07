@@ -63,7 +63,7 @@ defmodule Mix.Tasks.Switchback.LiveTest do
              {"x.env", ["--include", "live:selected", "test/live/coach_test.exs:105"]}
   end
 
-  test "the run exits non-zero on a FAIL and on an UNAVAILABLE, and not on a clean summary", %{
+  test "check_summary! raises on a FAIL and on an UNAVAILABLE, and not on a clean summary", %{
     tmp_dir: dir
   } do
     summary = fn text -> File.write!(Path.join(dir, "summary.txt"), text) end
@@ -76,6 +76,16 @@ defmodule Mix.Tasks.Switchback.LiveTest do
 
     summary.("Live run: 7 PASS, 0 FAIL, 1 UNAVAILABLE, 0 SKIPPED\n")
     assert_raise Mix.Error, ~r/1 UNAVAILABLE/, fn -> Live.check_summary!(dir) end
+
+    for garbled <- [
+          "",
+          "Live run: 8 PASS\n",
+          "Live run: PASS, FAIL, UNAVAILABLE\n",
+          "7 PASS, 1 FAIL\n"
+        ] do
+      summary.(garbled)
+      assert_raise Mix.Error, ~r/no "N PASS/, fn -> Live.check_summary!(dir) end
+    end
 
     File.rm!(Path.join(dir, "summary.txt"))
     assert_raise Mix.Error, ~r/no summary/, fn -> Live.check_summary!(dir) end

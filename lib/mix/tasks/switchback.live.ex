@@ -100,7 +100,7 @@ defmodule Mix.Tasks.Switchback.Live do
     {Keyword.get(opts, :env_file, @default_env_file), selection(paths)}
   end
 
-  @doc "Raises unless `summary.txt` in `dir` reports a run with no FAIL and no UNAVAILABLE."
+  @doc "Raises unless `summary.txt` in `dir` has the full PASS, FAIL and UNAVAILABLE counts and no FAIL or UNAVAILABLE."
   @spec check_summary!(Path.t()) :: :ok
   def check_summary!(dir) do
     path = Path.join(dir, "summary.txt")
@@ -115,19 +115,17 @@ defmodule Mix.Tasks.Switchback.Live do
   end
 
   defp verdict!(text) do
-    count = fn label ->
-      case Regex.run(~r/(\d+) #{label}\b/, text) do
-        [_, n] -> String.to_integer(n)
-        nil -> 0
-      end
-    end
-
-    case {count.("FAIL"), count.("UNAVAILABLE")} do
-      {0, 0} ->
+    case Regex.run(~r/(\d+) PASS, (\d+) FAIL, (\d+) UNAVAILABLE\b/, text) do
+      [_, _pass, "0", "0"] ->
         :ok
 
-      {fail, unavailable} ->
+      [_, _pass, fail, unavailable] ->
         Mix.raise("Live run not clean: #{fail} FAIL, #{unavailable} UNAVAILABLE.")
+
+      nil ->
+        Mix.raise(
+          "summary.txt has no \"N PASS, N FAIL, N UNAVAILABLE\" line, so the run cannot be called a pass."
+        )
     end
   end
 
