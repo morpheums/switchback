@@ -192,8 +192,7 @@ defmodule Switchback.Coach.Tools do
     end
   end
 
-  # `:source` labels the skills update_profile saves; a CV read passes :cv and wins over the model.
-  # Basis answer confirms a row only when the server says `:replied`, never on the model's word.
+  # A CV read's `:source` :cv wins; basis answer confirms only on the server's `:replied`, never the model's.
   defp run("update_profile", scope, input, opts) do
     case input["action"] do
       "set" ->
