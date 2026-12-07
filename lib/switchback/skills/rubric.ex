@@ -13,6 +13,7 @@ defmodule Switchback.Skills.Rubric do
                 level: l["level"],
                 name: l["name"],
                 years: l["years"],
+                reply: l["reply"],
                 min_years: l["min_years"],
                 depth: l["depth"],
                 recency: l["recency"]
@@ -22,6 +23,7 @@ defmodule Switchback.Skills.Rubric do
           level: 1..5,
           name: String.t(),
           years: String.t(),
+          reply: String.t(),
           min_years: number(),
           depth: String.t(),
           recency: String.t()
@@ -35,14 +37,9 @@ defmodule Switchback.Skills.Rubric do
   @spec names() :: [String.t()]
   def names, do: Enum.map(@levels, & &1.name)
 
-  @doc ~s(One reply button per level, lowest first: its years without "about", as in "4 to 7 years".)
+  @doc ~s(One reply button per level, lowest first: its years and depth in brief, as in "4-7 years, owned a system".)
   @spec year_replies() :: [String.t()]
-  def year_replies do
-    for %{years: years} <- @levels do
-      {first, rest} = years |> String.replace_prefix("about ", "") |> String.split_at(1)
-      String.upcase(first) <> rest
-    end
-  end
+  def year_replies, do: Enum.map(@levels, & &1.reply)
 
   @doc "The level a number of years reads as on its own, from each level's `min_years`."
   @spec level_for_years(number()) :: 1..5

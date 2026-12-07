@@ -102,6 +102,40 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert has_element?(coach, "#coach-log [data-role=coach]", "AI coach")
     end
 
+    test "the coach's bold shows as bold, with no Markdown markers in its text or its question's name",
+         %{conn: conn} do
+      script([
+        Fixture.tool_use([{"offer_replies", %{"replies" => ["Yes", "No"]}}]),
+        Fixture.text(
+          "## Your CSS\nThat reads as **level 3, Working**. Is that **right?\n- Built a site"
+        )
+      ])
+
+      coach = mount_coach(conn)
+      send_message(coach, "Check my CSS")
+      render_async(coach, @await)
+
+      assert has_element?(coach, "#coach-text strong", "level 3, Working")
+      assert has_element?(coach, "#coach-text", "Is that right?")
+      assert has_element?(coach, "#coach-text", "- Built a site")
+      refute has_element?(coach, "#coach-text", "*")
+      refute has_element?(coach, "#coach-text", "#")
+      assert has_element?(coach, "#coach-replies[aria-label*='level 3, Working']")
+      refute has_element?(coach, "#coach-replies[aria-label*='*']")
+    end
+
+    test "the coach's text is escaped inside and outside bold", %{conn: conn} do
+      stub_json(Fixture.text("Try **<script>alert(1)</script>** or <b>this</b>."))
+      coach = mount_coach(conn)
+      send_message(coach, "Hi")
+      render_async(coach, @await)
+
+      assert has_element?(coach, "#coach-text strong", "<script>alert(1)</script>")
+      assert has_element?(coach, "#coach-text", "<b>this</b>")
+      refute has_element?(coach, "#coach-text script")
+      refute has_element?(coach, "#coach-text b")
+    end
+
     test "tool calls show as lines with a tick before the reply", %{conn: conn} do
       Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
         Req.Test.json(conn, Fixture.tool_use([{"read_overview", %{}}]))
@@ -158,9 +192,8 @@ defmodule SwitchbackWeb.CoachLiveTest do
       refute has_element?(coach, "[id^=coach-replies]")
     end
 
-    test "a years question shows one reply per rubric line, and Expert's years can be sent", %{
-      conn: conn
-    } do
+    test "a years question shows one reply per rubric line with its level, and sends the reply alone",
+         %{conn: conn} do
       invented = ["Under 1 year", "1-2 years", "2-4 years", "4+ years"]
 
       script([
@@ -173,15 +206,20 @@ defmodule SwitchbackWeb.CoachLiveTest do
       send_message(coach, "Check my Elixir level")
       render_async(coach, @await)
 
-      assert has_element?(coach, "#coach-reply-4", "7 years or more")
+      assert has_element?(coach, "#coach-reply-0", "1 · Novice")
+      assert has_element?(coach, "#coach-reply-2", "2-4 years, shipped real work")
+      assert has_element?(coach, "#coach-reply-2", "3 · Working")
+      assert has_element?(coach, "#coach-reply-4", "5 · Expert")
       refute has_element?(coach, "#coach-reply-5")
-      refute has_element?(coach, "#coach-replies button", "4+")
+      refute has_element?(coach, "#coach-replies button", "4+ years")
 
-      coach |> element("#coach-reply-4") |> render_click()
+      coach |> element("#coach-reply-2") |> render_click()
       render_async(coach, @await)
 
       assert %{"messages" => messages} = last_request()
-      assert List.last(messages)["content"] == sent("Skill profile", "7 years or more")
+
+      assert List.last(messages)["content"] ==
+               sent("Skill profile", "2-4 years, shipped real work")
     end
 
     test "a reply offered by an older turn is gone and cannot be sent", %{conn: conn} do
@@ -984,6 +1022,30 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert has_element?(coach, "#coach-code-0-code", "<script>alert(1)</script>")
       refute has_element?(coach, "#coach-code-0 script")
       assert has_element?(coach, "#coach-replies button", "I don't know")
+    end
+
+    test "a years question in a run that showed code offers the five rubric replies, without I don't know",
+         %{conn: conn, scope: scope, rust: rust} do
+      set_goal(scope, rust)
+
+      code = %{
+        "skill_id" => rust.id,
+        "language" => "Elixir",
+        "code" => "Enum.map([1], & &1)",
+        "caption" => "What does this do?"
+      }
+
+      script([
+        Fixture.tool_use([{"show_code", code}]),
+        Fixture.tool_use([{"offer_replies", %{"kind" => "years"}}]),
+        Fixture.text("Before that, how many years have you used Rust?")
+      ])
+
+      coach = request_skip_check(conn)
+
+      assert has_element?(coach, "#coach-code-0")
+      assert has_element?(coach, "#coach-reply-4", "5 · Expert")
+      refute has_element?(coach, "#coach-reply-5")
     end
 
     test "clicking I don't know sends a reply run", %{

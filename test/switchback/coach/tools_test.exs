@@ -583,7 +583,13 @@ defmodule Switchback.Coach.ToolsTest do
   test "offer_replies kind years sends one reply per rubric line, whatever the model wrote", %{
     scope: scope
   } do
-    years = ["Under 1 year", "1 to 2 years", "2 to 4 years", "4 to 7 years", "7 years or more"]
+    years = [
+      "Under 1 year, tutorials only",
+      "1-2 years, side projects",
+      "2-4 years, shipped real work",
+      "4-7 years, owned a system",
+      "7+ years, others rely on me"
+    ]
 
     for replies <- [nil, [], ["Under 1 year", "1-2 years", "2-4 years", "4+ years"]] do
       assert {:ok, %{replies: ^years}} =

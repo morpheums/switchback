@@ -604,32 +604,38 @@ Merged into the route rows (3.13) by the principles pass (UX-56). Each step's ro
   - from "Choose skills" it keeps the remembered fold state and shows its empty-state message.
 - **Its own room.**
   - `coach` fill and a `coach-line` left border, at full page height. The inner box is sticky under the shell, at viewport height.
-  - Head: the 24 px plum mark, "AI coach" at 15/600, the status, and the fold button (a panel-with-arrow icon labelled "Fold the AI coach to the side").
+  - Head, 54 px: a chat-bubble icon in ink-2, "AI coach" at 17/700, the status, and the fold button (a panel-with-arrow icon labelled "Fold the AI coach to the side").
   - Log: `role="log"`, polite; padding `16px 20px`, 16 px gap.
   - Compose: pinned at the bottom.
 - **Folded.**
-  - A 52 px rail holds the mark button ("Open the AI coach. AI on."), a plum dot when there is something new, the status dot, and a vertical "AI coach" label.
+  - A 52 px rail holds the chat-bubble icon as a button ("Open the AI coach. AI on."), the status dot, and a vertical "AI coach" label.
   - A failure turns the dot to danger and writes the problem on the rail, in danger: "AI coach · Key rejected", or "AI coach · Did not finish" for any other failure. The mark button says it too: "Open the AI coach. Key rejected: the last request failed." The coach does not unfold for a failure.
   - The fold state is remembered per browser.
   - The coach unfolds by itself only when it asks a question or finishes a run the person started.
 - **Drawer (under 1180).** Opened by the shell's "AI coach" button, which carries the status dot and names the state ("AI coach, AI on"). Close sits in the head. While it is open the page behind it is `inert`. Esc closes the drawer and returns focus.
-- **Rail label.** The vertical "AI coach" is a plain `aria-hidden` span; the mark button above it is the control.
+- **Rail label.** The vertical "AI coach" is a plain `aria-hidden` span; the icon button above it is the control.
 - **Status.** The word is always present:
-  - "AI on": target-ink, with a filled green dot and halo;
-  - "Working" and "Retrying": ink-2, with a pulsing plum dot;
+  - "AI on": ink, with a filled ink dot;
+  - "Working" and "Retrying": ink-2, with an ink-2 dot in a soft ink halo that pulses (the halo stays when motion is reduced);
   - "AI off", "Key rejected" and "Stopped": muted, with a hollow ring.
+  - No state colour: the dot's shape and the word carry the state.
 - **Messages.**
-  - Yours: a right-aligned bubble (page fill, coach-line border, radius `12 12 3 12`, max 88%).
-  - The coach's: an "AI coach" label, then prose at 13.5 px, max 40ch.
+  - The coach's: an "AI coach" label, then a white bubble at full width (radius `4 12 12 12`, padding 13 by 15, `shadow-msg`), text 15/1.5 in ink. The empty-state message uses the same bubble.
+  - Yours: a "You" label, then a right-aligned bubble in `coach-you`, a flat grey a step darker than the panel, with no border or shadow (radius `12 4 12 12`, max 88%), text 15/1.5 in ink. The sides differ by alignment, corner, label and elevation, not by colour alone.
+  - The model's `**bold**` shows as bold. A heading's leading `#`s and an unpaired `**` are dropped; list markers stay as text. Every part is escaped by HEEx, never passed through `raw`. Display only: the history sent to the API keeps the model's text.
 - **Action list.**
   - A page-filled box (coach-line border, radius 10). Lines are 13 px with a 16 px circled tick in target.
   - The last line, "Saved as path version 2", has a quiet Undo.
   - A running line shows a spinning arc.
   - "Not done: ..." lines are muted, with a hollow dashed circle (UX-19).
-- **Reply buttons.** Up to five default buttons in a `role="group"` labelled by the question, suggested answer first. After a choice: "You chose **Not since 2021**" with a tick (UX-18).
+- **Reply buttons.** Full-width buttons stacked one per row with a 7 px gap, in a `role="group"` labelled by the question (markers removed). Each is at least 40 px tall, radius 8, white with a coach-line border, text left-aligned at 14.5 px; hover gives an ink border and a soft offset shadow, press moves it 1 px down. Answer replies and the page's starters use the same button.
+  - A years question shows the rubric's five replies, lowest first, each from `level_rubric.json` ("2-4 years, shipped real work") with its level tag at the right, "3 · Working", muted at 13.5 px with a tabular number. The accessible name reads "2-4 years, shipped real work, level 3, Working". A click sends the reply text alone.
+  - A run that showed code adds "I don't know" as the last button, except on a years question, which keeps its five.
+  - After a choice: "You chose **Not since 2021**" with a tick (UX-18).
 - **Compose.**
-  - A textarea in a page-filled box (radius lg), with a focus-within ring and Send.
-  - Running: the textarea is disabled ("Wait for the AI coach, or stop it"), Send becomes "Stop", and the hint reads "One run at a time. Stop cancels it and keeps nothing half-done."
+  - One line to start: a 46 px field (radius 10, coach-line border, inset shadow, 15 px text) that grows with what is typed or pasted, up to 160 px. Placeholder "Ask the coach or paste a job ad". Focus gives an ink border and a soft ring.
+  - Send is a 34 px anthracite square inside the field at the bottom right, with a paper-plane icon.
+  - Running: the textarea is disabled ("Wait for the AI coach, or stop it"), Send becomes Stop (the same square with a stop icon, named "Stop"), and the hint reads "One run at a time. Stop cancels it and keeps nothing half-done."
   - AI off: the textarea is disabled ("The AI coach is off. Everything else on this page works.").
   - A disabled textarea points at its reason with `aria-describedby`: the hint line, or the failure notice.
 - **Empty.** One coach message suited to the page.

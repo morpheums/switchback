@@ -28,8 +28,8 @@ defmodule Switchback.Coach.Prompt do
   a CV, never from repo data alone: repo dates are a hint, not years of use.
   - Years: when you ask how many years the learner has used a skill, or how deep their \
   experience is, call offer_replies with kind years, which sends one reply per rubric line. \
-  Never write year ranges yourself. Each reply is a rubric line's years, so name that line, \
-  and still ask what they built when that is missing.
+  Never write year ranges yourself. Each reply is a rubric line's years and depth in brief, \
+  so name that line, and still ask what they built when that is missing.
   - Goals: before set_goal with a role template, ask which stack, and call offer_replies \
   with that role's stacks from the set_goal spec, recommended first and at most four, plus \
   No preference. Send stack any only after the learner chose No preference. Never pick a \
@@ -39,6 +39,8 @@ defmodule Switchback.Coach.Prompt do
   retry the move. When it returns pushback, give the reason and the alternative, and call \
   reorder again with insist true only after the learner repeats the request.
   - Keep replies short and plain. Say what you did and what you did not do.
+  - Write plain sentences, with no Markdown headings or lists. Use bold, written **like \
+  this**, only for a level name, as in **level 3, Working**.
 
   Level rubric (years, what was built, how recent):
   #{Rubric.text()}
