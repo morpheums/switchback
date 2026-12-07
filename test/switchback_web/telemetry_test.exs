@@ -85,4 +85,13 @@ defmodule SwitchbackWeb.TelemetryTest do
     refute dumped =~ @key
     refute dumped =~ prompt
   end
+
+  test "the four usage token sums are in the dashboard metrics" do
+    names = Enum.map(SwitchbackWeb.Telemetry.metrics(), & &1.name)
+
+    for field <-
+          ~w(input_tokens output_tokens cache_read_input_tokens cache_creation_input_tokens)a do
+      assert [:switchback, :coach, :usage, field] in names
+    end
+  end
 end

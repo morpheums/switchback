@@ -51,6 +51,20 @@ defmodule Switchback.Coach.Anthropic do
     body
     |> Map.put_new("model", model())
     |> Map.put("fallbacks", "default")
+    |> Map.put("cache_control", %{"type" => "ephemeral"})
+    |> put_speed()
+  end
+
+  defp put_speed(body) do
+    case Application.get_env(:switchback, :coach_speed) do
+      speed when is_binary(speed) ->
+        if speed |> String.trim() |> String.downcase() == "fast",
+          do: Map.put(body, "speed", "fast"),
+          else: body
+
+      _ ->
+        body
+    end
   end
 
   @doc "The configured model name; an empty or blank COACH_MODEL counts as unset."
@@ -116,6 +130,8 @@ defmodule Switchback.Coach.Anthropic do
       |> Req.post()
       |> handle()
 
+    emit_usage(result, body)
+
     with {:error, error} <- result do
       Logger.warning("coach request failed: kind=#{error.kind} status=#{inspect(error.status)}")
 
@@ -128,6 +144,23 @@ defmodule Switchback.Coach.Anthropic do
 
     result
   end
+
+  defp emit_usage({:ok, %{"usage" => usage} = reply}, body) when is_map(usage) do
+    count = fn field -> if is_integer(usage[field]), do: usage[field], else: 0 end
+
+    :telemetry.execute(
+      [:switchback, :coach, :usage],
+      %{
+        input_tokens: count.("input_tokens"),
+        output_tokens: count.("output_tokens"),
+        cache_read_input_tokens: count.("cache_read_input_tokens"),
+        cache_creation_input_tokens: count.("cache_creation_input_tokens")
+      },
+      %{model: reply["model"] || body["model"]}
+    )
+  end
+
+  defp emit_usage(_result, _body), do: :ok
 
   defp handle({:ok, %Req.Response{status: 200, body: body}}) when is_map(body), do: {:ok, body}
 

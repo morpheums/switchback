@@ -82,7 +82,23 @@ defmodule SwitchbackWeb.Telemetry do
       ),
       counter("switchback.coach.retry.count", tags: [:kind]),
       summary("switchback.coach.retry.delay_ms", tags: [:kind], unit: :millisecond),
-      counter("switchback.coach.failure.count", tags: [:kind])
+      counter("switchback.coach.failure.count", tags: [:kind]),
+      sum("switchback.coach.usage.input_tokens",
+        tags: [:model],
+        description: "Uncached input tokens sent to the coach model"
+      ),
+      sum("switchback.coach.usage.output_tokens",
+        tags: [:model],
+        description: "Output tokens the coach model produced"
+      ),
+      sum("switchback.coach.usage.cache_read_input_tokens",
+        tags: [:model],
+        description: "Input tokens served from the prompt cache"
+      ),
+      sum("switchback.coach.usage.cache_creation_input_tokens",
+        tags: [:model],
+        description: "Input tokens written to the prompt cache"
+      )
     ]
   end
 
