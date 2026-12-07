@@ -101,8 +101,8 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
       """
       (() => {
         const right = (el) => el.getBoundingClientRect().right;
-        const detail = document.querySelector('#toggle-#{id}').closest('tr').nextElementSibling;
-        return {table: right(document.querySelector('#skills-table')), cell: right(detail.lastElementChild)};
+        const row = document.querySelector('#toggle-#{id}').closest('tr');
+        return {table: right(document.querySelector('#skills-table')), cell: right(row.lastElementChild), detail: right(row.nextElementSibling.lastElementChild)};
       })()
       """,
       &send(test, {:spans, &1})
@@ -110,17 +110,19 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
 
     assert_receive {:spans, spans}
     assert_near(spans["cell"], spans["table"])
+    assert_near(spans["detail"], spans["table"])
   end
 
   defp toggle_ring(conn, id) do
     test = self()
 
+    conn = assert_has(conn, "#toggle-#{id}:focus")
+
     evaluate(
       conn,
       """
-      (async () => {
+      (() => {
         const toggle = document.querySelector('#toggle-#{id}');
-        for (let i = 0; i < 40 && document.activeElement !== toggle; i++) await new Promise((r) => setTimeout(r, 25));
         return {focused: document.activeElement === toggle, ring: toggle.matches(':focus-visible'), outline: getComputedStyle(toggle).outlineStyle, marked: toggle.hasAttribute('data-pointer-focus')};
       })()
       """,
@@ -141,6 +143,12 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
   end
 
   @tag browser_context_opts: [viewport: %{width: 1440, height: 900}]
+  test "the detail row spans the table when only Last used is hidden", %{conn: conn} do
+    {conn, id} = open_profile_row(conn, %{years: 4})
+    measure_spans(conn, id)
+  end
+
+  @tag browser_context_opts: [viewport: %{width: 1440, height: 900}]
   test "focus moved by the page after a mouse click shows no keyboard ring", %{conn: conn} do
     {conn, id} = open_profile_row(conn)
 
@@ -150,7 +158,7 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
     |> refute_has("#confirm-#{id}")
     |> toggle_ring(id)
 
-    assert_receive {:focus, %{"focused" => true, "ring" => false}}
+    assert_receive {:focus, %{"focused" => true, "ring" => false, "outline" => "none"}}
   end
 
   @tag browser_context_opts: [viewport: %{width: 1440, height: 900}]

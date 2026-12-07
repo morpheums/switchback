@@ -156,7 +156,7 @@ defmodule SwitchbackWeb.CoreComponents do
           this.onPointer = () => { this.pointer = true }
           this.onKey = () => {
             this.pointer = false
-            document.querySelector("[data-pointer-focus]")?.removeAttribute("data-pointer-focus")
+            document.querySelectorAll("[data-pointer-focus]").forEach((el) => el.removeAttribute("data-pointer-focus"))
           }
           addEventListener("pointerdown", this.onPointer, true)
           addEventListener("keydown", this.onKey, true)
@@ -246,18 +246,6 @@ defmodule SwitchbackWeb.CoreComponents do
       {render_slot(@inner_block)}
       <div class="ml-auto flex flex-wrap items-center gap-2">{render_slot(@tools)}</div>
     </div>
-    """
-  end
-
-  @doc "A level meter of five cells in the level's colour; `inferred` hatches the held cells (DESIGN 3.17)."
-  attr :level, :integer, required: true, doc: "0 to 5; nil draws an empty meter"
-  attr :inferred, :boolean, default: false
-
-  def level_meter(assigns) do
-    ~H"""
-    <span aria-hidden="true" class="inline-flex items-center gap-0.5">
-      <span :for={n <- 1..5} class={meter_cell(n <= (@level || 0), @inferred, @level)} />
-    </span>
     """
   end
 
