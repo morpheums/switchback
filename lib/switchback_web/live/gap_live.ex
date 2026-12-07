@@ -12,7 +12,7 @@ defmodule SwitchbackWeb.GapLive do
   alias SwitchbackWeb.Params
   alias SwitchbackWeb.Undo
 
-  import SwitchbackWeb.GapComponents
+  import SwitchbackWeb.GapComponents, only: [add_panel: 1, check_skips: 1, first_invalid: 1]
   import SwitchbackWeb.PlanComponents, only: [load_error: 1, load_failed?: 1]
   import SwitchbackWeb.RouteRows
   import SwitchbackWeb.SessionComponents, only: [today_for: 2, today_link: 1]
@@ -199,18 +199,17 @@ defmodule SwitchbackWeb.GapLive do
     scope = socket.assigns.current_scope
 
     with {:ok, skill_id} <- Params.parse_id(id),
-         {:ok, check} <- Learners.clear_skip_check(scope, skill_id),
-         {:ok, _} <- Paths.current_with_version(scope, author: :you) do
+         {:ok, check} <- Paths.clear_skip_check(scope, skill_id) do
+      rows = socket.assigns.route.rows
+
       name =
-        Enum.find_value(
-          socket.assigns.route.rows,
-          &(&1.skill.skill_id == skill_id && &1.skill.name)
-        )
+        Enum.find_value(rows, "that skill", &(&1.skill.skill_id == skill_id && &1.skill.name))
 
       text = "Cleared the check on #{name}. Its skip is the generic estimate again."
+
       {:noreply, socket |> load() |> Undo.toast(text, {:restore_skip_check, check})}
     else
-      _ -> {:noreply, ActionError.fail(socket, "That check is not there to clear.")}
+      _ -> {:noreply, ActionError.fail(socket, "Could not clear that check. Nothing changed.")}
     end
   end
 

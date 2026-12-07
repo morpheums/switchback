@@ -38,10 +38,5 @@ defmodule SwitchbackWeb.Undo do
   defp run(scope, {:drop_goal, skill_id}), do: Learners.remove_goal_skill(scope, skill_id)
   defp run(scope, {:restore_profile, row}), do: Learners.restore_profile_skill(scope, row)
 
-  defp run(scope, {:restore_skip_check, row}) do
-    with {:ok, restored} <- Learners.restore_skip_check(scope, row),
-         {:ok, _} <- Paths.current_with_version(scope, author: :you) do
-      {:ok, restored}
-    end
-  end
+  defp run(scope, {:restore_skip_check, row}), do: Paths.restore_skip_check(scope, row)
 end
