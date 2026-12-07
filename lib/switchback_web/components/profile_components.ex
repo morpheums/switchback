@@ -748,6 +748,7 @@ defmodule SwitchbackWeb.ProfileComponents do
   defp format_years(years) when years == trunc(years), do: trunc(years)
   defp format_years(years), do: years
 
+  @doc "The first error for a row's years and level, each paired with the DOM id of its control."
   def row_problems(skill_id, errors) do
     for {field, dom} <- [years: "years-#{skill_id}", level: "levels-#{skill_id}"],
         message <- Enum.take(translate_errors(errors, field), 1),

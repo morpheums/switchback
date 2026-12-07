@@ -39,7 +39,7 @@ The first command should list the commits for that decision. The second should s
 | Interface (API, CLI, UI, other) | UI (Phoenix LiveView) |
 | Coding agent(s) and model(s) | Claude Code. Claude Fable 5.2 for design, planning and review; cheaper Claude models for implementation, run by the Nazgul loop plugin |
 | LLM used in the agent feature | Claude through the Anthropic Messages API |
-| Extensions built, if any | Five: stack distance badge, path history with diffs, `.ics` calendar export, JSON API, coach metrics in LiveDashboard (dev only). Not built: goal from a repository, focus timer, streaming replies |
+| Extensions built, if any | Eleven: GitHub import, CV import, resume link, level rubric, agent endpoint (MCP), evaluations against the real model, stack distance badge, path history with diffs, `.ics` calendar export, JSON API, coach metrics in LiveDashboard (dev only). Not built: goal from a repository, focus timer, streaming replies |
 
 ## Decisions
 

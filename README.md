@@ -24,7 +24,7 @@ All are optional. The app runs with none of them set.
 |---|---|
 | `ANTHROPIC_API_KEY` | Turns the AI coach on. Without it the coach is off and the rest of the app works. |
 | `COACH_MODEL` | The Claude model the coach uses. Default: `claude-opus-5-5`, run at low effort. An unknown name comes back as a "misconfigured request" (failure row 3). |
-| `COACH_SPEED` | Unset by default. Only exactly `fast` turns on fast mode, which answers sooner but doubles the price on `claude-opus-5-5`, has its own rate limit and only works on models with fast mode. |
+| `COACH_SPEED` | Unset by default. `fast`, in any case and with spaces around it trimmed, turns on fast mode; any other value leaves it off. Fast mode answers sooner but doubles the price on `claude-opus-5-5`, has its own rate limit and only works on models with fast mode. |
 | `GITHUB_TOKEN` | Sent with GitHub requests to raise the rate limit for the GitHub import. Without it the import still works, with GitHub's anonymous limit of 60 requests an hour. |
 | `GITHUB_READ_OWN_PRIVATE` | `true` lets an import of the token's own account read its private repos too (see Limits). Anything else, or unset, keeps every import to public repos. For running Switchback for yourself only. |
 
@@ -42,7 +42,7 @@ The engine still owns every number. The gap, the time estimate, the plan and the
 
 | Capability | With the coach | Without it (no key) |
 |---|---|---|
-| Skip credit on a step | A check of your own work moves it: hours and the finish date change, and a banner says why | "Generic estimate". The check is off and says why |
+| Skip credit on a step | A check of your own work moves it: hours and the finish date change, and a banner says why | Labelled "generic estimate". The check is off and says why |
 | CV and job ad | Read into profile skills and goal skills | Type the skills by hand |
 | Order | Argued, with the reason and the two legitimate routes | Move steps by hand. Hard prerequisites still hold |
 | Progress | Recorded in the chat | Recorded by hand. The editor path still works |
@@ -131,9 +131,9 @@ Browser journeys in `test/e2e/` run in headless Chromium through `phoenix_test_p
 | `lib/switchback/planning/` | The pure core: `Gap`, `Estimate`, `Planner`, `Schedule`, `Diff`, `Layout`. No database or HTTP calls |
 | `lib/switchback/paths*` | The current plan, versions, session log, step completion |
 | `lib/switchback/intake*`, `lib/switchback/github.ex` | Turning a CV, GitHub signals and evidence into skills; the GitHub HTTP boundary |
-| `lib/switchback/coach*` | The coach: `Loop` (tool loop), `Tools`, `ToolSpecs` (the tool schemas), `SkipCheck` (verdict to hours), `SessionBrief` (the editor's session brief), `Anthropic` (Req client), `Retry` (retry decisions), `Error`, `Prompt`, `Demo` (dev only) |
+| `lib/switchback/coach*` | The coach: `Loop` (tool loop), `Tools`, `ToolSpecs` (the tool schemas), `SkipCheck` (the skip check's starter, Elixir parsing and quote matching; `Planning.SkipCredit` maps the verdict to hours), `SessionBrief` (the editor's session brief), `Anthropic` (Req client), `Retry` (retry decisions), `Error`, `Prompt`, `Demo` (dev only) |
 | `lib/switchback_web/controllers/mcp_controller.ex`, `lib/switchback_web/mcp/` | The agent endpoint: `McpController`, `Mcp.BodyParser`, `Mcp.Protocol` |
-| `lib/switchback_web/plugs/` | `BearerAuth` (resume token) and `OriginCheck` for the API and `/mcp` |
+| `lib/switchback_web/plugs/` | `BearerAuth` (the resume token, for the JSON API and `/mcp`) and `OriginCheck` (for `/mcp`) |
 | `lib/switchback/tiers.ex` | Stack distance, from `STACK_TIERS.md` |
 | `lib/switchback_web/live/` | One LiveView per page (start, profile, goal, gap, path, progress) and the coach panel |
 | `lib/switchback_web/components/` | The design system, route rows, schedule chart and charts; `AgentConnect` (the connect dialog), with `SwitchbackWeb.AgentToken` serving the token on click |

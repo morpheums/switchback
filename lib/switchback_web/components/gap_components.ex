@@ -269,6 +269,7 @@ defmodule SwitchbackWeb.GapComponents do
 
   defp problems(errors), do: for({field, message} <- errors, do: {field_id(field), message})
 
+  @doc "The selector to focus after a failed add: the one invalid field, or the error list when several are."
   def first_invalid([{field, _message}]), do: "#" <> field_id(field)
   def first_invalid(_several), do: "#custom-errors"
 

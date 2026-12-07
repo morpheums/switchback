@@ -1,4 +1,5 @@
 defmodule SwitchbackWeb.Telemetry do
+  @moduledoc "Telemetry poller and the LiveDashboard metrics, including the coach's requests, retries, failures and token usage."
   use Supervisor
   import Telemetry.Metrics
 
