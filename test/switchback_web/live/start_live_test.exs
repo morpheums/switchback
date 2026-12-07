@@ -15,7 +15,8 @@ defmodule SwitchbackWeb.StartLiveTest do
 
   @moduletag :capture_log
   @user Fx.username()
-  @await 2_000
+
+  setup {Req.Test, :verify_on_exit!}
 
   setup do
     previous = Application.get_all_env(:switchback)
@@ -149,7 +150,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       assert source["data"] == Base.encode64("%PDF-1.4 sample")
       dated = "Today: #{Date.utc_today()}\n" <> CV.instruction()
       assert instruction == %{"type" => "text", "text" => dated}
-      render_async(view, @await)
+      render_async(view)
     end
 
     test "a file over 5 MB shows the named error and reads nothing", %{conn: conn} do
@@ -244,7 +245,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       choose(view, "ana-cv.txt", "Elixir, 5 years")
       read_cv(view)
 
-      render_async(view, @await)
+      render_async(view)
 
       assert has_element?(view, "#start-cv-progress", "Found 1 skill")
       assert has_element?(view, "#start-cv-progress", "Checking them against the skill graph")
@@ -300,10 +301,10 @@ defmodule SwitchbackWeb.StartLiveTest do
       ref = Process.monitor(channel)
 
       read_cv(view)
-      render_async(view, @await)
+      render_async(view)
       assert has_element?(view, "#start-cv-handoff[phx-trigger-action]")
 
-      assert_receive {:DOWN, ^ref, :process, ^channel, _reason}, @await
+      assert_receive {:DOWN, ^ref, :process, ^channel, _reason}
       _ = :sys.get_state(PartitionSupervisor.whereis_name({Plug.Upload, channel}))
       refute File.exists?(path)
 
@@ -335,7 +336,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       assert has_element?(view, "#start-cv-progress[role=status]", "Read ana-cv.txt")
 
       send(request, :release)
-      render_async(view, @await)
+      render_async(view)
     end
 
     test "a retry shows in the card as it does in the coach, and clears once the read moves on",
@@ -375,11 +376,11 @@ defmodule SwitchbackWeb.StartLiveTest do
       choose(view, "ana-cv.txt", "Elixir")
       read_cv(view)
 
-      assert_receive {:in_flight, request}, 2_000
+      assert_receive {:in_flight, request}
       assert has_element?(view, "#start-cv-progress #start-cv-retry", "Retrying (1 of")
 
       send(request, :release)
-      render_async(view, @await)
+      render_async(view)
       refute has_element?(view, "#start-cv-retry")
     end
 
@@ -393,7 +394,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       view = mount_start(conn)
       choose(view, "ana-cv.txt", "Elixir")
       read_cv(view)
-      render_async(view, @await)
+      render_async(view)
 
       assert has_element?(view, "#start-cv-error[role=alert]", "ana-cv.txt could not be read")
       assert has_element?(view, "#start-cv-choose:not([aria-busy])")
@@ -407,7 +408,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       view = mount_start(conn)
       choose(view, "ana-cv.txt", "Nothing relevant")
       read_cv(view)
-      render_async(view, @await)
+      render_async(view)
 
       assert has_element?(view, "#start-cv-error", "No skills found in ana-cv.txt")
       refute has_element?(view, "#start-cv-handoff[phx-trigger-action]")
@@ -428,10 +429,10 @@ defmodule SwitchbackWeb.StartLiveTest do
       view = mount_live(conn, ~p"/")
 
       view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
-      assert_receive {:held, request}, @await
+      assert_receive {:held, request}
       assert has_element?(view, "#start-github-submit[aria-busy=true]")
       send(request, :release)
-      render_async(view, @await)
+      render_async(view)
 
       assert has_element?(view, "#start-cv-handoff[phx-trigger-action]")
 
@@ -458,7 +459,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       view = mount_live(conn, ~p"/")
 
       view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
-      render_async(view, @await)
+      render_async(view)
 
       assert has_element?(view, "#start-github-progress", "Read 1 repos")
     end
@@ -470,7 +471,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       view = mount_live(conn, ~p"/")
 
       view |> form("#start-github-form", %{"username" => "nobody-here"}) |> render_submit()
-      render_async(view, @await)
+      render_async(view)
 
       assert has_element?(view, "#start-github-error[role=alert]", "No GitHub user")
       assert has_element?(view, "#start-github-input[aria-invalid=true]")
@@ -495,7 +496,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       view = mount_live(conn, ~p"/")
 
       view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
-      render_async(view, @await)
+      render_async(view)
 
       assert has_element?(
                view,
@@ -525,7 +526,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       log =
         capture_log(fn ->
           view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
-          render_async(view, @await)
+          render_async(view)
         end)
 
       assert log =~ "synthetic crash"

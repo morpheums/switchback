@@ -10,8 +10,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
   @moduletag :capture_log
 
-  # The default 100 ms flakes when the machine is loaded.
-  @await 2_000
+  setup {Req.Test, :verify_on_exit!}
 
   setup %{conn: conn} do
     {:ok, learner} = Learners.create_learner()
@@ -87,7 +86,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       stub_json(Fixture.text("Hello."))
       coach = mount_coach(conn)
       send_message(coach, "Hi")
-      render_async(coach, @await)
+      render_async(coach)
 
       coach |> element("#coach-switch") |> render_click()
       assert has_element?(coach, "#coach-switch[aria-checked=false]")
@@ -123,7 +122,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       stub_json(Fixture.text("Hello, Ana."))
       coach = mount_coach(conn)
       send_message(coach, "Hi")
-      render_async(coach, @await)
+      render_async(coach)
 
       assert has_element?(coach, "#coach-log [data-role=you]", "Hi")
       assert has_element?(coach, "#coach-log [data-role=coach]", "Hello, Ana.")
@@ -141,7 +140,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
       coach = mount_coach(conn)
       send_message(coach, "Check my CSS")
-      render_async(coach, @await)
+      render_async(coach)
 
       assert has_element?(coach, "#coach-text strong", "level 3, Working")
       assert has_element?(coach, "#coach-text", "Is that right?")
@@ -156,7 +155,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       stub_json(Fixture.text("Try **<script>alert(1)</script>** or <b>this</b>."))
       coach = mount_coach(conn)
       send_message(coach, "Hi")
-      render_async(coach, @await)
+      render_async(coach)
 
       assert has_element?(coach, "#coach-text strong", "<script>alert(1)</script>")
       assert has_element?(coach, "#coach-text", "<b>this</b>")
@@ -175,7 +174,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
       coach = mount_coach(conn)
       send_message(coach, "Show me where I am")
-      render_async(coach, @await)
+      render_async(coach)
 
       assert has_element?(
                coach,
@@ -200,7 +199,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
       coach = mount_coach(conn)
       send_message(coach, "Hi")
-      render_async(coach, @await)
+      render_async(coach)
 
       assert has_element?(coach, "#coach-replies[role=group] button", "A little")
       test = self()
@@ -212,7 +211,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       end)
 
       coach |> element("#coach-replies button", "A little") |> render_click()
-      render_async(coach, @await)
+      render_async(coach)
 
       assert_receive {:body, %{"messages" => messages}}
       assert List.last(messages)["content"] == sent("Skill profile", "A little")
@@ -232,7 +231,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
       coach = mount_coach(conn)
       send_message(coach, "Check my Elixir level")
-      render_async(coach, @await)
+      render_async(coach)
 
       assert has_element?(coach, "#coach-reply-0", "1 · Novice")
       assert has_element?(coach, "#coach-reply-2", "2-4 years, shipped real work")
@@ -242,7 +241,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       refute has_element?(coach, "#coach-replies button", "4+ years")
 
       coach |> element("#coach-reply-2") |> render_click()
-      render_async(coach, @await)
+      render_async(coach)
 
       assert %{"messages" => messages} = last_request()
 
@@ -261,18 +260,18 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
       coach = mount_coach(conn)
       send_message(coach, "Hi")
-      render_async(coach, @await)
+      render_async(coach)
       assert has_element?(coach, "#coach-replies button", "A little")
 
       stub_json(Fixture.text("Fine."))
       send_message(coach, "Something else")
-      render_async(coach, @await)
+      render_async(coach)
 
       refute has_element?(coach, "[id^=coach-replies]")
       refute has_element?(coach, "[id^=coach-reply-]")
 
       render_click(coach, "reply", %{"text" => "A little", "turn" => "t1"})
-      render_async(coach, @await)
+      render_async(coach)
       refute has_element?(coach, "[data-role=you]", "A little")
       refute has_element?(coach, "[id^=coach-answered]")
     end
@@ -335,7 +334,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       end)
 
       send_message(coach, "Again")
-      render_async(coach, @await)
+      render_async(coach)
       assert_receive {:body, %{"messages" => [only]}}
       assert only["content"] == sent("Skill profile", "Again")
     end
@@ -368,7 +367,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
       coach = mount_coach(conn)
       send_message(coach, "Hi")
-      render_async(coach, @await)
+      render_async(coach)
       assert has_element?(coach, "#coach-replies button", "A little")
       navigate(coach, :gap)
       _ = drain_requests()
@@ -377,7 +376,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       render_hook(coach, "send", %{"message" => "Typed anyway"})
       render_hook(coach, "starter", %{"text" => hd(CoachPage.starters(:gap))})
       render_hook(coach, "reply", %{"text" => "A little", "turn" => "t1"})
-      render_async(coach, @await)
+      render_async(coach)
 
       refute_received {:request, _}
       refute has_element?(coach, "[data-role=you]", "Typed anyway")
@@ -453,7 +452,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       stub_json(Fixture.error("authentication_error", "invalid x-api-key"), 401)
       coach = mount_coach(conn)
       send_message(coach, "Make it 30 minutes a day.")
-      render_async(coach, @await)
+      render_async(coach)
 
       assert has_element?(coach, "#coach-status", "Key rejected")
       assert has_element?(coach, "#coach-notice", "The API key was rejected.")
@@ -462,7 +461,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
       stub_json(Fixture.text("Fine now."))
       coach |> element("#coach-notice-action", "Try again") |> render_click()
-      render_async(coach, @await)
+      render_async(coach)
 
       refute has_element?(coach, "#coach-status")
       refute has_element?(coach, "#coach-notice")
@@ -476,7 +475,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       stub_json(Fixture.error("not_found_error", "model: nope"), 404)
       coach = mount_coach(conn)
       send_message(coach, "Hi")
-      render_async(coach, @await)
+      render_async(coach)
 
       assert has_element?(
                coach,
@@ -492,7 +491,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       stub_json(Fixture.error("billing_error", "spend limit reached"), 429)
       coach = mount_coach(conn)
       send_message(coach, "Hi")
-      render_async(coach, @await)
+      render_async(coach)
 
       assert_received :coach_request
       refute_received :coach_request
@@ -506,7 +505,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       stub_json(Fixture.error("api_error", "oops"), 500)
       coach = mount_coach(conn)
       send_message(coach, "Hi")
-      render_async(coach, @await)
+      render_async(coach)
 
       assert has_element?(coach, "#coach-notice", "The API did not answer after 3 tries.")
       assert has_element?(coach, "#coach-notice-action", "Try again")
@@ -519,12 +518,12 @@ defmodule SwitchbackWeb.CoachLiveTest do
       stub_json(Fixture.error("api_error", "oops"), 500)
       coach = mount_coach(conn)
       send_message(coach, "First")
-      render_async(coach, @await)
+      render_async(coach)
       assert has_element?(coach, "#coach-notice-action", "Try again")
 
       stub_json(Fixture.text("Fine."))
       send_message(coach, "Second")
-      render_async(coach, @await)
+      render_async(coach)
 
       assert has_element?(coach, "#coach-log [id^=coach-notice-]", "did not answer after 3 tries")
       refute has_element?(coach, "#coach-log [id^=coach-notice-][id$=-action]")
@@ -540,7 +539,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
       coach = mount_coach(conn)
       send_message(coach, "Hi")
-      render_async(coach, @await)
+      render_async(coach)
 
       assert_received :coach_request
       assert_received :coach_request
@@ -554,7 +553,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       stub_json(%{"content" => "nope", "stop_reason" => "end_turn"})
       coach = mount_coach(conn)
       send_message(coach, "Hi")
-      render_async(coach, @await)
+      render_async(coach)
 
       assert has_element?(
                coach,
@@ -569,7 +568,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       stub_json(Fixture.refusal([{"read_overview", %{}}]))
       coach = mount_coach(conn)
       send_message(coach, "Hi")
-      render_async(coach, @await)
+      render_async(coach)
 
       assert has_element?(
                coach,
@@ -591,7 +590,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
       coach = mount_coach(conn)
       send_message(coach, "Hi")
-      render_async(coach, @await)
+      render_async(coach)
 
       assert has_element?(coach, "li[data-line=done]", "Read your profile")
       assert has_element?(coach, "#coach-notice", "could not finish that request")
@@ -602,7 +601,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       stub_json(Fixture.tool_use([{"read_overview", %{}}]))
       coach = mount_coach(conn)
       send_message(coach, "Hi")
-      render_async(coach, @await)
+      render_async(coach)
 
       assert has_element?(coach, "#coach-notice", "Stopped: this took too long.")
       assert has_element?(coach, "li[data-line=done]", "Read your profile")
@@ -613,7 +612,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       Req.Test.stub(Switchback.Coach.Anthropic, fn _conn -> raise "boom" end)
       coach = mount_coach(conn)
       send_message(coach, "Hi")
-      render_async(coach, @await)
+      render_async(coach)
 
       assert has_element?(
                coach,
@@ -632,7 +631,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       stub_json(Fixture.text("Hello."))
       coach = mount_coach(conn)
       send_message(coach, "Hi")
-      render_async(coach, @await)
+      render_async(coach)
 
       navigate(coach, :gap)
 
@@ -654,7 +653,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       script([Fixture.text("Hello."), Fixture.text("Because.")])
 
       send_message(coach, "Hi")
-      render_async(coach, @await)
+      render_async(coach)
       first = last_request()
       hi = "[Page: Skill profile · Today: #{today}]\nHi"
       assert [%{"role" => "user", "content" => ^hi}] = first["messages"]
@@ -662,7 +661,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
       navigate(coach, :gap)
       send_message(coach, "Why this order?")
-      render_async(coach, @await)
+      render_async(coach)
       second = last_request()
 
       why = "[Page: Gap analysis · Today: #{today}]\nWhy this order?"
@@ -685,7 +684,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       [starter | _] = CoachPage.starters(:gap)
 
       coach |> element("#coach-starter-0") |> render_click()
-      render_async(coach, @await)
+      render_async(coach)
 
       assert %{"messages" => [%{"content" => content}]} = last_request()
       assert content == sent("Gap analysis", starter)
@@ -715,7 +714,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       coach = mount_coach(conn)
       navigate(coach, :progress)
       coach |> element("#coach-starter-0") |> render_click()
-      render_async(coach, @await)
+      render_async(coach)
 
       assert [_first, %{"messages" => messages}] = drain_requests()
 
@@ -732,14 +731,14 @@ defmodule SwitchbackWeb.CoachLiveTest do
       navigate(coach, :gap)
 
       render_hook(coach, "starter", %{"text" => hd(CoachPage.starters(:gap))})
-      render_async(coach, @await)
+      render_async(coach)
       assert_receive {:request, _}
       assert has_element?(coach, "#coach-log [data-role=you]")
 
       navigate(coach, :progress)
       render_hook(coach, "starter", %{"text" => hd(CoachPage.starters(:gap))})
       render_hook(coach, "starter", %{"text" => "Delete my profile"})
-      render_async(coach, @await)
+      render_async(coach)
 
       refute_receive {:request, _}, 100
       assert has_element?(coach, "#coach-page-divider")
@@ -778,7 +777,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert has_element?(coach, "#coach-status", "Working")
 
       send(task, :release)
-      render_async(coach, @await)
+      render_async(coach)
 
       assert has_element?(coach, "#coach-turns #coach-turn [data-role=coach]", "Done.")
       assert has_element?(coach, "#coach-turns ~ #coach-page-divider", "Now on Learning path")
@@ -809,9 +808,9 @@ defmodule SwitchbackWeb.CoachLiveTest do
       script([Fixture.text("Hello."), Fixture.tool_use([{"read_overview", %{}}])])
 
       send_message(coach, "First")
-      render_async(coach, @await)
+      render_async(coach)
       send_message(coach, "Second")
-      render_async(coach, @await)
+      render_async(coach)
 
       assert has_element?(coach, "li[data-line=done]", "Read your profile")
       assert has_element?(coach, "#coach-notice", "The API did not answer")
@@ -819,7 +818,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
       script([Fixture.text("Fine.")])
       send_message(coach, "Third")
-      render_async(coach, @await)
+      render_async(coach)
 
       assert %{"messages" => messages} = last_request()
 
@@ -864,7 +863,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       coach = find_live_child(view, "coach-live")
       Req.Test.allow(Switchback.Coach.Anthropic, self(), coach.pid)
       view |> element("#check-levels") |> render_click()
-      render_async(coach, @await)
+      render_async(coach)
       {view, coach}
     end
 
@@ -895,7 +894,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert [%{level: 2, confirmed: false}] = Learners.list_profile(scope)
 
       send_message(coach, "Five years, I own the billing service")
-      render_async(coach, @await)
+      render_async(coach)
 
       assert [
                %{"messages" => [_starter, _question, %{"role" => "user", "content" => reply} | _]}
@@ -948,7 +947,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       {_view, coach} = check_levels(conn)
       assert has_element?(coach, "#coach-replies button", "About right")
       coach |> element("#coach-replies button", "About right") |> render_click()
-      render_async(coach, @await)
+      render_async(coach)
 
       assert [%{level: 3, source: :answer, confirmed: true}] = Learners.list_profile(scope)
     end
@@ -964,7 +963,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       coach |> element("#coach-switch") |> render_click()
 
       view |> element("#check-levels") |> render_click()
-      render_async(coach, @await)
+      render_async(coach)
 
       assert has_element?(coach, "#coach-switch[aria-checked=true]")
       refute has_element?(coach, "#coach-chat[hidden]")
@@ -1065,7 +1064,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
     defp request_skip_check(conn) do
       coach = mount_coach(conn)
       Switchback.Coach.SkipCheck.request(self())
-      render_async(coach, @await)
+      render_async(coach)
       coach
     end
 
@@ -1161,7 +1160,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
       script([Fixture.tool_use([{"record_skip_check", record}]), Fixture.text("Recorded.")])
       coach |> element("#coach-replies button", "I don't know") |> render_click()
-      render_async(coach, @await)
+      render_async(coach)
 
       assert [%{verdict: :not_shown}] = Learners.list_skip_checks(scope)
       assert has_element?(coach, "li[data-line=done]", "Recorded a skip check")

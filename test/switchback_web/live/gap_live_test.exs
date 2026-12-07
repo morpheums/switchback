@@ -500,7 +500,7 @@ defmodule SwitchbackWeb.GapLiveTest do
       view |> element("#check-skips") |> render_click()
 
       assert_receive :check_skips
-      render_async(coach, 2_000)
+      render_async(coach)
     end
 
     test "a checked row says so and its detail shows the check", %{
