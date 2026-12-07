@@ -300,6 +300,7 @@ defmodule SwitchbackWeb.PathLive do
     scope = socket.assigns.current_scope
 
     result = socket.assigns.goal && Paths.current_with_version(scope)
+    today = Clock.today()
 
     case result do
       {:ok, %{plan: plan, version: version, diff: diff}} ->
@@ -316,7 +317,8 @@ defmodule SwitchbackWeb.PathLive do
           version: version,
           banner: banner(version, diff, Map.new(rows, &{&1.id, &1.number}), plan),
           history: Paths.history(scope),
-          today_info: Paths.today(scope, Clock.today(), plan),
+          today: today,
+          today_info: Paths.today(scope, today, plan),
           load_error?: false
         )
 
@@ -331,6 +333,7 @@ defmodule SwitchbackWeb.PathLive do
           alternative: nil,
           version: nil,
           banner: nil,
+          today: today,
           today_info: nil,
           history: []
         )
@@ -366,7 +369,8 @@ defmodule SwitchbackWeb.PathLive do
         current?: number == 1,
         last?: number == length(slots),
         needs: routed.needs_first,
-        helper: routed.helper
+        helper: routed.helper,
+        saves: routed.saves
       }
     end
   end
@@ -392,6 +396,7 @@ defmodule SwitchbackWeb.PathLive do
         rows={@rows}
         nothing?={@nothing?}
         saved_hours={@saved_hours}
+        today={@today}
         today_info={@today_info}
         error?={@error?}
         current_scope={@current_scope}
@@ -417,6 +422,7 @@ defmodule SwitchbackWeb.PathLive do
           days_message={@days_message}
           alternative={@alternative}
           pinned={@pinned}
+          today={@today}
           current_scope={@current_scope}
         />
         <.steps_section
@@ -429,6 +435,7 @@ defmodule SwitchbackWeb.PathLive do
           action_error={@action_error}
           rule={@rule}
           numbers={@numbers}
+          today={@today}
         />
       </.path_views>
     </Layouts.app>

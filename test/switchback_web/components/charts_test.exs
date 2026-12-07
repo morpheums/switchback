@@ -53,6 +53,24 @@ defmodule SwitchbackWeb.ChartsTest do
       refute has?(doc, "#done-bar-9")
     end
 
+    test "a step's badge says done, part-way or to learn, and marks today's step" do
+      doc =
+        progress(
+          [
+            progress_row(1, "Git", 1, 10, 10, false),
+            progress_row(2, "Elixir", 2, 4, 10, true),
+            progress_row(3, "Phoenix", 3, 0, 6, false)
+          ],
+          0
+        )
+
+      assert attr(doc, "#progress-row-1 [data-station]", "data-status") == "done"
+      assert attr(doc, "#progress-row-2 [data-station]", "data-status") == "partial"
+      assert attr(doc, "#progress-row-3 [data-station]", "data-status") == "learn"
+      assert has?(doc, "#progress-row-2 [data-station][data-here]")
+      refute has?(doc, "#progress-row-1 [data-here], #progress-row-3 [data-here]")
+    end
+
     test "marks missed sessions only on the current step, and says none when on plan" do
       rows = [
         progress_row(7, "Elixir", 1, 4, 10, true),

@@ -9,6 +9,7 @@ defmodule SwitchbackWeb.ScheduleChart do
   import SwitchbackWeb.PlanComponents, only: [date: 1]
 
   alias Switchback.Planning.ScheduleView
+  alias SwitchbackWeb.{Format, LevelLine}
 
   @plot_px 728
   @char_px 6.4
@@ -49,7 +50,7 @@ defmodule SwitchbackWeb.ScheduleChart do
           </i>Part-way
         </li>
         <li :if={@c.freed} class="inline-flex items-center gap-1.5">
-          <i class="h-2.5 w-4 rounded-[2px] bg-[repeating-linear-gradient(135deg,transparent_0_2px,oklch(0.36_0.147_340/0.3)_2px_3px)] shadow-[inset_0_0_0_1px_var(--color-line)]">
+          <i class="h-2.5 w-4 rounded-[2px] bg-[repeating-linear-gradient(135deg,transparent_0_2px,oklch(0.3_0.006_256/0.3)_2px_3px)] shadow-[inset_0_0_0_1px_var(--color-line)]">
           </i>Weeks you get back
         </li>
       </ul>
@@ -64,18 +65,14 @@ defmodule SwitchbackWeb.ScheduleChart do
             data-status={if bar.partial?, do: "partial", else: "missing"}
             class="flex h-10 min-w-0 items-center gap-2 border-t border-line pr-3"
           >
-            <span
-              data-part="badge"
-              class={[
-                "grid size-5 shrink-0 place-items-center rounded-full text-tick font-heavy",
-                if(bar.partial?,
-                  do: "bg-partial text-ink shadow-[inset_0_0_0_1px_var(--color-partial-edge)]",
-                  else: "bg-primary text-white"
-                )
-              ]}
-            >
-              {bar.number}
-            </span>
+            <LevelLine.station
+              number={bar.number}
+              kind={bar.skill.kind}
+              partial={bar.partial?}
+              interchange={bar.saved != nil}
+              here={bar.number == 1}
+              small
+            />
             <span class="max-[760px]:hidden">
               <.skill_icon
                 icon={bar.skill.icon}
@@ -104,7 +101,7 @@ defmodule SwitchbackWeb.ScheduleChart do
                 id="schedule-finish"
                 class="absolute top-[3px] right-[-1px] flex h-6 items-center gap-1.5 rounded-l-[4px] bg-ink px-2.5 text-caption font-semibold whitespace-nowrap text-white"
               >
-                Finish {date(@finish)}
+                Finish {Format.weekday_date(@finish, @today)}
               </span>
             </div>
           </div>
@@ -127,7 +124,7 @@ defmodule SwitchbackWeb.ScheduleChart do
               :if={@c.freed}
               id="schedule-freed"
               aria-hidden="true"
-              class="pointer-events-none absolute inset-y-0 bg-[repeating-linear-gradient(135deg,transparent_0_7px,oklch(0.36_0.147_340/0.12)_7px_8px)]"
+              class="pointer-events-none absolute inset-y-0 bg-[repeating-linear-gradient(135deg,transparent_0_7px,oklch(0.3_0.006_256/0.12)_7px_8px)]"
               style={"left: #{@c.freed.left}; width: #{@c.freed.width}"}
             >
             </div>
@@ -171,7 +168,7 @@ defmodule SwitchbackWeb.ScheduleChart do
                     :if={bar.today?}
                     id="bar-today-session"
                     aria-hidden="true"
-                    class="grid size-4 shrink-0 place-items-center rounded-full bg-white text-tick font-heavy text-primary not-italic"
+                    class="grid size-4 shrink-0 place-items-center rounded-full bg-signal text-tick leading-none font-heavy text-white not-italic tabular-nums"
                   >
                     1
                   </i>

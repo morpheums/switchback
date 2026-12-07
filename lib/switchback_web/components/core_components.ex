@@ -259,14 +259,6 @@ defmodule SwitchbackWeb.CoreComponents do
   @doc "Classes of a column header in the app's tables."
   def th_class, do: "h-8.5 truncate border-b border-line-strong px-3"
 
-  @doc false
-  def level_class(1), do: "meter-l1"
-  def level_class(2), do: "meter-l2"
-  def level_class(3), do: "meter-l3"
-  def level_class(4), do: "meter-l4"
-  def level_class(5), do: "meter-l5"
-  def level_class(_), do: nil
-
   @doc """
   Renders an input with label and error messages.
 

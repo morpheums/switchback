@@ -114,7 +114,7 @@ defmodule SwitchbackWeb.PathLiveTest do
              )
     end
 
-    test "a step's dates carry the year only when they cross one", %{
+    test "a date shows its year only when it is not this year's", %{
       conn: conn,
       scope: scope,
       skills: skills
@@ -133,16 +133,53 @@ defmodule SwitchbackWeb.PathLiveTest do
 
       {:ok, plan} = Paths.current(scope)
       {:ok, view, _html} = live(conn, ~p"/path")
+      this_year = Switchback.Clock.today().year
       slots = Paths.path_steps(plan)
+      shows_year? = &(&1 =~ ~r/\b20\d\d\b/)
 
-      assert Enum.any?(
-               slots,
-               &(&1.step.skill_id == long.id and &1.end_date.year > &1.start_date.year)
-             )
+      assert Enum.any?(slots, &(&1.step.skill_id == long.id and &1.end_date.year != this_year))
 
       for slot <- slots do
         dates = view |> element("#step-#{slot.step.skill_id} [data-dates]") |> render() |> text()
-        assert dates =~ ~r/\b20\d\d\b/ == (slot.start_date.year != slot.end_date.year)
+
+        assert shows_year?.(dates) ==
+                 Enum.any?([slot.start_date, slot.end_date], &(&1.year != this_year))
+      end
+
+      assert shows_year?.(finish_text(view)) == (plan.finish_date.year != this_year)
+
+      assert shows_year?.(view |> element("#steps-terminus") |> render() |> text()) ==
+               (plan.finish_date.year != this_year)
+    end
+
+    test "the line ends at a terminus that names the finish date", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, plan} = Paths.current(scope)
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      finish = SwitchbackWeb.Format.weekday_date(plan.finish_date, Switchback.Clock.today())
+      assert has_element?(view, "#steps-table tfoot #steps-terminus", finish)
+    end
+
+    test "each station carries its status, and only today's step is you-are-here", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, plan} = Paths.current(scope)
+      {:ok, view, _html} = live(conn, ~p"/path")
+      [first | rest] = plan.steps
+
+      assert has_element?(view, "#step-#{first.skill_id} [data-station][data-here]")
+      assert has_element?(view, "#steps-table [data-station][data-status=learn]")
+
+      for step <- rest do
+        refute has_element?(view, "#step-#{step.skill_id} [data-here]")
       end
     end
 

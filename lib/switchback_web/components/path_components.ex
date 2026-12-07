@@ -14,8 +14,8 @@ defmodule SwitchbackWeb.PathComponents do
   import SwitchbackWeb.ScheduleChart
   import SwitchbackWeb.SessionComponents, only: [session_field: 1, today_link: 1]
 
-  alias Switchback.{Clock, Paths}
-  alias SwitchbackWeb.PathBudget
+  alias Switchback.Paths
+  alias SwitchbackWeb.{Format, LevelLine, PathBudget}
 
   @weekday_names ~w(Mon Tue Wed Thu Fri Sat Sun)
   @weekday_full ~w(Monday Tuesday Wednesday Thursday Friday Saturday Sunday)
@@ -25,6 +25,7 @@ defmodule SwitchbackWeb.PathComponents do
   attr :rows, :list, required: true
   attr :nothing?, :boolean, required: true
   attr :saved_hours, :integer, required: true
+  attr :today, Date, required: true
   attr :today_info, :any, default: nil
   attr :error?, :boolean, required: true
   attr :current_scope, :map, required: true
@@ -48,11 +49,11 @@ defmodule SwitchbackWeb.PathComponents do
         {count(length(@rows), "step")} to the goal. You finish on <b
           id="finish-date"
           class="font-semibold text-ink"
-        >{date(@plan.finish_date)}</b>: {count(@plan.weeks, "week")} at {@current_scope.learner.minutes_per_day} minutes a day, {days_label(
+        >{Format.weekday_date(@plan.finish_date, @today)}</b>: {count(@plan.weeks, "week")} at {@current_scope.learner.minutes_per_day} minutes a day, {days_label(
           @current_scope.learner.weekdays
         )}.
         <span :if={@saved_hours > 0}>
-          What you already know saves <b class="font-semibold text-target-ink">{@saved_hours} h</b>.
+          What you already know saves <b class="font-semibold text-transfer">{@saved_hours} h</b>.
         </span>
       </p>
       <:field>
@@ -77,7 +78,7 @@ defmodule SwitchbackWeb.PathComponents do
         <.session_field
           :if={today_session?(@today_info)}
           today={@today_info}
-          date={Clock.today()}
+          date={@today}
           minutes={@current_scope.learner.minutes_per_day}
           error?={@error?}
           early?={false}
@@ -85,7 +86,7 @@ defmodule SwitchbackWeb.PathComponents do
         <.today_link
           :if={@plan && !@nothing? && !today_session?(@today_info)}
           today={@today_info}
-          date={Clock.today()}
+          date={@today}
           minutes={@current_scope.learner.minutes_per_day}
         />
       </:field>
@@ -176,6 +177,7 @@ defmodule SwitchbackWeb.PathComponents do
   attr :days_message, :string, default: nil
   attr :alternative, :map, default: nil
   attr :pinned, :any, default: nil
+  attr :today, Date, required: true
   attr :current_scope, :map, required: true
 
   def schedule_card(assigns) do
@@ -247,7 +249,7 @@ defmodule SwitchbackWeb.PathComponents do
       <div id="schedule-chart-slot" class="px-5 pb-4.5">
         <.schedule_chart
           rows={@rows}
-          today={Clock.today()}
+          today={@today}
           finish={@plan.finish_date}
           minutes={@current_scope.learner.minutes_per_day}
           weekdays={@current_scope.learner.weekdays}
@@ -267,9 +269,14 @@ defmodule SwitchbackWeb.PathComponents do
   attr :action_error, :any, default: nil
   attr :rule, :map, default: nil
   attr :numbers, :map, required: true
+  attr :today, Date, required: true
 
   def steps_section(assigns) do
-    assigns = assign(assigns, :tab_stop_id, tab_stop_id(assigns.pinned, assigns.rows))
+    assigns =
+      assign(assigns,
+        tab_stop_id: tab_stop_id(assigns.pinned, assigns.rows),
+        last_kind: assigns.rows |> List.last() |> then(&(&1 && &1.skill.kind)) || :tool
+      )
 
     ~H"""
     <section id="steps-section" aria-labelledby="steps-heading">
@@ -307,20 +314,24 @@ defmodule SwitchbackWeb.PathComponents do
         <% end %>
       </div>
       <.action_error id="path-action-error" message={@action_error} />
-      <div class="relative overflow-x-auto">
-        <table id="steps-table" class="w-full min-w-170 table-fixed border-collapse text-small">
+      <div class="relative overflow-x-auto [container:steps/inline-size]">
+        <table id="steps-table" class="w-full min-w-185 table-fixed border-collapse text-small">
           <caption class="sr-only">
-            The steps in the order you learn them: level, dates and hours. Open a step for what it needs first, the math and the why.
+            The steps in the order you learn them, drawn as one line with a station per step: a double ring where a skill you know shortens the step. Level, dates and hours. Open a step for what it needs first, the math and the why.
           </caption>
           <colgroup>
+            <col style="width: 56px" />
             <col />
-            <col style="width: 88px" />
+            <col style="width: 190px" />
             <col style="width: 176px" />
             <col style="width: 72px" />
             <col style="width: 48px" />
           </colgroup>
           <thead>
             <tr class="text-caption font-label text-muted">
+              <th scope="col" class="h-8.5 border-b border-line-strong">
+                <span class="sr-only">Station</span>
+              </th>
               <th scope="col" class={[th_class(), "text-left"]}>Step</th>
               <th scope="col" class={[th_class(), "text-left"]}>Level</th>
               <th scope="col" class={[th_class(), "text-left"]}>Dates</th>
@@ -331,15 +342,31 @@ defmodule SwitchbackWeb.PathComponents do
           <.step_group
             :for={row <- @rows}
             row={row}
+            today={@today}
             open?={row.id == @pinned}
             tab_stop?={row.id == @tab_stop_id}
             rule={@rule}
             numbers={@numbers}
           />
           <tfoot>
-            <tr>
-              <th scope="row" colspan="3" class="px-3 pt-3 text-left font-semibold">In all</th>
-              <td id="steps-total" class="px-3 pt-3 text-right font-semibold tabular-nums">
+            <tr data-terminus-row>
+              <td
+                data-cell="seg"
+                class="relative p-0 before:absolute before:top-0 before:bottom-1/2 before:left-[calc(50%-3px)] before:w-1.5 before:bg-(--fam)"
+                style={fam(@last_kind)}
+              >
+                <span
+                  class="relative z-1 mx-auto block h-2 w-6 rounded-full bg-(--fam)"
+                  aria-hidden="true"
+                ></span>
+              </td>
+              <th scope="row" colspan="3" class="h-16 px-3 text-left font-normal" data-cell="terminus">
+                <span id="steps-terminus" class="text-title font-bold">
+                  Arrive {Format.weekday_date(@plan.finish_date, @today)}
+                  <span class="ml-2 text-base font-normal text-muted">{count(@plan.weeks, "week")} from today</span>
+                </span>
+              </th>
+              <td id="steps-total" data-cell="hours" class="px-3 text-right font-bold tabular-nums">
                 <span class="sr-only">In all </span>{@plan.total_hours} h
               </td>
               <td></td>
@@ -350,9 +377,6 @@ defmodule SwitchbackWeb.PathComponents do
     </section>
     """
   end
-
-  defp short(date, true), do: Calendar.strftime(date, "%-d %b %Y")
-  defp short(date, false), do: Calendar.strftime(date, "%-d %b")
 
   defp days_label(days) do
     names = Enum.map(days, &Enum.at(@weekday_names, &1 - 1))
@@ -373,7 +397,7 @@ defmodule SwitchbackWeb.PathComponents do
 
   defp pinned_name(rows, id), do: Enum.find_value(rows, &(&1.id == id && &1.step.skill_name))
 
-  defp td, do: "h-12 border-b border-line px-3 align-middle whitespace-nowrap"
+  defp td, do: "h-16 border-b border-line px-3 align-middle whitespace-nowrap"
 
   attr :form, :any, required: true
   attr :learner, :map, required: true
@@ -521,6 +545,7 @@ defmodule SwitchbackWeb.PathComponents do
   end
 
   attr :row, :map, required: true
+  attr :today, Date, required: true
   attr :open?, :boolean, required: true
   attr :tab_stop?, :boolean, required: true
   attr :rule, :map, default: nil
@@ -532,58 +557,68 @@ defmodule SwitchbackWeb.PathComponents do
       id={"step-#{@row.id}"}
       data-current={@row.current?}
       data-step={@row.id}
+      data-open={@open? && ""}
       data-needs={Enum.map_join(@row.needs, " ", & &1.skill_id)}
     >
-      <tr
-        phx-click="toggle"
-        phx-value-id={@row.id}
-        data-open={@open? && ""}
-        class={["cursor-pointer", @open? && "bg-page shadow-card"]}
-      >
-        <th scope="row" class={[td(), "relative text-left font-normal"]}>
-          <.ribbon :if={@row.current?} class="absolute top-0 -left-0.5" />
-          <span class="flex items-center gap-2.5">
-            <span
-              aria-hidden="true"
-              data-part="badge"
-              class={[
-                "grid size-5.5 shrink-0 place-items-center rounded-full text-tick font-heavy",
-                if(@row.status == :partial,
-                  do: "bg-partial text-ink shadow-[inset_0_0_0_1px_var(--color-partial-edge)]",
-                  else: "bg-primary text-white"
-                )
-              ]}
-            >
-              {@row.number}
-            </span>
+      <tr data-head phx-click="toggle" phx-value-id={@row.id} class="cursor-pointer">
+        <td data-cell="seg" class={seg(@row.number == 1)} style={fam(@row.skill.kind)}>
+          <LevelLine.station
+            number={@row.number}
+            kind={@row.skill.kind}
+            partial={@row.status == :partial}
+            here={@row.current?}
+            interchange={@row.helper != nil}
+          />
+          <span class="sr-only">{station_words(@row)}</span>
+        </td>
+        <th scope="row" data-cell="step" class={[td(), "text-left font-normal"]}>
+          <span class="flex items-center gap-3">
             <.skill_icon
               icon={@row.skill.icon}
               kind={@row.skill.kind}
               custom={@row.skill.custom?}
-              size={16}
+              size={18}
             />
-            <span data-part="name" class="truncate text-title font-semibold tracking-title text-ink">
-              <span class="sr-only">Step {@row.number}: </span>{@row.step.skill_name}
-            </span>
-            <span
-              :if={@row.current?}
-              id="today-tag"
-              class="shrink-0 rounded-full bg-primary-soft px-2 py-0.5 text-caption font-label text-primary"
-            >
-              Today<span class="sr-only">, continue here</span>
+            <span class="min-w-0">
+              <span
+                data-part="name"
+                class="block truncate text-title font-semibold tracking-title text-ink"
+              >
+                <span class="sr-only">Step {@row.number}: </span>{@row.step.skill_name}
+              </span>
+              <span data-part="sub" class="block truncate text-caption text-muted">
+                <span class={["font-label", LevelLine.family_text(@row.skill.kind)]}>
+                  {LevelLine.family_name(@row.skill.kind)}
+                </span>
+                <span :if={@row.current?} id="today-tag" class="font-semibold text-ink">
+                  · Today<span class="sr-only">, continue here</span>
+                </span>
+                <span :if={@row.helper}>
+                  · {@row.helper.name} saves <b class="font-semibold text-transfer">{@row.saves} h</b>
+                </span>
+              </span>
             </span>
           </span>
         </th>
-        <td data-level class={[td(), "text-ink-2 tabular-nums"]}>
-          {@row.step.held_level}<span aria-hidden="true"> → </span><span class="sr-only"> to </span>{@row.step.target_level}
+        <td data-level data-cell="level" data-label="Level" class={[td(), "text-ink-2 tabular-nums"]}>
+          <span class="inline-flex items-center gap-2.5">
+            <LevelLine.level_meter
+              held={@row.step.held_level}
+              target={@row.step.target_level}
+              kind={@row.skill.kind}
+            />
+            <span>
+              {@row.step.held_level}<span aria-hidden="true"> → </span><span class="sr-only"> to </span>{@row.step.target_level}
+            </span>
+          </span>
         </td>
-        <td data-dates class={[td(), "text-ink-2"]}>
-          <.dates slot={@row.slot} />
+        <td data-dates data-cell="dates" data-label="Dates" class={[td(), "text-ink-2"]}>
+          <.dates slot={@row.slot} today={@today} />
         </td>
-        <td data-hours class={[td(), "text-right font-semibold tabular-nums"]}>
+        <td data-hours data-cell="hours" class={[td(), "text-right font-bold tabular-nums"]}>
           {@row.estimate.total} h
         </td>
-        <td class={[td(), "pr-1 pl-2 text-right"]}>
+        <td data-cell="open" class={[td(), "pr-1 pl-2 text-right"]}>
           <.button
             id={"open-#{@row.id}"}
             type="button"
@@ -603,8 +638,9 @@ defmodule SwitchbackWeb.PathComponents do
           </.button>
         </td>
       </tr>
-      <tr :if={@open?} id={"step-detail-#{@row.id}"} class="bg-page shadow-card">
-        <td colspan="5" class="px-3 pt-1 pb-4 pl-11">
+      <tr :if={@open?} id={"step-detail-#{@row.id}"} data-detail>
+        <td data-cell="seg" class={seg(false)} style={fam(@row.skill.kind)}></td>
+        <td colspan="5" data-cell="detail" class="px-3 pt-1 pb-4">
           <.detail row={@row} rule={@rule} numbers={@numbers} />
         </td>
       </tr>
@@ -612,25 +648,39 @@ defmodule SwitchbackWeb.PathComponents do
     """
   end
 
+  defp seg(first?) do
+    [
+      "relative p-0 text-center before:absolute before:bottom-0 before:left-[calc(50%-3px)] before:w-1.5 before:bg-(--fam)",
+      if(first?, do: "before:top-1/2", else: "before:top-0")
+    ]
+  end
+
+  defp fam(kind), do: "--fam: var(--color-family-#{kind})"
+
+  defp station_words(row) do
+    [
+      if(row.current?, do: "today, you are here", else: nil),
+      if(row.status == :partial, do: "part-way", else: "to learn"),
+      row.helper && "shortened by #{row.helper.name}"
+    ]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(", ")
+  end
+
   attr :slot, :any, required: true
+  attr :today, Date, required: true
 
   defp dates(%{slot: %{start_date: nil}} = assigns) do
     ~H|<span aria-hidden="true" class="text-muted">—</span><span class="sr-only">No time</span>|
   end
 
   defp dates(assigns) do
-    assigns =
-      assign(assigns,
-        today?: assigns.slot.start_date == Clock.today(),
-        years?: assigns.slot.start_date.year != assigns.slot.end_date.year
-      )
-
     ~H"""
     <span class="tabular-nums">
-      <b :if={@today?} class="font-semibold text-primary">Today</b>
-      <span :if={!@today?}>{short(@slot.start_date, @years?)}</span>
+      <b :if={@slot.start_date == @today} class="font-semibold text-ink">Today</b>
+      <span :if={@slot.start_date != @today}>{Format.date(@slot.start_date, @today)}</span>
       <span aria-hidden="true" class="px-1 text-muted">→</span><span class="sr-only"> to </span>
-      {short(@slot.end_date, @years?)}
+      {Format.date(@slot.end_date, @today)}
     </span>
     """
   end
@@ -647,12 +697,7 @@ defmodule SwitchbackWeb.PathComponents do
         <dd id={"needs-first-#{@row.id}"} class="flex flex-wrap gap-x-4 text-ink-2">
           <span :if={@row.needs == []}>Nothing</span>
           <span :for={dep <- @row.needs} class="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              class="grid size-4.5 place-items-center rounded-full bg-primary text-tick font-heavy text-white"
-            >
-              {dep.number}
-            </span>
+            <LevelLine.station number={dep.number} kind={dep.kind} small />
             <span class="sr-only">Step {dep.number}, </span>{dep.name}
           </span>
         </dd>

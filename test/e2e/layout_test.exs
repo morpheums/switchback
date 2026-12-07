@@ -185,6 +185,29 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
     assert_receive {:overflow, [0, 0, "flex"]}
   end
 
+  @tag browser_context_opts: [viewport: %{width: 390, height: 844}]
+  test "at 390 Learning path does not scroll sideways, and its step rows stack", %{conn: conn} do
+    test = self()
+
+    conn
+    |> sign_in(learner_with_goal([{"Elixir", 3}, {"Phoenix", 3}]))
+    |> visit(~p"/path")
+    |> assert_has(".phx-connected #steps-table [data-step-button]")
+    |> evaluate(
+      """
+      (async () => {
+        await document.fonts.ready;
+        const table = document.querySelector('#steps-table');
+        const step = table.querySelector('tr[data-head]');
+        return [document.documentElement.scrollWidth - document.documentElement.clientWidth, table.parentElement.scrollWidth - table.parentElement.clientWidth, getComputedStyle(step).display];
+      })()
+      """,
+      &send(test, {:overflow, &1})
+    )
+
+    assert_receive {:overflow, [0, 0, "grid"]}
+  end
+
   defp open_profile_row(conn, attrs \\ %{}) do
     scope = learner_with_goal([{"Elixir", 3}])
     [%{skill_id: id}] = Learners.list_goal_skills(scope)

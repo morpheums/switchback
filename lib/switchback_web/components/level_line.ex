@@ -2,6 +2,8 @@ defmodule SwitchbackWeb.LevelLine do
   @moduledoc "A level as five stops on a line in its skill family's colour, filled to the level."
   use Phoenix.Component
 
+  import SwitchbackWeb.CoreComponents, only: [icon: 1]
+
   alias Switchback.Skills.Rubric
 
   @xs [7, 27.5, 48, 68.5, 89]
@@ -211,36 +213,69 @@ defmodule SwitchbackWeb.LevelLine do
   @doc """
   A step's station: its number in a ring of the skill family's colour.
 
-  Part-way is half amber; an interchange, a step a known skill shortens, takes a second ring.
-  The caller supplies the screen-reader text.
+  Part-way is half amber, done a neutral fill with a check, and today's step the signal disc.
+  An interchange, a step a known skill shortens, takes a second ring. The caller supplies the screen-reader text.
   """
   attr :number, :integer, required: true
   attr :kind, :atom, required: true, values: Switchback.Skills.Skill.kinds()
   attr :partial, :boolean, default: false
+  attr :done, :boolean, default: false
+  attr :here, :boolean, default: false
   attr :interchange, :boolean, default: false
   attr :small, :boolean, default: false
   attr :rest, :global
 
   def station(assigns) do
+    assigns = assign(assigns, :status, status(assigns))
+
     ~H"""
     <span
       aria-hidden="true"
       data-part="badge"
       data-station
+      data-status={@status}
+      data-here={@here && ""}
       data-interchange={@interchange && ""}
       style={"--fam: var(--color-family-#{@kind})"}
       class={[
-        "relative inline-grid shrink-0 place-items-center rounded-full border-(--fam) bg-white leading-none font-bold text-ink tabular-nums",
-        if(@small, do: "size-5 border-[2.5px] text-[11.5px]", else: "size-6 border-3 text-[12.5px]"),
-        @interchange && "border-shell outline-2 outline-offset-2 outline-shell",
-        @partial && "bg-[linear-gradient(to_top,var(--color-partial)_50%,white_50%)]"
+        "relative inline-grid shrink-0 place-items-center rounded-full leading-none font-bold tabular-nums",
+        size(@small, @here),
+        fill(@status, @here),
+        border(@status, @here, @interchange)
       ]}
       {@rest}
     >
-      {@number}
+      <.icon :if={@status == "done" && !@here} name="hero-check-micro" class="size-3.5" />
+      <%= if @status != "done" or @here do %>
+        {@number}
+      <% end %>
     </span>
     """
   end
+
+  defp status(%{done: true}), do: "done"
+  defp status(%{partial: true}), do: "partial"
+  defp status(_assigns), do: "learn"
+
+  defp border(_status, true, _interchange),
+    do: "border-signal outline-[1.5px] outline-offset-2 outline-signal"
+
+  defp border("done", false, _interchange), do: "border-target"
+  defp border(_status, false, true), do: "border-shell outline-2 outline-offset-2 outline-shell"
+  defp border(_status, false, false), do: "border-(--fam)"
+
+  defp fill(_status, true), do: "bg-signal text-white"
+  defp fill("done", false), do: "bg-target text-white"
+
+  defp fill("partial", false),
+    do: "bg-[linear-gradient(to_top,var(--color-partial)_50%,white_50%)] text-ink"
+
+  defp fill(_status, false), do: "bg-white text-ink"
+
+  defp size(true, true), do: "size-5.5 border-[2.5px] text-[11.5px]"
+  defp size(true, false), do: "size-5 border-[2.5px] text-[11.5px]"
+  defp size(false, true), do: "size-7 border-3 text-[12.5px]"
+  defp size(false, false), do: "size-6 border-3 text-[12.5px]"
 
   @family_names %{
     language: "Language",

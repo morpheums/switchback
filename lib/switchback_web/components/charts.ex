@@ -8,7 +8,9 @@ defmodule SwitchbackWeb.Charts do
 
   import SwitchbackWeb.CoreComponents, only: [skill_icon: 1]
 
-  @hatch "bg-[repeating-linear-gradient(135deg,transparent_0_3px,oklch(0.36_0.147_340/0.35)_3px_4px)]"
+  alias SwitchbackWeb.LevelLine
+
+  @hatch "bg-[repeating-linear-gradient(135deg,transparent_0_3px,oklch(0.3_0.006_256/0.35)_3px_4px)]"
 
   @doc "Done, Planned, Missed and Planned by today: shapes and fills, never colour alone."
   def progress_key(assigns) do
@@ -82,13 +84,15 @@ defmodule SwitchbackWeb.Charts do
                 aria-pressed={to_string(row.id == @pinned)}
                 class="flex w-full min-w-0 cursor-pointer items-center gap-2.5 text-left"
               >
-                <span
-                  aria-hidden="true"
-                  data-part="badge"
-                  class="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-tick font-heavy text-white"
-                >
-                  {row.number}
-                </span>
+                <LevelLine.station
+                  number={row.number}
+                  kind={row.skill.kind}
+                  done={row.planned > 0 and row.done >= row.planned}
+                  partial={row.done > 0 and row.done < row.planned}
+                  here={row.current?}
+                  small
+                />
+                <span class="sr-only">{badge_words(row)}</span>
                 <.skill_icon
                   icon={row.skill.icon}
                   kind={row.skill.kind}
@@ -121,6 +125,13 @@ defmodule SwitchbackWeb.Charts do
     </div>
     """
   end
+
+  defp badge_words(%{planned: planned, done: done}) when planned > 0 and done >= planned,
+    do: "Done. "
+
+  defp badge_words(%{current?: true}), do: "Today's step. "
+  defp badge_words(%{done: done}) when done > 0, do: "Part-way. "
+  defp badge_words(_row), do: ""
 
   attr :row, :map, required: true
   attr :scale, :integer, required: true
