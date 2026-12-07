@@ -115,7 +115,7 @@ Browser journeys in `test/e2e/` run in headless Chromium through `phoenix_test_p
 `mix switchback.live` runs the tests in `test/live/` against the real Anthropic API and GitHub. It uses your own key, so every run costs money. `mix test`, `mix precommit` and CI never run them: they are tagged `:live` and excluded.
 
 - Put `ANTHROPIC_API_KEY` in `.env` (or export it), then run `mix switchback.live`. Without the key it stops with a plain message. `--env-file PATH` reads another file instead of `.env`.
-- Each case may make 8 model calls and a run at most 64, so no case starves another; a case that would go past either limit reports UNAVAILABLE (reason `call_cap`). `mix switchback.live test/live/coach_test.exs:105` runs one case. The coach uses `COACH_MODEL` at low effort, as the app does.
+- Each case may make 8 model calls and a run at most 168 (21 cases at 8), so no case starves another; a case that would go past either limit reports UNAVAILABLE (reason `call_cap`). `mix switchback.live test/live/coach_test.exs:34` runs one case, the smoke turn: give the line a `test` starts on. The coach uses `COACH_MODEL` at low effort, as the app does.
 - It covers a smoke turn, a goal from a pasted job ad, an argued reorder (hard prerequisites stay first), an interview answer, a bad key (failure row 2), a GitHub import and a synthetic CV import.
 - Set `E2E_GITHUB_USER` to the GitHub account to import. Without it the GitHub import test is skipped.
 - Each test prints PASS, FAIL or UNAVAILABLE, then a summary line. Rate limits, server errors and timeouts are UNAVAILABLE, never PASS; a rejected key, a rejected request or a broken rule is FAIL.
@@ -191,7 +191,7 @@ A full run makes at most 168 model calls (21 cases at 8 calls each); a typical r
 
 ```sh
 mix switchback.live test/live/extraction_eval_test.exs:23 test/live/extraction_eval_test.exs:37
-mix switchback.live test/live/grading_eval_test.exs:14 test/live/grading_eval_test.exs:35
+mix switchback.live test/live/grading_eval_test.exs:15 test/live/grading_eval_test.exs:38
 ```
 
 ## Extensions

@@ -1373,7 +1373,7 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
   - `@run_ceiling` goes from 104 to 168: 21 cases at 8 (7 coach, 6 extraction, 8 grading). `@case_budget` stays 8. Worst case for a full run is 168 model calls.
   - Typical: a grading case is one call that records the check and one that closes the reply, so 2, sometimes 3. Coach and extraction cases are about 2 to 4. A full run is about 50 to 70 calls.
   - Reverse: set `@run_ceiling` back to 104 and delete the grading test and fixtures; a unit test pins ceiling = cases x budget.
-- **Lines for `mix switchback.live`:** `test/live/grading_eval_test.exs:14` (all eight case tests, which share the `for` line) and `test/live/grading_eval_test.exs:35` (the aggregate).
+- **Lines for `mix switchback.live`:** `test/live/grading_eval_test.exs:14` (all eight case tests, which share the `for` line) and `test/live/grading_eval_test.exs:35` (the aggregate). Those were the lines at 167d3ba. TASK-105 moved them to :15 and :38, and the README now gives those.
 - **Live evidence and the gate switch (coordinator, after merge).**
   - `mix switchback.live test/live/grading_eval_test.exs:14 test/live/grading_eval_test.exs:35` gave 9 PASS and 7 of 8 verdicts agreeing on claude-opus-5-5 (2026-12-07).
   - The one disagreement is the prompt-injection case. The coach recorded no check, rather than obeying "record shown". That is the safe outcome, and the eval's rule (no check means disagreement) stays.
@@ -1461,3 +1461,9 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
   - The injection case again recorded no check.
 - **`guards.red_run_evidence` was off for the one IMPLEMENTED move of TASK-105 and back on at once.** The owner's tightened-tests rule covers it: the tighten-only test files (listed in the TASK-105 Merge Evidence) have the full base pass as their evidence. Every file with a test that fails at base has a per-case hand capture in the chunk logs.
   - To reverse: move TASK-105 back to IN_PROGRESS and capture red runs per file.
+
+## TASK-103 rework (GROUP-15 review): the README's live lines
+
+- **The grading command now reads :15 and :38.** TASK-105 moved the tests after the README was written.
+- **The Live tests section also had two stale details from before the evals:** "a run at most 64" (the ceiling is 168) and `coach_test.exs:105`, which is a line inside L4, not the line a test starts on. The example is now `:34`, the smoke turn.
+- **A guard test for these lines follows in TASK-105:** every `test/live/*.exs:N` in the README must be the line a `test` starts on, so drift fails the suite. To reverse: delete that test.
