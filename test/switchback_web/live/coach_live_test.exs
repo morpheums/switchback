@@ -158,6 +158,32 @@ defmodule SwitchbackWeb.CoachLiveTest do
       refute has_element?(coach, "[id^=coach-replies]")
     end
 
+    test "a years question shows one reply per rubric line, and Expert's years can be sent", %{
+      conn: conn
+    } do
+      invented = ["Under 1 year", "1-2 years", "2-4 years", "4+ years"]
+
+      script([
+        Fixture.tool_use([{"offer_replies", %{"kind" => "years", "replies" => invented}}]),
+        Fixture.text("How many years have you used Elixir?"),
+        Fixture.text("Noted.")
+      ])
+
+      coach = mount_coach(conn)
+      send_message(coach, "Check my Elixir level")
+      render_async(coach, @await)
+
+      assert has_element?(coach, "#coach-reply-4", "7 years or more")
+      refute has_element?(coach, "#coach-reply-5")
+      refute has_element?(coach, "#coach-replies button", "4+")
+
+      coach |> element("#coach-reply-4") |> render_click()
+      render_async(coach, @await)
+
+      assert %{"messages" => messages} = last_request()
+      assert List.last(messages)["content"] == sent("Skill profile", "7 years or more")
+    end
+
     test "a reply offered by an older turn is gone and cannot be sent", %{conn: conn} do
       Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
         Req.Test.json(conn, Fixture.tool_use([{"offer_replies", %{"replies" => ["A little"]}}]))

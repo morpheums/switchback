@@ -166,8 +166,8 @@ The first command should list the commits for that decision. The second should s
 ### D17. Levels follow a visible rubric of years, depth and recency
 - **When:** day 2 · **Area:** product / profile
 - **Context:** imports only estimate a level, and I asked whether years should count for seniority, not just code. Repo dates are a weak stand-in for years of use.
-- **Choice:** one 1 to 5 rubric in `priv/data/level_rubric.json`: years, what was built and how recent, per level. Skill profile shows it on request, and each level label links to its line. The coach's fixed prompt carries the rubric text: it names the line an answer meets, asks for years and what was built when missing, and never sets a level from repo data alone. A CV's years come from its job dates, cited in the evidence; GitHub says "repos since 2019", never years.
-- **Why:** years are one input, never the whole score. One file feeds the page and the prompt, so they cannot disagree. The import's level rule stays as the starting estimate.
+- **Choice:** one 1 to 5 rubric in `priv/data/level_rubric.json`: years, what was built and how recent, per level. Skill profile shows it on request, and each level label links to its line. The coach's fixed prompt carries the rubric text: it names the line an answer meets, asks for years and what was built when missing, and never sets a level from repo data alone. When the coach asks for years, the server builds its reply buttons from the same file, one per level, so Expert can always be picked. A CV's years come from its job dates, cited in the evidence; GitHub says "repos since 2019", never years.
+- **Why:** years are one input, never the whole score. One file feeds the page, the prompt and the coach's year buttons, so they cannot disagree. The import's level rule stays as the starting estimate.
 - **Commits:** `git log --grep="Decision: D17"`
 
 ### D18. Estimate, then confirm

@@ -580,6 +580,17 @@ defmodule Switchback.Coach.ToolsTest do
              Tools.dispatch(scope, "offer_replies", %{"replies" => five ++ ["r6"]})
   end
 
+  test "offer_replies kind years sends one reply per rubric line, whatever the model wrote", %{
+    scope: scope
+  } do
+    years = ["Under 1 year", "1 to 2 years", "2 to 4 years", "4 to 7 years", "7 years or more"]
+
+    for replies <- [nil, [], ["Under 1 year", "1-2 years", "2-4 years", "4+ years"]] do
+      assert {:ok, %{replies: ^years}} =
+               Tools.dispatch(scope, "offer_replies", %{"kind" => "years", "replies" => replies})
+    end
+  end
+
   test "unknown tool name is an error and never creates an atom", %{scope: scope} do
     name = "no_such_tool_#{System.unique_integer([:positive])}"
     assert {:error, message} = Tools.dispatch(scope, name, %{})
