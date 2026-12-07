@@ -1332,3 +1332,22 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
   - Reverse: drop `variant="solid" autofocus` in agent_connect.ex.
 - **No change for `/dev/demo`.**
   - The review said Copy token would crash the demo page. It cannot: the account menu, and the dialog inside it, render only with a learner scope (`layouts.ex:211`), and `DemoLive` passes none.
+
+## TASK-101: the extraction evaluation
+
+- **Fixture format: one Elixir module.**
+  - `test/support/fixtures/evals/documents.ex` (`Switchback.Fixtures.Evals`) holds the six documents as `%{id, kind, text, expected}`, so a pure test reads text and expected skills together. The fixtures dir already holds Elixir modules.
+  - Three invented CVs and three invented ads, 150 to 165 words each, each with at least one implied skill (HCL implies Terraform, TSX implies TypeScript, "dataframes" implies Pandas, and so on). No email, link or real name; a pure test checks the expected names resolve in the kit plus overlay, the sizes, and the kinds.
+  - Reverse: split into `.txt` files and read them with `File.read!/1`.
+- **Empty-case scoring.**
+  - Nothing found and nothing expected scores 1.0 and 1.0. When exactly one side is empty both scores are 0.0 (the brief fixes found-without-expected precision and nothing-found recall; the other two corners follow by symmetry). Documented in the `@doc`.
+  - Reverse: change `ratio/3` in `test/support/eval_score.ex`.
+- **Case-insensitive, deduplicated sets.** Names are trimmed and downcased and repeats ignored, so "sql" matches "SQL" and a repeated row cannot raise precision. Pooling prefixes each name with its document's index, so Git found in a CV does not satisfy Git expected in an ad.
+- **Case structure: one test per document, plus one pooling test.**
+  - `LiveCase` gives every test its own call budget (`LiveGate.begin_case/0`), so six documents in one test would share 8 calls. Each document test writes `_build/live/extraction-doc-<id>.json` and asserts only that the coach found something.
+  - The last test reads the six files, pools them, writes the artifact with date and model, prints one summary line and asserts precision and recall at least 0.8. With `--seed 0` the order is definition order. A missing document file (UNAVAILABLE or a narrowed run) makes the pooling test UNAVAILABLE, never a pass.
+  - Reverse: one test looping the six documents, with the case budget raised to 48.
+- **Call ceiling.**
+  - Worst case before: 6 coach cases at 8 calls plus the bad-key case at 1 = 49 (the GitHub import makes no model call). Now six more cases at 8 = 97. `@run_ceiling` is 104, 13 cases at 8, leaving 7 spare. `@case_budget` stays 8.
+  - Reverse: set `@run_ceiling` back to 64 and delete the six document tests.
+- **The scorer's tests sit in `live_harness_test.exs`, which is `async: false`.** The file exists with that setting, and the new tests touch no shared state. Reverse: move them to their own file with `async: true`.

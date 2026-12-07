@@ -2,8 +2,10 @@ defmodule Switchback.LiveHarnessTest do
   use ExUnit.Case, async: false
 
   alias Switchback.Coach.{Anthropic, Error}
+  alias Switchback.{EvalScore, LiveCase, LiveFormatter, LiveGate}
   alias Switchback.Fixtures.Anthropic, as: Fixture
-  alias Switchback.{LiveCase, LiveFormatter, LiveGate}
+  alias Switchback.Fixtures.Evals
+  alias Switchback.Skills.Seed
 
   @moduletag :capture_log
 
@@ -89,6 +91,49 @@ defmodule Switchback.LiveHarnessTest do
     assert %Switchback.LiveUnavailable{message: capped} = reason_for(error)
     assert capped =~ "call_cap"
     refute capped =~ "connection"
+  end
+
+  test "the extraction score is exact, case-blind, and counts a miss and an extra" do
+    assert %{precision: 1.0, recall: 1.0} =
+             EvalScore.precision_recall(~w(Elixir sql), ~w(SQL elixir))
+
+    assert %{precision: 1.0, recall: 0.5} = EvalScore.precision_recall(~w(Elixir), ~w(Elixir SQL))
+    assert %{precision: 0.5, recall: 1.0} = EvalScore.precision_recall(~w(Elixir Git), ~w(Elixir))
+
+    assert %{precision: 1.0, recall: 1.0} =
+             EvalScore.precision_recall(~w(Elixir Elixir), ~w(Elixir))
+  end
+
+  test "the extraction score fixes the empty cases" do
+    assert %{precision: 1.0, recall: 1.0} = EvalScore.precision_recall([], [])
+    assert %{precision: +0.0, recall: +0.0} = EvalScore.precision_recall(~w(Git), [])
+    assert %{recall: +0.0} = EvalScore.precision_recall([], ~w(Git))
+  end
+
+  test "pooling keeps each document's names apart" do
+    pairs = [{~w(Elixir), ~w(Elixir)}, {~w(Elixir), ~w(SQL)}]
+
+    assert %{precision: 0.5, recall: 0.5} = EvalScore.pooled(pairs)
+  end
+
+  test "the extraction fixtures are three CVs and three ads, sized, with expected skills in the catalogue" do
+    catalogue =
+      MapSet.new(
+        Enum.map(Seed.kit_skills!(), & &1["name"]) ++
+          Enum.map(Seed.overlay!()["added"], & &1["name"])
+      )
+
+    assert Enum.frequencies_by(Evals.all(), & &1.kind) == %{cv: 3, ad: 3}
+
+    for doc <- Evals.all() do
+      words = doc.text |> String.split() |> length()
+      assert words in 150..300, "#{doc.id} has #{words} words"
+
+      assert doc.expected -- MapSet.to_list(catalogue) == [],
+             "#{doc.id} expects a skill outside the catalogue"
+
+      refute doc.text =~ ~r/@|https?:/, "#{doc.id} holds an email or link"
+    end
   end
 
   defp reason_for(error) do
