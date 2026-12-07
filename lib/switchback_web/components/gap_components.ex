@@ -2,39 +2,10 @@ defmodule SwitchbackWeb.GapComponents do
   @moduledoc "Gap analysis pieces: where a skip credit comes from, the check action and detail, and the add-a-skill panel."
   use SwitchbackWeb, :html
 
-  @doc """
-  The label saying where a skip credit comes from; text and an icon, never colour alone.
+  alias SwitchbackWeb.{Format, SkillSearch}
 
-  `compact` is the route rows' form: a checked credit is an icon named and titled by its text,
-  and the generic estimate is visually hidden text.
-  """
+  @doc "The label saying where a skip credit comes from: words and an icon, never colour alone, never a tooltip."
   attr :helper, :map, required: true
-  attr :compact, :boolean, default: false
-
-  def credit_source(%{compact: true} = assigns) do
-    assigns = assign(assigns, :source, source(assigns.helper))
-
-    ~H"""
-    <span
-      :if={@source.basis == "checked"}
-      data-part="credit-source"
-      data-basis="checked"
-      title={@source.text}
-      class="inline-flex shrink-0 text-ink-2"
-    >
-      <.icon name="hero-check-badge-micro" class="size-3.5" />
-      <span class="sr-only">, {@source.text}</span>
-    </span>
-    <span
-      :if={@source.basis != "checked"}
-      data-part="credit-source"
-      data-basis={@source.basis}
-      class="sr-only"
-    >
-      , {@source.text}
-    </span>
-    """
-  end
 
   def credit_source(assigns) do
     assigns = assign(assigns, :source, source(assigns.helper))
@@ -43,11 +14,10 @@ defmodule SwitchbackWeb.GapComponents do
     <span
       data-part="credit-source"
       data-basis={@source.basis}
-      title={@source.text}
-      class="inline-flex min-w-0 items-center gap-1 text-caption font-label text-ink-2"
+      class="inline-flex items-center gap-1 text-caption font-label text-ink-2"
     >
       <.icon :if={@source.basis == "checked"} name="hero-check-badge-micro" class="size-3.5 shrink-0" />
-      <span class="truncate">{@source.text}</span>
+      {@source.text}
     </span>
     """
   end
@@ -82,6 +52,7 @@ defmodule SwitchbackWeb.GapComponents do
 
   @doc "The question, quoted answer, reason and date of one check, with the Clear check button."
   attr :check, :map, required: true
+  attr :today, Date, required: true
 
   def check_detail(assigns) do
     ~H"""
@@ -97,7 +68,7 @@ defmodule SwitchbackWeb.GapComponents do
       </p>
       <div class="flex flex-wrap items-center gap-3">
         <span class="text-caption text-muted">
-          {verdict(@check.verdict)} · {Calendar.strftime(@check.updated_at, "%-d %b %Y")}
+          {verdict(@check.verdict)} · {Format.date(DateTime.to_date(@check.updated_at), @today)}
         </span>
         <.button
           id={"clear-check-#{@check.skill_id}"}
@@ -117,76 +88,45 @@ defmodule SwitchbackWeb.GapComponents do
   defp verdict(:partly), do: "Partly shown"
   defp verdict(:not_shown), do: "Not shown"
 
-  attr :add_form, :any, required: true
+  attr :add_form, Phoenix.HTML.Form, required: true
   attr :query, :string, required: true
   attr :searched?, :boolean, required: true
   attr :results?, :boolean, required: true
   attr :results, :any, required: true
   attr :custom_open?, :boolean, required: true
-  attr :custom_form, :any, required: true
+  attr :custom_form, Phoenix.HTML.Form, required: true
   attr :custom_errors, :list, required: true
   attr :kind_options, :list, required: true
 
   def add_panel(assigns) do
     ~H"""
-    <div id="add-goal-skill-panel" hidden class="mx-5 mb-3.5 rounded-md bg-sunken px-4 py-3.5">
-      <.form
-        id="add-goal-skill-form"
-        for={@add_form}
-        phx-change="search"
-        phx-submit="search"
-        autocomplete="off"
-      >
-        <.input
-          id="add-goal-skill-q"
-          field={@add_form[:q]}
-          type="search"
-          label="Add a skill to the goal"
-          placeholder="Search skills, for example Docker"
-          phx-debounce="150"
-          wrapper_class="mb-0"
-          class={input_class()}
-        />
-      </.form>
-      <ul
-        id="search-results"
-        phx-update="stream"
-        aria-label="Matching skills"
-        class={["mt-2 flex flex-wrap gap-2", !@results? && "hidden"]}
-      >
-        <li :for={{dom_id, skill} <- @results} id={dom_id}>
-          <.button
-            id={"result-button-#{skill.id}"}
-            type="button"
-            variant="small"
-            phx-click="add_result"
-            phx-value-id={skill.id}
-          >
-            <.icon name="hero-plus-micro" class="size-3" /> {skill.name}
-          </.button>
-        </li>
-      </ul>
-      <p :if={@searched? and not @results?} id="search-empty" class="mt-1.5 text-small text-muted">
-        Nothing in the graph matches. The last option adds it as a custom skill, which only you see.
-      </p>
-      <.button
-        :if={@searched? and !@custom_open?}
-        id="add-custom-option"
-        type="button"
-        variant="small"
-        class="mt-2"
-        phx-click="open_custom"
-      >
-        <.icon name="hero-plus-micro" class="size-3" /> Add “{@query}” as a custom skill
-      </.button>
+    <SkillSearch.panel
+      add_form={@add_form}
+      results?={@results?}
+      searched?={@searched?}
+      results={@results}
+      empty_message="Nothing in the graph matches. The last option adds it as a custom skill, which only you see."
+    >
+      <:after_results>
+        <.button
+          :if={@searched? and !@custom_open?}
+          id="add-custom-option"
+          type="button"
+          variant="small"
+          class="mt-2"
+          phx-click="open_custom"
+        >
+          <.icon name="hero-plus-micro" class="size-3" /> Add “{@query}” as a custom skill
+        </.button>
 
-      <.custom_skill_form
-        :if={@custom_open?}
-        form={@custom_form}
-        errors={@custom_errors}
-        kind_options={@kind_options}
-      />
-    </div>
+        <.custom_skill_form
+          :if={@custom_open?}
+          form={@custom_form}
+          errors={@custom_errors}
+          kind_options={@kind_options}
+        />
+      </:after_results>
+    </SkillSearch.panel>
     """
   end
 
@@ -310,4 +250,251 @@ defmodule SwitchbackWeb.GapComponents do
   defp input_class do
     "block h-9 w-full rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-2 aria-[invalid=true]:border-danger"
   end
+
+  attr :goal_noun, :string, required: true
+  attr :counts, :map, required: true
+  attr :saved, :integer, required: true
+  attr :estimates, :integer, required: true
+
+  def page_head(assigns) do
+    ~H"""
+    <h1
+      id="gap-heading"
+      class="scroll-mt-20 text-(length:--text-page) leading-[1.1] font-heavy tracking-page"
+    >
+      Gap analysis
+    </h1>
+    <p id="gap-lede" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
+      The {@goal_noun} needs <b class="font-semibold text-ink">{Format.plural(@counts.total, "skill")}</b>.
+      <.standing counts={@counts} />
+      <span :if={@saved > 0}>
+        What you know trims <b class="font-semibold text-transfer">{@saved} h</b> from the path.
+      </span>
+    </p>
+    <p :if={@estimates > 0} id="gap-estimates-note" class="mt-1.5 max-w-[54ch] text-small text-muted">
+      {@estimates} of your levels {if @estimates == 1, do: "is an estimate", else: "are estimates"}.
+      <.link navigate={~p"/profile"} class="underline underline-offset-3 hover:text-ink">
+        Check them on Skill profile
+      </.link>
+    </p>
+    """
+  end
+
+  attr :counts, :map, required: true
+
+  def standing(%{counts: %{total: total, new: total}} = assigns) when total > 0 do
+    ~H"""
+    {if @counts.total == 1, do: "It is", else: "All #{@counts.total} are"} new to you.
+    """
+  end
+
+  def standing(%{counts: %{total: total, partial: total}} = assigns) when total > 0 do
+    ~H"""
+    {if @counts.total == 1, do: "It is", else: "All #{@counts.total} are"} part-way.
+    """
+  end
+
+  def standing(%{counts: %{total: total, held: total}} = assigns) when total > 0 do
+    ~H"""
+    You already have all of them.
+    """
+  end
+
+  def standing(assigns) do
+    c = assigns.counts
+
+    clauses =
+      [{"You already have", c.held, nil}, {nil, c.partial, "part-way"}, {nil, c.new, "new"}]
+      |> Enum.reject(fn {_, n, _} -> n == 0 end)
+
+    last = length(clauses) - 1
+
+    clauses =
+      for {{lead, n, state}, i} <- Enum.with_index(clauses) do
+        %{
+          lead: if(i > 0 and i == last, do: "and #{lead}", else: lead),
+          n: n,
+          state: state && " #{if n == 1, do: "is", else: "are"} #{state}",
+          stop: if(i == last, do: ".", else: ",")
+        }
+      end
+
+    assigns = assign(assigns, clauses: clauses)
+
+    ~H"""
+    <%= for c <- @clauses do %>
+      {c.lead} <b class="font-semibold text-ink">{c.n}</b>{c.state}{c.stop}
+    <% end %>
+    """
+  end
+
+  attr :split, :map, required: true, doc: "`Layout.known_split/1`"
+  attr :hours, :integer, required: true
+  attr :sessions, :integer, required: true
+  attr :finish, Date, default: nil
+  attr :today, Date, required: true
+  attr :was, :map, default: nil, doc: "`%{hours, finish, known}` from before the last change"
+
+  def summary(assigns) do
+    known = assigns.split.at + assigns.split.part + assigns.split.carry
+
+    assigns =
+      assign(assigns,
+        known: known,
+        moved?: assigns.was != nil and assigns.was.hours != assigns.hours,
+        sources: sources(assigns.split)
+      )
+
+    ~H"""
+    <section
+      id="gap-summary"
+      aria-labelledby="gap-summary-title"
+      data-zero={@split.zero}
+      data-known={@known}
+      data-hours={@hours}
+      data-moved={@moved? && ""}
+      class="rounded-lg border border-line-strong bg-page px-5 pt-4 pb-4.5 shadow-card"
+    >
+      <h2 id="gap-summary-title" class="text-title leading-snug font-semibold text-ink-2">
+        <b id="summary-zero" data-value={@split.zero} class="font-bold text-ink">{@split.zero} h</b>
+        from zero
+        <span class="sr-only">minus</span><span
+          aria-hidden="true"
+          class="px-1.5 font-normal text-muted"
+        >−</span>
+        <b id="summary-known" data-value={@known} class="font-bold text-transfer">{@known} h</b>
+        you already know
+        <span class="sr-only">equals</span><span
+          aria-hidden="true"
+          class="px-1.5 font-normal text-muted"
+        >=</span>
+        <b id="summary-hours" data-value={@hours} class="font-bold text-ink">{@hours} h</b>
+        to learn
+        <span
+          :if={@moved?}
+          id="summary-was-hours"
+          data-value={@was.hours}
+          class="text-small font-normal text-muted"
+        >
+          (was {@was.hours} h)
+        </span>
+      </h2>
+      <div class="relative mt-10">
+        <div
+          id="summary-bar"
+          role="img"
+          aria-label={bar_label(@split, @hours, @finish, @today)}
+          class="relative flex h-8.5 gap-0.5"
+        >
+          <span
+            data-part="known-at"
+            style={"width: #{percent(@split.at, @split.zero)}"}
+            class="h-full min-w-1 rounded-l-md bg-transfer"
+          />
+          <span
+            data-part="known-part"
+            style={"width: #{percent(@split.part, @split.zero)}"}
+            class="h-full min-w-1 bg-transfer-2"
+          />
+          <span
+            data-part="known-carry"
+            data-grew={@moved? && @was.known < @known && ""}
+            style={"width: #{percent(@split.carry, @split.zero)}"}
+            class="h-full min-w-1 bg-transfer-3 data-[grew]:shadow-[inset_0_0_0_2px_var(--color-transfer)]"
+          />
+          <span class="flex h-full min-w-0 flex-1 items-center gap-1.5 overflow-hidden rounded-r-md border-2 border-l-0 border-dashed border-ink-2 bg-page px-3 text-small font-semibold whitespace-nowrap text-ink">
+            {@hours} h to learn
+            <span class="font-normal text-muted max-[760px]:hidden">{@sessions} sessions of 20 min</span>
+          </span>
+          <span
+            :if={@moved?}
+            id="summary-ghost"
+            aria-hidden="true"
+            style={"left: calc(#{percent(@was.known, @split.zero)} - 1px)"}
+            class="absolute -top-1.5 -bottom-1.5 w-0.5 bg-ink"
+          />
+        </div>
+        <span
+          :if={@moved?}
+          aria-hidden="true"
+          style={"left: #{percent(@was.known, @split.zero)}"}
+          class="absolute bottom-[calc(100%+8px)] -translate-x-1/2 text-caption whitespace-nowrap text-ink-2"
+        >
+          was {@was.hours} h
+        </span>
+        <span
+          :if={@finish}
+          id="summary-finish"
+          data-date={Date.to_iso8601(@finish)}
+          class="absolute right-0 bottom-[calc(100%+6px)] flex h-6.5 items-center gap-1.5 rounded-t-[5px] rounded-bl-[5px] bg-shell px-2.5 text-small font-semibold whitespace-nowrap text-on-shell"
+        >
+          <.icon name="hero-calendar-days-micro" class="size-3.5" />
+          Finish {Format.weekday_date(@finish, @today)}
+          <span
+            :if={@was && @was.finish && @was.finish != @finish}
+            id="summary-was-finish"
+            data-date={Date.to_iso8601(@was.finish)}
+            class="font-normal text-on-shell-muted"
+          >
+            was {Format.weekday_date(@was.finish, @today)}
+          </span>
+          <span aria-hidden="true" class="absolute top-full right-0 h-11.5 w-0.5 bg-shell" />
+        </span>
+      </div>
+      <ul
+        id="summary-sources"
+        class="mt-3 grid grid-cols-[repeat(3,minmax(0,auto))_1fr] gap-x-5.5 gap-y-1.5 text-small text-ink-2 max-[900px]:grid-cols-1"
+      >
+        <li
+          :for={{part, hours, text, source, fill} <- @sources}
+          data-part={part}
+          class="flex min-w-0 gap-2"
+        >
+          <span aria-hidden="true" class={["mt-1 size-3.5 shrink-0 rounded-xs", fill]} />
+          <span>
+            <b class="font-bold text-ink">{hours} h</b> {text}
+            <span class="block text-caption text-muted">{source}</span>
+          </span>
+        </li>
+      </ul>
+    </section>
+    """
+  end
+
+  defp sources(split) do
+    part_names =
+      Enum.map_join(split.part_rows, ", ", &"#{&1.skill.name}, at #{&1.held} of #{&1.target}")
+
+    carry_names = Enum.map_join(split.carry_rows, ", ", &"#{&1.skill.name} #{&1.carry}")
+
+    checked =
+      for %{helper: %{basis: "checked"}, skill: %{name: name}} <- split.carry_rows, do: name
+
+    basis =
+      case {checked, split.carry_rows} do
+        {_, []} -> nil
+        {[], _} -> "all generic estimate"
+        {names, rows} when length(names) == length(rows) -> "all checked"
+        {names, _} -> "#{Enum.join(names, ", ")} checked · the rest generic estimate"
+      end
+
+    [
+      {"at", split.at, "you have the level", Enum.map_join(split.at_skills, ", ", & &1.name),
+       "bg-transfer"},
+      {"part", split.part, "part-way", part_names, "bg-transfer-2"},
+      {"carry", split.carry, "carries over",
+       Enum.join(Enum.reject([carry_names, basis], &is_nil/1), " · "), "bg-transfer-3"}
+    ]
+    |> Enum.reject(fn {_, hours, _, _, _} -> hours == 0 end)
+  end
+
+  defp bar_label(split, hours, finish, today) do
+    base =
+      "Of #{split.zero} hours from zero, you skip #{split.at} because you have the level, #{split.part} because a step is part-way and #{split.carry} that carry over from skills you know. #{hours} hours are left to learn"
+
+    if finish, do: "#{base}, finishing #{Format.weekday_date(finish, today)}.", else: base <> "."
+  end
+
+  defp percent(part, whole) when whole > 0, do: "#{Float.round(part / whole * 100, 3)}%"
+  defp percent(_part, _whole), do: "0%"
 end

@@ -163,12 +163,15 @@ defmodule Switchback.Planning.Layout do
       target: step.target_level,
       needs_first: needs_first(graph, step.skill_id, numbers),
       helper: credit && helper(graph, credit),
-      saves: ((credit && credit.hours) || 0) + already,
-      carry: (credit && credit.hours) || 0,
+      saves: credit_hours(credit) + already,
+      carry: credit_hours(credit),
       hours: estimate.total,
       reason: (item && item.reason) || step.reason
     }
   end
+
+  defp credit_hours(nil), do: 0
+  defp credit_hours(credit), do: credit.hours
 
   defp needs_first(graph, id, numbers) do
     for pre <- graph.hard |> Map.get(id, []) |> Enum.uniq(), n = numbers[pre] do

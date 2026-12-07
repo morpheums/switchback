@@ -41,7 +41,11 @@ defmodule SwitchbackWeb.RouteRowsTest do
   end
 
   defp render_rows(layout, opts \\ []) do
-    assigns = Keyword.merge([layout: layout, pinned: nil, show_unused?: false], opts)
+    assigns =
+      Keyword.merge(
+        [layout: layout, pinned: nil, show_unused?: false, today: ~D[2026-12-07]],
+        opts
+      )
 
     (&RouteRows.route_rows/1)
     |> render_component(assigns)
@@ -123,13 +127,28 @@ defmodule SwitchbackWeb.RouteRowsTest do
     assert doc |> LazyHTML.query("#held-skills #held-5") |> LazyHTML.text() =~ "Git"
   end
 
-  test "a route row's held cells take the colour of the held level" do
+  test "a route row draws its level line from the held and target levels, in its family" do
     doc =
-      layout([row(1, "Docker", 1, held: 2, target: 4), row(2, "Git", 2, held: 4, target: 4)])
+      layout([row(1, "Docker", 1, held: 2, target: 4), row(2, "Git", 2, held: 0, target: 3)])
       |> render_rows()
 
-    assert count(doc, "[data-part=meter] [data-filled][class*='meter-l2']") == 2
-    assert count(doc, "[data-part=meter] [data-filled][class*='meter-l4']") == 4
-    assert count(doc, "[data-part=meter] :not([data-filled])[class*='meter-l']") == 0
+    assert count(doc, "#gap-row-1 svg[data-part=meter][data-held='2'][data-target='4']") == 1
+    assert count(doc, "#gap-row-2 svg[data-part=meter][data-held='0'][data-target='3']") == 1
+    assert count(doc, "#gap-row-1 [data-part=meter] [data-stop='4']") == 1
+    assert count(doc, "[data-part=meter] [data-filled]") == 0
+  end
+
+  test "a step a known skill shortens is an interchange, and says so to a screen reader" do
+    helper = Map.merge(ref(9, "Express.js"), %{level: 3, percent: 40, family: "x"})
+
+    doc =
+      layout([row(1, "Phoenix", 1, helper: helper, saves: 3), row(2, "OTP", 2, [])])
+      |> render_rows()
+
+    assert count(doc, "#gap-row-1 [data-station][data-interchange]") == 1
+    assert count(doc, "#gap-row-2 [data-station][data-interchange]") == 0
+
+    assert doc |> LazyHTML.query("#pin-1 [data-part=name]") |> LazyHTML.text() =~
+             "shortened by Express.js"
   end
 end
