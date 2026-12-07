@@ -162,6 +162,21 @@ defmodule Switchback.LiveHarnessTest do
     end
   end
 
+  test "every live file:LINE in the README is the line a test starts on" do
+    refs = Regex.scan(~r{test/live/(\w+\.exs):(\d+)}, File.read!("README.md"))
+    assert refs != []
+
+    for [_, file, line] <- Enum.uniq(refs) do
+      text =
+        "test/live/#{file}"
+        |> File.read!()
+        |> String.split("\n")
+        |> Enum.at(String.to_integer(line) - 1)
+
+      assert text =~ ~r/^\s*test "/, "#{file}:#{line} is not a test line: #{inspect(text)}"
+    end
+  end
+
   defp reason_for(error) do
     LiveCase.unavailable_or_fail!(error)
   rescue

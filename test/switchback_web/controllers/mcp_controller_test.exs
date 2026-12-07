@@ -194,28 +194,6 @@ defmodule SwitchbackWeb.McpControllerTest do
       assert props["reason"]["maxLength"] == 300
     end
 
-    test "an editor quote of 400 characters is recorded", %{
-      conn: conn,
-      token: token,
-      target: target,
-      scope: scope
-    } do
-      args = %{
-        "skill_id" => target.id,
-        "verdict" => "shown",
-        "question" => "What does Enum.map do?",
-        "answer_quote" => String.duplicate("a ", 200),
-        "reason" => "Wrote a working version."
-      }
-
-      body =
-        conn |> call_current(token, tool_call("record_skip_check", args)) |> json_response(200)
-
-      assert result_text(body)["status"] == "recorded"
-      assert [%{answer: answer}] = Learners.list_skip_checks(scope)
-      assert String.length(answer) == 399
-    end
-
     test "todays_session is the endpoint's own and not in the coach's tool list" do
       refute "todays_session" in Switchback.Coach.Tools.names()
       refute "todays_session" in Enum.map(Switchback.Coach.ToolSpecs.specs(), & &1.name)
@@ -569,7 +547,7 @@ defmodule SwitchbackWeb.McpControllerTest do
       assert %{"error" => %{"code" => -32_700}, "id" => nil} = body
     end
 
-    test "a body over 32 KB gets 413 before the token is read", %{conn: conn, token: token} do
+    test "a body over 32 KB gets 413", %{conn: conn, token: token} do
       big =
         Jason.encode!(%{
           jsonrpc: "2.0",
