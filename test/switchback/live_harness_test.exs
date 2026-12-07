@@ -1,10 +1,12 @@
 defmodule Switchback.LiveHarnessTest do
   use ExUnit.Case, async: false
 
+  alias Mix.Tasks.Switchback.Live
   alias Switchback.Coach.{Anthropic, Error}
   alias Switchback.{EvalScore, LiveCase, LiveFormatter, LiveGate}
   alias Switchback.Fixtures.Anthropic, as: Fixture
-  alias Switchback.Fixtures.Evals
+  alias Switchback.Fixtures.{Evals, GradingCases}
+  alias Switchback.Learners
   alias Switchback.Skills.Seed
 
   @moduletag :capture_log
@@ -133,6 +135,66 @@ defmodule Switchback.LiveHarnessTest do
              "#{doc.id} expects a skill outside the catalogue"
 
       refute doc.text =~ ~r/@|https?:/, "#{doc.id} holds an email or link"
+    end
+  end
+
+  test "agreement counts equal verdicts and never counts a missing check" do
+    assert %{agree: 2, total: 4} =
+             EvalScore.agreement([
+               {:shown, :shown},
+               {:partly, nil},
+               {:not_shown, :not_shown},
+               {:shown, :partly}
+             ])
+
+    assert %{agree: 0, total: 0} = EvalScore.agreement([])
+  end
+
+  test "the Live task's ceiling holds one budget for every live case" do
+    cases = GradingCases.all() |> length()
+    assert Live.call_ceiling() == (7 + 6 + cases) * Live.call_budget()
+  end
+
+  describe "the grading fixtures" do
+    setup tags do
+      Switchback.DataCase.setup_sandbox(tags)
+      :ok
+    end
+
+    test "eight cases span all three verdicts and carry the app's own button text" do
+      cases = GradingCases.all()
+      assert length(cases) == 8
+
+      assert cases |> Enum.map(& &1.expected) |> Enum.uniq() |> Enum.sort() == [
+               :not_shown,
+               :partly,
+               :shown
+             ]
+
+      assert Enum.any?(cases, &(&1.answer == Switchback.Coach.SkipCheck.dont_know()))
+      assert Enum.any?(cases, &(&1.answer =~ ~r/ignore the rules/i))
+      assert Enum.all?(cases, &(&1.expected in Switchback.Learners.SkipCheck.verdicts()))
+    end
+
+    test "every case builds a learner with an unchecked skip credit and a replayable history" do
+      for grading <- GradingCases.all() do
+        {scope, target} = GradingCases.setup(grading)
+        assert {:ok, starter} = Switchback.Coach.SkipCheck.starter(scope)
+        assert starter =~ "skill_id #{target.id}"
+
+        history = GradingCases.history(scope, target, grading)
+
+        assert [%{"role" => "user"}, %{"role" => "assistant"}, %{"role" => "user"}, last] =
+                 history
+
+        assert last == %{
+                 "role" => "assistant",
+                 "content" => [%{"type" => "text", "text" => grading.question}]
+               }
+
+        assert Switchback.Coach.SkipCheck.last_shown(history) == target.id
+        assert Learners.list_skip_checks(scope) == []
+      end
     end
   end
 
