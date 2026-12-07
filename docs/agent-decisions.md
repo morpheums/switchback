@@ -1490,3 +1490,8 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
 ## TASK-105 attempt 2: the owner ran the gate switch
 
 - **The owner ran the one-move switch themselves (2026-12-07).** `guards.red_run_evidence` went off, TASK-105 moved IN_PROGRESS to IMPLEMENTED, and the guard went straight back on (checked: `true`). The guard still reported 12 files without a red-run.sh entry, as expected under the owner's evidence rules above. The "Blocking the loop now" item is gone from docs/owner-todo.md. To reverse: move TASK-105 back to IN_PROGRESS through task-transition.sh.
+
+## TASK-106: Coach.Tools under the addition's 596 lines
+
+- **The `read_overview` result moved to `Switchback.Coach.Overview` (`build/1`), not only its row builders.** Moving `profile_row`, `goal_view`, `path_view`, `plan_view`, `iso` and `@max_path_rows` alone would have made them public helpers that take a row or a goal, which breaks the scope-first rule. So the whole `read_overview` body went too, and `Tools` keeps a one-line `run` clause that wraps it in `{:ok, _}`. It still runs inside the tool's transaction. The validators and error messages stayed, because every other tool uses them. `tools.ex` went from 633 to 554 lines, and the code moved unchanged. To reverse: paste `Overview`'s private functions and `build/1` body back into `Tools`, restore `@max_path_rows`, and delete `lib/switchback/coach/overview.ex`.
+- **Work log fixes, checked against `git log`:** D12's Commits field is now 33c24b0 (the first of its seven commits; it also added the entry). D19 is day 2 (5b5250e, 2026-12-06) and D20 is day 3 (8ef6448, 2026-12-07), counting from 6037662 on 2026-12-05. To reverse: revert those three lines.

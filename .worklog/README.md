@@ -133,7 +133,7 @@ The first command should list the commits for that decision. The second should s
 - **Choice:** the book. A dark plum cover band holds the stage tabs. Each screen opens with its conclusion in one sentence and one plum continue field holding the only primary button. A bookmark ribbon marks where to continue. Detail opens one item at a time. The coach sits in its own colour and folds to a rail.
 - **Why:** each complaint gets a visible rule: disclosure for the data, a surface per job for the colour, one continue field for the next step, and a two-column chapter head with a full-height coach for the width. The product, screens, graphs and coach states stay as approved. After the owner's review of this look, the skill map was replaced by route rows: one table of steps with what each needs first, what you know that shortens it and the hours saved. The owner called that "clean and readable" and asked for it everywhere, so DESIGN.md now opens with those rules and every screen follows them.
 - **Agent's role:** the agent ran impeccable by hand, built the reference page and a board per screen, checked them in headless Chrome at 1440 and 390, and rewrote DESIGN.md and the UX items. A restyle item (UX-41) carries the look to the shell, Start, Profile and Goal, which were already built.
-- **Commits:** · **Looking back:**
+- **Commits:** 33c24b0 · **Looking back:**
 
 ### D13. Role goals pick a stack
 - **When:** day 2 · **Area:** product / goals
@@ -178,14 +178,14 @@ The first command should list the commits for that decision. The second should s
 - **Commits:** `git log --grep="Decision: D18"`
 
 ### D19. The skip check: the model gives a verdict, the engine sets the numbers
-- **When:** day 3 · **Area:** product / coach
+- **When:** day 2 · **Area:** product / coach
 - **Context:** Gap analysis credited skipped hours from a generic prerequisite table, and nothing let a person show they already knew a skill.
 - **Choice:** "Check what I can skip" starts a short coach check on a step that has a skip credit: a code piece, one question, then a verdict (`shown`, `partly`, `not_shown`) with the quoted words and a reason. The model never picks a percent: the engine maps the verdict (plus 15 points capped at 90, unchanged, or halved) and the check is stored per learner and skill. Plan versions now record their author, so history says who changed the path.
 - **Why:** a model's number would be unrepeatable and unreviewable; a verdict with a quote is checkable by the person. Alternatives rejected: reading repository files (a private-code and token-cost problem, and code shows use, not recall), a fixed question bank (cannot cover custom skills), the model picking a percent. To reverse: drop the `skip_checks` table and the credit step; credits fall back to the generic estimate.
 - **Commits:** `git log --grep="Decision: D19"`
 
 ### D20. The agent endpoint: hand-written, over the coach's tools
-- **When:** day 4 · **Area:** coach / integrations
+- **When:** day 3 · **Area:** coach / integrations
 - **Context:** a coding agent should read the learner's path and report work with no API key on our side. No library was confirmed to follow the July 2026 revision of the Model Context Protocol, which dropped `initialize`, sessions and `ping` for `server/discover` and per-request headers; Tidewave hand-writes its own. Options: a hex package; a hand-written plug; a proxy to Tidewave.
 - **Choice:** about 150 lines by hand, matching D9: `POST /mcp` takes the same bearer resume token as the JSON API, checks `Origin`, answers both handshakes, and sends five tools (`read_overview`, `search_skills`, `record_progress`, `record_skip_check`, and the editor-only `todays_session`) through `Coach.Tools.dispatch/4`, so D10's validation and scoping are shared. The learner comes only from the token. The editor's progress logs `source: :editor`. Its skip check forces that source and still requires the learner's own words, which the server cannot check against a reply. Plan versions it causes are stored as the editor's. Stateless: no session id.
 - **Why:** the shapes come from the specification pages, not a dependency that may lag them, and a tool cannot do what a button cannot. Trade-off: we track the protocol ourselves. To reverse: delete the `/mcp` routes, `McpController` and `lib/switchback_web/mcp/`; the plugs and tools stay in use.
