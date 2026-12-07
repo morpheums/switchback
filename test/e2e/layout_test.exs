@@ -198,7 +198,7 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
       (async () => {
         await document.fonts.ready;
         const table = document.querySelector('#steps-table');
-        const step = table.querySelector('tr[data-head]');
+        const step = table.querySelector('tbody tr');
         return [document.documentElement.scrollWidth - document.documentElement.clientWidth, table.parentElement.scrollWidth - table.parentElement.clientWidth, getComputedStyle(step).display];
       })()
       """,
