@@ -337,7 +337,6 @@ defmodule SwitchbackWeb.GoalLive do
       </.toast>
 
       <.skills_card
-        :if={@total > 0 or @goal}
         goal={@goal}
         total={@total}
         action_error={@action_error}

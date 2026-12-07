@@ -83,6 +83,9 @@ defmodule Switchback.Coach.AnthropicTest do
     Jason.decode!(raw)
   end
 
+  def forward_usage(_event, measure, meta, test), do: send(test, {:usage, measure, meta})
+  def forward_stop(_event, _measure, meta, test), do: send(test, {:telemetry, meta})
+
   defp capture_usage do
     id = {__MODULE__, make_ref()}
     test = self()
@@ -90,8 +93,8 @@ defmodule Switchback.Coach.AnthropicTest do
     :telemetry.attach(
       id,
       [:switchback, :coach, :usage],
-      fn _, measure, meta, _ -> send(test, {:usage, measure, meta}) end,
-      nil
+      &__MODULE__.forward_usage/4,
+      test
     )
 
     on_exit(fn -> :telemetry.detach(id) end)
@@ -282,8 +285,8 @@ defmodule Switchback.Coach.AnthropicTest do
     :telemetry.attach_many(
       id,
       [[:switchback, :coach, :request, :stop]],
-      fn _event, _measure, meta, _ -> send(test, {:telemetry, meta}) end,
-      nil
+      &__MODULE__.forward_stop/4,
+      test
     )
 
     on_exit(fn -> :telemetry.detach(id) end)

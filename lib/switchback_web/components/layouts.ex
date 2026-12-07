@@ -481,10 +481,24 @@ defmodule SwitchbackWeb.Layouts do
             })
             q("agent-connect-close").addEventListener("click", () => connect.close())
             connect.addEventListener("close", () => q("account").focus())
-            q("agent-token-copy").addEventListener("click", async () => {
-              const token = new Promise((resolve, reject) =>
-                this.pushEvent("agent_token", {}, (reply) => reply.token ? resolve(reply.token) : reject())
-              )
+            const copy = q("agent-token-copy")
+            const manual = q("agent-token-manual")
+            const field = q("agent-token-field")
+            const hideManual = () => { manual.hidden = true; field.value = "" }
+            connect.addEventListener("close", hideManual)
+            copy.addEventListener("click", async () => {
+              let fetched = null
+              const token = new Promise((resolve, reject) => {
+                const timer = setTimeout(reject, 10000)
+                this.pushEvent("agent_token", {}, (reply) => {
+                  clearTimeout(timer)
+                  reply.token ? resolve(reply.token) : reject()
+                })
+              })
+              token.then((t) => { fetched = t }, () => {})
+              copy.disabled = true
+              copy.setAttribute("aria-busy", "true")
+              hideManual()
               try {
                 if (window.ClipboardItem) {
                   const blob = token.then((t) => new Blob([t], {type: "text/plain"}))
@@ -494,7 +508,19 @@ defmodule SwitchbackWeb.Layouts do
                 }
                 say("Token copied. Paste it into the first line.", false)
               } catch {
-                say("Could not copy the token. Try again.", true)
+                await token.catch(() => {})
+                if (fetched) {
+                  field.value = fetched
+                  manual.hidden = false
+                  field.select()
+                  say("Could not copy. Select the token below and copy it yourself.", true)
+                } else {
+                  say("Could not copy the token. Try again.", true)
+                }
+              } finally {
+                copy.disabled = false
+                copy.removeAttribute("aria-busy")
+                if (manual.hidden) copy.focus()
               }
             })
           }

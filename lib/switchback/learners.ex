@@ -530,17 +530,22 @@ defmodule Switchback.Learners do
   the verdict and the words. The skill must be in the graph or be this learner's own.
   """
   @spec record_skip_check(Scope.t(), map()) ::
-          {:ok, SkipCheck.t()} | {:error, Ecto.Changeset.t() | :unknown_skill}
+          {:ok, SkipCheck.t()} | {:error, Ecto.Changeset.t() | :unknown_skill | :unknown_source}
   def record_skip_check(%Scope{learner: %Learner{id: id}}, attrs) when is_map(attrs) do
     skill_id = Map.get(attrs, :skill_id)
     source = Map.get(attrs, :source, :coach)
 
-    if skill_visible?(id, skill_id) and source in SkipCheck.sources() do
-      %SkipCheck{learner_id: id, skill_id: skill_id, source: source}
-      |> SkipCheck.changeset(Map.drop(attrs, [:skill_id, :source]))
-      |> insert_skip_check()
-    else
-      {:error, :unknown_skill}
+    cond do
+      source not in SkipCheck.sources() ->
+        {:error, :unknown_source}
+
+      not skill_visible?(id, skill_id) ->
+        {:error, :unknown_skill}
+
+      true ->
+        %SkipCheck{learner_id: id, skill_id: skill_id, source: source}
+        |> SkipCheck.changeset(Map.drop(attrs, [:skill_id, :source]))
+        |> insert_skip_check()
     end
   end
 
@@ -558,21 +563,26 @@ defmodule Switchback.Learners do
     do: Repo.all(from c in SkipCheck, where: c.learner_id == ^id, order_by: c.id)
 
   @doc "Deletes the learner's check for `skill_id` and returns it, so Undo can put it back."
-  @spec clear_skip_check(Scope.t(), term()) :: {:ok, SkipCheck.t()} | {:error, :not_found}
-  def clear_skip_check(%Scope{learner: %Learner{id: id}}, skill_id) do
+  @spec clear_skip_check(Scope.t(), integer()) ::
+          {:ok, SkipCheck.t()} | {:error, :not_found | Ecto.Changeset.t()}
+  def clear_skip_check(%Scope{learner: %Learner{id: id}}, skill_id) when is_integer(skill_id) do
     case Repo.get_by(SkipCheck, learner_id: id, skill_id: skill_id) do
       nil -> {:error, :not_found}
       row -> Repo.delete(row)
     end
   end
 
-  @doc "Puts back a check `clear_skip_check/2` returned, with its source."
+  @doc "Puts back a check `clear_skip_check/2` returned, with its source; `:unknown_skill` when the skill is gone."
   @spec restore_skip_check(Scope.t(), SkipCheck.t()) ::
-          {:ok, SkipCheck.t()} | {:error, Ecto.Changeset.t()}
+          {:ok, SkipCheck.t()} | {:error, Ecto.Changeset.t() | :unknown_skill}
   def restore_skip_check(%Scope{learner: %Learner{id: id}}, %SkipCheck{} = row) do
-    %SkipCheck{learner_id: id, skill_id: row.skill_id, source: row.source}
-    |> SkipCheck.changeset(Map.take(row, [:verdict, :question, :answer, :reason]))
-    |> insert_skip_check()
+    if skill_visible?(id, row.skill_id) do
+      %SkipCheck{learner_id: id, skill_id: row.skill_id, source: row.source}
+      |> SkipCheck.changeset(Map.take(row, [:verdict, :question, :answer, :reason]))
+      |> insert_skip_check()
+    else
+      {:error, :unknown_skill}
+    end
   end
 
   defp fetch_profile_skill(%Scope{learner: %Learner{id: id}}, skill_id) do

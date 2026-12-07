@@ -15,7 +15,6 @@ Where the build agent leaves things that need the owner. Remove an item once it 
 - **No key and wrong key:** start with no key, then a wrong key. Expect a clear message, no crash, and every page working by hand.
 - **Fault switch:** on `/dev/demo`, timeout, 500, 429 and garbage each give the designed message. Check the scripted reply starts with "Scripted stand-in, not the real coach."
 - **Coach metrics:** after a demo run, open `/dev/dashboard/metrics` and check the call, retry and failure metrics.
-- **Grading eval (TASK-102, piece D):** run `mix switchback.live` with the key after piece D. If grading agrees on fewer than seven of eight, revise the starter text once (`Switchback.Coach.SkipCheck`) and run again.
 - **Level rubric (TASK-080, D17):** run `mix switchback.live`. "L6 CV" now also checks that each CV-derived row's evidence cites years or job dates. Then, with the coach, answer a level question without years and check it asks for them and names the rubric line before setting the level.
 - **JSON API:** `curl -H "Authorization: Bearer <resume token>" http://localhost:4000/api/profile` (and `/api/gap`, `/api/path`). Never paste a real token into a file.
 
@@ -44,6 +43,8 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
 - **Gap analysis skipped line and helpers (TASK-047):** the line reads "Skipped, you know it:", and the "Helped by" column can name a parent, child, sibling or nearby-language skill.
 - **Arguing about the order (TASK-049):** move a step ahead of its hard prerequisite on Learning path. It should refuse with the coach's text and offer "I already know X" and "Drop Y from my goal". Click each and check the path updates.
 - **Account menu:** with clipboard access denied (or over plain http), "Copy resume link" keeps the popover open with "Could not copy" and the link selected.
+- **Gap analysis "Helped by" column at 900 px (TASK-105):** screenshot it at the 900 px minimum width with a row that has a helper. The skill name, bar, percent and source label should not squeeze their text into an ellipsis too early.
+- **Connect your coding agent dialog (TASK-105):** with clipboard access denied, Copy token shows "Could not copy" with the token in a selected field; the button is disabled and busy while it runs; focus lands on Copy token, not Close.
 - **Calendar export:** download the `.ics` from the budget drawer, import it into a calendar app, check one event per session with the right dates and titles.
 - **Close the browser and reopen:** the app lands on today's session for the same learner; the resume link does the same in a private window.
 - **The new look (D12):** open `docs/design/learning-path.html` and `docs/design/screens.html` and say if the book look is right.
@@ -117,3 +118,4 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
   - `lib/switchback/github.ex:84` logs `inspect(reason)` of a cache-write error; a changeset there would print the GitHub username and repo payload. Log only a tag.
   - Dev only: the default `:debug` level prints Ecto query params (display names, skills, GitHub cache payloads) and Req redirect URLs naming GitHub accounts; LiveView 1.2's crash report prints full socket assigns. Keep these terminals out of recordings.
 - **Push refused (2026-12-06).** `git push origin` for the feature branch returns 403 "Write access to repository not granted". `gh auth status` shows the active login is a `GITHUB_TOKEN` environment variable, and git pushes through the credential manager. The agent did not touch either. Commits from 750b80b on are local only; once credentials are fixed, `git push origin feat/FEAT-001-build-switchback-as-specified-in-docs-superpowers-` sends them all.
+- **CI status (TASK-105):** `gh run list` answers 403 with the agent's token ("Resource not accessible by personal access token"), so the build could not read CI. Open the Actions tab; the last pushed commit is 8dae210 (TASK-084), so CI says nothing yet about the addition. Push is held until you have tested locally.

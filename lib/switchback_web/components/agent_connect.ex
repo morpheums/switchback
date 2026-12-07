@@ -38,6 +38,15 @@ defmodule SwitchbackWeb.AgentConnect do
         In Claude Code the session prompt shows as <code class="font-mono">/switchback:today</code>.
       </p>
       <p id="agent-token-status" role="status" class="mt-3 min-h-5 text-small font-medium"></p>
+      <div id="agent-token-manual" hidden class="mt-2">
+        <input
+          id="agent-token-field"
+          type="text"
+          readonly
+          aria-label="Your token"
+          class="h-9 w-full rounded-sm border border-line-strong bg-page px-2 font-mono text-small text-ink focus-visible:outline-2 focus-visible:outline-ink"
+        />
+      </div>
       <div class="mt-4 flex flex-wrap justify-end gap-2">
         <.button id="agent-connect-close" type="button" variant="quiet">Close</.button>
         <.button id="agent-token-copy" type="button" variant="solid" autofocus>Copy token</.button>

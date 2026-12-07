@@ -133,6 +133,19 @@ defmodule SwitchbackWeb.ProfileLiveTest do
     assert [%{level: 4}] = Learners.list_profile(scope)
   end
 
+  test "submitting the GitHub form with a blank name asks for a username and reads nothing", %{
+    conn: conn,
+    scope: scope
+  } do
+    {:ok, view, _html} = live(conn, ~p"/profile")
+
+    view |> form("#github-import-form", %{"username" => "   "}) |> render_submit()
+
+    assert has_element?(view, "#import-error[role=alert]", "Type a GitHub username first.")
+    assert has_element?(view, "#github-import-input[aria-invalid=true]")
+    assert Learners.list_profile(scope) == []
+  end
+
   describe "bad client input" do
     test "non-numeric ids neither crash nor change anything", %{
       conn: conn,

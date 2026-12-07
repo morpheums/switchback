@@ -417,7 +417,7 @@ defmodule SwitchbackWeb.StartLiveTest do
       view = mount_live(conn, ~p"/")
 
       view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
-      assert_receive {:held, request}
+      assert_receive {:held, request}, @await
       assert has_element?(view, "#start-github-submit[aria-busy=true]")
       send(request, :release)
       render_async(view, @await)

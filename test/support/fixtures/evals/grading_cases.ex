@@ -171,7 +171,7 @@ defmodule Switchback.Fixtures.GradingCases do
   def all, do: @cases
 
   @doc "A learner whose open step for the case's `to` skill carries a skip credit; returns the scope and that skill."
-  def setup(grading) do
+  def learner_for(grading) do
     Seed.run!()
     {:ok, learner} = Learners.create_learner()
     scope = Scope.for_learner(learner)

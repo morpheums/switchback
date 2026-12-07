@@ -1350,6 +1350,7 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
 - **Call ceiling.**
   - Worst case before: 6 coach cases at 8 calls plus the bad-key case at 1 = 49 (the GitHub import makes no model call). Now six more cases at 8 = 97. `@run_ceiling` is 104, 13 cases at 8, leaving 7 spare. `@case_budget` stays 8.
   - Reverse: set `@run_ceiling` back to 64 and delete the six document tests.
+  - Superseded: TASK-102 raised `@run_ceiling` to 168 (21 cases at 8, with the grading cases). The true worst case is 161, since the bad-key case makes one call; the ceiling stays a plain cases x budget product that a unit test pins.
 - **The scorer's tests sit in `live_harness_test.exs`, which is `async: false`.** The file exists with that setting, and the new tests touch no shared state. Reverse: move them to their own file with `async: true`.
 - **Live evidence and the gate switch (coordinator, after merge).**
   - `mix switchback.live test/live/extraction_eval_test.exs:23 test/live/extraction_eval_test.exs:37` gave 7 PASS, 0 FAIL, with pooled precision 0.90 and recall 0.97 on claude-opus-5-5 (2026-12-07). The per-document numbers are in nazgul/tasks/TASK-101.md.
@@ -1392,3 +1393,63 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
 - **Setup table is a second table.** The section 9 table is copied unchanged and the per-shot setup sits in its own table, so the copy stays word for word.
 - **Editor-shot server.** Marked "keyed or keyless" because the editor path needs no key; the clock is the fallback when no session is due.
 - **Work log and CLAUDE.md.** Checked, unchanged: CLAUDE.md names both designs; D1 to D20 are present in order, D19 and D20 match the code, 196 lines.
+
+## TASK-105: closing fixes (chunk 1)
+
+- **Multi-line `@moduledoc` stays** (coordinator call). Module docs are documentation, not code comments; the one-line rule covers `#` comments, and every context module carries a multi-line moduledoc. To reverse: cut each moduledoc to one line.
+- **One source for the coach tool maxima:** `ToolSpecs.limit/1` serves the schemas and `Tools` checks the same numbers, for query, username, code, evidence, note and reason. Chosen over module attributes in both files because the duplication is what let 300 and 500 drift. To reverse: restore the attributes in both modules.
+- **Quote, question and answer are 500, reason 300** (addition 6.2). The MCP endpoint serves them from ToolSpecs, so it changed with it.
+- **`Coach.SkipCheck` is aliased `as: CoachSkipCheck` in `Tools`.** `Tools` never uses the `Learners.SkipCheck` schema, but the bare name was ambiguous to a reader. To reverse: drop `as:`.
+- **`skippable/2` keeps an explicit `{:error, :no_goal}` clause.** The review called it an identity clause, but `transact/4` turns `:no_goal` into "the learner has no goal yet; set one first", which tells the model what to do. Chunk 1 dropped the clause; the coordinator restored it, with the test "show_code for a learner with no goal says to set one first". To reverse: drop the clause and the test.
+- **`last_shown` left as it is.** It scans the history once per turn, the history is already capped by the loop, and bounding it to "the current check" would need a rule for where a check starts. Reverse: not needed.
+- **`candidates/1` matches only `{:error, :no_goal}`.** `Paths.current/1` returns nothing else today, so this changes no behaviour; a new error now fails loudly. To reverse: `{:error, _}`.
+- **`record_progress` evidence that is not a string is an error**, not nil. The blank string and null still mean none.
+- **MCP pre-auth body cap is 32,000 bytes.** The largest legitimate call is `show_code` (1,500 characters of code) or `record_skip_check` (500 + 500 + 300), well under 4 KB. To reverse: raise `@max_body`.
+- **A body read error is -32600**, not -32700: the body was never parsed. No test: Plug.Test cannot make `read_body` fail.
+- **`evidence` and `answer_quote` join `:filter_parameters`.** Phoenix matches key substrings at any depth, so the nested MCP arguments are covered; a test pins it.
+- **`initialize` negotiation unchanged.** The spec notes (P3, P6) only require the server to answer with a version it supports; it answers `2025-11-25`. No change needed.
+- **`th_class/0` lives in `CoreComponents`**, already imported by every component module. Only `th` merged: the four `td` bodies differ, and `charts.ex` has no `truncate`. To reverse: put the `defp th` back in each module.
+- **`clear_check` with no id** now shows the "Nothing changed" error like a bad id. The other id-taking handlers have the same gap and were not touched.
+- **Tests changed:** the helper-bar class test is deleted (tighten-only; the full base pass is the evidence, gate flipped for that one move by the coordinator). The "not open" `show_code` test and the renamed adjust_goal test pass at base by design; the rest fail at base.
+- **Skipped:** a test for the `clear_skip_check` integer guard (it would only assert a `FunctionClauseError`); a test for the -32600 read error (no way to make the read fail).
+
+## TASK-105: closing fixes (chunk 2a)
+
+- **Grading cases refute `:shown` for every `not_shown` case**, after the case file is written so the tally still sees it. Per-case tests are retitled to say what they do. Reverse: drop the `refute` line.
+- **`to_atom/1` became a fixed `@verdicts` table** (`verdict/1`). An unknown string now fails with a message that names it, not an `ArgumentError`. The dead atom clause is gone.
+- **`GradingCases.setup/1` is `learner_for/1`**, since ExUnit's `setup` is a different thing.
+- **The pure EvalScore tests moved unchanged** into `eval_score_test.exs` (`async: true`). None added.
+- **Ceiling pin derives the extraction and grading counts** from the fixtures. The 7 coach cases stay a named local: they are test names in `test/live/coach_test.exs`, not data a module exposes.
+- **Two padding assertions deleted** (`dont_know()` and "ignore the rules" in the fixtures): they re-read literals the fixtures hold.
+- **`@run_ceiling` stays 168.** The moduledoc now says 161 is the true worst case and 168 is the plain 21 x 8 product a unit test pins. Reverse: set the ceiling to 161 and change the pin.
+- **Agent session tests:** the brief's caps (6 skills, 8 skips) and day-off line, `record_session` leaving an agent's row, `prompts/get` Mcp-Name, a foreign `learner_id`, non-object arguments, `ttlMs` and `cacheScope`, and the token absent from logs all pass at base: they tighten, they do not change behaviour. The isolation test now puts the skill on the other learner's plan and carries an `answer_quote`, so the refusal can only be isolation; it ends with a control that the other learner can record it.
+- **Added three UI tests that pass at base:** the budget drawer with a saved non-preset value, the blank GitHub username on the profile, and the two skip-check fault paths on the coach panel (timeout offers Try again; a busy API shows the retry notice). No behaviour changed.
+- **TASK-097 manifest counts:** the real counts of tests in `mcp_controller_test.exs` are 29 at 8ef6448, 30 at f5a607a and 35 at 46cd02f. The 42 was wrong.
+
+## TASK-105: closing fixes (chunk 2b)
+
+- **Copy token's failure path shows a read-only field** (`#agent-token-field`, in `#agent-token-manual`, hidden). The hook fills it with the token it already fetched, only when the clipboard refuses; the server HTML never carries the token. It clears on a fresh click and when the dialog closes. If the fetch itself fails, there is no token to show and the message stays "Try again". Reverse: remove the field and the `fetched` branch in the `.Account` hook.
+- **Copy token has a busy state and a 10 s limit.** The button is disabled with `aria-busy` while the token is fetched and written; a missing reply after 10 s ends in the same failure path as a refusal. Focus returns to the button unless the field took it.
+- **Focus on Close: already fixed** by `autofocus` on Copy token (cf6f5a0). A test now pins the attribute.
+- **`.ConnectedViews` and `.DaysToolbar` stay without `phx-update="ignore"`.** Neither adds or removes children. `.ConnectedViews` paints `data-lit` on server-rendered steps and repaints after every patch (a MutationObserver and `updated/0`); `ignore` would freeze the whole path against server updates. `.DaysToolbar` only moves focus and roves `tabindex` on buttons the server renders and re-renders on every toggle; `ignore` would stop the pressed state updating. A patch resets the roving `tabindex` to the server's value; focus itself is not lost.
+- **Orphaned checks (step left the plan) are not listed.** They have no effect on the plan, they come back into force if the step returns, and every check on a visible row can be cleared; Start over removes the rest. A list on Gap analysis, or deleting them when the goal changes, adds a surface and destroys data the learner may want back. Reverse: list `Learners.list_skip_checks/1` entries with no row, each with Clear.
+- **The clear toast drops "Its skip is the generic estimate again" for a row with no helper.** There is no skip to return to; it now reads "Cleared the check on X." Tested.
+- **`restore_skip_check/2` returns `{:error, :unknown_skill}` when the skill is gone**, the error `record_skip_check/2` already gives, instead of raising `Ecto.ConstraintError`. SQLite reports a foreign-key failure with no constraint name, so `foreign_key_constraint/3` cannot catch it; the visibility check can. Undo shows its existing error. Reverse: drop the `if`.
+- **No index on `skip_checks.skill_id`.** Every query filters by `learner_id` first, which the unique `(learner_id, skill_id)` index covers. Only a skill delete (the cascade) looks up by skill alone, on a table with a few rows per learner.
+- **Rollback on `:no_goal`** is now tested through `Paths.restore_skip_check/2` (the check is not stored, no version is written). No behaviour change.
+- **`store_plan_version` keeps its `rescue` and warning.** The coach's change is committed and the version is history; the next `current_with_version` (any page load) stores the missing one, authored `:you`. Telling the coach would make it retry or undo a change that succeeded. Reverse: return `{:error, ...}` from the rescue and have `dispatch` report it.
+- **Tests:** the clear-toast, restore-after-delete, hand-copy field and e2e refused-clipboard tests fail at base. The `:no_goal` rollback and the autofocus tests pass at base (they tighten).
+
+## TASK-105: closing fixes (chunk 3a, the flakes)
+
+- **E12 (`test/e2e/coach_test.exs:47`) stays as it is; the cause was not found.** Measured at c955a3d: 0 failures in 21 runs of the coach file (6 + 15, seeds logged in the manifest) and 0 in 30 full `mix test --only e2e` runs. The earlier rate (1 in 8, 1 in 18) did not show. Leading hypothesis: a load-dependent race between the page-divider assert and the navigation, seen only when the machine is busy with parallel review runs. Both hypotheses in the brief were checked by reading: the starter is clicked only after the divider assert has passed, and the test waits for the divider before the click, so the click lands on the new page. Changing the test without a failing run would be a guess. Reverse/next step: if it fails again, keep the printed seed and the failure output, and compare the starters rendered before and after the patch.
+- **import_test.exs:34 (and the same line in start_live_test.exs) waited 100 ms for `{:held, request}`.** `assert_receive` defaults to 100 ms; the message comes from the stubbed request inside an async import task, so a busy full run can miss it. Both now use the file's `@await` (2 s). Not reproduced: 8 full default runs (seeds in the manifest) and 8 runs of the file under 12 CPU-burning processes all passed, so this is the leading hypothesis, not a proven cause. The change only widens a wait, so it cannot hide a failure: the next assert still checks the busy state. Reverse: drop the timeout argument.
+
+## TASK-105: the section 11 walk and section 7 review (chunk 3b)
+
+- **CI could not be read.** `gh run list` and `gh api` answer 403 with the agent's token, so the walk records the local `mix precommit` as the evidence and puts the CI check in owner-todo. The last pushed commit is 8dae210, so CI could not cover the addition anyway (pushes are held). Reverse: give the token the `actions: read` scope.
+- **"Tests pass unchanged since TASK-088" is read as "no existing assertion changed or removed".** `git diff 25c674b` (TASK-088's Base SHA) on the three LiveView tests shows 95 insertions and 0 deletions, all in path_live_test.exs and profile_live_test.exs. goal_live_test.exs is untouched.
+- **The shown/not_shown hours proof is split across layers.** No single stubbed LiveView test moves the hours both ways, so the walk names the context tests (paths_test, skip_credit_test, the two properties), the Gap and Path LiveView tests, and the real-model grading eval. The keyed browser run stays the owner's.
+- **Fixed: `store_plan_version` logged `Exception.message/1`.** A rescued bug (a MatchError, say) quotes the data it failed on, which can be the learner's words; the anti-goal says no such text reaches a log. It now logs the exception module only. Test: the existing failed-write test also refutes the trigger's message and asserts the module name; it fails at base. Reverse: restore `Exception.message(error)`.
+- **Tidy: `ErrorJSON`'s commented-out example clause removed** (the generator's block; the checklist bans commented-out code).
+- **Checked and left alone:** `PlanVersion.restore` falls back to `String.to_existing_atom/1` for a stored key outside the four known credit keys. The key comes from our own stored JSON, never from input, and an unknown one means corrupt data. `set_order_preferences/2`, `session_state/2` and `store_version/4` are called only from tests besides their own module, but they predate the addition and are the seeding API for it. `Coach.SkipCheck` has no doctests; its pure helpers are covered by unit tests, and the doctest rule is met by `Planning.SkipCredit` and `Planning.Diff`, where the credit arithmetic lives.

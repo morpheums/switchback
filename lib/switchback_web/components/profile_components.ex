@@ -281,7 +281,7 @@ defmodule SwitchbackWeb.ProfileComponents do
             name="hero-exclamation-circle-micro"
             class="size-3 text-muted"
           />
-          {repo.name}<span :if={repo.status != :ok}>: {skip_text(elem(repo.status, 1))}</span>
+          {repo.name}<span :if={repo.status != :ok}>: {repo_note(repo.status)}</span>
         </li>
       </ul>
       <p id="import-limits" class="mt-2.5 text-caption text-muted">
@@ -383,13 +383,13 @@ defmodule SwitchbackWeb.ProfileComponents do
         </colgroup>
         <thead>
           <tr class="text-caption font-label text-muted">
-            <th scope="col" class={[th(), "text-left"]}>Skill</th>
-            <th scope="col" class={[th(), "text-left"]}>Source</th>
-            <th scope="col" class={[th(), "text-left"]}>Level</th>
+            <th scope="col" class={[th_class(), "text-left"]}>Skill</th>
+            <th scope="col" class={[th_class(), "text-left"]}>Source</th>
+            <th scope="col" class={[th_class(), "text-left"]}>Level</th>
             <th
               scope="col"
               class={[
-                th(),
+                th_class(),
                 "text-right",
                 hide_years()
               ]}
@@ -399,14 +399,14 @@ defmodule SwitchbackWeb.ProfileComponents do
             <th
               scope="col"
               class={[
-                th(),
+                th_class(),
                 "text-right",
                 hide_last_used()
               ]}
             >
               Last used
             </th>
-            <th scope="col" class={th()}><span class="sr-only">Details</span></th>
+            <th scope="col" class={th_class()}><span class="sr-only">Details</span></th>
           </tr>
         </thead>
         <tbody
@@ -466,10 +466,10 @@ defmodule SwitchbackWeb.ProfileComponents do
           </colgroup>
           <thead>
             <tr class="text-caption font-label text-muted">
-              <th scope="col" class={[th(), "text-left"]}>Level</th>
-              <th scope="col" class={[th(), "text-left"]}>Years</th>
-              <th scope="col" class={[th(), "text-left"]}>What was built</th>
-              <th scope="col" class={[th(), "text-left"]}>How recent</th>
+              <th scope="col" class={[th_class(), "text-left"]}>Level</th>
+              <th scope="col" class={[th_class(), "text-left"]}>Years</th>
+              <th scope="col" class={[th_class(), "text-left"]}>What was built</th>
+              <th scope="col" class={[th_class(), "text-left"]}>How recent</th>
             </tr>
           </thead>
           <tbody>
@@ -499,7 +499,6 @@ defmodule SwitchbackWeb.ProfileComponents do
     |> JS.set_attribute({"aria-expanded", "true"}, to: "#level-rubric-toggle")
   end
 
-  defp th, do: "h-8.5 truncate border-b border-line-strong px-3"
   defp td_wrapping, do: "h-12 overflow-hidden border-b border-line px-3 align-middle"
   defp td, do: [td_wrapping(), "truncate whitespace-nowrap"]
 
@@ -800,6 +799,8 @@ defmodule SwitchbackWeb.ProfileComponents do
   }
 
   defp skip_text(reason), do: Map.fetch!(@skip_text, reason)
+
+  defp repo_note({:skipped, reason}), do: skip_text(reason)
 
   defp import_bar(%{import: %{read: read, skipped: skipped, total: total}}),
     do: Intake.percent(read + skipped, total)

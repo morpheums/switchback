@@ -5,7 +5,8 @@ defmodule Switchback.Coach.Tools do
   """
 
   alias Switchback.{Clock, Intake, Learners, Paths, Skills}
-  alias Switchback.Coach.{SessionBrief, SkipCheck}
+  alias Switchback.Coach.{SessionBrief, ToolSpecs}
+  alias Switchback.Coach.SkipCheck, as: CoachSkipCheck
   alias Switchback.Learners.{Learner, Scope}
   alias Switchback.Planning.Step
 
@@ -20,17 +21,12 @@ defmodule Switchback.Coach.Tools do
 
   @endpoint_names ~w(todays_session)
 
-  @max_query 80
   @max_title 160
   @max_goal_skills 40
   @max_path_rows 40
   @max_replies 4
   @max_reply 60
   @coach_confidence 80
-  @max_evidence 300
-  @max_username 39
-  @max_code 1_500
-  @max_note 300
   @sources [:coach, :cv, :answer]
 
   @doc "Tool names the coach may call."
@@ -83,7 +79,8 @@ defmodule Switchback.Coach.Tools do
     Paths.current_with_version(scope, author: if(source == :editor, do: :editor, else: :coach))
   rescue
     error ->
-      Logger.warning("coach #{name}: plan version not stored: #{Exception.message(error)}")
+      # The class only: a message can quote the learner's words.
+      Logger.warning("coach #{name}: plan version not stored: #{inspect(error.__struct__)}")
   end
 
   defp run("read_overview", scope, _input, _opts) do
@@ -102,7 +99,7 @@ defmodule Switchback.Coach.Tools do
   end
 
   defp run("search_skills", scope, input, _opts) do
-    with {:ok, query} <- text(input, "query", @max_query) do
+    with {:ok, query} <- text(input, "query", ToolSpecs.limit(:query)) do
       skills =
         for s <- Skills.search(scope, query, 10),
             do: %{skill_id: s.id, name: s.name, kind: s.kind}
@@ -176,10 +173,11 @@ defmodule Switchback.Coach.Tools do
   defp run("record_progress", scope, input, opts) do
     with {:ok, id} <- parse_id(input["skill_id"]),
          {:ok, minutes} <- minutes(input["minutes"]),
+         {:ok, evidence} <- note(input["evidence"]),
          {:ok, _row} <-
            Paths.record_minutes(scope, id, minutes, Clock.today(),
              source: if(opts[:source] == :editor, do: :editor, else: :coach),
-             evidence: note(input["evidence"])
+             evidence: evidence
            ) do
       {:ok, %{status: "recorded", skill_id: id, minutes: minutes}}
     end
@@ -200,7 +198,7 @@ defmodule Switchback.Coach.Tools do
     with {:ok, id} <- parse_id(input["skill_id"]),
          {:ok, name} <- skippable(scope, id),
          {:ok, language} <- text(input, "language", 30),
-         {:ok, code} <- text(input, "code", @max_code),
+         {:ok, code} <- text(input, "code", ToolSpecs.limit(:code)),
          {:ok, caption} <- text(input, "caption", 160),
          {:ok, label} <- code_label(language, code) do
       {:ok,
@@ -227,9 +225,9 @@ defmodule Switchback.Coach.Tools do
     with {:ok, id} <- parse_id(input["skill_id"]),
          {:ok, _name} <- skippable(scope, id),
          {:ok, verdict} <- verdict(input["verdict"], nil),
-         {:ok, question} <- text(input, "question", @max_note),
-         {:ok, answer} <- text(input, "answer_quote", @max_note),
-         {:ok, reason} <- text(input, "reason", @max_note),
+         {:ok, question} <- text(input, "question", ToolSpecs.limit(:note)),
+         {:ok, answer} <- text(input, "answer_quote", ToolSpecs.limit(:note)),
+         {:ok, reason} <- text(input, "reason", ToolSpecs.limit(:reason)),
          {:ok, _check} <-
            Learners.record_skip_check(scope, %{
              skill_id: id,
@@ -249,17 +247,17 @@ defmodule Switchback.Coach.Tools do
     with {:ok, id} <- parse_id(input["skill_id"]),
          :ok <- check_shown(opts, id),
          {:ok, verdict} <- verdict(input["verdict"], message),
-         {:ok, question} <- text(input, "question", @max_note),
-         {:ok, quote} <- text(input, "answer_quote", @max_note),
-         {:ok, reason} <- text(input, "reason", @max_note),
-         :ok <- check_quote(quote, message),
+         {:ok, question} <- text(input, "question", ToolSpecs.limit(:note)),
+         {:ok, words} <- text(input, "answer_quote", ToolSpecs.limit(:note)),
+         {:ok, reason} <- text(input, "reason", ToolSpecs.limit(:reason)),
+         :ok <- check_quote(words, message),
          {:ok, _check} <-
            Learners.record_skip_check(scope, %{
              skill_id: id,
              source: :coach,
              verdict: verdict,
              question: question,
-             answer: quote,
+             answer: words,
              reason: reason
            }) do
       {:ok, %{status: "recorded", skill_id: id, verdict: Atom.to_string(verdict)}}
@@ -273,14 +271,14 @@ defmodule Switchback.Coach.Tools do
          %{skip_credit: %{}} <- Enum.find(plan.gap_items, &(&1.skill_id == id)) do
       {:ok, name}
     else
-      {:error, reason} -> {:error, reason}
+      {:error, :no_goal} -> {:error, :no_goal}
       _ -> {:error, "that skill is not an open step with a skip credit"}
     end
   end
 
   defp code_label(language, code) do
     if String.downcase(language) in ["elixir", "ex", "exs"] do
-      case SkipCheck.parse_elixir(code) do
+      case CoachSkipCheck.parse_elixir(code) do
         :ok ->
           {:ok, "Elixir · parsed"}
 
@@ -309,14 +307,14 @@ defmodule Switchback.Coach.Tools do
 
   defp verdict(sent, message) do
     cond do
-      SkipCheck.dont_know?(message) -> {:ok, :not_shown}
-      Map.has_key?(@verdicts, sent) -> {:ok, Map.fetch!(@verdicts, sent)}
+      CoachSkipCheck.dont_know?(message) -> {:ok, :not_shown}
+      verdict = Map.get(@verdicts, sent) -> {:ok, verdict}
       true -> {:error, "verdict must be shown, partly or not_shown"}
     end
   end
 
-  defp check_quote(quote, message) do
-    if SkipCheck.quote_in_reply?(quote, message),
+  defp check_quote(words, message) do
+    if CoachSkipCheck.quote_in_reply?(words, message),
       do: :ok,
       else: {:error, "answer_quote must be words from the learner's reply"}
   end
@@ -331,7 +329,7 @@ defmodule Switchback.Coach.Tools do
     with_skill(scope, input, fn skill ->
       with {:ok, level} <- level(input["level"]),
            {:ok, years} <- years(input["years"]),
-           {:ok, evidence} <- optional_text(input, "evidence", @max_evidence),
+           {:ok, evidence} <- optional_text(input, "evidence", ToolSpecs.limit(:evidence)),
            attrs = %{
              skill_id: skill.id,
              level: level,
@@ -359,7 +357,7 @@ defmodule Switchback.Coach.Tools do
 
   # Runs outside the transaction: the HTTP reads must not hold the database write lock.
   defp import_github(scope, input) do
-    with {:ok, username} <- text(input, "username", @max_username) do
+    with {:ok, username} <- text(input, "username", ToolSpecs.limit(:username)) do
       scope
       |> Intake.import(username, fn _event -> :ok end)
       |> import_result(username)
@@ -569,14 +567,16 @@ defmodule Switchback.Coach.Tools do
   defp position(n) when is_integer(n) and n in 1..1000, do: {:ok, n}
   defp position(_n), do: {:error, "position must be an integer from 1 to 1000"}
 
+  defp note(nil), do: {:ok, nil}
+
   defp note(value) when is_binary(value) do
     case String.trim(value) do
-      "" -> nil
-      trimmed -> trimmed
+      "" -> {:ok, nil}
+      trimmed -> {:ok, trimmed}
     end
   end
 
-  defp note(_value), do: nil
+  defp note(_value), do: {:error, "evidence must be a string or null"}
 
   defp minutes(n) when is_integer(n) and n in 1..1440, do: {:ok, n}
   defp minutes(_n), do: {:error, "minutes must be an integer from 1 to 1440"}

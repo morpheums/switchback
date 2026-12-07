@@ -269,6 +269,8 @@ defmodule SwitchbackWeb.PathComponents do
   attr :numbers, :map, required: true
 
   def steps_section(assigns) do
+    assigns = assign(assigns, :tab_stop_id, tab_stop_id(assigns.pinned, assigns.rows))
+
     ~H"""
     <section id="steps-section" aria-labelledby="steps-heading">
       <div class="flex flex-wrap items-baseline gap-x-3 px-1 pb-3">
@@ -319,18 +321,18 @@ defmodule SwitchbackWeb.PathComponents do
           </colgroup>
           <thead>
             <tr class="text-caption font-label text-muted">
-              <th scope="col" class={[th(), "text-left"]}>Step</th>
-              <th scope="col" class={[th(), "text-left"]}>Level</th>
-              <th scope="col" class={[th(), "text-left"]}>Dates</th>
-              <th scope="col" class={[th(), "text-right"]}>Time</th>
-              <th scope="col" class={th()}><span class="sr-only">Details</span></th>
+              <th scope="col" class={[th_class(), "text-left"]}>Step</th>
+              <th scope="col" class={[th_class(), "text-left"]}>Level</th>
+              <th scope="col" class={[th_class(), "text-left"]}>Dates</th>
+              <th scope="col" class={[th_class(), "text-right"]}>Time</th>
+              <th scope="col" class={th_class()}><span class="sr-only">Details</span></th>
             </tr>
           </thead>
           <.step_group
             :for={row <- @rows}
             row={row}
             open?={row.id == @pinned}
-            tab_stop?={row.id == (@pinned || @rows |> List.first() |> Map.fetch!(:id))}
+            tab_stop?={row.id == @tab_stop_id}
             rule={@rule}
             numbers={@numbers}
           />
@@ -366,9 +368,11 @@ defmodule SwitchbackWeb.PathComponents do
   defp today_session?(%{session: %{prompt?: false}}), do: true
   defp today_session?(_today), do: false
 
+  defp tab_stop_id(nil, [%{id: id} | _rows]), do: id
+  defp tab_stop_id(pinned, _rows), do: pinned
+
   defp pinned_name(rows, id), do: Enum.find_value(rows, &(&1.id == id && &1.step.skill_name))
 
-  defp th, do: "h-8.5 truncate border-b border-line-strong px-3"
   defp td, do: "h-12 border-b border-line px-3 align-middle whitespace-nowrap"
 
   attr :form, :any, required: true

@@ -177,7 +177,4 @@ defmodule Switchback.Fixtures.Evals do
 
   @doc "The six documents as `%{id, kind, text, expected}`."
   def all, do: @documents
-
-  @doc "The documents of one kind, `:cv` or `:ad`."
-  def of_kind(kind), do: Enum.filter(@documents, &(&1.kind == kind))
 end

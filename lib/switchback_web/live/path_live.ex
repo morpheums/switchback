@@ -9,7 +9,9 @@ defmodule SwitchbackWeb.PathLive do
   alias SwitchbackWeb.Params
   alias SwitchbackWeb.PathBudget
 
-  import SwitchbackWeb.PathComponents
+  import SwitchbackWeb.PathComponents,
+    only: [path_chapter: 1, path_views: 1, schedule_card: 1, steps_section: 1]
+
   import SwitchbackWeb.PlanComponents
 
   on_mount {SwitchbackWeb.LearnerAuth, :require_scope}

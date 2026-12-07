@@ -1,6 +1,7 @@
 defmodule Switchback.Coach.SessionBriefTest do
   use Switchback.DataCase, async: false
 
+  alias Switchback.Clock
   alias Switchback.Coach.SessionBrief
   alias Switchback.Learners
   alias Switchback.Learners.Scope
@@ -101,5 +102,43 @@ defmodule Switchback.Coach.SessionBriefTest do
     brief = SessionBrief.build(scope)
     assert brief =~ "no open step is left"
     refute brief =~ "Today's skill"
+  end
+
+  test "says it is not a study day when today is outside the learner's weekdays", %{
+    scope: scope,
+    ruby: ruby,
+    rust: rust
+  } do
+    with_goal(scope, ruby, rust)
+    other_day = rem(Date.day_of_week(Clock.today()), 7) + 1
+    {:ok, _} = Learners.set_time_budget(scope, %{minutes_per_day: 20, weekdays: [other_day]})
+
+    assert SessionBrief.build(scope) =~
+             "Today is not a study day, so only coach if the learner asks."
+  end
+
+  test "lists the strongest six skills and at most eight skips", %{scope: scope, ruby: ruby} do
+    for n <- 1..7 do
+      extra = skill("Known#{n}", "known#{n}")
+      {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: extra.id, level: 1})
+    end
+
+    {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: ruby.id, level: 4})
+
+    targets =
+      for n <- 1..10 do
+        target = skill("Target#{n}", "target#{n}")
+        Repo.insert!(%Transfer{from_id: ruby.id, to_id: target.id, percent: 30})
+        %{skill_id: target.id, target_level: 3}
+      end
+
+    {:ok, _} = Learners.set_goal(scope, %{kind: :project, title: "Ship", skills: targets})
+    brief = SessionBrief.build(scope)
+
+    [strongest] = Regex.run(~r/Strongest skills: (.*)\./, brief, capture: :all_but_first)
+    # strongest first
+    assert strongest =~ ~r/^Ruby \(/
+    assert length(String.split(strongest, "), ")) == 6
+    assert length(Regex.scan(~r/^- Skip about/m, brief)) == 8
   end
 end

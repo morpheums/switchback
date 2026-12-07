@@ -366,6 +366,18 @@ defmodule Switchback.Paths.ProgressTest do
       assert {:ok, %{source: :you, evidence: nil}} = Paths.record_session(scope, @today)
     end
 
+    test "a page session the same day leaves the agent's row as it is", %{scope: scope, big: big} do
+      set_goal(scope, [big])
+
+      {:ok, _} =
+        Paths.record_minutes(scope, big.id, 20, @today, source: :editor, evidence: "4 of 4 pass")
+
+      assert {:ok, %{source: :editor, minutes: 20, evidence: "4 of 4 pass"}} =
+               Paths.record_session(scope, @today)
+
+      assert [%{minutes: 20, source: :editor}] = Repo.all(SessionLog)
+    end
+
     test "a note over 300 characters is refused and nothing is logged", %{scope: scope, big: big} do
       long = String.duplicate("x", 301)
 

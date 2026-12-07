@@ -202,16 +202,22 @@ defmodule SwitchbackWeb.GapLive do
          {:ok, check} <- Paths.clear_skip_check(scope, skill_id) do
       rows = socket.assigns.route.rows
 
-      name =
-        Enum.find_value(rows, "that skill", &(&1.skill.skill_id == skill_id && &1.skill.name))
+      row = Enum.find(rows, &(&1.skill.skill_id == skill_id))
+      name = if row, do: row.skill.name, else: "that skill"
 
-      text = "Cleared the check on #{name}. Its skip is the generic estimate again."
+      text =
+        if row && row.helper,
+          do: "Cleared the check on #{name}. Its skip is the generic estimate again.",
+          else: "Cleared the check on #{name}."
 
       {:noreply, socket |> load() |> Undo.toast(text, {:restore_skip_check, check})}
     else
       _ -> {:noreply, ActionError.fail(socket, "Could not clear that check. Nothing changed.")}
     end
   end
+
+  def handle_event("clear_check", _params, socket),
+    do: {:noreply, ActionError.fail(socket, "Could not clear that check. Nothing changed.")}
 
   def handle_event("undo", _params, socket), do: Undo.undo(socket, &load/1)
 

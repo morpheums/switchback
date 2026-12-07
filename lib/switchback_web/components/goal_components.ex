@@ -11,6 +11,7 @@ defmodule SwitchbackWeb.GoalComponents do
 
   import SwitchbackWeb.SessionComponents, only: [today_link: 1]
 
+  alias Switchback.Clock
   alias Switchback.Skills
   alias Switchback.Tiers
   alias SwitchbackWeb.DistanceBadge
@@ -49,7 +50,7 @@ defmodule SwitchbackWeb.GoalComponents do
         <.today_link
           :if={@goal && @marks.ribbon == :progress}
           today={@today_info}
-          date={Switchback.Clock.today()}
+          date={Clock.today()}
           minutes={@current_scope.learner.minutes_per_day}
         />
         <.continue_field
@@ -169,10 +170,10 @@ defmodule SwitchbackWeb.GoalComponents do
           </colgroup>
           <thead>
             <tr class="text-caption font-label text-muted">
-              <th scope="col" class={[th(), "text-left"]}>Skill</th>
-              <th scope="col" class={[th(), "text-left"]}>You have</th>
-              <th scope="col" class={[th(), "text-left"]}>Target</th>
-              <th scope="col" class={th()}><span class="sr-only">Remove</span></th>
+              <th scope="col" class={[th_class(), "text-left"]}>Skill</th>
+              <th scope="col" class={[th_class(), "text-left"]}>You have</th>
+              <th scope="col" class={[th_class(), "text-left"]}>Target</th>
+              <th scope="col" class={th_class()}><span class="sr-only">Remove</span></th>
             </tr>
           </thead>
           <tbody id="goal-skills" phx-update="stream">
@@ -190,8 +191,6 @@ defmodule SwitchbackWeb.GoalComponents do
   end
 
   defp gap_path, do: ~p"/gap"
-
-  defp th, do: "h-8.5 truncate border-b border-line-strong px-3"
 
   attr :goal, :any, required: true
   attr :roles, :list, required: true

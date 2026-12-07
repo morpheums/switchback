@@ -372,6 +372,8 @@ defmodule Switchback.Coach.ToolsTest do
       end)
 
     assert log =~ "plan version not stored"
+    assert log =~ "Exqlite.Error"
+    refute log =~ "disk full"
     assert Learners.get_learner(scope.learner.id).minutes_per_day == 45
   end
 
@@ -463,6 +465,13 @@ defmodule Switchback.Coach.ToolsTest do
     long = %{input | "evidence" => String.duplicate("x", 301)}
     assert {:error, message} = Tools.dispatch(scope, "record_progress", long)
     assert message =~ "evidence"
+  end
+
+  test "record_progress refuses an evidence that is not a string", %{scope: scope, elixir: elixir} do
+    input = %{"skill_id" => elixir.id, "minutes" => 20, "evidence" => 42}
+    assert {:error, message} = Tools.dispatch(scope, "record_progress", input)
+    assert message =~ "evidence"
+    assert Repo.all(Switchback.Paths.SessionLog) == []
   end
 
   test "record_progress without a note, or with a null one, stores none", %{
@@ -734,6 +743,15 @@ defmodule Switchback.Coach.ToolsTest do
       assert message =~ "open step with a skip credit"
     end
 
+    test "show_code for a learner with no goal says to set one first", %{
+      other: other,
+      target: target,
+      code: code
+    } do
+      assert {:error, message} = show(other, target, code)
+      assert message =~ "no goal yet"
+    end
+
     test "failure row 16: Elixir that does not parse is an error and nothing is shown", %{
       scope: scope,
       target: target
@@ -807,7 +825,37 @@ defmodule Switchback.Coach.ToolsTest do
       assert [%{verdict: :not_shown}] = Learners.list_skip_checks(scope)
     end
 
-    test "every plan-changing coach tool stores its version by the coach", %{
+    test "a skip check quote of 400 characters is recorded and 501 is refused", %{
+      scope: scope,
+      target: target
+    } do
+      long = String.duplicate("word ", 80)
+
+      assert {:ok, %{status: "recorded"}} =
+               check(scope, target, long, [], %{"answer_quote" => long})
+
+      assert [%{answer: answer}] = Learners.list_skip_checks(scope)
+      assert String.length(answer) == 399
+
+      too_long = String.duplicate("w", 501)
+
+      assert {:error, message} =
+               check(scope, target, too_long, [], %{"answer_quote" => too_long})
+
+      assert message =~ "answer_quote must be 1 to 500"
+    end
+
+    test "show_code refuses a step whose level already meets the target", %{
+      scope: scope,
+      target: target,
+      code: code
+    } do
+      {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: target.id, level: 3})
+      assert {:error, message} = show(scope, target, code)
+      assert message =~ "open step with a skip credit"
+    end
+
+    test "adjust_goal stores its plan version by the coach", %{
       scope: scope,
       ecto: ecto
     } do

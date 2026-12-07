@@ -46,14 +46,15 @@ defmodule Switchback.Paths do
 
   Returns the deleted check, so Undo can put it back; nothing changes on an error.
   """
-  @spec clear_skip_check(Scope.t(), term()) ::
+  @spec clear_skip_check(Scope.t(), integer()) ::
           {:ok, Learners.SkipCheck.t()} | {:error, :not_found | :no_goal | term()}
   def clear_skip_check(%Scope{} = scope, skill_id),
     do: with_version(scope, fn -> Learners.clear_skip_check(scope, skill_id) end)
 
   @doc "Puts back a check `clear_skip_check/2` returned and stores the resulting plan version, in one transaction."
   @spec restore_skip_check(Scope.t(), Learners.SkipCheck.t()) ::
-          {:ok, Learners.SkipCheck.t()} | {:error, Ecto.Changeset.t() | :no_goal | term()}
+          {:ok, Learners.SkipCheck.t()}
+          | {:error, Ecto.Changeset.t() | :unknown_skill | :no_goal | term()}
   def restore_skip_check(%Scope{} = scope, %Learners.SkipCheck{} = row),
     do: with_version(scope, fn -> Learners.restore_skip_check(scope, row) end)
 
@@ -265,12 +266,8 @@ defmodule Switchback.Paths do
     end
   end
 
-  defp insert_next(%Scope{learner: %{id: id}}, plan, cause, author) do
-    next =
-      (Repo.one(from v in PlanVersion, where: v.learner_id == ^id, select: max(v.number)) || 0) +
-        1
-
-    Repo.insert(PlanVersion.build(id, next, plan, cause, author))
+  defp insert_next(%Scope{learner: %{id: id}} = scope, plan, cause, author) do
+    Repo.insert(PlanVersion.build(id, latest_number(scope) + 1, plan, cause, author))
   end
 
   defp broadcast(scope, version),

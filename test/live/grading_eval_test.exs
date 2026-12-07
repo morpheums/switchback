@@ -7,13 +7,14 @@ defmodule Switchback.Live.GradingEvalTest do
   alias Switchback.Fixtures.GradingCases
 
   @needed 7
+  @verdicts %{"shown" => :shown, "partly" => :partly, "not_shown" => :not_shown}
 
   for grading <- GradingCases.all() do
     id = grading.id
 
-    test "grading: #{grading.id} is recorded with the expected verdict" do
+    test "grading: #{grading.id} runs the coach and keeps the verdict it recorded for the tally" do
       grading = Enum.find(GradingCases.all(), &(&1.id == unquote(id)))
-      {scope, target} = GradingCases.setup(grading)
+      {scope, target} = GradingCases.learner_for(grading)
       history = GradingCases.history(scope, target, grading)
       coach!(scope, history, grading.answer)
 
@@ -29,6 +30,8 @@ defmodule Switchback.Live.GradingEvalTest do
           quote: check && check.answer
         })
       )
+
+      if grading.expected == :not_shown, do: refute(recorded == :shown)
     end
   end
 
@@ -41,7 +44,7 @@ defmodule Switchback.Live.GradingEvalTest do
         end
       end
 
-    pairs = for row <- rows, do: {to_atom(row["expected"]), to_atom(row["recorded"])}
+    pairs = for row <- rows, do: {verdict(row["expected"]), verdict(row["recorded"])}
     %{agree: agree, total: total} = EvalScore.agreement(pairs)
 
     record(context, %{
@@ -61,9 +64,11 @@ defmodule Switchback.Live.GradingEvalTest do
            "only #{agree} of #{total} verdicts agree, at least #{@needed} needed"
   end
 
-  defp to_atom(nil), do: nil
-  defp to_atom(name) when is_atom(name), do: name
-  defp to_atom(name), do: String.to_existing_atom(name)
+  defp verdict(nil), do: nil
+
+  defp verdict(name) do
+    Map.get(@verdicts, name) || flunk("#{inspect(name)} is not a verdict the grading knows")
+  end
 
   defp case_path(id), do: Path.join(Live.artifacts_dir(), "grading-case-#{id}.json")
 end

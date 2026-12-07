@@ -3,10 +3,11 @@ defmodule Switchback.Coach.ToolSpecs do
 
   alias Switchback.Skills
 
-  @max_query 80
-  @max_username 39
-  @max_code 1_500
-  @max_text 300
+  @limits %{query: 80, username: 39, code: 1_500, evidence: 300, note: 500, reason: 300}
+
+  @doc "The one source of each text maximum; `Tools` checks the same numbers it serves here."
+  @spec limit(atom()) :: pos_integer()
+  def limit(key), do: Map.fetch!(@limits, key)
 
   @doc "Tool specs for the Messages API, all `strict: true`."
   def specs do
@@ -18,7 +19,7 @@ defmodule Switchback.Coach.ToolSpecs do
         %{}
       ),
       spec("search_skills", "Search the skill catalogue by name.", %{
-        query: string("Part of a skill name.", @max_query)
+        query: string("Part of a skill name.", limit(:query))
       }),
       spec(
         "update_profile",
@@ -93,7 +94,7 @@ defmodule Switchback.Coach.ToolSpecs do
         evidence: %{
           type: ["string", "null"],
           description: "One short line on what was done, or null.",
-          maxLength: @max_text
+          maxLength: limit(:evidence)
         }
       }),
       spec(
@@ -106,7 +107,7 @@ defmodule Switchback.Coach.ToolSpecs do
       spec(
         "import_from_github",
         "Read a public GitHub account into the learner's profile as unconfirmed skills.",
-        %{username: string("GitHub username, without the at sign.", @max_username)}
+        %{username: string("GitHub username, without the at sign.", limit(:username))}
       ),
       spec(
         "show_code",
@@ -115,7 +116,7 @@ defmodule Switchback.Coach.ToolSpecs do
         %{
           skill_id: %{type: "integer"},
           language: string("Language of the code, such as Elixir.", 30),
-          code: string("The code, at most #{@max_code} characters.", @max_code),
+          code: string("The code, at most #{limit(:code)} characters.", limit(:code)),
           caption: string("One line saying what to look at.", 160)
         }
       ),
@@ -126,9 +127,9 @@ defmodule Switchback.Coach.ToolSpecs do
         %{
           skill_id: %{type: "integer"},
           verdict: enum(["shown", "partly", "not_shown"]),
-          question: string("What you asked about the code.", @max_text),
-          answer_quote: string("Words copied from the learner's reply.", @max_text),
-          reason: string("Why this verdict, in a short sentence.", @max_text)
+          question: string("What you asked about the code.", limit(:note)),
+          answer_quote: string("Words copied from the learner's reply.", limit(:note)),
+          reason: string("Why this verdict, in a short sentence.", limit(:reason))
         }
       )
     ]

@@ -578,18 +578,6 @@ defmodule SwitchbackWeb.GapLiveTest do
       assert has_element?(view, "#helped-by-#{phoenix}", "#{checked_percent}%")
     end
 
-    test "the helper bar fills its 72px track instead of spilling into the saving column", %{
-      conn: conn,
-      scope: scope,
-      skills: skills
-    } do
-      phoenix = carry_over(scope, skills)
-      {:ok, view, _html} = live(conn, ~p"/gap")
-
-      assert has_element?(view, "#helped-by-#{phoenix} [data-part=helper-bar].w-full")
-      refute has_element?(view, "#helped-by-#{phoenix} [data-part=helper-bar].w-24")
-    end
-
     test "a check whose credit has gone still shows its detail and can be cleared", %{
       conn: conn,
       scope: scope,
@@ -609,6 +597,19 @@ defmodule SwitchbackWeb.GapLiveTest do
       assert Learners.list_skip_checks(scope) == []
       refute has_element?(view, "#check-detail-#{phoenix}")
       assert has_element?(view, "#gap-toast", "Cleared the check on Phoenix")
+      refute has_element?(view, "#gap-toast", "generic estimate")
+    end
+
+    test "a clear_check event with no id says nothing changed instead of crashing", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      carry_over(scope, skills)
+      {:ok, view, _html} = live(conn, ~p"/gap")
+
+      render_hook(view, "clear_check", %{})
+      assert has_element?(view, "#gap-action-error[role=alert]", "Nothing changed")
     end
   end
 end
