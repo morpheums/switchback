@@ -6,7 +6,7 @@ defmodule Switchback.Coach.Loop do
   Options: `:ref` (tags every progress message), `:caller` (pid, default self), `:now`
   (0-arity, monotonic ms), `:max_turns`, `:deadline_ms`, `:source` (how profile skills are
   labelled, default `:coach`), `:replied` (a person typed or clicked this message, which lets a basis `answer` set
-  confirm a row; default false), plus the `Coach.Anthropic` options.
+  confirm a row and a skip check be recorded; default false), plus the `Coach.Anthropic` options.
   Progress goes to the caller as `{:coach_progress, ref, {:tool, name, :ok | :error}}` and
   `{:coach_progress, ref, {:retrying, error, n, delay_ms}}`.
   """
@@ -14,7 +14,9 @@ defmodule Switchback.Coach.Loop do
   alias Switchback.Coach.Anthropic
   alias Switchback.Coach.Error
   alias Switchback.Coach.Prompt
+  alias Switchback.Coach.SkipCheck
   alias Switchback.Coach.Tools
+  alias Switchback.Coach.ToolSpecs
 
   @max_turns 8
   @deadline_ms 120_000
@@ -23,7 +25,7 @@ defmodule Switchback.Coach.Loop do
   @min_timeout 1_000
 
   @type result ::
-          {:ok, %{history: [map()], text: String.t(), replies: [String.t()]}}
+          {:ok, %{history: [map()], text: String.t(), replies: [String.t()], code: [map()]}}
           | {:error, Error.t(), [String.t()]}
 
   @doc """
@@ -44,25 +46,27 @@ defmodule Switchback.Coach.Loop do
       stop_at: now.() + Keyword.get(opts, :deadline_ms, @deadline_ms),
       max_turns: Keyword.get(opts, :max_turns, @max_turns),
       replied: opts[:replied] == true,
+      message: message,
+      last_shown: SkipCheck.last_shown(history),
       ref: opts[:ref],
       caller: Keyword.get(opts, :caller, self())
     }
 
     new = [%{"role" => "user", "content" => message}]
-    turn(state, history, new, 0, [], [])
+    turn(state, history, new, 0, [], %{replies: [], code: []})
   end
 
-  defp turn(state, history, new, n, done, replies) do
+  defp turn(state, history, new, n, done, out) do
     cond do
       n >= state.max_turns -> fail(:loop_cap, "The coach reached its step limit.", done)
       state.now.() >= state.stop_at -> fail(:deadline, "The coach ran out of time.", done)
-      true -> request(state, history, new, n, done, replies)
+      true -> request(state, history, new, n, done, out)
     end
   end
 
-  defp request(state, history, new, n, done, replies) do
+  defp request(state, history, new, n, done, out) do
     case Anthropic.messages(body(history ++ new, state.opts), api_opts(state)) do
-      {:ok, response} -> handle(response, state, history, new, n, done, replies)
+      {:ok, response} -> handle(response, state, history, new, n, done, out)
       {:error, error} -> {:error, error, Enum.reverse(done)}
     end
   end
@@ -74,7 +78,7 @@ defmodule Switchback.Coach.Loop do
          new,
          n,
          done,
-         replies
+         out
        )
        when is_list(content) do
     assistant = %{"role" => "assistant", "content" => content}
@@ -82,13 +86,13 @@ defmodule Switchback.Coach.Loop do
 
     case {reason, calls} do
       {"tool_use", [_ | _]} ->
-        {results, done, replies} = run_tools(state, calls, done, replies)
+        {results, done, out} = run_tools(state, calls, done, out)
         next = new ++ [assistant, %{"role" => "user", "content" => results}]
-        turn(state, history, next, n + 1, done, replies)
+        turn(state, history, next, n + 1, done, out)
 
       {stop, _} when stop in ["end_turn", "stop_sequence"] ->
         run = new ++ [assistant]
-        {:ok, %{history: history ++ run, text: run_text(run), replies: replies}}
+        {:ok, Map.merge(out, %{history: history ++ run, text: run_text(run)})}
 
       {"refusal", _} ->
         fail(:refusal, "The coach declined to answer that.", done)
@@ -101,32 +105,41 @@ defmodule Switchback.Coach.Loop do
     end
   end
 
-  defp handle(_response, _state, _history, _new, _n, done, _replies), do: malformed(done)
+  defp handle(_response, _state, _history, _new, _n, done, _out), do: malformed(done)
 
-  defp run_tools(state, calls, done, replies) do
-    Enum.reduce(calls, {[], done, replies}, fn call, {results, done, replies} ->
+  defp run_tools(state, calls, done, out) do
+    Enum.reduce(calls, {[], done, out}, fn call, {results, done, out} ->
       name = to_string(call["name"])
 
-      {block, tick, replies} =
+      {block, tick, out} =
         case Tools.dispatch(
                state.scope,
                name,
                call["input"],
                source: state.opts[:source],
-               replied: state.replied
+               replied: state.replied,
+               message: state.message,
+               last_shown: state.last_shown
              ) do
           {:ok, result} ->
-            {result_block(call, Jason.encode!(result), false), :ok,
-             offered(name, result, replies)}
+            {result_block(call, Jason.encode!(result), false), :ok, collect(name, result, out)}
 
           {:error, message} ->
-            {result_block(call, to_string(message), true), :error, replies}
+            {result_block(call, to_string(message), true), :error, out}
         end
 
       progress(state, {:tool, name, tick})
-      {results ++ [block], [name | done], replies}
+      {results ++ [block], [name | done], out}
     end)
   end
+
+  defp collect("show_code", result, out),
+    do: %{
+      out
+      | code: out.code ++ [Map.take(result, [:skill_id, :language, :code, :caption, :label])]
+    }
+
+  defp collect(name, result, out), do: %{out | replies: offered(name, result, out.replies)}
 
   defp offered("offer_replies", %{replies: list}, _replies) when is_list(list), do: list
 
@@ -160,7 +173,7 @@ defmodule Switchback.Coach.Loop do
       "max_tokens" => @max_tokens,
       "output_config" => %{"effort" => Keyword.get(opts, :effort, @effort)},
       "system" => Prompt.system(),
-      "tools" => Tools.specs(),
+      "tools" => ToolSpecs.specs(),
       "tool_choice" => %{"type" => "auto"},
       "messages" => messages
     }

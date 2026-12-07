@@ -1,0 +1,156 @@
+defmodule Switchback.Coach.ToolSpecs do
+  @moduledoc "The coach's tool specs for the Messages API: every object strict, every property required."
+
+  alias Switchback.Skills
+
+  @max_query 80
+  @max_username 39
+  @max_code 1_500
+  @max_text 300
+
+  @doc "Tool specs for the Messages API, all `strict: true`."
+  def specs do
+    [
+      spec(
+        "read_overview",
+        "Read the learner's profile, goal, minutes a day and study days (1 is Monday), and learning path " <>
+          "with hours left and sessions per step, open_sessions_done and open_sessions_planned (open steps only, finished steps leave them), and the finish date.",
+        %{}
+      ),
+      spec("search_skills", "Search the skill catalogue by name.", %{
+        query: string("Part of a skill name.", @max_query)
+      }),
+      spec(
+        "update_profile",
+        "Set or remove profile skills. Use action set with skill_id and level, " <>
+          "or remove with skill_id.",
+        %{
+          action: enum(["set", "remove"]),
+          skill_id: nullable("integer", "Skill id from search_skills."),
+          level: nullable("integer", "Level 1 to 5."),
+          years: nullable("number", "Years of experience."),
+          evidence: nullable("string", "Why this level, in a short sentence."),
+          basis:
+            nullable(
+              "string",
+              "answer if the learner told you or confirmed this in their reply, which also confirms the row; coach if you inferred it."
+            )
+        }
+      ),
+      spec(
+        "set_goal",
+        "Replace the learner's goal with a template slug, a role template plus a stack " <>
+          "template, or kind, title and skills.",
+        %{
+          template:
+            nullable(
+              "string",
+              "Role template (#{template_slugs(:role)}) or stack template (#{template_slugs(:stack)})."
+            ),
+          stack:
+            nullable(
+              "string",
+              "Stack template to combine with a role template, as in Backend engineer · Elixir; " <>
+                "null for any stack."
+            ),
+          kind: nullable("string", "role, project or stack."),
+          title: nullable("string", "Goal title."),
+          target_stack: nullable("string", "Stack the goal targets."),
+          skills: %{
+            type: ["array", "null"],
+            items: object(%{skill_id: %{type: "integer"}, target_level: %{type: "integer"}})
+          }
+        }
+      ),
+      spec("adjust_goal", "Add a skill to the goal or remove one from it.", %{
+        action: enum(["add", "remove"]),
+        skill_id: %{type: "integer"},
+        target_level: nullable("integer", "Target level 1 to 5; needed to add.")
+      }),
+      spec("add_custom_skill", "Add a skill that only this learner sees.", %{
+        name: string("Skill name.", 120),
+        kind: enum(["language", "framework", "tool", "practice", "platform"]),
+        base_hours: %{type: "number", description: "Hours to learn it from scratch."},
+        category: nullable("string", "Optional group name.")
+      }),
+      spec(
+        "reorder",
+        "Move a step of the learning path. A hard prerequisite refuses with the chain; " <>
+          "a recommended order pushes back once unless insist is true.",
+        %{
+          skill_id: %{type: "integer"},
+          position: %{type: "integer", description: "New 1-based position."},
+          insist: nullable("boolean", "True only when the learner repeats the request.")
+        }
+      ),
+      spec("set_time_budget", "Set minutes a day (10 to 240) and weekdays (1 is Monday).", %{
+        minutes_per_day: %{type: "integer"},
+        weekdays: %{type: "array", items: %{type: "integer"}}
+      }),
+      spec("record_progress", "Record minutes spent on a skill.", %{
+        skill_id: %{type: "integer"},
+        minutes: %{type: "integer"}
+      }),
+      spec(
+        "offer_replies",
+        "Show reply buttons. They render below your whole reply, after its text, so put the question in the text.",
+        %{
+          replies: %{type: "array", items: %{type: "string"}}
+        }
+      ),
+      spec(
+        "import_from_github",
+        "Read a public GitHub account into the learner's profile as unconfirmed skills.",
+        %{username: string("GitHub username, without the at sign.", @max_username)}
+      ),
+      spec(
+        "show_code",
+        "Show a short code sample for a skill the learner may skip, to ask what it does. Only for an open step " <>
+          "with a skip credit. Elixir must parse or this errors. It records nothing.",
+        %{
+          skill_id: %{type: "integer"},
+          language: string("Language of the code, such as Elixir.", 30),
+          code: string("The code, at most #{@max_code} characters.", @max_code),
+          caption: string("One line saying what to look at.", 160)
+        }
+      ),
+      spec(
+        "record_skip_check",
+        "Record the verdict on a skip check after the learner's reply to shown code. Only for the skill " <>
+          "whose code you last showed, and answer_quote must be words from their reply.",
+        %{
+          skill_id: %{type: "integer"},
+          verdict: enum(["shown", "partly", "not_shown"]),
+          question: string("What you asked about the code.", @max_text),
+          answer_quote: string("Words copied from the learner's reply.", @max_text),
+          reason: string("Why this verdict, in a short sentence.", @max_text)
+        }
+      )
+    ]
+  end
+
+  defp template_slugs(kind),
+    do: for(%{kind: ^kind, slug: slug} <- Skills.list_templates(), do: slug) |> Enum.join(", ")
+
+  defp spec(name, description, properties) do
+    %{
+      name: name,
+      description: description,
+      strict: true,
+      input_schema: object(properties)
+    }
+  end
+
+  defp object(properties) do
+    %{
+      type: "object",
+      properties: properties,
+      required: properties |> Map.keys() |> Enum.sort(),
+      additionalProperties: false
+    }
+  end
+
+  defp string(description, max), do: %{type: "string", description: description, maxLength: max}
+  defp enum(values), do: %{type: "string", enum: values}
+  defp nullable(type, description), do: %{type: [type, "null"], description: description}
+end

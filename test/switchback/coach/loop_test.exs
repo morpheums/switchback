@@ -77,7 +77,7 @@ defmodule Switchback.Coach.LoopTest do
     refute Map.has_key?(one, "is_error")
     assert %{"tool_use_id" => "toolu_2", "is_error" => true} = two
     assert second["system"] == Coach.Prompt.system()
-    assert length(second["tools"]) == length(Coach.Tools.specs())
+    assert length(second["tools"]) == length(Coach.ToolSpecs.specs())
     assert "import_from_github" in Enum.map(second["tools"], & &1["name"])
     assert length(history) == 4
 
@@ -268,5 +268,113 @@ defmodule Switchback.Coach.LoopTest do
              Coach.run(scope, [], "Hi", api_key: nil, ref: ref)
 
     assert requests() == 0
+  end
+
+  describe "the skip check" do
+    setup %{scope: scope} do
+      ruby = Repo.insert!(%Skill{name: "Ruby", slug: "ruby", kind: :language, base_hours: 10.0})
+      rust = Repo.insert!(%Skill{name: "Rust", slug: "rust", kind: :language, base_hours: 10.0})
+      Repo.insert!(%Switchback.Skills.Transfer{from_id: ruby.id, to_id: rust.id, percent: 30})
+      {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: ruby.id, level: 3})
+
+      {:ok, _} =
+        Learners.set_goal(scope, %{
+          kind: :project,
+          title: "Ship",
+          skills: [%{skill_id: rust.id, target_level: 3}]
+        })
+
+      %{rust: rust}
+    end
+
+    defp shown_history(skill_id) do
+      [
+        %{"role" => "user", "content" => "Check my skips"},
+        %{
+          "role" => "assistant",
+          "content" => [
+            %{
+              "type" => "tool_use",
+              "id" => "toolu_old",
+              "name" => "show_code",
+              "input" => %{"skill_id" => skill_id}
+            }
+          ]
+        },
+        %{
+          "role" => "user",
+          "content" => [
+            %{"type" => "tool_result", "tool_use_id" => "toolu_old", "content" => "{}"}
+          ]
+        },
+        %{"role" => "assistant", "content" => [%{"type" => "text", "text" => "What does it do?"}]}
+      ]
+    end
+
+    test "show_code returns its card, and a reply to it records the check from the loop's facts",
+         %{
+           scope: scope,
+           ref: ref,
+           rust: rust
+         } do
+      show = %{
+        "skill_id" => rust.id,
+        "language" => "Elixir",
+        "code" => "Enum.map([1], & &1)",
+        "caption" => "What does this do?"
+      }
+
+      script([Fixture.tool_use([{"show_code", show}]), Fixture.text("What does it do?")])
+      assert {:ok, %{code: [card]}} = run(scope, ref)
+      assert %{skill_id: id, label: "Elixir · parsed", code: "Enum.map([1], & &1)"} = card
+      assert id == rust.id
+      assert Learners.list_skip_checks(scope) == []
+
+      record = %{
+        "skill_id" => rust.id,
+        "verdict" => "shown",
+        "question" => "What does it do?",
+        "answer_quote" => "maps over the list",
+        "reason" => "Named it."
+      }
+
+      script([Fixture.tool_use([{"record_skip_check", record}]), Fixture.text("Noted.")])
+
+      assert {:ok, %{code: []}} =
+               Loop.run(scope, shown_history(rust.id), "It maps over the list",
+                 api_key: @key,
+                 sleep: fn _ -> :ok end,
+                 now: fn -> 0 end,
+                 replied: true
+               )
+
+      assert [%{verdict: :shown, source: :coach}] = Learners.list_skip_checks(scope)
+    end
+
+    test "a reply that was not typed or clicked records nothing even after shown code", %{
+      scope: scope,
+      ref: ref,
+      rust: rust
+    } do
+      record = %{
+        "skill_id" => rust.id,
+        "verdict" => "shown",
+        "question" => "q",
+        "answer_quote" => "maps",
+        "reason" => "r"
+      }
+
+      script([Fixture.tool_use([{"record_skip_check", record}]), Fixture.text("Done.")])
+
+      assert {:ok, _} =
+               Loop.run(scope, shown_history(rust.id), "It maps over the list",
+                 api_key: @key,
+                 ref: ref,
+                 sleep: fn _ -> :ok end,
+                 now: fn -> 0 end
+               )
+
+      assert Learners.list_skip_checks(scope) == []
+    end
   end
 end
