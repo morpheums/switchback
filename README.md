@@ -54,7 +54,7 @@ The coach is a Claude model with tools. It operates the app the way the buttons 
 - It checks a skip credit. It shows a short piece of code, asks one question, and records a verdict only with words quoted from your reply. The engine then moves the hours. "Clear check" restores the generic credit.
 - It argues about order. A move against a hard prerequisite is refused with the chain and the two legitimate routes (mark the prerequisite as known, or drop the dependent skill). A move against a recommended order gets one pushback with the reason, then goes through if you insist.
 - It sets the time budget and records progress, and the path replans live while it works.
-- It knows which page you are on. Each message you send goes with a short `[Page: Gap analysis]` line, and moving to another page shows "Now on Gap analysis" in the panel with two or three starter questions for that page. The conversation carries on across pages.
+- It knows which page you are on. Each message you send goes with a short `[Page: Gap analysis]` line, the panel opens with two or three starter questions for the page, and moving to another page shows "Now on Gap analysis" with that page's starters. The conversation carries on across pages.
 
 Its 13 tools (`lib/switchback/coach/tool_specs.ex`, run by `lib/switchback/coach/tools.ex`) call the same context functions and changesets as the pages, for the signed-in learner only. A result that came from the coach is labelled with its source. A run stops after 8 model turns or 2 minutes. Requests use automatic prompt caching, and the token counts are in the coach metrics (see Extensions).
 
