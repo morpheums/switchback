@@ -1,7 +1,7 @@
 defmodule Switchback.Coach.ToolsTest do
   use Switchback.DataCase, async: false
 
-  alias Switchback.Coach.Tools
+  alias Switchback.Coach.{Tools, ToolSpecs}
   alias Switchback.Learners
   alias Switchback.Learners.Scope
   alias Switchback.Skills.{Prerequisite, Skill}
@@ -36,7 +36,7 @@ defmodule Switchback.Coach.ToolsTest do
   end
 
   test "specs are strict objects with every property required" do
-    specs = Tools.specs()
+    specs = ToolSpecs.specs()
     assert Enum.map(specs, & &1.name) |> Enum.sort() == Enum.sort(Tools.names())
 
     for spec <- specs do
@@ -239,7 +239,7 @@ defmodule Switchback.Coach.ToolsTest do
   test "the coach cannot confirm a level without an answer", %{scope: scope, elixir: elixir} do
     {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: elixir.id, level: 2})
 
-    update = Enum.find(Tools.specs(), &(&1.name == "update_profile"))
+    update = Enum.find(ToolSpecs.specs(), &(&1.name == "update_profile"))
     assert update.input_schema.properties.action.enum == ["set", "remove"]
 
     for action <- ["confirm", "confirm_all"] do
@@ -640,5 +640,155 @@ defmodule Switchback.Coach.ToolsTest do
 
     assert message =~ "No GitHub user"
     assert {:error, _} = Tools.dispatch(scope, "import_from_github", %{"username" => 5})
+  end
+
+  describe "the skip check" do
+    setup %{scope: scope} do
+      ruby = skill("Ruby", "ruby")
+      target = skill("Rust", "rust")
+      Repo.insert!(%Switchback.Skills.Transfer{from_id: ruby.id, to_id: target.id, percent: 30})
+      {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: ruby.id, level: 3})
+      goal(scope, [target])
+      {:ok, _} = Switchback.Paths.current_with_version(scope)
+      %{target: target, code: %{"language" => "Elixir", "code" => "Enum.map([1], & &1)"}}
+    end
+
+    defp show(scope, target, code, extra \\ %{}) do
+      input = Map.merge(%{"skill_id" => target.id, "caption" => "What does this do?"}, code)
+      Tools.dispatch(scope, "show_code", Map.merge(input, extra))
+    end
+
+    defp check(scope, target, message, opts \\ [], input \\ %{}) do
+      input =
+        Map.merge(
+          %{
+            "skill_id" => target.id,
+            "verdict" => "shown",
+            "question" => "What does it do?",
+            "answer_quote" => "maps over the list",
+            "reason" => "Named the behaviour."
+          },
+          input
+        )
+
+      opts = Keyword.merge([replied: true, message: message, last_shown: target.id], opts)
+      Tools.dispatch(scope, "record_skip_check", input, opts)
+    end
+
+    defp credit(scope, target) do
+      {:ok, plan} = Switchback.Paths.current(scope)
+      Enum.find(plan.gap_items, &(&1.skill_id == target.id)).skip_credit
+    end
+
+    test "show_code shows parsed Elixir and records nothing", %{
+      scope: scope,
+      target: target,
+      code: code
+    } do
+      assert {:ok, %{label: "Elixir · parsed", code: shown}} = show(scope, target, code)
+      assert shown == code["code"]
+      assert Learners.list_skip_checks(scope) == []
+    end
+
+    test "show_code labels other languages as not checked", %{scope: scope, target: target} do
+      code = %{"language" => "Ruby", "code" => "def (("}
+      assert {:ok, %{label: "Ruby · not checked"}} = show(scope, target, code)
+    end
+
+    test "show_code refuses a step with no skip credit or one that is not open", %{
+      scope: scope,
+      code: code,
+      elixir: elixir
+    } do
+      assert {:error, message} = show(scope, elixir, code)
+      assert message =~ "open step with a skip credit"
+    end
+
+    test "failure row 16: Elixir that does not parse is an error and nothing is shown", %{
+      scope: scope,
+      target: target
+    } do
+      code = %{"language" => "elixir", "code" => "def broken(, do: end end"}
+      assert {:error, message} = show(scope, target, code)
+      assert message =~ "does not parse"
+      assert Learners.list_skip_checks(scope) == []
+    end
+
+    test "failure row 15: a quote that is not in the reply records nothing", %{
+      scope: scope,
+      target: target
+    } do
+      before = Switchback.Paths.versions(scope)
+
+      assert {:error, message} =
+               check(scope, target, "I think it prints a list", [], %{
+                 "answer_quote" => "maps over the list"
+               })
+
+      assert message =~ "words from the learner's reply"
+      assert Learners.list_skip_checks(scope) == []
+      assert Switchback.Paths.versions(scope) == before
+    end
+
+    test "failure row 17: a starter records nothing", %{scope: scope, target: target} do
+      assert {:error, message} = check(scope, target, "it maps over the list", replied: false)
+      assert message =~ "not replied"
+      assert Learners.list_skip_checks(scope) == []
+    end
+
+    test "failure row 17: a skill other than the last shown records nothing", %{
+      scope: scope,
+      target: target,
+      elixir: elixir
+    } do
+      assert {:error, message} =
+               check(scope, target, "it maps over the list", last_shown: elixir.id)
+
+      assert message =~ "last showed"
+      assert {:error, _} = check(scope, target, "it maps over the list", last_shown: nil)
+      assert Learners.list_skip_checks(scope) == []
+    end
+
+    test "a shown check is recorded by the coach and the new plan version is the coach's", %{
+      scope: scope,
+      target: target
+    } do
+      generic = credit(scope, target)
+
+      assert {:ok, %{status: "recorded", verdict: "shown"}} =
+               check(scope, target, "It maps over the list, adding nothing")
+
+      assert [%{verdict: :shown, source: :coach, answer: "maps over the list"}] =
+               Learners.list_skip_checks(scope)
+
+      assert credit(scope, target).percent == generic.percent + 15
+      assert [%{author: :coach}, %{author: :you}] = Switchback.Paths.versions(scope)
+    end
+
+    test "the I don't know reply is recorded as not shown whatever the model sent", %{
+      scope: scope,
+      target: target
+    } do
+      reply = Switchback.Coach.SkipCheck.dont_know()
+
+      assert {:ok, %{verdict: "not_shown"}} =
+               check(scope, target, reply, [], %{"answer_quote" => reply, "verdict" => "shown"})
+
+      assert [%{verdict: :not_shown}] = Learners.list_skip_checks(scope)
+    end
+
+    test "every plan-changing coach tool stores its version by the coach", %{
+      scope: scope,
+      ecto: ecto
+    } do
+      assert {:ok, _} =
+               Tools.dispatch(scope, "adjust_goal", %{
+                 "action" => "add",
+                 "skill_id" => ecto.id,
+                 "target_level" => 3
+               })
+
+      assert [%{author: :coach} | _] = Switchback.Paths.versions(scope)
+    end
   end
 end
