@@ -51,11 +51,14 @@ defmodule SwitchbackWeb.PathComponents do
         {count(length(@rows), "step")} to the goal. You finish on <b
           id="finish-date"
           class="font-semibold text-ink"
-        >{Format.weekday_date(@plan.finish_date, @today)}</b>: {count(@plan.weeks, "week")} at {@current_scope.learner.minutes_per_day} minutes a day, {days_label(
+        ><.tween id="finish-date-text">{Format.weekday_date(@plan.finish_date, @today)}</.tween></b>: {count(
+          @plan.weeks,
+          "week"
+        )} at {@current_scope.learner.minutes_per_day} minutes a day, {days_label(
           @current_scope.learner.weekdays
         )}.
         <span :if={@saved_hours > 0}>
-          What you already know saves <b class="font-semibold text-transfer">{@saved_hours} h</b>.
+          What you already know saves <b class="font-semibold text-transfer"><.tween id="path-saved-hours" unit=" h">{@saved_hours}</.tween></b>.
         </span>
       </p>
       <:field>
@@ -367,7 +370,9 @@ defmodule SwitchbackWeb.PathComponents do
                 </span>
               </th>
               <td id="steps-total" data-cell="hours" class="px-3 text-right font-bold tabular-nums">
-                <span class="sr-only">In all </span>{@plan.total_hours} h
+                <span class="sr-only">In all </span><.tween id="steps-total-hours" unit=" h">
+                  {@plan.total_hours}
+                </.tween>
               </td>
               <td></td>
             </tr>

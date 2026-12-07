@@ -2,7 +2,7 @@ defmodule SwitchbackWeb.RouteRows do
   @moduledoc "The route rows: the Gap analysis hero as one fixed table."
   use Phoenix.Component
 
-  import SwitchbackWeb.CoreComponents, only: [icon: 1, skill_icon: 1, th_class: 0]
+  import SwitchbackWeb.CoreComponents, only: [icon: 1, skill_icon: 1, th_class: 0, tween: 1]
   import SwitchbackWeb.GapComponents, only: [check_detail: 1, credit_source: 1]
 
   alias Switchback.Planning.Layout
@@ -118,7 +118,7 @@ defmodule SwitchbackWeb.RouteRows do
               id="route-saves"
               class="h-13 border-t border-line-strong px-3 text-right font-semibold text-transfer"
             >
-              <.hours_saved hours={@layout.saves} />
+              <.hours_saved hours={@layout.saves} tween="route-saves-hours" />
             </td>
             <td
               id="route-hours"
@@ -407,11 +407,16 @@ defmodule SwitchbackWeb.RouteRows do
   end
 
   attr :hours, :integer, required: true
+  attr :tween, :string, default: nil, doc: "the id of the span that counts to a changed total"
 
   defp hours_saved(%{hours: 0} = assigns),
     do: ~H|<span class="text-muted"><.dash label="No saving" /></span>|
 
-  defp hours_saved(assigns), do: ~H|<span class="sr-only">Saves </span>−{@hours} h|
+  defp hours_saved(%{tween: nil} = assigns),
+    do: ~H|<span class="sr-only">Saves </span>−{@hours} h|
+
+  defp hours_saved(assigns),
+    do: ~H|<span class="sr-only">Saves </span>−<.tween id={@tween} unit=" h">{@hours}</.tween>|
 
   defp lit(true, _prerequisite?), do: "on"
   defp lit(false, true), do: "need"

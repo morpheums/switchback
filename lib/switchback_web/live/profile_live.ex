@@ -319,6 +319,12 @@ defmodule SwitchbackWeb.ProfileLive do
     end
   end
 
+  defp applied_row(%{undo: {:revert_profile, row}}), do: "skill-#{row.skill_id}"
+  defp applied_row(_toast), do: nil
+
+  defp applied_kind(%{undo: {:revert_profile, row}}), do: row.skill.kind
+  defp applied_kind(_toast), do: nil
+
   defp close_row(%{assigns: %{open_id: id}} = socket) do
     socket
     |> assign(open_id: nil, draft: nil)
@@ -447,7 +453,14 @@ defmodule SwitchbackWeb.ProfileLive do
         current_scope={@current_scope}
       />
 
-      <.toast :if={@toast} id="profile-toast" on_undo="undo" on_close="close_toast">
+      <.toast
+        :if={@toast}
+        id="profile-toast"
+        on_undo="undo"
+        on_close="close_toast"
+        wash={applied_row(@toast)}
+        wash_kind={applied_kind(@toast)}
+      >
         {@toast.text}
       </.toast>
 

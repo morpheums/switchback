@@ -119,6 +119,7 @@ defmodule SwitchbackWeb.GoalComponents do
       />
 
       <div class="relative overflow-x-auto px-5 pb-4.5">
+        <.row_motion />
         <table id="goal-table" class="w-full min-w-160 table-fixed border-collapse text-small">
           <caption class="sr-only">
             Goal skills: the level you have and the target level, which you can change.
@@ -260,7 +261,12 @@ defmodule SwitchbackWeb.GoalComponents do
 
   defp goal_row(assigns) do
     ~H"""
-    <tr id={@id} class={@row.draft? && "bg-sunken"}>
+    <tr
+      id={@id}
+      phx-mounted={row_enter()}
+      phx-remove={row_exit()}
+      class={@row.draft? && "bg-sunken"}
+    >
       <th scope="row" class={[td(), "text-left font-normal"]}>
         <span class="flex items-center gap-2">
           <.skill_icon icon={@row.icon} kind={@row.kind} custom={@row.custom?} />

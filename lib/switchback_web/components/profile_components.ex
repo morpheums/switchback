@@ -419,6 +419,7 @@ defmodule SwitchbackWeb.ProfileComponents do
     ~H"""
     <div id="skill-rows" phx-hook=".SkillRows" class="relative overflow-x-auto px-3 pb-1">
       <.focus_listener />
+      <.row_motion />
       <table
         id="skills-table"
         hidden={@total == 0}
@@ -603,7 +604,7 @@ defmodule SwitchbackWeb.ProfileComponents do
 
   def entry(%{entry: %{type: :head}} = assigns) do
     ~H"""
-    <tr id={@id} data-family>
+    <tr id={@id} data-family phx-remove={row_exit()}>
       <th
         colspan="6"
         scope="rowgroup"
@@ -638,7 +639,14 @@ defmodule SwitchbackWeb.ProfileComponents do
       )
 
     ~H"""
-    <tr id={@id} data-row data-open={@entry.open?} class="group/row">
+    <tr
+      id={@id}
+      data-row
+      data-open={@entry.open?}
+      phx-mounted={row_enter()}
+      phx-remove={row_exit()}
+      class="group/row"
+    >
       <td data-cell="toggle" class={[td(), "pr-0 pl-2.5"]}>
         <button
           id={"toggle-#{@entry.skill_id}"}
