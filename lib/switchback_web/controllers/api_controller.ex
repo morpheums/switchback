@@ -4,9 +4,8 @@ defmodule SwitchbackWeb.ApiController do
   use SwitchbackWeb, :controller
 
   alias Switchback.{Learners, Paths}
-  alias Switchback.Learners.Scope
 
-  plug :authorize
+  plug SwitchbackWeb.Plugs.BearerAuth
 
   def profile(%{assigns: %{current_scope: scope}} = conn, _params) do
     render(conn, :profile, profile: Learners.list_profile(scope))
@@ -32,21 +31,6 @@ defmodule SwitchbackWeb.ApiController do
 
       {:error, :no_goal} ->
         render(conn, :path, goal: nil, plan: nil, minutes: scope.learner.minutes_per_day)
-    end
-  end
-
-  # The token is read from the header only and is never logged or echoed.
-  defp authorize(conn, _opts) do
-    with ["Bearer " <> token] <- get_req_header(conn, "authorization"),
-         {:ok, learner} <- Learners.verify_resume_token(SwitchbackWeb.Endpoint, token) do
-      assign(conn, :current_scope, Scope.for_learner(learner))
-    else
-      _ ->
-        conn
-        |> put_status(:unauthorized)
-        |> put_view(json: SwitchbackWeb.ErrorJSON)
-        |> render(:"401")
-        |> halt()
     end
   end
 end
