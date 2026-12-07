@@ -1832,3 +1832,13 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
 - **Chunk B: the missed and freed-weeks hatches are neutral ink at 0.3 lightness and hue 256**, not amber: they mark missed or recovered time, not an estimate or part-way. Reverse: swap the hatch colour in `charts.ex` and `schedule_chart.ex`.
 - **Chunk B: the schedule's finish flag uses `Format.weekday_date`**, so it shows the year only when it differs from today's. The bars' own labels still come from `ScheduleView`, which is outside this task's file list; and the ghost line keeps the always-with-year `date/1`. Reverse: restore `date/1`.
 - **Chunk B: the `signal` guard allows `level_line.ex` and `schedule_chart.ex`** (the station's disc and the bar's today disc). The list was widened, not shortened.
+- **The coordinator added `lib/switchback/planning/schedule_view.ex` and `goal_chooser.ex` to TASK-113's Files modified after chunk B.**
+  - `schedule_view.ex` still builds the schedule bars' date labels with the old year rule, and the task's dates rule covers every step and finish date.
+  - `goal_chooser.ex` now holds Goal markup that the next-step work may touch.
+
+  To reverse: drop the paths.
+- **Chunk C is split into C1 and C2.**
+  - C1: behaviour and the Path alignment. The route card comes first, with its key, and the Schedule card sits below it, as the approved path.html orders them. Each step's sub line gains its session count.
+  - C2: the J-10, J-11 and J-13 folds.
+
+  Chunk B left the Schedule card above the steps, and the mockup puts "Your route" first. To reverse: put the schedule back above the steps.
