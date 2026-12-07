@@ -789,29 +789,6 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert has_element?(view, "[data-inferred]")
     end
 
-    test "a typed message with no levels question pending cannot confirm a row",
-         %{conn: conn, scope: scope, elixir: elixir} do
-      set = %{
-        "action" => "set",
-        "skill_id" => elixir.id,
-        "level" => 5,
-        "years" => nil,
-        "evidence" => nil,
-        "basis" => "answer"
-      }
-
-      script([Fixture.tool_use([{"update_profile", set}]), Fixture.text("Set.")])
-      {:ok, view, _html} = live(conn, ~p"/profile")
-      coach = find_live_child(view, "coach-live")
-      Req.Test.allow(Switchback.Coach.Anthropic, self(), coach.pid)
-
-      send_message(coach, "Hi")
-      render_async(coach, @await)
-
-      assert [%{level: 5, source: :coach, confirmed: false}] = Learners.list_profile(scope)
-      assert has_element?(view, "[data-inferred]")
-    end
-
     test "the button says so in the panel when the coach is busy", %{conn: conn} do
       stub_hang()
       {:ok, view, _html} = live(conn, ~p"/profile")

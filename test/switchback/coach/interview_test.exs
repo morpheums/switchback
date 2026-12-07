@@ -25,12 +25,8 @@ defmodule Switchback.Coach.InterviewTest do
   end
 
   defp run(scope, history, message, opts \\ []) do
-    Loop.run(
-      scope,
-      history,
-      message,
-      [api_key: @key, ref: make_ref(), sleep: fn _ -> :ok end] ++ opts
-    )
+    defaults = [api_key: @key, ref: make_ref(), sleep: fn _ -> :ok end]
+    Loop.run(scope, history, message, Keyword.merge(defaults, opts))
   end
 
   test "an interview turn offers reply buttons and the answer lands on the profile as an answer",

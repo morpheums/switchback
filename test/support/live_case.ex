@@ -99,7 +99,12 @@ defmodule Switchback.LiveCase do
     turns = min(@max_turns, LiveGate.remaining())
     if turns <= 0, do: unavailable!(@call_cap)
 
-    case Coach.run(scope, history, message, [ref: ref, max_turns: turns] ++ opts) do
+    case Coach.run(
+           scope,
+           history,
+           message,
+           Keyword.merge([ref: ref, max_turns: turns], Keyword.put_new(opts, :replied, true))
+         ) do
       {:ok, result} ->
         Map.put(result, :tools, tools(ref))
 
