@@ -310,7 +310,7 @@ defmodule SwitchbackWeb.RouteRows do
           <span
             aria-hidden="true"
             data-part="helper-bar"
-            class="block h-1.5 w-24 overflow-hidden rounded-full bg-page shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
+            class="block h-1.5 w-full overflow-hidden rounded-full bg-page shadow-[inset_0_0_0_1px_var(--color-line-strong)]"
           >
             <span
               class="block h-full rounded-full bg-transfer"
@@ -351,7 +351,7 @@ defmodule SwitchbackWeb.RouteRows do
         </SwitchbackWeb.CoreComponents.button>
       </td>
     </tr>
-    <tr :if={(@pinned? and @check) && @row.helper && @row.helper.basis == "checked"}>
+    <tr :if={@pinned? and @check}>
       <td colspan="7" class="border-b border-line bg-primary-tint px-3 py-2.5">
         <.check_detail check={@check} />
       </td>

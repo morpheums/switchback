@@ -266,6 +266,40 @@ defmodule SwitchbackWeb.PathLiveTest do
       assert has_element?(view, "#banner-line", "after a check")
     end
 
+    test "clearing a check reads as clearing it, not as a new check", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills, [{"Phoenix", 3}])
+      Learners.put_profile_skill(scope, %{skill_id: skills["Docker"].id, level: 3})
+
+      Repo.insert!(%Transfer{
+        from_id: skills["Docker"].id,
+        to_id: skills["Phoenix"].id,
+        percent: 40
+      })
+
+      phoenix = skills["Phoenix"].id
+
+      {:ok, _} =
+        Learners.record_skip_check(scope, %{
+          skill_id: phoenix,
+          verdict: :shown,
+          question: "What does a changeset do?",
+          answer: "it validates",
+          reason: "Right."
+        })
+
+      {:ok, _} = Paths.current_with_version(scope, author: :coach)
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      {:ok, _} = Paths.clear_skip_check(scope, phoenix)
+
+      assert has_element?(view, "#banner-line", "after clearing its check")
+      refute has_element?(view, "#banner-line", "after a check")
+    end
+
     test "shows the hours math, and one row is open at a time", %{
       conn: conn,
       scope: scope,

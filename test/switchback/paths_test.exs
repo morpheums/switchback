@@ -102,4 +102,69 @@ defmodule Switchback.PathsTest do
     {:ok, _} = Learners.clear_skip_check(scope, elixir.id)
     assert hours.() == {generic_hours, generic}
   end
+
+  describe "clear_skip_check/2 and restore_skip_check/2" do
+    setup %{scope: scope} do
+      ruby = Repo.insert!(%Skill{name: "Ruby", slug: "ruby", kind: :language, base_hours: 40.0})
+
+      elixir =
+        Repo.insert!(%Skill{name: "Elixir", slug: "elixir2", kind: :language, base_hours: 40.0})
+
+      Repo.insert!(%Switchback.Skills.Transfer{from_id: ruby.id, to_id: elixir.id, percent: 30})
+      {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: ruby.id, level: 3})
+
+      {:ok, _} =
+        Learners.set_goal(scope, %{
+          kind: :project,
+          title: "Ship",
+          skills: [%{skill_id: elixir.id, target_level: 3}]
+        })
+
+      {:ok, _} =
+        Learners.record_skip_check(scope, %{
+          skill_id: elixir.id,
+          verdict: :shown,
+          question: "q",
+          answer: "a",
+          reason: "r"
+        })
+
+      {:ok, _} = Paths.current_with_version(scope, author: :coach)
+      %{skill_id: elixir.id}
+    end
+
+    test "clearing deletes the check and stores one :you version", %{scope: scope, skill_id: id} do
+      before = length(Paths.versions(scope))
+
+      assert {:ok, %{skill_id: ^id}} = Paths.clear_skip_check(scope, id)
+
+      assert Learners.list_skip_checks(scope) == []
+      versions = Paths.versions(scope)
+      assert length(versions) == before + 1
+      assert hd(versions).author == :you
+    end
+
+    test "restoring puts the check back and stores one :you version", %{
+      scope: scope,
+      skill_id: id
+    } do
+      {:ok, check} = Paths.clear_skip_check(scope, id)
+      before = length(Paths.versions(scope))
+
+      assert {:ok, %{skill_id: ^id}} = Paths.restore_skip_check(scope, check)
+
+      assert [%{skill_id: ^id}] = Learners.list_skip_checks(scope)
+      versions = Paths.versions(scope)
+      assert length(versions) == before + 1
+      assert hd(versions).author == :you
+    end
+
+    test "clearing a check that is not there changes nothing", %{scope: scope, skill_id: id} do
+      {:ok, _} = Paths.clear_skip_check(scope, id)
+      before = length(Paths.versions(scope))
+
+      assert {:error, :not_found} = Paths.clear_skip_check(scope, id)
+      assert length(Paths.versions(scope)) == before
+    end
+  end
 end

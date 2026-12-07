@@ -41,6 +41,45 @@ defmodule Switchback.Paths do
   def current_with_version(%Scope{} = scope, opts \\ []),
     do: sync(scope, "plan changed", true, Keyword.get(opts, :author, :you))
 
+  @doc """
+  Clears the learner's check for `skill_id` and stores the resulting plan version, in one transaction.
+
+  Returns the deleted check, so Undo can put it back; nothing changes on an error.
+  """
+  @spec clear_skip_check(Scope.t(), term()) ::
+          {:ok, Learners.SkipCheck.t()} | {:error, :not_found | :no_goal | term()}
+  def clear_skip_check(%Scope{} = scope, skill_id),
+    do: with_version(scope, fn -> Learners.clear_skip_check(scope, skill_id) end)
+
+  @doc "Puts back a check `clear_skip_check/2` returned and stores the resulting plan version, in one transaction."
+  @spec restore_skip_check(Scope.t(), Learners.SkipCheck.t()) ::
+          {:ok, Learners.SkipCheck.t()} | {:error, Ecto.Changeset.t() | :no_goal | term()}
+  def restore_skip_check(%Scope{} = scope, %Learners.SkipCheck{} = row),
+    do: with_version(scope, fn -> Learners.restore_skip_check(scope, row) end)
+
+  defp with_version(scope, write) do
+    before = latest_number(scope)
+
+    result =
+      Repo.transact(
+        fn ->
+          with {:ok, value} <- write.(),
+               {:ok, %{version: version}} <- sync(scope, "plan changed", false) do
+            {:ok, {value, version}}
+          end
+        end,
+        mode: :immediate
+      )
+
+    with {:ok, {value, version}} <- result do
+      if version.number > before, do: broadcast(scope, version)
+      {:ok, value}
+    end
+  end
+
+  defp latest_number(%Scope{learner: %{id: id}}),
+    do: Repo.one(from v in PlanVersion, where: v.learner_id == ^id, select: max(v.number)) || 0
+
   defp sync(scope, cause, broadcast?, author \\ :you) do
     with {:ok, inputs} <- inputs(scope) do
       logged = logged_minutes(scope)
