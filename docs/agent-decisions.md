@@ -1887,3 +1887,16 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - D: evidence.
 
   It is one task too large for one implementer's turn budget. To reverse: nothing to undo; it is how the work is cut.
+- **Chunk A: the Today's session card and the chart are separate cards.**
+  - `#session-card` shows whenever a session is due; `#progress-card` (the chart) shows from the first logged session (`days != []`).
+  - The `?step=` "No step N" line moved out of the chart card so it also shows on day one.
+  - To reverse: render the chart whenever `rows != []` and drop the `chart?` assign in `ProgressView`.
+- **Chunk A: `Paths.load/2` takes today, not just the scope.** The manifest said `load/1`; today is a pure input everywhere else (`progress/3`, `since_last_visit/2`), so it is passed in. It returns `{:error, :no_steps}` for a plan with nothing to learn, which the page treats as its empty state. To reverse: read `Clock.today()` inside `load/1`.
+- **Chunk A: the strip's start is the earlier of the first scheduled session and the first logged one.** A re-planned path of a learner with weeks of history would otherwise restart as a "first week" and hide logged days. To reverse: pass the first scheduled session's date alone in `strip_start/2`.
+- **Chunk A: a study day between the start and the first logged session shows as a day off, and is not counted missed.** It matches `behind`, which also counts from the first logged session. Its screen-reader word is "day off". To reverse: mark such days `:missed` and count them in `behind`.
+- **Chunk A: "What it covers" reads "From level H to T."** No per-skill prose exists in the data, and inventing it would be worse than the level change the step really is. "Why first" is the step's reason and "Time" is the hours, sessions and the estimate's reason. The mockup's Estimate tag is left out. To reverse: add a description field to skills and show it.
+- **Chunk A: the early-completion question does not name the new finish date.** The mockup's "the finish moves to ..." needs the plan recomputed without the step; the after-state line states the real finish instead ("<next> starts today. The finish is <date>."), with Undo (`undo_complete`) that reverts the profile row, or removes it if there was none. To reverse: compute the plan without the step in `ProgressView.confirm_text/2`.
+- **Chunk A: Ctrl+Enter is a colocated `.DoneKey` hook** on the Done for today branch only, so it never fires on a day off, after logging, or inside an input or textarea (the coach's box). It sends the same `log_session` event as the button. Ctrl only, as the hint says. To reverse: delete the hook span and script.
+- **Chunk A: the lede drops "behind the plan".** With no Behind column, missed days only move the finish, and the since banner already says so. To reverse: restore `lede_behind` from `behind`.
+- **Chunk A: `tools.ex` names every role's stacks when a stack comes with a non-role template.** The model's intended role cannot be known, so listing all roles keeps the error actionable. To reverse: return the plain refusal.
+- **Chunk A: `week_sum/2` lost its `days` argument.** Planned is now the study days the strip shows (done, today, missed, planned), so it needs only the strip and the weekdays. To reverse: restore the third argument and count since the first session.
