@@ -59,6 +59,59 @@ defmodule Switchback.Coach.ToolsTest do
     assert [%{skill_id: ^id}] = result.path
   end
 
+  describe "read_overview facts for the Progress and Gap starters" do
+    setup %{scope: scope, elixir: elixir} do
+      goal(scope, [elixir])
+      :ok
+    end
+
+    test "a step carries its hours and sessions, and the schedule the finish date", %{
+      scope: scope,
+      elixir: elixir
+    } do
+      assert {:ok, %{path: [step], schedule: schedule}} =
+               Tools.dispatch(scope, "read_overview", %{})
+
+      assert step.skill_id == elixir.id
+      assert step.hours_left == 4
+      assert step.sessions_done == 0
+      assert step.sessions_planned == 12
+      assert schedule.hours_left == 4
+      assert schedule.sessions_planned == 12
+      assert {:ok, _} = Date.from_iso8601(schedule.finish_date)
+    end
+
+    test "logged minutes count as sessions done", %{scope: scope, elixir: elixir} do
+      input = %{"skill_id" => elixir.id, "minutes" => 60}
+      assert {:ok, _} = Tools.dispatch(scope, "record_progress", input)
+
+      assert {:ok, %{path: [step], schedule: schedule}} =
+               Tools.dispatch(scope, "read_overview", %{})
+
+      assert step.sessions_done == 3
+      assert schedule.sessions_done == 3
+      assert schedule.days_with_a_session == 1
+    end
+
+    test "another learner's progress never shows", %{scope: scope, other: other, elixir: elixir} do
+      goal(other, [elixir])
+
+      {:ok, _} =
+        Tools.dispatch(other, "record_progress", %{"skill_id" => elixir.id, "minutes" => 60})
+
+      assert {:ok, %{schedule: %{sessions_done: 0, days_with_a_session: 0}}} =
+               Tools.dispatch(scope, "read_overview", %{})
+    end
+
+    test "the step list stays bounded", %{scope: scope} do
+      many = for n <- 1..45, do: skill("Skill #{n}", "skill-#{n}")
+      goal(scope, many)
+
+      assert {:ok, %{path: path}} = Tools.dispatch(scope, "read_overview", %{})
+      assert length(path) == 40
+    end
+  end
+
   test "read_overview without a goal still answers", %{scope: scope} do
     assert {:ok, %{goal: nil, path: []}} = Tools.dispatch(scope, "read_overview", %{})
   end
@@ -116,24 +169,9 @@ defmodule Switchback.Coach.ToolsTest do
     assert [%{level: 4, source: :coach, confirmed: false}] = Learners.list_profile(scope)
   end
 
-  test "update_profile remove, confirm and confirm_all", %{
-    scope: scope,
-    elixir: elixir,
-    ecto: ecto
-  } do
+  test "update_profile removes a skill", %{scope: scope, elixir: elixir, ecto: ecto} do
     {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: elixir.id, level: 2})
     {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: ecto.id, level: 2})
-
-    assert {:ok, _} =
-             Tools.dispatch(scope, "update_profile", %{
-               "action" => "confirm",
-               "skill_id" => elixir.id
-             })
-
-    assert {:ok, %{confirmed: 1}} =
-             Tools.dispatch(scope, "update_profile", %{"action" => "confirm_all"})
-
-    assert Enum.all?(Learners.list_profile(scope), & &1.confirmed)
 
     assert {:ok, _} =
              Tools.dispatch(scope, "update_profile", %{
@@ -143,6 +181,20 @@ defmodule Switchback.Coach.ToolsTest do
 
     assert [%{skill_id: id}] = Learners.list_profile(scope)
     assert id == elixir.id
+  end
+
+  test "the coach cannot confirm a level without an answer", %{scope: scope, elixir: elixir} do
+    {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: elixir.id, level: 2})
+
+    update = Enum.find(Tools.specs(), &(&1.name == "update_profile"))
+    assert update.input_schema.properties.action.enum == ["set", "remove"]
+
+    for action <- ["confirm", "confirm_all"] do
+      input = %{"action" => action, "skill_id" => elixir.id}
+      assert {:error, _} = Tools.dispatch(scope, "update_profile", input)
+    end
+
+    assert [%{confirmed: false}] = Learners.list_profile(scope)
   end
 
   test "set_goal from a template slug", %{scope: scope} do

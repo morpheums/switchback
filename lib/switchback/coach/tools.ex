@@ -34,7 +34,8 @@ defmodule Switchback.Coach.Tools do
     [
       spec(
         "read_overview",
-        "Read the learner's profile, goal, time budget and learning path.",
+        "Read the learner's profile, goal, minutes a day and study days (1 is Monday), and learning path " <>
+          "with hours left and sessions per step, sessions done against planned, and the finish date.",
         %{}
       ),
       spec("search_skills", "Search the skill catalogue by name.", %{
@@ -42,10 +43,10 @@ defmodule Switchback.Coach.Tools do
       }),
       spec(
         "update_profile",
-        "Set, remove or confirm profile skills. Use action set with skill_id and level, " <>
-          "remove or confirm with skill_id, or confirm_all.",
+        "Set or remove profile skills. Use action set with skill_id and level, " <>
+          "or remove with skill_id.",
         %{
-          action: enum(["set", "remove", "confirm", "confirm_all"]),
+          action: enum(["set", "remove"]),
           skill_id: nullable("integer", "Skill id from search_skills."),
           level: nullable("integer", "Level 1 to 5."),
           years: nullable("number", "Years of experience."),
@@ -166,13 +167,15 @@ defmodule Switchback.Coach.Tools do
   defp run("read_overview", scope, _input, _opts) do
     learner = Learners.refresh_learner(scope)
     goal = Learners.get_goal(scope)
+    path = path_view(scope)
 
     {:ok,
      %{
        profile: Enum.map(Learners.list_profile(scope), &profile_row/1),
        goal: goal && goal_view(scope, goal),
        budget: %{minutes_per_day: learner.minutes_per_day, weekdays: learner.weekdays},
-       path: path_view(scope)
+       path: path.steps,
+       schedule: path.schedule
      }}
   end
 
@@ -190,9 +193,7 @@ defmodule Switchback.Coach.Tools do
     case input["action"] do
       "set" -> set_profile(scope, input, source(Keyword.get(opts, :source), input["basis"]))
       "remove" -> with_skill(scope, input, &remove_profile(scope, &1))
-      "confirm" -> with_skill(scope, input, &confirm_profile(scope, &1))
-      "confirm_all" -> {:ok, %{status: "confirmed", confirmed: Learners.confirm_all(scope)}}
-      _ -> {:error, "action must be set, remove, confirm or confirm_all"}
+      _ -> {:error, "action must be set or remove"}
     end
   end
 
@@ -328,11 +329,6 @@ defmodule Switchback.Coach.Tools do
          do: {:ok, %{status: "removed", skill: skill.name}}
   end
 
-  defp confirm_profile(scope, skill) do
-    with {:ok, _} <- Learners.confirm_profile_skill(scope, skill.id),
-         do: {:ok, %{status: "confirmed", skill: skill.name}}
-  end
-
   defp add_goal_skill(scope, skill, level) do
     with {:ok, _} <- Learners.add_goal_skill(scope, %{skill_id: skill.id, target_level: level}),
          do: {:ok, %{status: "added", skill: skill.name}}
@@ -458,21 +454,49 @@ defmodule Switchback.Coach.Tools do
 
   defp path_view(scope) do
     case Paths.current(scope) do
-      {:ok, plan} ->
-        for step <- Enum.take(plan.steps, @max_path_rows) do
-          %{
-            position: step.position,
-            skill_id: step.skill_id,
-            name: step.skill_name,
-            held_level: step.held_level,
-            target_level: step.target_level
-          }
-        end
-
-      {:error, :no_goal} ->
-        []
+      {:ok, plan} -> plan_view(scope, plan)
+      {:error, :no_goal} -> %{steps: [], schedule: nil}
     end
   end
+
+  defp plan_view(scope, plan) do
+    progress = Paths.progress(scope, Clock.today(), plan)
+    rows = Map.new(progress.rows, &{&1.id, &1})
+
+    steps =
+      for step <- Enum.take(plan.steps, @max_path_rows) do
+        row = Map.get(rows, step.skill_id)
+
+        %{
+          position: step.position,
+          skill_id: step.skill_id,
+          name: step.skill_name,
+          held_level: step.held_level,
+          target_level: step.target_level,
+          hours_left: row && row.slot.hours,
+          sessions_done: row && row.done,
+          sessions_planned: row && row.planned
+        }
+      end
+
+    {done, planned} =
+      Enum.reduce(progress.rows, {0, 0}, fn row, {d, p} -> {d + row.done, p + row.planned} end)
+
+    schedule = %{
+      finish_date: iso(plan.finish_date),
+      hours_left: plan.total_hours,
+      sessions_done: done,
+      sessions_planned: planned,
+      days_with_a_session: length(progress.days),
+      study_days_behind: progress.behind,
+      next_session: iso(progress.next_session)
+    }
+
+    %{steps: steps, schedule: schedule}
+  end
+
+  defp iso(nil), do: nil
+  defp iso(date), do: Date.to_iso8601(date)
 
   defp parse_id(id) when is_integer(id) and id > 0, do: {:ok, id}
 
