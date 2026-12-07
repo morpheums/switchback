@@ -1863,3 +1863,9 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
 
   The guard did not stop either write, and C2's report said no out-of-scope file was needed. The change belongs in `Params`, so it stays. Both paths are now on the manifest, so the record matches the diff. To reverse: revert 0f3c0ce.
 - **Known limit carried to the Group 18 review: Progress takes `today` from the socket assign (C2, `PageContext`).** A Progress page left open past midnight shows the old date until it next loads. It was a clock read in render before.
+- **Gate switch for TASK-113 (2026-12-08).**
+  - red-run.sh captured all 19 changed unit and LiveView test files at 6641b54 (RED, exit 1). Each was also hand-run at the base, and each has a case that fails there.
+  - The one uncovered file was `test/e2e/layout_test.exs`, which red-run.sh cannot run. It has hand captures at the base for Gap (`{:overflow, [0, 588, "table-row"]}`) and Path (`{:overflow, [0, 326, "table-row"]}`).
+  - So `guards.red_run_evidence` was set to false for the one IN_PROGRESS → IMPLEMENTED move, then set back to true, which was checked.
+
+  The owner ordered this standing practice on 2026-12-07. To reverse: move the task back and capture the e2e file another way.
