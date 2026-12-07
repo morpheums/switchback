@@ -14,20 +14,23 @@ defmodule SwitchbackWeb.PathComponents do
   import SwitchbackWeb.ScheduleChart
   import SwitchbackWeb.SessionComponents, only: [session_link: 1]
 
+  alias Switchback.Learners.Scope
   alias Switchback.Paths
+  alias Switchback.Paths.PlanVersion
+  alias Switchback.Planning.Plan
   alias SwitchbackWeb.{Format, LevelLine, PathBudget}
 
   @weekday_names ~w(Mon Tue Wed Thu Fri Sat Sun)
   @weekday_full ~w(Monday Tuesday Wednesday Thursday Friday Saturday Sunday)
 
-  attr :goal, :any, required: true
-  attr :plan, :any, default: nil
+  attr :goal, :any, required: true, doc: "the learner's `Goal`, or nil"
+  attr :plan, Plan, default: nil
   attr :rows, :list, required: true
   attr :nothing?, :boolean, required: true
   attr :saved_hours, :integer, required: true
   attr :today, Date, required: true
-  attr :today_info, :any, default: nil
-  attr :current_scope, :map, required: true
+  attr :today_info, :map, default: nil
+  attr :current_scope, Scope, required: true
 
   def path_chapter(assigns) do
     ~H"""
@@ -85,7 +88,7 @@ defmodule SwitchbackWeb.PathComponents do
     """
   end
 
-  attr :pinned, :any, default: nil
+  attr :pinned, :integer, default: nil, doc: "the pinned step's skill id"
   slot :inner_block, required: true
 
   def path_views(assigns) do
@@ -157,19 +160,19 @@ defmodule SwitchbackWeb.PathComponents do
     """
   end
 
-  attr :plan, :any, required: true
+  attr :plan, Plan, required: true
   attr :rows, :list, required: true
-  attr :version, :map, required: true
+  attr :version, PlanVersion, required: true
   attr :history, :list, required: true
   attr :history_open?, :boolean, required: true
   attr :budget_open?, :boolean, required: true
-  attr :budget_form, :any, required: true
+  attr :budget_form, Phoenix.HTML.Form, required: true
   attr :minutes_error, :string, default: nil
   attr :days_message, :string, default: nil
   attr :alternative, :map, default: nil
-  attr :pinned, :any, default: nil
+  attr :pinned, :integer, default: nil, doc: "the pinned step's skill id"
   attr :today, Date, required: true
-  attr :current_scope, :map, required: true
+  attr :current_scope, Scope, required: true
 
   def schedule_card(assigns) do
     ~H"""
@@ -252,10 +255,10 @@ defmodule SwitchbackWeb.PathComponents do
     """
   end
 
-  attr :plan, :any, required: true
+  attr :plan, Plan, required: true
   attr :rows, :list, required: true
-  attr :pinned, :any, default: nil
-  attr :missing_step, :any, default: nil
+  attr :pinned, :integer, default: nil, doc: "the pinned step's skill id"
+  attr :missing_step, :integer, default: nil
   attr :status, :map, default: nil
   attr :action_error, :any, default: nil
   attr :rule, :map, default: nil
@@ -337,6 +340,7 @@ defmodule SwitchbackWeb.PathComponents do
           </thead>
           <.step_group
             :for={row <- @rows}
+            :key={row.id}
             row={row}
             today={@today}
             open?={row.id == @pinned}
@@ -392,7 +396,7 @@ defmodule SwitchbackWeb.PathComponents do
 
   defp td, do: "h-16 border-b border-line px-3 align-middle whitespace-nowrap"
 
-  attr :form, :any, required: true
+  attr :form, Phoenix.HTML.Form, required: true
   attr :learner, :map, required: true
   attr :error, :string, default: nil
   attr :message, :string, default: nil
