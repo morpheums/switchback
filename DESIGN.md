@@ -61,7 +61,7 @@ These principles settle open questions:
   /* surfaces: each job has its own ground */
   --color-ground: oklch(0.948 0.005 75);
   --color-page: oklch(1 0 0);
-  --color-sunken: oklch(0.918 0.007 75);
+  --color-sunken: oklch(0.965 0.02 340);
   --color-shell: oklch(0.25 0.065 340);
   --color-shell-hover: oklch(0.31 0.075 340);
   --color-on-shell: oklch(0.97 0.008 340);
@@ -81,7 +81,12 @@ These principles settle open questions:
   /* plum: the continue field, missing skills, the route */
   --color-primary: oklch(0.36 0.147 340);
   --color-primary-hover: oklch(0.30 0.14 340);
-  --color-primary-tint: oklch(0.965 0.02 340);
+  --color-primary-tint: oklch(0.935 0.04 340);
+  --color-level-1: oklch(0.64 0.115 340);
+  --color-level-2: oklch(0.565 0.128 340);
+  --color-level-3: oklch(0.49 0.137 340);
+  --color-level-4: oklch(0.425 0.143 340);
+  --color-level-5: oklch(0.36 0.147 340);
   --color-primary-soft: oklch(0.88 0.06 340);
   --color-on-primary-muted: oklch(0.90 0.035 340);
 
@@ -217,7 +222,7 @@ These ratios are approximate: they come from OKLCH lightness cubed, measured aga
 
 - ink on page: 17.8
 - ink-2: 12.8
-- muted: 7.5 on page, 6.4 on ground, 5.8 on sunken, 6.1 on coach
+- muted: 7.5 on page, 6.4 on ground, 6.7 on sunken (plum wash), 6.1 on primary-tint, 6.1 on coach
 - ink-2 on coach: 10.5
 - on-shell on shell: 14.6
 - on-shell-muted on shell: 8.5
@@ -464,7 +469,7 @@ The skill map was replaced by route rows at the owner's request after the review
 | Column | Width | Content |
 |---|---|---|
 | Step | 19% | The step badge, the skill icon (18 px, 3.28) and the name at 16/600, inside one button (the row's handle) |
-| Have → need | 132 px | The 0 to 5 level meter (3.17): held cells filled ink-2, cells still to learn outlined 1.5 px in primary (partial-edge for a part-way step), the rest empty with a line-strong ring; then "0 → 3" at 13 ink-2. Screen readers hear "level 0 of target 3". |
+| Have → need | 132 px | The 0 to 5 level meter (3.17): held cells filled in the level colour (3.17), cells still to learn outlined 1.5 px in primary (partial-edge for a part-way step), the rest empty with a line-strong ring; then "0 → 3" at 13 ink-2. Screen readers hear "level 0 of target 3". |
 | Needs first | 13% | A 20 px step badge, the icon and the name, at 13/550 ink-2, for each hard prerequisite. No arrows. |
 | Helped by what you know | the rest | An inner grid `minmax(0,236px) 96px 40px`: the known skill's icon, name and level (13/550 ink, the level in muted 600), then its family as a quiet 12 muted label ("JavaScript family"), never a box; a 96 x 6 transfer bar (page fill, line-strong ring, transfer fill at the percentage); the percentage in transfer 600 |
 | Saves | 84 px, right | "−9 h" in transfer 600 |
@@ -520,7 +525,7 @@ The skill map was replaced by route rows at the owner's request after the review
 |---|---|---|
 | Skill | 24% | The skill icon (16 px, 3.28) and the name at 14/600, as `<th scope="row">` |
 | Source | 18% | The source chip (UX-31) |
-| Level | the rest | The level meter (3.17), its word ("4 · Strong") at 13 ink-2, and an "Inferred" tag with a dashed border while unconfirmed |
+| Level | the rest | The level meter (3.17), its word ("4 · Strong") at 13 ink-2, and an "Estimate" tag with a dashed border while unconfirmed |
 | Years | 72 px, right | "5" at 600; the unit is in the head |
 | Last used | 104 px, right | "Dec 2026" |
 | (Details) | 48 px | A chevron button |
@@ -534,8 +539,8 @@ The skill map was replaced by route rows at the owner's request after the review
 
 ### 3.17 Level meter
 
-- Five 14 x 8 cells, radius 2, gap 2, filled ink-2 against line.
-- Inferred levels draw hatched cells with an ink-2 outline, plus the "Inferred" tag.
+- Five 14 x 8 cells, radius 2, gap 2, held cells filled in the colour of the meter's own level (`level-1` light to `level-5` deep plum, one sequential scale; each is at least 3:1 on white), the rest `line`. A 4 · Strong meter is all `level-4`. The segment count and the word still carry the level, so colour is never the only cue.
+- Estimate levels draw hatched cells in the same level colour (ring and stripes), plus the "Estimate" tag.
 - As a control it is a `radiogroup` (for example "Elixir target level") of five `role="radio"` cells named "3, Working", with one tab stop. Arrows change it, and the value is spoken with its level word: Novice, Beginner, Working, Strong, Expert. Control cells are 20 x 8 with a 4 px gap, and each has a 24 x 24 hit area. Unchecked control cells take the page fill with a 1 px line-graph ring, so they keep 3:1 against any surface (WCAG 1.4.11). With an error the group gets `aria-invalid` and a 2 px danger outline, and "No level" replaces the word.
 - On Gap analysis the same meter shows have against need: held cells filled, cells still to learn outlined (3.13).
 

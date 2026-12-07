@@ -122,4 +122,14 @@ defmodule SwitchbackWeb.RouteRowsTest do
     assert doc |> LazyHTML.query("#route-saves") |> LazyHTML.text() =~ "−8 h"
     assert doc |> LazyHTML.query("#held-skills #held-5") |> LazyHTML.text() =~ "Git"
   end
+
+  test "a route row's held cells take the colour of the held level" do
+    doc =
+      layout([row(1, "Docker", 1, held: 2, target: 4), row(2, "Git", 2, held: 4, target: 4)])
+      |> render_rows()
+
+    assert count(doc, "[data-part=meter] [data-filled][class*='meter-l2']") == 2
+    assert count(doc, "[data-part=meter] [data-filled][class*='meter-l4']") == 4
+    assert count(doc, "[data-part=meter] :not([data-filled])[class*='meter-l']") == 0
+  end
 end

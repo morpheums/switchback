@@ -796,7 +796,10 @@ defmodule SwitchbackWeb.GoalLive do
                 class="flex size-6 cursor-pointer items-center justify-center rounded-xs peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-ink"
               >
                 <span class="sr-only">{n}, {Enum.at(@level_names, n - 1)}</span>
-                <span aria-hidden="true" class={["w-5", meter_cell(n <= @row.level, false)]} />
+                <span
+                  aria-hidden="true"
+                  class={["w-5", meter_cell(n <= @row.level, false, @row.level)]}
+                />
               </label>
             <% end %>
           </div>
