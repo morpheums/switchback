@@ -1755,3 +1755,7 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
 - **`insert_or_raise` is gone; a refused insert returns `{:error, changeset}`.** `sync`, and so `current_with_version`, can now return it; the spec says so. No caller outside Paths needed a change, because they already pass non-`:ok` results through.
 - **All `Repo.transaction/2` calls moved to `Repo.transact`.** Goal replacement and `restore_version` now return `{:ok, _}` from the function. `Seed.run!` returns `{:ok, :done}` inside, and still returns `:ok`. To reverse: revert the TASK-119 commit.
 - **Only the waiver-pruning case has a new test.** The tagged-tuple return of the plan-version insert cannot be reached from outside: a changeset failure there needs invalid generated data. Existing tests cover the success paths of every moved transaction.
+
+## TASK-120: gate and test seams (2026-12-07)
+
+- **The coordinator added `test/switchback/intake_test.exs` to TASK-120's Files modified before the claim.** T-11 moves the Intake context tests out of `import_test.exs` into that new file, and the scope guard's globs match only files that already exist. To reverse: drop the path from the manifest and keep the tests in `import_test.exs`.
