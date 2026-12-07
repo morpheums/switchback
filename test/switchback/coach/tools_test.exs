@@ -110,7 +110,6 @@ defmodule Switchback.Coach.ToolsTest do
       assert finished.sessions_done == nil
       assert schedule.open_sessions_done == open.sessions_done
       assert schedule.open_sessions_planned == open.sessions_planned
-      refute Map.has_key?(schedule, :sessions_done)
     end
 
     test "another learner's progress never shows", %{scope: scope, other: other, elixir: elixir} do

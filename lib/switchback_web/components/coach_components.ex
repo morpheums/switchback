@@ -132,20 +132,22 @@ defmodule SwitchbackWeb.CoachComponents do
         <p><b class="font-semibold">{@copy.bold}</b></p>
         <p :if={@copy.plain} class="mt-1 text-ink-2">{@copy.plain}</p>
         <.button
-          :for={{event, label} <- List.wrap(@copy.action)}
-          :if={@live}
+          :if={@live and @copy.action}
           id={"#{@id}-action"}
           type="button"
           variant="small"
-          phx-click={event}
+          phx-click={action_event(@copy.action)}
           class="mt-2"
         >
-          {label}
+          {action_label(@copy.action)}
         </.button>
       </div>
     </div>
     """
   end
+
+  defp action_event({event, _label}), do: event
+  defp action_label({_event, label}), do: label
 
   defp copy(:no_key, _detail, _done) do
     %{
