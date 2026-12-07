@@ -270,6 +270,7 @@ defmodule Switchback.Coach.Tools do
          %{skip_credit: %{}} <- Enum.find(plan.gap_items, &(&1.skill_id == id)) do
       {:ok, name}
     else
+      {:error, :no_goal} -> {:error, :no_goal}
       _ -> {:error, "that skill is not an open step with a skip credit"}
     end
   end

@@ -741,6 +741,15 @@ defmodule Switchback.Coach.ToolsTest do
       assert message =~ "open step with a skip credit"
     end
 
+    test "show_code for a learner with no goal says to set one first", %{
+      other: other,
+      target: target,
+      code: code
+    } do
+      assert {:error, message} = show(other, target, code)
+      assert message =~ "no goal yet"
+    end
+
     test "failure row 16: Elixir that does not parse is an error and nothing is shown", %{
       scope: scope,
       target: target
