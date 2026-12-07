@@ -147,6 +147,115 @@ defmodule SwitchbackWeb.CoreComponents do
     """
   end
 
+  @doc "The enter motion of a streamed row: put it on the row's `phx-mounted`, with `row_motion/1` on the page."
+  def row_enter, do: JS.dispatch("sb:row-in")
+
+  @doc "The exit motion of a streamed row, for its `phx-remove`: it fades and drops 4 px."
+  def row_exit do
+    JS.hide(
+      transition:
+        {"transition-[opacity,translate] duration-(--dur) ease-out motion-reduce:transition-none",
+         "opacity-100 translate-y-0", "opacity-0 translate-y-1 motion-reduce:translate-y-0"},
+      time: 200
+    )
+  end
+
+  @doc """
+  Lets rows with `row_enter/0` fade in. `phx-mounted` also fires for the rows of the first render,
+  so the hook answers only once that render is over, and not at all under reduced motion.
+  """
+  def row_motion(assigns) do
+    ~H"""
+    <span id="row-motion" hidden phx-hook=".RowMotion"></span>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".RowMotion">
+      export default {
+        mounted() {
+          this.ready = false
+          const root = this.el.closest("[data-phx-session]")
+          this.onEnter = (e) => {
+            if (!this.ready || !root.contains(e.target)) return
+            if (matchMedia("(prefers-reduced-motion: reduce)").matches) return
+            const css = getComputedStyle(document.documentElement)
+            e.target.animate(
+              [{opacity: 0, translate: "0 4px"}, {opacity: 1, translate: "0 0"}],
+              {duration: parseFloat(css.getPropertyValue("--dur")), easing: css.getPropertyValue("--ease-out").trim()}
+            )
+          }
+          document.addEventListener("sb:row-in", this.onEnter)
+          setTimeout(() => { this.ready = true })
+        },
+        destroyed() {
+          document.removeEventListener("sb:row-in", this.onEnter)
+        }
+      }
+    </script>
+    """
+  end
+
+  @doc """
+  A number or date that the server changes, shown as a span with the server's text.
+  When the text changes, a number counts from the old value to the new one in about 180 ms and a date crossfades.
+  It never moves on first render or under reduced motion, and it always ends on the server's text.
+  """
+  attr :id, :string, required: true
+  attr :unit, :string, default: "", doc: "text that follows the value and never changes"
+  slot :inner_block, required: true
+
+  def tween(assigns) do
+    ~H"""
+    <span id={@id} phx-hook=".Tween">{render_slot(@inner_block)}</span>{@unit}
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".Tween">
+      export default {
+        mounted() {
+          this.last = this.el.textContent.trim()
+        },
+        updated() {
+          const to = this.el.textContent.trim()
+          const from = this.last
+          this.last = to
+          this.stop()
+          if (from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) return
+          const ease = getComputedStyle(document.documentElement).getPropertyValue("--ease-out").trim()
+          const plain = /^\d+(\.\d+)?$/
+          if (!plain.test(from) || !plain.test(to)) {
+            this.fade = this.el.animate([{opacity: 0.6}, {opacity: 1}], {duration: 180, easing: ease})
+            return
+          }
+          const final = this.el.textContent
+          const [a, b] = [parseFloat(from), parseFloat(to)]
+          const places = (to.split(".")[1] || "").length
+          const live = this.el.closest("[aria-live], [role=status], [role=alert]")
+          live && live.setAttribute("aria-busy", "true")
+          this.release = () => live && live.removeAttribute("aria-busy")
+          this.el.setAttribute("data-tweening", "")
+          const start = performance.now()
+          const step = (now) => {
+            const p = Math.min(1, (now - start) / 180)
+            if (p < 1) {
+              this.el.textContent = (a + (b - a) * (1 - Math.pow(1 - p, 4))).toFixed(places)
+              this.frame = requestAnimationFrame(step)
+            } else {
+              this.stop()
+              this.el.textContent = final
+            }
+          }
+          step(start)
+        },
+        stop() {
+          cancelAnimationFrame(this.frame)
+          this.fade && this.fade.cancel()
+          this.release && this.release()
+          this.release = null
+          this.el.removeAttribute("data-tweening")
+        },
+        destroyed() {
+          this.stop()
+        }
+      }
+    </script>
+    """
+  end
+
   @doc "Moves focus to the element a server event names, for example after a row is removed (`sb:focus`)."
   def focus_listener(assigns) do
     ~H"""
@@ -218,10 +327,31 @@ defmodule SwitchbackWeb.CoreComponents do
 
   def chapter(assigns) do
     ~H"""
-    <div class="flex items-end justify-between gap-x-10 gap-y-4 max-[900px]:flex-col max-[900px]:items-stretch">
+    <div
+      id="chapter"
+      phx-hook=".Chapter"
+      class="flex items-end justify-between gap-x-10 gap-y-4 max-[900px]:flex-col max-[900px]:items-stretch"
+    >
       <div class="min-w-0 flex-1 pt-1.5">{render_slot(@inner_block)}</div>
       <div class="max-w-[460px] min-w-0 max-[900px]:max-w-none">{render_slot(@field)}</div>
     </div>
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".Chapter">
+      export default {
+        mounted() {
+          const html = document.documentElement
+          const arrived = html.dataset.sbArrived === "1"
+          html.dataset.sbArrived = "1"
+          if (!arrived || matchMedia("(prefers-reduced-motion: reduce)").matches) return
+          const css = getComputedStyle(html)
+          const options = {duration: 180, easing: css.getPropertyValue("--ease-out").trim()}
+          const fade = [{opacity: 0.6}, {opacity: 1}]
+          let hero = this.el.nextElementSibling
+          while (hero && hero.tagName === "SCRIPT") hero = hero.nextElementSibling
+          this.el.animate(fade, options)
+          hero && hero.animate(fade, options)
+        }
+      }
+    </script>
     """
   end
 
@@ -560,10 +690,13 @@ defmodule SwitchbackWeb.CoreComponents do
   It is the one live region of a save: nothing else on the page should announce the same text.
   The `.Toast` hook sends `on_close` after 8 s, holds the clock while the toast is hovered or focused,
   and restarts it when a newer toast replaces this one (WCAG 2.2.1).
+  A saved row's `wash` id and family colour make the hook flash that row when the toast appears.
   """
   attr :id, :string, required: true
   attr :on_close, :string, required: true
   attr :on_undo, :string, default: nil
+  attr :wash, :string, default: nil, doc: "the DOM id of the saved row, which takes a brief wash"
+  attr :wash_kind, :atom, default: nil, doc: "the skill family whose colour the wash takes"
   slot :inner_block, required: true
 
   def toast(assigns) do
@@ -581,13 +714,25 @@ defmodule SwitchbackWeb.CoreComponents do
         )
       }
       data-close={@on_close}
+      data-wash={@wash}
+      data-wash-kind={@wash_kind}
       class="mt-1 mb-4 flex w-fit max-w-full items-center gap-3 rounded-[10px] bg-shell py-1.5 pr-2 pl-3.5 text-base text-on-shell shadow-[0_2px_6px_-2px_oklch(0.2_0.006_256/0.3)] motion-safe:animate-[toast-in_150ms_ease-out] max-[760px]:w-full max-[760px]:text-small"
     >
       <span
         aria-hidden="true"
         class="grid size-5.5 shrink-0 place-items-center rounded-full bg-white text-shell"
       >
-        <.icon name="hero-check-micro" class="size-3.5" />
+        <svg
+          viewBox="0 0 16 16"
+          class="size-3.5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path class="sb-tick" pathLength="1" d="M3.5 8.5l3 3 6-7" />
+        </svg>
       </span>
       <p class="min-w-0 flex-1">{render_slot(@inner_block)}</p>
       <button
@@ -629,9 +774,21 @@ defmodule SwitchbackWeb.CoreComponents do
           this.el.addEventListener("mouseleave", release)
           this.el.addEventListener("focusout", release)
           this.arm()
+          this.wash()
         },
         updated() {
           this.arm()
+          this.wash()
+        },
+        wash() {
+          const {wash, washKind} = this.el.dataset
+          const row = wash && document.getElementById(wash)
+          if (!row || matchMedia("(prefers-reduced-motion: reduce)").matches) return
+          const ease = getComputedStyle(document.documentElement).getPropertyValue("--ease-out").trim()
+          const tint = `color-mix(in oklch, var(--color-family-${washKind}) 14%, transparent)`
+          row.querySelectorAll(":scope > td, :scope > th").forEach((cell) =>
+            cell.animate([{backgroundColor: tint}, {backgroundColor: "transparent"}], {duration: 600, easing: ease})
+          )
         },
         destroyed() {
           this.stop()

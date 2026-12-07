@@ -7,11 +7,7 @@ defmodule SwitchbackWeb.ProgressLive do
   import SwitchbackWeb.SessionComponents
 
   alias Switchback.{Clock, Learners, Paths}
-  alias SwitchbackWeb.ActionError
-  alias SwitchbackWeb.PageContext
-  alias SwitchbackWeb.Params
-
-  @hatch "bg-[repeating-linear-gradient(135deg,transparent_0_3px,color-mix(in_oklch,var(--color-primary)_35%,transparent)_3px_4px)]"
+  alias SwitchbackWeb.{ActionError, Format, PageContext, Params, ProgressView}
 
   @stale "That step has already changed. Nothing changed here."
 
@@ -26,7 +22,6 @@ defmodule SwitchbackWeb.ProgressLive do
       socket
       |> assign(
         page_title: "Progress check",
-        goal: Learners.get_goal(socket.assigns.current_scope),
         dismissed: nil,
         banner_open?: false,
         since_hidden?: false,
@@ -34,6 +29,7 @@ defmodule SwitchbackWeb.ProgressLive do
         confirm?: false,
         error?: false,
         completed: nil,
+        undo_step: nil,
         pinned: nil,
         missing_step: nil
       )
@@ -64,8 +60,11 @@ defmodule SwitchbackWeb.ProgressLive do
     scope = socket.assigns.current_scope
 
     case Paths.record_session(scope, Clock.today()) do
-      {:ok, _log} -> {:noreply, socket |> assign(error?: false, completed: nil) |> load()}
-      {:error, _reason} -> {:noreply, assign(socket, error?: true)}
+      {:ok, _log} ->
+        {:noreply, socket |> assign(error?: false, completed: nil, undo_step: nil) |> load()}
+
+      {:error, _reason} ->
+        {:noreply, assign(socket, error?: true)}
     end
   end
 
@@ -89,15 +88,24 @@ defmodule SwitchbackWeb.ProgressLive do
         _params,
         %{assigns: %{session: %{step: step} = session}} = socket
       ) do
-    case Paths.complete_step(socket.assigns.current_scope, step.skill_id) do
-      {:ok, _skill} ->
-        completed =
-          "#{step.skill_name} is now level #{session.level_after} in your Skill profile."
+    scope = socket.assigns.current_scope
+    before = Enum.find(Learners.list_profile(scope), &(&1.skill_id == step.skill_id))
 
-        {:noreply,
-         socket
-         |> assign(completed: completed, confirm?: false, more_dismissed?: false, error?: false)
-         |> load()}
+    case Paths.complete_step(scope, step.skill_id) do
+      {:ok, _skill} ->
+        socket =
+          socket |> assign(confirm?: false, more_dismissed?: false, error?: false) |> load()
+
+        completed =
+          ProgressView.completed_text(
+            step.skill_name,
+            session.level_after,
+            socket.assigns.rows,
+            socket.assigns.plan,
+            socket.assigns.today
+          )
+
+        {:noreply, assign(socket, completed: completed, undo_step: {step.skill_id, before})}
 
       {:error, _reason} ->
         {:noreply, assign(socket, error?: true, confirm?: false)}
@@ -106,6 +114,29 @@ defmodule SwitchbackWeb.ProgressLive do
 
   def handle_event("complete_step", _params, socket),
     do: {:noreply, socket |> ActionError.fail(@stale) |> load()}
+
+  def handle_event(
+        "undo_complete",
+        _params,
+        %{assigns: %{undo_step: {skill_id, before}}} = socket
+      ) do
+    scope = socket.assigns.current_scope
+
+    result =
+      if before,
+        do: Learners.revert_profile_skill(scope, before),
+        else: Learners.remove_profile_skill(scope, skill_id)
+
+    case result do
+      {:ok, _row} ->
+        {:noreply, socket |> assign(completed: nil, undo_step: nil) |> load()}
+
+      {:error, _reason} ->
+        {:noreply, socket |> ActionError.fail("Could not undo that. Nothing changed.") |> load()}
+    end
+  end
+
+  def handle_event("undo_complete", _params, socket), do: {:noreply, socket}
 
   def handle_event("since_ok", _params, socket),
     do: {:noreply, assign(socket, since_hidden?: true)}
@@ -122,60 +153,25 @@ defmodule SwitchbackWeb.ProgressLive do
   def handle_info({:plan_changed, _version}, socket), do: {:noreply, load(socket)}
 
   defp load(socket) do
-    socket |> PageContext.assign(:progress) |> load_plan()
-  end
-
-  defp load_plan(socket) do
+    socket = PageContext.assign(socket, :progress)
     scope = socket.assigns.current_scope
     goal = Learners.get_goal(scope)
+    result = goal && Paths.load(scope, socket.assigns.today)
 
-    result = goal && Paths.current_with_version(scope)
+    view =
+      case result do
+        {:ok, snapshot} ->
+          ProgressView.build(snapshot, socket.assigns.today, scope.learner.minutes_per_day)
 
-    case result do
-      {:ok, %{plan: plan, version: version, diff: diff}} when plan.steps != [] ->
-        load_plan(assign(socket, goal: goal, load_error?: false), scope, plan, version, diff)
+        _ ->
+          ProgressView.empty()
+      end
 
-      _ ->
-        assign(socket,
-          load_error?: load_failed?(result),
-          goal: goal,
-          plan: nil,
-          rows: [],
-          session: nil,
-          banner: nil,
-          days: [],
-          since: nil,
-          behind: 0,
-          scale: 1,
-          strip: [],
-          week_sum: {0, 0},
-          next_session: nil,
-          today_info: nil,
-          finished: nil
-        )
-    end
+    assign(socket, Map.merge(view, %{goal: goal, load_error?: failed?(result)}))
   end
 
-  defp load_plan(socket, scope, plan, version, diff) do
-    today = socket.assigns.today
-    progress = Paths.progress(scope, today, plan)
-
-    assign(socket,
-      plan: plan,
-      rows: progress.rows,
-      session: progress.session,
-      banner: banner(version, diff, Map.new(progress.rows, &{&1.id, &1.number}), plan),
-      days: progress.days,
-      strip: progress.strip,
-      week_sum: progress.week_sum,
-      next_session: progress.next_session,
-      today_info: Paths.today(scope, today, plan),
-      since: Paths.since_last_visit(scope, today),
-      behind: progress.behind,
-      finished: progress.finished,
-      scale: progress.scale
-    )
-  end
+  defp failed?({:error, :no_steps}), do: false
+  defp failed?(result), do: load_failed?(result)
 
   defp day_name(date), do: Calendar.strftime(date, "%A")
 
@@ -185,9 +181,6 @@ defmodule SwitchbackWeb.ProgressLive do
     {init, [last]} = Enum.split(dates, -1)
     Enum.map_join(init, ", ", &day_name/1) <> " and " <> day_name(last)
   end
-
-  defp lede_behind(0), do: "You are on the plan"
-  defp lede_behind(n), do: "You are #{count(n, "session")} behind the plan"
 
   @impl true
   def render(assigns) do
@@ -223,13 +216,16 @@ defmodule SwitchbackWeb.ProgressLive do
           id="progress-lede"
           class="mt-2.5 max-w-[54ch] text-lead text-ink-2"
         >
-          {lede(assigns)}
+          {@lede}
         </p>
         <.week_strip
           :if={@plan && !@finished}
           strip={@strip}
+          label={@week_label}
           sum={@week_sum}
-          milestone={milestone(@rows)}
+          sum_label={@sum_label}
+          milestone={@milestone}
+          key={@key}
         />
         <:field>
           <.continue_field
@@ -244,8 +240,8 @@ defmodule SwitchbackWeb.ProgressLive do
           <.continue_field
             :if={@finished}
             id="finished"
-            title={"All steps done. Finished #{short_date(@finished.on)}."}
-            meta={finished_line(@finished, @plan)}
+            title={ProgressView.finished_title(@finished, @today)}
+            meta={ProgressView.finished_line(@finished, @today)}
           />
           <.continue_field
             :if={@session && @session.prompt? && !@more_dismissed?}
@@ -273,8 +269,10 @@ defmodule SwitchbackWeb.ProgressLive do
             date={@today}
             minutes={@current_scope.learner.minutes_per_day}
             error?={@error?}
-            confirm={if(@confirm?, do: confirm_text(@session, @rows))}
+            confirm={if(@confirm?, do: ProgressView.confirm_text(@session, @rows))}
             completed={@completed}
+            undo_complete?={@undo_step != nil}
+            note={if(@session.logged_today?, do: logged_note(@session, @plan, @today))}
           />
         </:field>
       </.chapter>
@@ -282,11 +280,15 @@ defmodule SwitchbackWeb.ProgressLive do
       <.action_error id="progress-action-error" message={@action_error} />
 
       <div
-        :if={@plan && (since_banner?(assigns) || show_banner?(assigns))}
+        :if={
+          @plan &&
+            (ProgressView.since_banner?(@since, @since_hidden?) ||
+               ProgressView.show_banner?(@banner, @dismissed))
+        }
         class="flex flex-col gap-2"
       >
         <section
-          :if={since_banner?(assigns)}
+          :if={ProgressView.since_banner?(@since, @since_hidden?)}
           id="since-banner"
           role="status"
           aria-labelledby="since-title"
@@ -295,10 +297,10 @@ defmodule SwitchbackWeb.ProgressLive do
           <.icon name="hero-calendar-days" class="size-4.5 text-ink-2" />
           <div>
             <h2 id="since-title" class="mr-1.5 inline text-base font-semibold">
-              Since {day_name(@since.since)}.
+              Since {Format.weekday_date(@since.since, @today)}.
             </h2>
             <span class="text-ink-2">
-              You missed {day_list(@since.missed)}. Nothing is lost: the finish moved {count(
+              You missed {day_list(@since.missed)}. Nothing is lost: the finish moved {Format.plural(
                 @since.moved,
                 "study day"
               )}.
@@ -306,28 +308,33 @@ defmodule SwitchbackWeb.ProgressLive do
           </div>
           <.button id="since-ok" type="button" variant="small" phx-click="since_ok">OK</.button>
         </section>
-        <.path_banner :if={show_banner?(assigns)} banner={@banner} open?={@banner_open?} />
+        <.path_banner
+          :if={ProgressView.show_banner?(@banner, @dismissed)}
+          banner={@banner}
+          open?={@banner_open?}
+        />
       </div>
 
-      <.card :if={@plan && @rows != []} id="progress-card" aria-labelledby="progress-title">
+      <p :if={@missing_step} id="step-missing" role="status" class="px-1 text-small text-ink-2">
+        No step {@missing_step}
+      </p>
+
+      <.session_card :if={@card} card={@card} />
+
+      <.card :if={@chart?} id="progress-card" aria-labelledby="progress-title">
         <.card_head id="progress-title" title="Done against planned">
           <.progress_key />
         </.card_head>
-        <p :if={@missing_step} id="step-missing" role="status" class="px-5 pb-2 text-small text-ink-2">
-          No step {@missing_step}
-        </p>
-        <.progress_chart rows={@rows} scale={@scale} behind={@behind} pinned={@pinned} />
+        <.progress_chart rows={@rows} scale={@scale} pinned={@pinned} />
       </.card>
 
       <p
-        :if={next_row(@rows)}
+        :if={@next_line}
         id="next-step"
         class="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-small text-ink-2"
       >
         <span>
-          After {hd(@rows).name}: <b class="font-semibold text-ink">{next_row(@rows).name}</b>{next_dates(
-            next_row(@rows)
-          )}
+          After {@next_line.current}: <b class="font-semibold text-ink">{@next_line.next}</b>{@next_line.dates}
         </span>
         <.link
           id="see-path"
@@ -341,116 +348,8 @@ defmodule SwitchbackWeb.ProgressLive do
     """
   end
 
-  defp since_banner?(%{since: %{missed: [_ | _]}, since_hidden?: false}), do: true
-  defp since_banner?(_assigns), do: false
-
-  defp show_banner?(%{banner: %{number: number}, dismissed: dismissed}), do: number != dismissed
-  defp show_banner?(_assigns), do: false
-
-  defp next_row([_, next | _]), do: next
-  defp next_row(_rows), do: nil
-
-  defp next_dates(%{slot: %{start_date: nil}, planned: planned}),
-    do: ", #{count(planned, "session")}."
-
-  defp next_dates(%{slot: slot, planned: planned}),
-    do: ", from #{short_date(slot.start_date)}, #{count(planned, "session")}."
-
-  defp milestone([%{current?: true, name: name, slot: %{end_date: %Date{} = on}} | _]),
-    do: "#{name} done #{short_date(on)}"
-
-  defp milestone(_rows), do: nil
-
-  defp finished_line(%{steps: nil}, _plan), do: nil
-
-  defp finished_line(finished, _plan) do
-    "#{count(finished.steps, "step")}, #{finished.hours} h, from #{Calendar.strftime(finished.from, "%a %-d %b %Y")}."
-  end
-
-  defp confirm_text(session, rows) do
-    remaining = session.remaining
-    name = session.step.skill_name
-    level = session.level_after
-
-    after_step =
-      case next_row(rows) do
-        nil -> "nothing is left to learn"
-        next -> "#{next.name} starts today"
-      end
-
-    "Mark #{name} done now? Its #{remaining} remaining sessions drop out and #{after_step}. Your profile gets #{name} at level #{level}."
-  end
-
-  defp lede(%{rows: [current | _], session: session, behind: behind, plan: plan} = _assigns)
-       when session != nil do
-    started =
-      if session.done == 0,
-        do: "#{current.name} is next.",
-        else: "#{current.name} is #{count(session.done, "session")} in."
-
-    "#{started} #{lede_behind(behind)}, and the finish is #{date(plan.finish_date)}."
-  end
-
-  defp lede(%{plan: plan}), do: "The finish is #{date(plan.finish_date)}."
-
-  attr :strip, :list, required: true
-  attr :sum, :any, required: true
-  attr :milestone, :string, default: nil
-
-  defp week_strip(assigns) do
-    assigns = assign(assigns, :hatch, @hatch)
-
-    ~H"""
-    <div class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
-      <ol id="week-strip" aria-label="Last 7 days" class="flex gap-1">
-        <li
-          :for={day <- @strip}
-          data-state={day.state}
-          class="grid w-7.5 justify-items-center gap-0.5 text-tick text-muted"
-        >
-          <i
-            aria-hidden="true"
-            class={[
-              "grid size-6.5 place-items-center rounded-full text-tick font-semibold not-italic",
-              day.state == :done && "bg-target text-white",
-              day.state == :today && "bg-page text-ink shadow-[inset_0_0_0_2px_var(--color-ink)]",
-              day.state == :missed &&
-                [@hatch, "bg-page text-ink-2 shadow-[inset_0_0_0_1.5px_var(--color-line-graph)]"],
-              day.state == :off && "font-medium text-muted"
-            ]}
-          >
-            <.icon :if={day.state == :done} name="hero-check-micro" class="size-3" />
-            <%= if day.state != :done do %>
-              {day.date.day}
-            <% end %>
-          </i>
-          <span aria-hidden="true">{day.letter}</span>
-          <span class="sr-only">{Calendar.strftime(day.date, "%-d %b")}: {day.state}</span>
-        </li>
-      </ol>
-      <p :if={elem(@sum, 1) > 0} id="last-week" class="text-small leading-snug text-muted">
-        Last 7 days<br /><b class="font-semibold text-ink">{elem(@sum, 0)} of {elem(@sum, 1)}</b>
-        sessions
-      </p>
-      <p :if={@milestone} id="milestone" class="text-small leading-snug text-muted">
-        Next milestone<br /><b class="font-semibold text-ink">{@milestone}</b>
-      </p>
-      <ul
-        id="week-key"
-        class="flex basis-full flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted"
-      >
-        <li class="flex items-center gap-1.5">
-          <i class="inline-block size-2.5 rounded-full bg-target"></i>Session done
-        </li>
-        <li class="flex items-center gap-1.5">
-          <i class={[
-            "inline-block size-2.5 rounded-full shadow-[inset_0_0_0_1px_var(--color-line-graph)]",
-            @hatch
-          ]}>
-          </i>Missed
-        </li>
-      </ul>
-    </div>
-    """
+  defp logged_note(session, plan, today) do
+    "#{Format.plural(session.remaining, "session")} of #{session.step.skill_name} left. " <>
+      "The finish stays #{Format.weekday_date(plan.finish_date, today)}."
   end
 end

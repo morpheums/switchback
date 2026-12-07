@@ -275,6 +275,18 @@ defmodule Switchback.Coach.ToolsTest do
     assert Learners.get_goal(scope).title == "Ship"
   end
 
+  test "set_goal refuses a stack on a non-role template and names each role's stacks", %{
+    scope: scope
+  } do
+    input = %{"template" => "stack-elixir", "stack" => "stack-elixir"}
+
+    assert {:error, message} = Tools.dispatch(scope, "set_goal", input)
+    assert message =~ "only combine with role templates"
+    assert message =~ "backend-engineer"
+    for s <- Skills.role_stacks("backend-engineer"), do: assert(message =~ s.slug)
+    assert Learners.get_goal(scope) == nil
+  end
+
   test "set_goal with stack any saves the plain role", %{scope: scope} do
     input = %{"template" => "backend-engineer", "stack" => "any"}
 

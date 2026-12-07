@@ -397,7 +397,7 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
 
 /* The open row and its editor read as one white container, lifted off the table. */
 #skills-table tr[data-row] > * { transition: background-color var(--dur-fast) var(--ease-out); }
-#skills-table tr[data-row]:not([data-open]):hover > * { background: oklch(0.985 0.001 258); }
+#skills-table tr[data-row]:not([data-open]):is(:hover, :focus-within) > * { background: oklch(0.985 0.001 258); }
 #skills-table tr[data-family] + tr[data-row]:not([data-open]) > * { border-top-color: transparent; }
 #skills-table tr[data-open] > *, #skills-table tr[data-open] + tr[data-detail] > td { background: var(--color-page); visibility: visible; }
 #skills-table tr[data-open] > * { border-top: 1.5px solid var(--color-shell); }
@@ -439,3 +439,10 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
 .phx-server-error .conn-fail { display: block; }
 
 @keyframes toast-in { from { opacity: 0; translate: 0 3px; } }
+
+@keyframes tick-draw { from { stroke-dashoffset: 1; } }
+.sb-tick { stroke-dasharray: 1; animation: tick-draw var(--dur) var(--ease-out) 90ms backwards; }
+
+/* A clickable step row takes a background change only; the lifted shadow belongs to the open step. */
+#steps-table tbody[data-step] > tr[data-head] > :not([data-cell="seg"]) { transition: background-color var(--dur-fast) var(--ease-out); }
+#steps-table tbody[data-step]:not([data-open]):not([data-lit]) > tr[data-head]:is(:hover, :focus-within) > :not([data-cell="seg"]) { background: var(--color-sunken); }

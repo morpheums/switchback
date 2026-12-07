@@ -527,21 +527,28 @@ defmodule SwitchbackWeb.CoachComponents do
       <p class="text-caption text-muted">
         Now on <b class="font-semibold text-ink-2">{@name}</b>
       </p>
-      <div
-        :if={@starters}
-        role="group"
-        aria-label={"Ask about #{@name}"}
-        class="grid gap-[7px]"
-      >
-        <.reply_button
-          :for={{starter, n} <- Enum.with_index(CoachPage.starters(@page))}
-          id={"coach-starter-#{n}"}
-          text={starter}
-          phx-click="starter"
-          phx-value-text={starter}
-          disabled={@disabled}
-        />
-      </div>
+      <.starter_list :if={@starters} page={@page} disabled={@disabled} />
+    </div>
+    """
+  end
+
+  attr :page, :atom, required: true
+  attr :disabled, :boolean, default: false
+
+  @doc "The page's starter questions as reply buttons that fire the `starter` event."
+  def starter_list(assigns) do
+    assigns = assign(assigns, :name, CoachPage.name(assigns.page))
+
+    ~H"""
+    <div role="group" aria-label={"Ask about #{@name}"} class="grid gap-[7px]">
+      <.reply_button
+        :for={{starter, n} <- Enum.with_index(CoachPage.starters(@page))}
+        id={"coach-starter-#{n}"}
+        text={starter}
+        phx-click="starter"
+        phx-value-text={starter}
+        disabled={@disabled}
+      />
     </div>
     """
   end

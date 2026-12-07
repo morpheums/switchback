@@ -132,3 +132,4 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
 - **Code-quality panel (docs/quality/joint-signoff.md).** Its one owner-only item is the smoke run above (`mix switchback.smoke` with your key). The panel's T-7 and J-19 score the missing recorded fixtures against the testing grade.
 - **Frontend foundations (TASK-113).** Restart `mix dev` so the seeds add the overlay edges, then look at a frontend path: HTML and CSS should come before React.js, Vue.js, Angular and Svelte.
 - **Path's line (TASK-113).** Look at Learning path's route line at 1440 px and at 390 px: the stations, the interchange rings, the red "you are here", the terminus, and the open step's white box.
+- Try a new learner's first day on Progress, the coach on each page, and the motion with and without reduced motion (TASK-114).

@@ -268,7 +268,11 @@ defmodule SwitchbackWeb.GapComponents do
       The {@goal_noun} needs <b class="font-semibold text-ink">{Format.plural(@counts.total, "skill")}</b>.
       <.standing counts={@counts} />
       <span :if={@saved > 0}>
-        What you know trims <b class="font-semibold text-transfer">{@saved} h</b> from the path.
+        What you know trims
+        <b class="font-semibold text-transfer"><.tween id="gap-saved-hours" unit=" h">
+          {@saved}
+        </.tween></b>
+        from the path.
       </span>
     </p>
     <p :if={@estimates > 0} id="gap-estimates-note" class="mt-1.5 max-w-[54ch] text-small text-muted">

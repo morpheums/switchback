@@ -152,7 +152,7 @@ The first command should list the commits for that decision. The second should s
 ### D15. The coach knows which page you are on
 - **When:** day 2 · **Area:** coach
 - **Context:** the coach panel is one sticky conversation. On my second page it still showed "Updated your profile" from the first, and it did not know where I was.
-- **Choice:** each page announces itself from a `:handle_params` hook on a PubSub topic named after its tab's socket (`transport_pid/1`), where the sticky coach listens. A page change adds a quiet "Now on Gap analysis" line with 2-3 starter questions, kept in the panel and never sent. Every message goes to the API as `[Page: Gap analysis]` plus your text; the panel shows only your text.
+- **Choice:** each page announces itself from a `:handle_params` hook on a PubSub topic named after its tab's socket (`transport_pid/1`), where the sticky coach listens. The panel opens with the page's 2-3 starter questions and a one-line note on what the coach can do there, and a page change adds a quiet "Now on Gap analysis" line with that page's starters; both are kept in the panel and never sent. Every message goes to the API as `[Page: Gap analysis]` plus your text; the panel shows only your text.
 - **Why:** a page line inside the message keeps design 6.3's fixed system prompt, fixed tools and append-only history. A per-tab topic keeps two tabs, even of one learner, apart.
 - **Commits:** `git log --grep="Decision: D15"`
 

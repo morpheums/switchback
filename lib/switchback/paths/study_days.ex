@@ -30,20 +30,26 @@ defmodule Switchback.Paths.StudyDays do
     |> Enum.count(&(not MapSet.member?(logged, &1)))
   end
 
-  @doc "The last seven days ending today, each `:done`, `:today`, `:missed` or `:off`."
-  @spec strip([Date.t()], Date.t(), [1..7]) :: [
+  @doc """
+  Seven days, each `:done`, `:today`, `:planned`, `:missed` or `:off`.
+
+  Within a week of `start` (the path's first day, or nil) they run from `start`, so day one
+  shows the week ahead and nothing before the start; after that, the last seven days to today.
+  """
+  @spec strip([Date.t()], Date.t(), [1..7], Date.t() | nil) :: [
           %{date: Date.t(), state: atom(), letter: String.t()}
         ]
-  def strip(days, today, weekdays) do
+  def strip(days, today, weekdays, start \\ nil) do
     logged = MapSet.new(days)
     first = List.first(days)
 
-    for date <- between(Date.add(today, -6), today) do
+    for date <- window(today, start) do
       state =
         cond do
           MapSet.member?(logged, date) -> :done
           date == today -> :today
           not study_day?(date, weekdays) -> :off
+          Date.compare(date, today) == :gt -> :planned
           since_first?(date, first) -> :missed
           true -> :off
         end
@@ -52,12 +58,20 @@ defmodule Switchback.Paths.StudyDays do
     end
   end
 
-  @doc "`{done, planned}` for the strip: done days against study days since the first session."
-  @spec week_sum([map()], [Date.t()], [1..7]) :: {non_neg_integer(), non_neg_integer()}
-  def week_sum(strip, days, weekdays) do
-    first = List.first(days)
+  defp window(today, start) do
+    if start != nil and Date.diff(today, start) < 7,
+      do: between(start, Date.add(start, 6)),
+      else: between(Date.add(today, -6), today)
+  end
 
-    planned = Enum.count(strip, &(since_first?(&1.date, first) and study_day?(&1.date, weekdays)))
+  @doc "`{done, planned}` for the strip: done days against the study days it shows, upcoming ones included."
+  @spec week_sum([map()], [1..7]) :: {non_neg_integer(), non_neg_integer()}
+  def week_sum(strip, weekdays) do
+    planned =
+      Enum.count(
+        strip,
+        &(&1.state in [:done, :today, :missed, :planned] and study_day?(&1.date, weekdays))
+      )
 
     {Enum.count(strip, &(&1.state == :done)), planned}
   end

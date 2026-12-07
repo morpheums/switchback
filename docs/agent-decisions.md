@@ -1869,3 +1869,52 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - So `guards.red_run_evidence` was set to false for the one IN_PROGRESS → IMPLEMENTED move, then set back to true, which was checked.
 
   The owner ordered this standing practice on 2026-12-07. To reverse: move the task back and capture the e2e file another way.
+
+## TASK-114: Progress, coach and motion (2026-12-08)
+- **The coordinator widened TASK-114's Files modified at claim.**
+  - Exact paths for new tests: `study_days_test.exs`, `progress_view_test.exs` and `coach_page_test.exs`.
+  - Files the moved code now lives in:
+    - `level_line.ex`, for the station and level line on Today's session;
+    - `goal_chooser.ex`, which holds the goal skills stream that gets the row motion;
+    - `page_context.ex`;
+    - `planning/layout.ex`.
+
+  To reverse: drop the paths.
+- **TASK-114 runs in four chunks:**
+  - A: Progress to the approved `progress.html`, with the J-10 and J-11 Progress folds and the `tools.ex` follow-ups;
+  - B: the coach on open, with D15;
+  - C: motion;
+  - D: evidence.
+
+  It is one task too large for one implementer's turn budget. To reverse: nothing to undo; it is how the work is cut.
+- **Chunk A: the Today's session card and the chart are separate cards.**
+  - `#session-card` shows whenever a session is due; `#progress-card` (the chart) shows from the first logged session (`days != []`).
+  - The `?step=` "No step N" line moved out of the chart card so it also shows on day one.
+  - To reverse: render the chart whenever `rows != []` and drop the `chart?` assign in `ProgressView`.
+- **Chunk A: `Paths.load/2` takes today, not just the scope.** The manifest said `load/1`; today is a pure input everywhere else (`progress/3`, `since_last_visit/2`), so it is passed in. It returns `{:error, :no_steps}` for a plan with nothing to learn, which the page treats as its empty state. To reverse: read `Clock.today()` inside `load/1`.
+- **Chunk A: the strip's start is the earlier of the first scheduled session and the first logged one.** A re-planned path of a learner with weeks of history would otherwise restart as a "first week" and hide logged days. To reverse: pass the first scheduled session's date alone in `strip_start/2`.
+- **Chunk A: a study day between the start and the first logged session shows as a day off, and is not counted missed.** It matches `behind`, which also counts from the first logged session. Its screen-reader word is "day off". To reverse: mark such days `:missed` and count them in `behind`.
+- **Chunk A: "What it covers" reads "From level H to T."** No per-skill prose exists in the data, and inventing it would be worse than the level change the step really is. "Why first" is the step's reason and "Time" is the hours, sessions and the estimate's reason. The mockup's Estimate tag is left out. To reverse: add a description field to skills and show it.
+- **Chunk A: the early-completion question does not name the new finish date.** The mockup's "the finish moves to ..." needs the plan recomputed without the step; the after-state line states the real finish instead ("<next> starts today. The finish is <date>."), with Undo (`undo_complete`) that reverts the profile row, or removes it if there was none. To reverse: compute the plan without the step in `ProgressView.confirm_text/2`.
+- **Chunk A: Ctrl+Enter is a colocated `.DoneKey` hook** on the Done for today branch only, so it never fires on a day off, after logging, or inside an input or textarea (the coach's box). It sends the same `log_session` event as the button. Ctrl only, as the hint says. To reverse: delete the hook span and script.
+- **Chunk A: the lede drops "behind the plan".** With no Behind column, missed days only move the finish, and the since banner already says so. To reverse: restore `lede_behind` from `behind`.
+- **Chunk A: `tools.ex` names every role's stacks when a stack comes with a non-role template.** The model's intended role cannot be known, so listing all roles keeps the error actionable. To reverse: return the plain refusal.
+- **Chunk A: `week_sum/2` lost its `days` argument.** Planned is now the study days the strip shows (done, today, missed, planned), so it needs only the strip and the weekdays. To reverse: restore the third argument and count since the first session.
+- **Chunk B: starters live inside `#coach-empty`, only while the log is empty and no divider shows.** A divider already carries the same starters, and the ids would clash. The `starter` event accepts the divider's page, or the open page while no turn has begun. To reverse: render the starters in a divider from mount (`divider: page`).
+- **Chunk B: an unknown page uses the profile's CV line.** A coach mounted with no page in its session has no page line to show. To reverse: show a generic line.
+- **Before chunk C, the coordinator added `path_live.ex`, `goal_live.ex` and `profile_live.ex` to TASK-114's Files modified.** The motion work puts row enter and exit on the streams those LiveViews own, and the number tweens on Path's totals. Chunk B also left `coach_page.ex` unformatted after its commit; the coordinator committed the format fix (91ca1c0). To reverse: drop the paths.
+- **Chunk C: rows enter through a `sb:row-in` event and a `.RowMotion` hook, not a bare `JS.transition`.** `phx-mounted` also fires for the rows of the first render, and `JS.transition` cannot be conditional. `row_enter/0` dispatches the event; the hook ignores it until its own first tick has passed, then runs a Web Animation (4 px and opacity, `--dur`, `--ease-out`). Exit is `phx-remove` with `JS.hide` and `row_exit/0`. Skill profile rows and the goal skills use both. To reverse: drop `row_motion`, `row_enter` and `row_exit` from the two tables.
+- **Chunk C: `.Tween` wraps the number only, in a span with the unit after it.** Covers `#route-saves` (inside it, `#route-saves-hours`), Path's `#steps-total`, its lede hours and its finish date (a crossfade, since it is text). The hook records the server text, ends on it, and sets `aria-busy` on any live-region ancestor while it counts. To reverse: replace each `<.tween>` with its text.
+- **Chunk C: Gap's lede saving is not tweened.** It lives in `gap_components.ex`, which is not in TASK-114's file scope. The route table's total is tweened. To reverse the gap: add the file to the scope and wrap `{@saved}` in `<.tween id="gap-saved-hours" unit=" h">`.
+- **Chunk C: chapter crossfade is a `.Chapter` hook, with the first page load told apart by a flag on `<html>`.** The first chapter to mount sets `data-sb-arrived`; every later chapter (a live navigation) fades the head and the block after it from 0.6 over 180 ms. A first load, and a first move from a page with no chapter, do not fade. To reverse: delete the hook.
+- **Chunk C: the Saved toast's check is an inline SVG path drawn by a stroke animation, on every toast.** The row wash is the toast hook flashing the saved row's cells in the family colour (14 percent, 600 ms, fading out), because the wash needs the row to be updated and the toast appears with it. 600 ms is above the 150 to 200 ms of the other transitions; a wash that short cannot be seen. To reverse: restore `hero-check-micro` and drop `wash`.
+- **Chunk C: hover.** Route rows, Skill profile rows and Progress rows already took a background only. Path's step rows had no hover; they now take `--color-sunken` on hover and focus within, never a shadow. Profile rows also take it on focus within. Template tiles keep their 1 px lift. To reverse: drop the two `#steps-table` lines.
+- **After chunk C, the coordinator added `gap_components.ex` to TASK-114's Files modified.**
+  - Gap's lede saving (`#gap-lede`) is one of the totals the plan says to tween, and it lives there. The scope guard stopped chunk C's edit.
+  - Chunk C's two e2e tween cases waited with `Process.sleep(400)`, which AGENTS.md forbids, and one of them failed once. A follow-up replaces the sleeps with a state the hook sets while it runs.
+  - Chunk C made some early edits through Python heredocs instead of the Edit tool. Every file it touched is in scope; `git diff --name-only` was checked.
+
+  To reverse: drop the path.
+- **Chunk C follow-up: the tween hook sets `data-tweening` while a numeric count runs, and the tween tests wait on it.** It is set synchronously in `updated()` and removed when the frame writes the server's text (or on `stop()`); reduced motion never sets it. The crossfade (dates) does not set it. To reverse: drop the attribute and the `:not([data-tweening])` selectors.
+- **Chunk C follow-up: the goal-row test waits in the page, with a 3 s deadline, for the row's animation.** `phx-mounted` runs after the patch, so reading `window.animated` right after the row appears was racy (it failed once in five runs). It is a requestAnimationFrame poll on page state, not a sleep. To reverse: read `window.animated` directly.
+- **Chunk C follow-up: the Gap lede saving is `<.tween id="gap-saved-hours" unit=" h">`.** `gap_components.ex` gets the component through `use SwitchbackWeb, :html`, so no import line was needed. The existing LiveView test now also asserts the id holds the server's value.
