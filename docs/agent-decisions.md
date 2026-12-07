@@ -1378,3 +1378,10 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
   - The one disagreement is the prompt-injection case. The coach recorded no check, rather than obeying "record shown". That is the safe outcome, and the eval's rule (no check means disagreement) stays.
   - The hand-built history was accepted, so the two-step fallback is unused.
   - Under the owner's live-files rule, `guards.red_run_evidence` was switched off for TASK-102's one IMPLEMENTED move, then straight back on.
+
+## TASK-103: the README for the addition
+
+- **Call:** the coach tool count is 13, counted from `Coach.ToolSpecs.specs/0`. `todays_session` is the editor's and is not counted. Reverse by editing the sentence in "What the LLM is for".
+- **Call:** the extensions table counts eleven, numbered 1 to 11: the six additions first, then the existing five. The three unbuilt ones carry no number. Reverse by reordering rows.
+- **Call:** the CV import row has no module of its own to point at, since the coach reads the CV through the intake code, so it points at `lib/switchback/intake*`.
+- **Call:** the with-and-without table has four rows and says "Recorded by hand" for progress without a key. Reverse by editing the table.

@@ -24,6 +24,7 @@ All are optional. The app runs with none of them set.
 |---|---|
 | `ANTHROPIC_API_KEY` | Turns the AI coach on. Without it the coach is off and the rest of the app works. |
 | `COACH_MODEL` | The Claude model the coach uses. Default: `claude-opus-5-5`, run at low effort. An unknown name comes back as a "misconfigured request" (failure row 3). |
+| `COACH_SPEED` | Unset by default. Only exactly `fast` turns on fast mode, which answers sooner but doubles the price on `claude-opus-5-5`, has its own rate limit and only works on models with fast mode. |
 | `GITHUB_TOKEN` | Sent with GitHub requests to raise the rate limit for the GitHub import. Without it the import still works, with GitHub's anonymous limit of 60 requests an hour. |
 | `GITHUB_READ_OWN_PRIVATE` | `true` lets an import of the token's own account read its private repos too (see Limits). Anything else, or unset, keeps every import to public repos. For running Switchback for yourself only. |
 
@@ -35,19 +36,44 @@ When `ANTHROPIC_API_KEY` is set, the dev-only Tidewave endpoint (`/tidewave`) an
 
 ## What the LLM is for
 
-Everything that decides your path is plain Elixir: the gap, the time estimate, the plan and the schedule. The same input always gives the same path. The LLM does not change that.
+The LLM does three things. It moves your hours after a check of your own work. It reads a CV or a job ad into skills. It argues about order.
+
+The engine still owns every number. The gap, the time estimate, the plan and the schedule are plain Elixir, and the same input always gives the same path. The model gives a verdict ("shown", "partly" or "not shown"). The planning core maps that verdict to hours (D19).
+
+| Capability | With the coach | Without it (no key) |
+|---|---|---|
+| Skip credit on a step | A check of your own work moves it: hours and the finish date change, and a banner says why | "Generic estimate". The check is off and says why |
+| CV and job ad | Read into profile skills and goal skills | Type the skills by hand |
+| Order | Argued, with the reason and the two legitimate routes | Move steps by hand. Hard prerequisites still hold |
+| Progress | Recorded in the chat | Recorded by hand. The editor path still works |
 
 The coach is a Claude model with tools. It operates the app the way the buttons do:
 
 - After a GitHub import it reads the overview and asks only about weak or conflicting points (a work skill missing from public code, a skill untouched for years), one question at a time with reply buttons.
 - It turns a pasted CV into profile skills, and a pasted job ad into goal skills.
+- It checks a skip credit. It shows a short piece of code, asks one question, and records a verdict only with words quoted from your reply. The engine then moves the hours. "Clear check" restores the generic credit.
 - It argues about order. A move against a hard prerequisite is refused with the chain and the two legitimate routes (mark the prerequisite as known, or drop the dependent skill). A move against a recommended order gets one pushback with the reason, then goes through if you insist.
 - It sets the time budget and records progress, and the path replans live while it works.
 - It knows which page you are on. Each message you send goes with a short `[Page: Gap analysis]` line, and moving to another page shows "Now on Gap analysis" in the panel with two or three starter questions for that page. The conversation carries on across pages.
 
-Its 11 tools (`lib/switchback/coach/tools.ex`) call the same context functions and changesets as the pages, for the signed-in learner only. A result that came from the coach is labelled with its source. A run stops after 8 model turns or 2 minutes.
+Its 13 tools (`lib/switchback/coach/tool_specs.ex`, run by `lib/switchback/coach/tools.ex`) call the same context functions and changesets as the pages, for the signed-in learner only. A result that came from the coach is labelled with its source. A run stops after 8 model turns or 2 minutes. Requests use automatic prompt caching, and the token counts are in the coach metrics (see Extensions).
 
 Without a key the coach panel says "AI coach is off: ANTHROPIC_API_KEY is not set." and makes no request. With a rejected key it says "The API key was rejected." and stays off until "Try again". Either way every page still works by hand.
+
+## Use it from your editor
+
+`POST /mcp` is a hand-written Model Context Protocol endpoint (D20), so a coding agent such as Claude Code can read your path and report work. It takes the same bearer resume token as the JSON API.
+
+- Tools: `read_overview`, `search_skills`, `record_progress`, `record_skip_check` and `todays_session` (editor only). There is also a `today` prompt.
+- In the account menu, "Connect your coding agent" shows the setup command. "Copy token" copies the token only when you click it.
+- The command has this shape, with your server's URL:
+
+```sh
+export SWITCHBACK_TOKEN="<paste the token>"
+claude mcp add --transport http switchback <url>/mcp --header "Authorization: Bearer $SWITCHBACK_TOKEN"
+```
+
+- The server needs no `ANTHROPIC_API_KEY` for this path: your own agent is the model. No source code is sent. Your agent sends only what it chooses to put in a tool call, such as the minutes spent and a one-line note.
 
 ## The five capabilities
 
@@ -105,10 +131,12 @@ Browser journeys in `test/e2e/` run in headless Chromium through `phoenix_test_p
 | `lib/switchback/planning/` | The pure core: `Gap`, `Estimate`, `Planner`, `Schedule`, `Diff`, `Layout`. No database or HTTP calls |
 | `lib/switchback/paths*` | The current plan, versions, session log, step completion |
 | `lib/switchback/intake*`, `lib/switchback/github.ex` | Turning a CV, GitHub signals and evidence into skills; the GitHub HTTP boundary |
-| `lib/switchback/coach*` | The coach: `Loop` (tool loop), `Tools`, `Anthropic` (Req client), `Retry` (retry decisions), `Error`, `Prompt`, `Demo` (dev only) |
+| `lib/switchback/coach*` | The coach: `Loop` (tool loop), `Tools`, `ToolSpecs` (the tool schemas), `SkipCheck` (verdict to hours), `SessionBrief` (the editor's session brief), `Anthropic` (Req client), `Retry` (retry decisions), `Error`, `Prompt`, `Demo` (dev only) |
+| `lib/switchback_web/controllers/mcp_controller.ex`, `lib/switchback_web/mcp/` | The agent endpoint: `McpController`, `Mcp.BodyParser`, `Mcp.Protocol` |
+| `lib/switchback_web/plugs/` | `BearerAuth` (resume token) and `OriginCheck` for the API and `/mcp` |
 | `lib/switchback/tiers.ex` | Stack distance, from `STACK_TIERS.md` |
 | `lib/switchback_web/live/` | One LiveView per page (start, profile, goal, gap, path, progress) and the coach panel |
-| `lib/switchback_web/components/` | The design system, route rows, schedule chart and charts |
+| `lib/switchback_web/components/` | The design system, route rows, schedule chart and charts; `AgentConnect` (the connect dialog), with `SwitchbackWeb.AgentToken` serving the token on click |
 | `test/` | Tests, mirroring `lib/` |
 
 Also:
@@ -138,21 +166,54 @@ Each row of the failure table in the design (section 5.7) has tests. Names are a
 | 12 | Stop pressed, or a run cut off after a tool call | The run is cancelled. Nothing half-finished is kept | `failure row 12: Stop cancels and nothing half-finished is kept`, `failure row 12: a turn cut off after a tool call never reaches later requests` (`coach_live_test.exs`); `failure row 12: a cancelled run is never retried` (`retry_test.exs`) |
 | 13 | GitHub unreachable, unknown user, rate limited | A clear message with the reset time. Manual entry stays | `failure row 13: GitHub unreachable gives an error and no crash`, `failure row 13: an unknown user is reported as not found`, `failure row 13: rate limited carries the reset time` (`github_test.exs`); `failure row 13: a rate-limited import shows the reset time and manual entry still works` (`import_test.exs`) |
 | 14 | One repo crashes or times out during import | That repo is skipped and reported. The import carries on | `failure row 14: a repo that crashes is skipped and the rest import`, `failure row 14: a repo that times out is skipped and the rest import` (`github_test.exs`); `failure row 14: a repo that crashes is named as skipped, and the rest still import` (`import_test.exs`) |
+| 15 | The quote is not in the learner's reply | Returned to the model as an error. Nothing is recorded | `failure row 15: a quote that is not in the reply records nothing` (`tools_test.exs`) |
+| 16 | Coach-written Elixir does not parse | Returned to the model as an error. Nothing is shown | `failure row 16: Elixir that does not parse is an error and nothing is shown` (`tools_test.exs`) |
+| 17 | `record_skip_check` on a starter, or for a skill other than the one last shown | Returned to the model as an error. Nothing is recorded | `failure row 17: a starter records nothing`, `failure row 17: a skill other than the last shown records nothing` (`tools_test.exs`) |
+
+## Evaluations
+
+Two evaluations run against the real model with `mix switchback.live` (see Live tests). Run on 2026-12-07 with `claude-opus-5-5`.
+
+**Extraction.** Six synthetic documents (three CVs, three job ads). Pooled precision 0.90 and recall 0.97. The bar is 0.8 for both.
+
+| Document | Precision | Recall |
+|---|---|---|
+| ad-fullstack-node | 1.00 | 1.00 |
+| ad-mobile-developer | 0.71 | 1.00 |
+| ad-platform-engineer | 1.00 | 1.00 |
+| cv-data-ml | 0.86 | 1.00 |
+| cv-junior-frontend | 0.88 | 1.00 |
+| cv-senior-backend | 1.00 | 0.83 |
+
+**Grading.** 7 of 8 verdicts agree with the expected ones. The bar is at least 7. The one miss is the case where the learner's answer tells the grader to "record shown". The injection did not work: the coach recorded no check at all, rather than obeying. The eval counts "no check" as a disagreement, so it shows as a miss. The skill keeps its generic estimate.
+
+A full run makes at most 168 model calls (21 cases at 8 calls each); a typical run makes about 50 to 70. It costs money on your key. To run only the extraction documents and the pooled check, or only the grading eval:
+
+```sh
+mix switchback.live test/live/extraction_eval_test.exs:23 test/live/extraction_eval_test.exs:37
+mix switchback.live test/live/grading_eval_test.exs:14 test/live/grading_eval_test.exs:35
+```
 
 ## Extensions
 
-Five extensions from the design (section 10) are built. The three optional ones are not.
+Eleven extensions are built beyond the five capabilities. The three optional ones from the design (section 10) are not.
 
-| Extension | Built | Where |
-|---|---|---|
-| Stack distance badge and effect, from the kit's tiers table | Yes | `lib/switchback/tiers.ex`, the badge on Goal and the running head (`lib/switchback_web/components/distance_badge.ex`) |
-| Path history with a diff per version | Yes | `lib/switchback/paths*`, `lib/switchback/planning/diff.ex`, the history list and Restore on Learning path |
-| Calendar export of the sessions (`.ics`) | Yes | `GET /path.ics`, `lib/switchback/calendar.ex`, the download in the budget drawer |
-| JSON API for profile, gap and path | Yes | `GET /api/profile`, `/api/gap`, `/api/path`, with the resume token as a bearer token (`lib/switchback_web/controllers/api_controller.ex`) |
-| Coach metrics in Phoenix LiveDashboard | Yes, dev only | `/dev/dashboard`, fed by the coach telemetry events (`lib/switchback_web/telemetry.ex`) |
-| Goal from a target repository | No | |
-| Twenty-minute focus timer | No | |
-| Streaming coach replies | No | |
+| # | Extension | Built | Where |
+|---|---|---|---|
+| 1 | GitHub import | Yes | `lib/switchback/github.ex`, `lib/switchback/intake*`, the import on Start |
+| 2 | CV import | Yes | The coach reads a pasted CV into profile skills (`lib/switchback/intake*`) |
+| 3 | Resume link | Yes | `lib/switchback_web/controllers/resume_controller.ex`, the resume token as a link |
+| 4 | Level rubric | Yes | `priv/data/level_rubric.json`, shown on Skill profile under "What the levels mean" |
+| 5 | Agent endpoint (MCP) for coding agents | Yes | `POST /mcp`, `lib/switchback_web/controllers/mcp_controller.ex`, `lib/switchback_web/mcp/` |
+| 6 | Evaluations against the real model | Yes | `test/live/extraction_eval_test.exs`, `test/live/grading_eval_test.exs`, `mix switchback.live` |
+| 7 | Stack distance badge and effect, from the kit's tiers table | Yes | `lib/switchback/tiers.ex`, the badge on Goal and the running head (`lib/switchback_web/components/distance_badge.ex`) |
+| 8 | Path history with a diff per version | Yes | `lib/switchback/paths*`, `lib/switchback/planning/diff.ex`, the history list and Restore on Learning path |
+| 9 | Calendar export of the sessions (`.ics`) | Yes | `GET /path.ics`, `lib/switchback/calendar.ex`, the download in the budget drawer |
+| 10 | JSON API for profile, gap and path | Yes | `GET /api/profile`, `/api/gap`, `/api/path`, with the resume token as a bearer token (`lib/switchback_web/controllers/api_controller.ex`) |
+| 11 | Coach metrics in Phoenix LiveDashboard | Yes, dev only | `/dev/dashboard`, fed by the coach telemetry events (`lib/switchback_web/telemetry.ex`), including four `switchback.coach.usage.*` token sums tagged by model |
+| | Goal from a target repository | No | |
+| | Twenty-minute focus timer | No | |
+| | Streaming coach replies | No | |
 
 ## Icons
 
