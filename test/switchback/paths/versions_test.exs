@@ -182,4 +182,34 @@ defmodule Switchback.Paths.VersionsTest do
     {:ok, other} = Learners.create_learner()
     assert Paths.versions(Scope.for_learner(other)) == []
   end
+
+  test "the history names the author of each version", %{scope: scope, elixir: elixir} do
+    {:ok, _} = Paths.current_with_version(scope)
+    {:ok, _} = set_goal(scope, elixir, 4)
+    {:ok, %{version: coach}} = Paths.current_with_version(scope, author: :coach)
+    {:ok, _} = set_goal(scope, elixir, 5)
+    {:ok, %{version: editor}} = Paths.current_with_version(scope, author: :editor)
+    {:ok, _} = set_goal(scope, elixir, 3)
+    {:ok, %{version: you}} = Paths.current_with_version(scope)
+
+    assert {coach.author, editor.author, you.author} == {:coach, :editor, :you}
+
+    notes = Map.new(Paths.history(scope), &{&1.number, &1.note})
+    assert notes[coach.number] =~ "By the coach."
+    assert notes[editor.number] =~ "By your coding agent."
+    assert notes[you.number] =~ "By you."
+  end
+
+  test "store_version takes the author and defaults to you", %{scope: scope} do
+    {:ok, %{plan: plan}} = Paths.current_with_version(scope)
+    {:ok, one} = Paths.store_version(scope, plan, "test")
+    {:ok, two} = Paths.store_version(scope, plan, "test", author: :coach)
+    assert {one.author, two.author} == {:you, :coach}
+  end
+
+  test "author is never cast by the version changeset", %{scope: scope} do
+    {:ok, %{plan: plan}} = Paths.current_with_version(scope)
+    changeset = PlanVersion.changeset(PlanVersion.build(1, 1, plan, "c"), %{author: "coach"})
+    assert Ecto.Changeset.get_field(changeset, :author) == :you
+  end
 end
