@@ -5,8 +5,8 @@ defmodule Switchback.Planning.Diff do
   Entries are maps with `:skill_id`, `:skill_name`, `:from`, `:to` (positions, nil when
   absent on that side) and `:reason` (nil for kept steps). Kept, added and moved are in new
   position order, removed in old position order. `credit_changes` lists the skip credits whose
-  percent moved because of a check (`:skill_id`, `:skill_name`, `:from_percent`, `:to_percent`,
-  `:reason`), from the stored gap items; a check never creates a credit, so both sides have one. A step is moved only when its order
+  percent moved because of a check or its clearing (`:skill_id`, `:skill_name`, `:from_percent`,
+  `:to_percent`, `:to_basis`, `:reason`), from the stored gap items; a check never creates a credit, so both sides have one. A step is moved only when its order
   relative to the other surviving steps changed, so removing one step does not move the rest.
   """
 
@@ -32,6 +32,7 @@ defmodule Switchback.Planning.Diff do
           skill_name: String.t() | nil,
           from_percent: pos_integer(),
           to_percent: pos_integer(),
+          to_basis: String.t(),
           reason: String.t() | nil
         }
   @type t :: %__MODULE__{
@@ -131,10 +132,21 @@ defmodule Switchback.Planning.Diff do
     end
   end
 
-  @doc "One credit change as a line, e.g. \"Ecto: skip 30% to 45% after a check\"."
+  @doc """
+  One credit change as a line. A change to a checked credit reads "Ecto: skip 30% to 45% after a
+  check"; a change back to the generic credit reads "Ecto: skip 45% to 30% after clearing its check".
+  """
   @spec describe_credit(credit_change()) :: String.t()
+  def describe_credit(%{
+        skill_name: name,
+        from_percent: from,
+        to_percent: to,
+        to_basis: "checked"
+      }),
+      do: "#{name}: skip #{from}% to #{to}% after a check"
+
   def describe_credit(%{skill_name: name, from_percent: from, to_percent: to}),
-    do: "#{name}: skip #{from}% to #{to}% after a check"
+    do: "#{name}: skip #{from}% to #{to}% after clearing its check"
 
   @doc "True when nothing was added, removed or moved, no credit changed, and the finish date and hours are unchanged."
   @spec empty?(t()) :: boolean()
@@ -169,6 +181,7 @@ defmodule Switchback.Planning.Diff do
         skill_name: item.skill_name,
         from_percent: from.percent,
         to_percent: to.percent,
+        to_basis: Map.get(to, :basis, "generic"),
         reason: to.reason
       }
     end
