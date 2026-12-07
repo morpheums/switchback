@@ -7,12 +7,12 @@ defmodule SwitchbackWeb.ProfileLive do
   alias Switchback.Skills
   alias Switchback.Skills.Skill
   alias SwitchbackWeb.ActionError
+  alias SwitchbackWeb.PageContext
   alias SwitchbackWeb.Params
   alias SwitchbackWeb.ProfileComponents
   alias SwitchbackWeb.ProfileEditor
   alias SwitchbackWeb.ProfileImport
   alias SwitchbackWeb.Undo
-
 
   import SwitchbackWeb.ProfileComponents,
     only: [
@@ -378,12 +378,11 @@ defmodule SwitchbackWeb.ProfileLive do
     counts = Map.new(@kinds, fn kind -> {kind, Enum.count(rows, &(&1.kind == kind))} end)
     ordered = for kind <- @kinds, row <- rows, row.kind == kind, do: row
 
-    marks = Layouts.stage_marks(Layouts.stage_facts(scope), :profile)
-
     socket =
-      assign(socket,
+      socket
+      |> PageContext.assign(:profile)
+      |> assign(
         counts: counts,
-        marks: marks,
         total: length(rows),
         no_years?: Enum.all?(rows, &is_nil(&1.years)),
         no_last_used?: Enum.all?(rows, &is_nil(&1.last_used_on)),

@@ -325,6 +325,11 @@ defmodule Switchback.Paths do
   def versions(%Scope{} = scope, opts \\ []),
     do: recent_versions(scope, Keyword.get(opts, :limit, @history_cap))
 
+  @doc "Whether the learner has a profile and a stored path: the facts the shell's stage marks come from."
+  @spec stage_facts(Scope.t()) :: %{profile?: boolean(), path?: boolean()}
+  def stage_facts(%Scope{} = scope),
+    do: %{profile?: Learners.has_profile?(scope), path?: has_path?(scope)}
+
   @doc "Whether the learner has a goal and a stored path."
   @spec has_path?(Scope.t()) :: boolean()
   def has_path?(%Scope{learner: %{id: id}} = scope) do

@@ -2,10 +2,11 @@ defmodule SwitchbackWeb.PathLive do
   @moduledoc "Learning path: the steps in order with hours, sessions and dates, the finish date and the time budget."
   use SwitchbackWeb, :live_view
 
-  alias Switchback.{Clock, Learners, Paths}
+  alias Switchback.{Learners, Paths}
   alias Switchback.Learners.Scope
   alias Switchback.Planning.Layout
   alias SwitchbackWeb.ActionError
+  alias SwitchbackWeb.PageContext
   alias SwitchbackWeb.Params
   alias SwitchbackWeb.PathBudget
 
@@ -270,16 +271,14 @@ defmodule SwitchbackWeb.PathLive do
     do: socket |> assign(minutes_error: nil) |> assign_budget_form(%{})
 
   defp load(socket) do
-    socket = load_plan(socket)
-    marks = Layouts.stage_marks(Layouts.stage_facts(socket.assigns.current_scope), :path)
-    assign(socket, marks: marks)
+    socket |> PageContext.assign(:path) |> load_plan()
   end
 
   defp load_plan(socket) do
     scope = socket.assigns.current_scope
 
     result = socket.assigns.goal && Paths.current_with_version(scope)
-    today = Clock.today()
+    today = socket.assigns.today
 
     case result do
       {:ok, %{plan: plan, version: version, diff: diff}} ->
@@ -296,7 +295,6 @@ defmodule SwitchbackWeb.PathLive do
           version: version,
           banner: banner(version, diff, Map.new(rows, &{&1.id, &1.number}), plan),
           history: Paths.history(scope),
-          today: today,
           today_info: Paths.today(scope, today, plan),
           load_error?: false
         )
@@ -312,7 +310,6 @@ defmodule SwitchbackWeb.PathLive do
           alternative: nil,
           version: nil,
           banner: nil,
-          today: today,
           today_info: nil,
           history: []
         )

@@ -8,6 +8,7 @@ defmodule SwitchbackWeb.GoalLive do
   alias Switchback.Skills.TemplateRank
   alias Switchback.Tiers
   alias SwitchbackWeb.ActionError
+  alias SwitchbackWeb.PageContext
   alias SwitchbackWeb.Params
   alias SwitchbackWeb.SkillSearch
   alias SwitchbackWeb.Undo
@@ -355,14 +356,12 @@ defmodule SwitchbackWeb.GoalLive do
       |> Enum.map(&build_row(&1, held, errors, drafts, parts))
       |> Enum.sort_by(&{&1.group.index, &1.position})
 
-    marks = Layouts.stage_marks(Layouts.stage_facts(scope))
-
     socket
+    |> PageContext.assign()
     |> assign(
       goal: goal,
       held: Map.new(profile, &{&1.skill.name, &1.level}),
       saved_levels: Map.new(goal_skills, &{&1.skill_id, &1.target_level}),
-      marks: marks,
       distance: goal && Tiers.distance_to_stack(scope.learner.home_stack, goal.target_stack),
       total: length(rows),
       order: Enum.map(rows, & &1.skill_id)

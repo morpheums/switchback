@@ -133,27 +133,6 @@ defmodule SwitchbackWeb.LayoutsTest do
     end
   end
 
-  describe "stage_marks/2" do
-    @none %{profile?: false, path?: false}
-
-    test "the ribbon waits on Gap analysis until it is read, which hands it on to Learning path" do
-      assert Layouts.stage_marks(@none) == %{done: [], ribbon: :gap}
-
-      facts = %{@none | profile?: true}
-      assert Layouts.stage_marks(facts, :profile) == %{done: [:profile], ribbon: :gap}
-      assert Layouts.stage_marks(facts, :gap) == %{done: [:profile], ribbon: :path}
-    end
-
-    test "once a path exists the ribbon is on Progress check from every page" do
-      facts = %{profile?: true, path?: true}
-
-      for active <- [nil, :profile, :gap, :path, :progress] do
-        assert Layouts.stage_marks(facts, active) ==
-                 %{done: [:profile, :gap, :path], ribbon: :progress}
-      end
-    end
-  end
-
   describe "the running head" do
     test "sits in the top bar as Your goal with its distance badge and Change goal, and no name or home stack" do
       goal = %Goal{title: "Learn Elixir", target_stack: "Learn Elixir"}

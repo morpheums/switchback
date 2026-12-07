@@ -8,6 +8,7 @@ defmodule SwitchbackWeb.ProgressLive do
 
   alias Switchback.{Clock, Learners, Paths}
   alias SwitchbackWeb.ActionError
+  alias SwitchbackWeb.PageContext
   alias SwitchbackWeb.Params
 
   @hatch "bg-[repeating-linear-gradient(135deg,transparent_0_3px,color-mix(in_oklch,var(--color-primary)_35%,transparent)_3px_4px)]"
@@ -123,9 +124,7 @@ defmodule SwitchbackWeb.ProgressLive do
   def handle_info({:plan_changed, _version}, socket), do: {:noreply, load(socket)}
 
   defp load(socket) do
-    socket = load_plan(socket)
-    marks = Layouts.stage_marks(Layouts.stage_facts(socket.assigns.current_scope), :progress)
-    assign(socket, marks: marks)
+    socket |> PageContext.assign(:progress) |> load_plan()
   end
 
   defp load_plan(socket) do
@@ -160,7 +159,7 @@ defmodule SwitchbackWeb.ProgressLive do
   end
 
   defp load_plan(socket, scope, plan, version, diff) do
-    today = Clock.today()
+    today = socket.assigns.today
     progress = Paths.progress(scope, today, plan)
 
     assign(socket,
@@ -194,8 +193,6 @@ defmodule SwitchbackWeb.ProgressLive do
 
   @impl true
   def render(assigns) do
-    assigns = assign(assigns, today: Clock.today())
-
     ~H"""
     <Layouts.app
       flash={@flash}

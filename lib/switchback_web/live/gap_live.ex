@@ -8,7 +8,7 @@ defmodule SwitchbackWeb.GapLive do
   alias Switchback.Paths
   alias Switchback.Planning.{Gap, Layout}
   alias Switchback.Skills
-  alias SwitchbackWeb.{ActionError, Format, LevelLine, Params, SkillSearch, Undo}
+  alias SwitchbackWeb.{ActionError, Format, LevelLine, PageContext, Params, SkillSearch, Undo}
 
   import SwitchbackWeb.GapComponents,
     only: [add_panel: 1, check_skips: 1, first_invalid: 1, page_head: 1, summary: 1]
@@ -291,11 +291,10 @@ defmodule SwitchbackWeb.GapLive do
         do: Paths.route(scope, plan),
         else: %Layout{rows: [], skipped: [], unused: [], saves: 0, hours: 0}
 
-    marks = Layouts.stage_marks(Layouts.stage_facts(scope), :gap)
+    socket = PageContext.assign(socket, :gap)
 
     assign(socket,
       goal: goal,
-      marks: marks,
       plan: plan,
       route: layout,
       checks: Map.new(Learners.list_skip_checks(scope), &{&1.skill_id, &1}),
@@ -306,7 +305,6 @@ defmodule SwitchbackWeb.GapLive do
       counts: Gap.counts(items),
       split: Layout.known_split(layout),
       was: was(socket.assigns, plan),
-      today: Switchback.Clock.today(),
       saved_hours: layout.saves,
       total_hours: plan && plan.total_hours,
       load_error?: load_failed?(result),
