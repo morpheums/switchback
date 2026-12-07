@@ -545,19 +545,17 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       {:ok, view, _html} = live(conn, ~p"/profile")
 
       assert has_element?(view, "section#continue-field #to-progress", "Open Progress check")
-      assert has_element?(view, "#continue-field [data-ribbon]")
       refute has_element?(view, "#to-goal")
     end
   end
 
   describe "the book look" do
-    test "without a goal the continue field leads to Goal and carries the ribbon", %{
+    test "without a goal the continue field leads to Goal", %{
       conn: conn
     } do
       {:ok, view, _html} = live(conn, ~p"/profile")
 
       assert has_element?(view, "section#continue-field #to-goal", "Continue to Goal")
-      assert has_element?(view, "#continue-field [data-ribbon]")
     end
 
     test "the running head shows with a goal and gives way to Set a goal without one", %{

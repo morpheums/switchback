@@ -74,7 +74,7 @@ defmodule SwitchbackWeb.ProfileComponents do
           <.link
             id="to-goal"
             navigate={~p"/goal"}
-            class="text-small text-on-primary-muted underline underline-offset-3 hover:text-white"
+            class="text-small text-ink-2 underline decoration-line-graph underline-offset-3 hover:text-ink hover:decoration-ink"
           >
             Continue to Goal
           </.link>

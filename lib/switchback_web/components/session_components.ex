@@ -23,7 +23,7 @@ defmodule SwitchbackWeb.SessionComponents do
       id={@id}
       type="button"
       phx-click={@click}
-      class="cursor-pointer text-small text-white underline decoration-white/60 underline-offset-3 hover:decoration-white focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-white"
+      class="cursor-pointer text-small text-ink-2 underline decoration-line-graph underline-offset-3 hover:text-ink hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
     >
       {render_slot(@inner_block)}
     </button>
@@ -60,13 +60,17 @@ defmodule SwitchbackWeb.SessionComponents do
 
     ~H"""
     <.continue_field title={@title}>
-      <p id="session-meta" class="-mt-3 basis-full text-small text-on-primary-muted">
+      <p id="session-meta" class="basis-full text-small text-muted">
         {@meta} · {@minutes} minutes{if @today.step_number,
           do: " · step #{@today.step_number} of #{@today.steps}"}
       </p>
       <%= cond do %>
         <% @error? -> %>
-          <p id="session-error" role="alert" class="flex items-center gap-2 text-base font-medium">
+          <p
+            id="session-error"
+            role="alert"
+            class="flex items-center gap-2 text-base font-medium text-danger"
+          >
             <.icon name="hero-exclamation-circle" class="size-4 shrink-0" />
             <span>Could not save. Nothing changed.</span>
           </p>
@@ -80,7 +84,7 @@ defmodule SwitchbackWeb.SessionComponents do
             Try again
           </.button>
         <% @confirm -> %>
-          <p id="confirm-early" class="basis-full text-small text-white">{@confirm}</p>
+          <p id="confirm-early" class="basis-full text-small text-ink-2">{@confirm}</p>
           <.button id="confirm-done" type="button" variant="go" phx-click="complete_step">
             Mark {@session.step.skill_name} done
           </.button>
@@ -91,17 +95,17 @@ defmodule SwitchbackWeb.SessionComponents do
               <.icon name="hero-check-circle" class="size-4" />
               Logged: {@session.step.skill_name}, session {@session.number} of {@session.planned}
             </span>
-            <span id="session-source" class="text-on-primary-muted">
+            <span id="session-source" class="text-muted">
               {logged_by(@session.log.source)}
             </span>
             <span
               :if={@session.log.evidence}
               id="session-evidence"
-              class="basis-full text-on-primary-muted"
+              class="basis-full text-muted"
             >
               {@session.log.evidence}
             </span>
-            <span class="text-on-primary-muted">
+            <span class="text-muted">
               Next session {short_date(@today.next_session)}.
             </span>
             <.link_button id="undo-session" click="undo_session">Undo</.link_button>
@@ -112,7 +116,7 @@ defmodule SwitchbackWeb.SessionComponents do
           <p
             :if={@completed}
             id="step-completed"
-            class="flex items-center gap-2 text-small text-white"
+            class="flex items-center gap-2 text-small text-ink-2"
           >
             <.icon name="hero-check-circle" class="size-4 shrink-0" />
             {@completed}

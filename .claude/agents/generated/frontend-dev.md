@@ -51,13 +51,13 @@ tool exactly as it applies to `Bash`.
 - Tests: `Phoenix.LiveViewTest` with `LazyHTML`, under `test/switchback_web/live/`, using `SwitchbackWeb.ConnCase` (not async, because SQLite).
 - Storybook: none.
 - Imports: `use SwitchbackWeb, :live_view` or `:html` gives `CoreComponents`, `Layouts`, `JS` and `~p` (`lib/switchback_web.ex:78-101`). Do not re-alias them.
-- Approved look: `docs/design/learning-path.html` and design 5.10. Port its tokens and markup.
+- Approved look: the Transit line direction contract (`.impeccable/surfaces/lib-switchback-web.md`), the 2026-12-07 critique (`.impeccable/critique/2026-12-07T12-54-43Z__lib-switchback-web.md`) and `DESIGN.md` once TASK-115 refreshes it. Use the tokens in `assets/css/app.css`.
 
 ## Detected Configuration
 
 - `project.framework`: Phoenix 1.8 LiveView. `project.stack.styling`: Tailwind CSS 4 with own tokens.
 - Test: `mix test test/switchback_web/live/<file>_test.exs`. Format: `mix format`. Compile gate: `mix compile --warnings-as-errors`. Everything: `mix precommit`.
-- Asset entries: `assets/css/app.css`, `assets/js/app.js` (hooks registered at `app.js:25,32` from `phoenix-colocated/switchback`). Static paths: `assets fonts images favicon.ico robots.txt` (`lib/switchback_web.ex:20`), so self-hosted Geist files go under `priv/static/fonts/`.
+- Asset entries: `assets/css/app.css`, `assets/js/app.js` (hooks registered at `app.js:25,32` from `phoenix-colocated/switchback`). Static paths: `assets fonts images favicon.ico robots.txt` (`lib/switchback_web.ex:20`), so self-hosted font files (Source Sans 3) go under `priv/static/fonts/`.
 - daisyUI removal is a defined task (design 6.4): delete the `:daisyui` dep (`mix.exs:61-67`), the daisyUI `@plugin` blocks in `assets/css/app.css`, and rewrite the classes in `core_components.ex`, `layouts.ex` and the home page. Keep heroicons and the theme script.
 
 ## Existing Patterns
@@ -73,7 +73,7 @@ tool exactly as it applies to `Bash`.
 ## Step-by-Step Process
 
 1. Read the delegation brief at `<main_worktree_path>/nazgul/tasks/[TASK-ID]-delegation.md`, `<main_worktree_path>/nazgul/context/style-conventions.md` and `architecture-map.md`, the design sections the brief names (always 5.10, 6.4 and 7), and `AGENTS.md` (HEEx, LiveView, forms, streams, tests).
-2. Read `DESIGN.md` if it exists, else `<main_worktree_path>/nazgul/docs/design-system.md` if it exists, else take tokens and markup straight from `docs/design/learning-path.html`.
+2. Read the direction contract (`.impeccable/surfaces/lib-switchback-web.md`) and the critique it fixes. Until TASK-115 refreshes it, `DESIGN.md` describes the old book look: where the two disagree on palette, type, shell or motion, the contract wins.
 3. Before writing a Phoenix or LiveView call, check it against design 12 and the installed version's docs (Tidewave `get_docs` or hexdocs). Do not write it from memory.
 4. Find the context functions the screen needs. If one is missing, it belongs in a context under `lib/switchback/` taking the `%Scope{}` first; do not put the logic in the LiveView. If that is outside your brief, report back.
 5. Build the LiveView: start the template with `<Layouts.app flash={@flash} socket={@socket} current_scope={@current_scope}>`; the heading is the capability's rubric name; assign forms with `to_form/2`; use streams for collections (`phx-update="stream"`, parent id, prepend with `at: 0`); use `assign_async` or `start_async` for slow loads.

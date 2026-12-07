@@ -92,6 +92,17 @@ defmodule SwitchbackWeb.StartLiveTest do
     end
   end
 
+  test "Start names the four stages as plain text, so no tab leads back to Start", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+
+    for name <- ["Skill profile", "Goal & gap", "Learning path", "Progress check"] do
+      assert has_element?(view, "#stages", name)
+    end
+
+    refute has_element?(view, "#stages a")
+    assert has_element?(view, "#stages", "available after you add your skills")
+  end
+
   test "Read my GitHub with no username says so under the labelled field", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
 

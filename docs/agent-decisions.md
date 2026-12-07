@@ -1566,3 +1566,35 @@ The coordinator finished this task itself. Two implementer runs could not use Ba
     - `lib/switchback/coach/tools.ex` and `test/switchback/coach/*_test.exs` are added to its scope.
   - To reverse: drop the "Group 17 follow-ups" section and the added paths from each manifest.
 - **Not taken:** `Seed.goal_templates!/0` decodes the JSON on each call, but it runs a handful of times per page and costs microseconds. QA's item 7 is red-run.sh writing entries with no case name for ExUnit. That is a limit of the tool, not of this app. It went to the improvements backlog, and the hand captures in each manifest name the cases. To reverse: add a memoised read in `Seed`.
+
+## The Transit line redesign (2026-12-07, D12)
+
+- **The owner rejected the built book look on 2026-12-07.** The impeccable critique of `lib/switchback_web` scored it 22/40 with 38 findings: plum on every state, five surfaces within one lightness step, no motion, and an editor that saved every keystroke.
+- **Three directions were shown side by side:** Computation pad, Transit line and the category standard. The owner chose Transit line and asked for all 38 findings fixed.
+- **The plan is Group 18, TASK-110 to TASK-115.** TASK-110 does the tokens, type and shell; TASK-111 to TASK-114 restyle each screen; TASK-115 runs the finish review and writes DESIGN.md from the built world.
+- **Two items moved.** F32 ("Your goal:" in the bar) is done in TASK-110, not TASK-114, because the running head lives in `layouts.ex`. D12's Choice is rewritten here, in the first commit that carries it out, not only at TASK-115.
+- To reverse: revert Group 18's merges.
+
+## TASK-110: Transit line tokens and shell (critique F1, F2, F25, F26, F32, F35, part of F18)
+
+- **Neutrals are written in OKLCH with chroma 0.006 or less**, at the comp's lightness, so the greys are true greys. The comp's hex greys carry chroma up to 0.017. To reverse: paste the comp's hex values.
+- **Family colours:** language blue (hue 260), framework green (165), tool violet (307), practice olive (118, 5.9:1 against white), platform graphite (a neutral line, 8.5:1). Eight roles needed a hue (five families, transfer, amber, signal red), and only seven hues sit far enough apart. Platform is the smallest family (10 skills), so it is the neutral one, as some transit maps draw a black line. To reverse: give `--color-family-platform` a hue.
+- **Transfer is teal (hue 205, 5.7:1 on white). Target and done are neutral** (ink-2 with an ink text tone), shown by fill and a check, never by a family hue. A side effect waits for TASK-114: the coach's "ready" dot (`bg-target` plus a hard-coded green halo in `coach_components.ex`) is now grey. To reverse: re-value `--color-target*`.
+- **`primary*`, `on-primary-muted`, `level-1..5` and `ribbon` are neutral greys**, so no screen turns plum or red before its own task. Level ramp: 3.6, 5.1, 7.1, 10 and 13.6 to 1 against white. To reverse: re-value those tokens.
+- **The type scale moved up 1 px (base 15, small 14, caption 13, tick 12, title 17) and the page heading to 28 px.** Source Sans 3 has a smaller x-height than Geist, so 14 px read small; the comp sets body at 15 and h1 at 27. The weight tokens stay (550 and 650 read right on the variable font). To reverse: restore the old sizes in `@theme`.
+- **The continue field's title and meta are one quiet line above the actions, not under them.** The line names what the button does, so it reads first. The session field's own meta line follows it, and it no longer needs its `-mt-3`. A visible line also keeps fields with no button readable, for example "All steps done" and "First: choose a goal", which a name-only field would hide. `#continue-field-title` keeps its id, but it is now a span, not an h2. To reverse: move the `<p>` below the actions `<div>` in `continue_field/1`.
+- **The actions keep their DOM order**, so the red primary stays first and is not moved last with CSS. Visual order then matches focus order. The screen tasks put the primary last in their own slots, as the comp does. To reverse: none needed.
+- **The session error line is now `text-danger`.** On the plum field it was white. On the ground, the error rule (3.29) wants the danger colour with its icon. To reverse: drop `text-danger`.
+- **New `Layouts.app` attrs:**
+  - `stage_links={false}` (Start) shows the four names as plain text, with ", available after you add your skills" for screen readers;
+  - `goal_link={false}` (Goal) drops Change goal or Set a goal from the bar on the page it leads to.
+
+  `head` stays, because DemoLive (out of scope) still passes it. To reverse: drop both attrs.
+- **Tab labels:** full names from 1024 px up. Below that, a short visible label, with the full name kept as visually hidden text. The comp hid the full name with `display: none`, which left the link with only its number as a name. From 761 to 1023 px the tabs fill a full-width row. Below 760 px each short label sits under its disc. To reverse: change the breakpoints in `tab_layout/0` and `tab_label/1`.
+- **The goal moves to a sub-bar below 1180 px, and the header stops being sticky there.** At 1180 px the brand, four tabs, the goal and the account just fit in one 56 px row. A sticky two-row bar would hide anchored headings. To reverse: change the `max-[1179px]` variants on `head_class/0` and the header.
+- **The continue-here ribbon stays on its tab, in neutral grey at the tab's top right.** It no longer overlaps the disc. To reverse: move the `<.ribbon>` class.
+- **The Start-tabs test lives in `start_live_test.exs`, not `layouts_test.exs`.** It renders the real Start, so it also catches StartLive forgetting the attr. To reverse: move it.
+- **The e2e check for the narrow tabs is a new test in `test/e2e/layout_test.exs`.** At 390 px it checks that every tab has a visible label wider than 8 px. At the base, three non-current labels are `sr-only` at 1 px, so the check fails. To reverse: delete that test.
+- **The page-loading bar is white**, the shell's own ink. It runs along the anthracite bar's top edge, where blue would show at 2.4:1. To reverse: change the one `topbar.config` value.
+- **Out of scope, still plum:** three hard-coded `oklch(0.36 0.147 340 / …)` values, in the hatches of `schedule_chart.ex` and `charts.ex` and the coach's busy dot in `coach_components.ex`. `app.css` has no hue 340, and the guard test covers `app.css`. The three files belong to TASK-113 and TASK-114. To reverse: none needed.
+- **Agent definitions:** the approved-look lines in `frontend-dev.md` and `frontend-reviewer.md` now name the direction contract, the critique and `DESIGN.md` (after TASK-115). The plum, Geist and `learning-path.html` lines are gone. TASK-115 updates the other agents. To reverse: revert those lines.

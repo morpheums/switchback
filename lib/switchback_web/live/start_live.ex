@@ -448,6 +448,7 @@ defmodule SwitchbackWeb.StartLive do
       flash={Map.delete(@flash, "error")}
       current_scope={@current_scope}
       head={false}
+      stage_links={false}
       socket={@socket}
       coach={false}
       hero="the ways in"

@@ -304,11 +304,11 @@ defmodule SwitchbackWeb.GoalLive do
       flash={@flash}
       current_scope={@current_scope}
       socket={@socket}
-      active={nil}
+      active={:gap}
       done={@marks.done}
       ribbon={@marks.ribbon}
       goal={@goal}
-      on_goal
+      goal_link={false}
       hero="your goal"
     >
       <.goal_chapter

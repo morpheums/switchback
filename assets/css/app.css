@@ -8,73 +8,92 @@
 @plugin "../vendor/heroicons";
 
 @font-face {
-  font-family: "Geist";
-  src: url("/fonts/GeistVF.woff2") format("woff2");
-  font-weight: 100 900;
+  font-family: "Source Sans 3";
   font-style: normal;
+  font-weight: 200 900;
   font-display: swap;
+  src: url("/fonts/source-sans-3-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Source Sans 3";
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("/fonts/source-sans-3-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @theme {
   --color-*: initial;
   --color-white: oklch(1 0 0);
 
-  --color-ground: oklch(0.948 0.005 75);
+  --color-shell: oklch(0.238 0.006 256);
+  --color-shell-hover: oklch(0.30 0.006 258);
+  --color-on-shell: oklch(1 0 0);
+  --color-on-shell-muted: oklch(0.80 0.006 260);
+  --color-ground: oklch(0.961 0.003 265);
   --color-page: oklch(1 0 0);
-  --color-sunken: oklch(0.965 0.02 340);
-  --color-shell: oklch(0.25 0.065 340);
-  --color-shell-hover: oklch(0.31 0.075 340);
-  --color-on-shell: oklch(0.97 0.008 340);
-  --color-on-shell-muted: oklch(0.80 0.035 340);
-  --color-ribbon: oklch(0.82 0.09 340);
-  --color-coach: oklch(0.935 0.018 245);
-  --color-coach-line: oklch(0.86 0.02 245);
+  --color-sunken: oklch(0.975 0.002 258);
+  --color-coach: oklch(0.930 0.004 258);
+  --color-coach-line: oklch(0.86 0.006 256);
 
-  --color-ink: oklch(0.21 0.02 340);
-  --color-ink-2: oklch(0.32 0.02 340);
-  --color-muted: oklch(0.45 0.02 340);
-  --color-line: oklch(0.915 0.006 340);
-  --color-line-strong: oklch(0.80 0.01 340);
-  --color-line-graph: oklch(0.66 0.015 340);
+  --color-ink: oklch(0.212 0.006 256);
+  --color-ink-2: oklch(0.377 0.006 256);
+  --color-muted: oklch(0.468 0.006 256);
+  --color-line: oklch(0.933 0.004 258);
+  --color-line-strong: oklch(0.878 0.006 254);
+  --color-line-graph: oklch(0.70 0.006 256);
 
-  --color-primary: oklch(0.36 0.147 340);
-  --color-primary-hover: oklch(0.30 0.14 340);
-  --color-primary-tint: oklch(0.935 0.04 340);
-  --color-level-1: oklch(0.60 0.12 340);
-  --color-level-2: oklch(0.565 0.128 340);
-  --color-level-3: oklch(0.49 0.137 340);
-  --color-level-4: oklch(0.425 0.143 340);
-  --color-level-5: oklch(0.36 0.147 340);
-  --color-primary-soft: oklch(0.88 0.06 340);
-  --color-on-primary-muted: oklch(0.90 0.035 340);
+  --color-signal: oklch(0.555 0.215 27);
+  --color-signal-press: oklch(0.49 0.19 27);
 
-  --color-known: oklch(0.38 0.02 340);
-  --color-target: oklch(0.47 0.11 165);
-  --color-target-ink: oklch(0.40 0.10 165);
-  --color-target-tint: oklch(0.965 0.03 165);
-  --color-partial: oklch(0.72 0.15 78);
-  --color-partial-tint: oklch(0.955 0.06 88);
-  --color-partial-edge: oklch(0.55 0.13 70);
-  --color-partial-ink: oklch(0.40 0.09 70);
-  --color-transfer: oklch(0.50 0.15 258);
-  --color-transfer-tint: oklch(0.965 0.02 258);
+  --color-family-language: oklch(0.485 0.161 260);
+  --color-family-framework: oklch(0.521 0.106 165);
+  --color-family-tool: oklch(0.49 0.171 307);
+  --color-family-practice: oklch(0.50 0.11 118);
+  --color-family-platform: oklch(0.42 0.006 256);
+
+  --color-primary: oklch(0.30 0.006 258);
+  --color-primary-hover: oklch(0.238 0.006 256);
+  --color-primary-tint: oklch(0.945 0.004 258);
+  --color-primary-soft: oklch(0.878 0.006 254);
+  --color-on-primary-muted: oklch(0.80 0.006 260);
+  --color-level-1: oklch(0.62 0.006 256);
+  --color-level-2: oklch(0.54 0.006 256);
+  --color-level-3: oklch(0.46 0.006 256);
+  --color-level-4: oklch(0.38 0.006 256);
+  --color-level-5: oklch(0.30 0.006 258);
+  --color-ribbon: oklch(0.66 0.006 256);
+
+  --color-known: oklch(0.38 0.006 256);
+  --color-target: oklch(0.377 0.006 256);
+  --color-target-ink: oklch(0.212 0.006 256);
+  --color-target-tint: oklch(0.955 0.003 256);
+  --color-partial: oklch(0.80 0.13 75);
+  --color-partial-tint: oklch(0.973 0.026 82);
+  --color-partial-edge: oklch(0.645 0.137 69);
+  --color-partial-ink: oklch(0.494 0.109 67);
+  --color-transfer: oklch(0.50 0.09 205);
+  --color-transfer-tint: oklch(0.965 0.02 205);
   --color-danger: oklch(0.45 0.16 25);
-  --color-tip-em: oklch(0.88 0.05 340);
-  --color-tip-text: oklch(0.93 0.01 340);
-  --color-tip-small: oklch(0.82 0.01 340);
+  --color-tip-em: oklch(0.92 0.004 258);
+  --color-tip-text: oklch(0.96 0.003 258);
+  --color-tip-small: oklch(0.82 0.006 258);
 
-  --font-sans: "Geist", "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Source Sans 3", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
 
-  --text-tick: 11px;
-  --text-caption: 12px;
-  --text-small: 13px;
-  --text-base: 14px;
-  --text-base--line-height: 1.5;
-  --text-title: 16px;
+  --text-tick: 12px;
+  --text-caption: 13px;
+  --text-small: 14px;
+  --text-base: 15px;
+  --text-base--line-height: 1.45;
+  --text-title: 17px;
   --text-lead: 17px;
-  --text-lead--line-height: 1.5;
-  --text-page: 34px;
-  --text-page--line-height: 1.1;
+  --text-lead--line-height: 1.45;
+  --text-page: 28px;
+  --text-page--line-height: 1.15;
 
   --font-weight-normal: 400;
   --font-weight-medium: 500;
@@ -82,9 +101,9 @@
   --font-weight-semibold: 600;
   --font-weight-heavy: 650;
 
-  --tracking-page: -0.025em;
-  --tracking-lead: -0.012em;
-  --tracking-title: -0.01em;
+  --tracking-page: -0.015em;
+  --tracking-lead: -0.01em;
+  --tracking-title: -0.005em;
 
   --radius-xs: 4px;
   --radius-sm: 6px;
@@ -92,24 +111,27 @@
   --radius-lg: 12px;
   --radius-full: 999px;
 
-  --shadow-card: 0 1px 2px oklch(0.2 0.04 340 / 0.06), 0 2px 8px -4px oklch(0.2 0.04 340 / 0.08);
-  --shadow-continue: 0 14px 28px -16px oklch(0.36 0.147 340 / 0.7);
-  --shadow-pop: 0 8px 24px -6px oklch(0.2 0.05 340 / 0.22), 0 2px 4px oklch(0.2 0.05 340 / 0.10);
-  --shadow-raised: 0 1px 3px oklch(0.2 0.05 340 / 0.16), 0 0 0 1px oklch(0.80 0.01 340);
-  --shadow-lift: 0 6px 14px -8px oklch(0.15 0.08 340 / 0.7);
-  --shadow-bar: 0 2px 5px -1px oklch(0.36 0.147 340 / 0.4);
-  --shadow-input-focus: 0 0 0 3px oklch(0.21 0.02 340 / 0.10);
+  --shadow-card: 0 1px 2px oklch(0.2 0.006 256 / 0.06), 0 6px 18px -6px oklch(0.2 0.006 256 / 0.12);
+  --shadow-lift: 0 2px 4px oklch(0.2 0.006 256 / 0.06), 0 16px 32px -14px oklch(0.2 0.006 256 / 0.38);
+  --shadow-signal: 0 1px 2px oklch(0.35 0.12 27 / 0.25), 0 6px 14px -8px oklch(0.555 0.215 27 / 0.6);
+  --shadow-pop: 0 4px 10px oklch(0.2 0.006 256 / 0.12), 0 18px 36px -12px oklch(0.2 0.006 256 / 0.32);
+  --shadow-raised: 0 1px 3px oklch(0.2 0.006 256 / 0.14), 0 0 0 1px oklch(0.878 0.006 254);
+  --shadow-bar: 0 2px 5px -1px oklch(0.2 0.006 256 / 0.3);
+  --shadow-input-focus: 0 0 0 3px oklch(0.212 0.006 256 / 0.12);
 
-  --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 :root {
+  color-scheme: light;
   --pad: 32px;
   --shell-h: 56px;
   --coach-w: 360px;
   --rail-w: 52px;
   --frame-max: 1600px;
   --gutter: max(var(--pad), calc((100% - var(--frame-max)) / 2 + var(--pad)));
+  --dur-fast: 150ms;
+  --dur: 200ms;
   --z-sticky: 10; --z-shell: 20; --z-tip: 30; --z-drawer: 35; --z-pop: 40;
 }
 
@@ -135,19 +157,21 @@
   body {
     font-family: var(--font-sans);
     font-size: var(--text-base);
-    line-height: 1.5;
-    font-variant-numeric: tabular-nums;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums lining-nums;
     -webkit-font-smoothing: antialiased;
     background: var(--color-ground);
     color: var(--color-ink);
   }
 
+  table, input, textarea, select { font-variant-numeric: tabular-nums lining-nums; }
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
+  a, button { text-underline-offset: 3px; }
   button:not(:disabled), [role="button"] { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
-  input, textarea { caret-color: var(--color-primary); }
-  ::selection { background: var(--color-primary-soft); color: var(--color-ink); }
+  input, textarea { caret-color: var(--color-family-language); }
+  ::selection { background: oklch(0.485 0.161 260 / 0.2); color: var(--color-ink); }
   [hidden] { display: none !important; }
 
   :focus-visible {
@@ -157,7 +181,7 @@
   }
   [tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
   [data-pointer-focus]:focus-visible { outline: none; }
-  * { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
+  * { scrollbar-width: thin; scrollbar-color: var(--color-line-graph) transparent; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -223,7 +247,7 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
   /* The drop zone is the label of the hidden file input and takes a dropped file. */
   .drop { display: flex; align-items: center; gap: 12px; min-height: 70px; padding: 12px 14px; border: 1.5px dashed var(--color-line-strong); border-radius: var(--radius-md); background: var(--color-ground); color: var(--color-muted); cursor: pointer; transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out); }
   .drop:hover { border-color: var(--color-muted); }
-  .drop.phx-drop-target-active { border-color: var(--color-primary); background: var(--color-primary-tint); }
+  .drop.phx-drop-target-active { border-color: var(--color-ink-2); background: var(--color-primary-tint); }
   .drop b { display: block; font-size: var(--text-small); font-weight: var(--font-weight-label); color: var(--color-ink); }
   .drop small { display: block; font-size: var(--text-caption); color: var(--color-muted); }
   .drop--err { border: 2px solid var(--color-danger); }
@@ -238,10 +262,11 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
   .kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: center; gap: 6px 12px; min-height: 70px; padding: 12px 14px; margin: 0; list-style: none; border-radius: var(--radius-md); background: var(--color-ground); font-size: var(--text-small); color: var(--color-ink-2); }
   .kinds li { display: flex; align-items: center; gap: 8px; }
 
-  /* One button style for all three cards: Start has no continue field, so none of the ways in outranks another. */
-  .btn-go--solid { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; min-width: 172px; padding: 0 20px; border-radius: var(--radius-md); background: var(--color-primary); color: var(--color-white); font-size: 15px; font-weight: var(--font-weight-heavy); white-space: nowrap; box-shadow: 0 8px 16px -10px oklch(0.36 0.147 340 / 0.8); transition: background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out), translate 150ms var(--ease-out); }
-  .btn-go--solid:hover { background: var(--color-primary-hover); box-shadow: 0 10px 18px -10px oklch(0.36 0.147 340 / 0.85); translate: 0 -1px; }
-  .btn-go--solid:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
+  /* One button style for all three cards: none of the ways in outranks another, so none is red. */
+  .btn-go--solid { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; min-width: 172px; padding: 0 20px; border-radius: var(--radius-md); background: var(--color-shell); color: var(--color-white); font-size: var(--text-base); font-weight: var(--font-weight-semibold); white-space: nowrap; box-shadow: 0 1px 2px oklch(0.2 0.006 256 / 0.2), 0 6px 14px -8px oklch(0.2 0.006 256 / 0.5); transition: background-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), translate var(--dur-fast) var(--ease-out); }
+  .btn-go--solid:hover { background: var(--color-shell-hover); translate: 0 -1px; }
+  .btn-go--solid:active { translate: 0 1px; }
+  .btn-go--solid:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
   .btn-go--solid[aria-busy="true"] { pointer-events: none; }
   .btn-go--solid:disabled, .btn-go--solid:disabled:hover { background: var(--color-sunken); color: var(--color-muted); box-shadow: inset 0 0 0 1px var(--color-line-strong); translate: none; }
 

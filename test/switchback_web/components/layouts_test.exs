@@ -13,12 +13,12 @@ defmodule SwitchbackWeb.LayoutsTest do
   defp shell(attrs \\ %{}) do
     assigns =
       Map.merge(
-        %{flash: %{}, active: :path, done: [:profile, :gap], ribbon: nil, on_goal: false},
+        %{flash: %{}, active: :path, done: [:profile, :gap], ribbon: nil},
         attrs
       )
 
     rendered_to_string(~H"""
-    <Layouts.app flash={@flash} active={@active} done={@done} ribbon={@ribbon} on_goal={@on_goal}>
+    <Layouts.app flash={@flash} active={@active} done={@done} ribbon={@ribbon}>
       <h1 id="page-h1">Learning path</h1>
     </Layouts.app>
     """)
@@ -30,7 +30,7 @@ defmodule SwitchbackWeb.LayoutsTest do
   defp attribute(doc, selector, name),
     do: doc |> LazyHTML.query(selector) |> LazyHTML.attribute(name)
 
-  test "the stage tabs are links in rubric order: only the active one is the current page, done ones say so, none is disabled" do
+  test "the stage tabs are links in rubric order with their names: only the active one is the current page, done ones say so, none is disabled" do
     doc = shell()
 
     ids =
@@ -39,6 +39,12 @@ defmodule SwitchbackWeb.LayoutsTest do
       |> Enum.flat_map(&LazyHTML.attribute(&1, "id"))
 
     assert ids == Enum.map(@tabs, &"stage-#{&1}")
+
+    for {tab, name} <-
+          Enum.zip(@tabs, ["Skill profile", "Goal & gap", "Learning path", "Progress check"]) do
+      assert text(doc, "#stage-#{tab}") =~ name
+    end
+
     assert attribute(doc, "nav#stages [aria-current]", "id") == ["stage-path"]
     assert text(doc, "#stage-profile") =~ "done"
     assert text(doc, "#stage-gap") =~ "done"
@@ -46,6 +52,14 @@ defmodule SwitchbackWeb.LayoutsTest do
 
     assert LazyHTML.query(doc, "nav#stages [disabled], nav#stages [aria-disabled]")
            |> Enum.count() == 0
+  end
+
+  test "Goal & gap is the current tab on its stage, and leads to the gap only once there is a goal" do
+    assert attribute(shell(%{active: :gap}), "nav#stages [aria-current]", "id") == ["stage-gap"]
+    assert attribute(scoped_shell(nil), "#stage-gap", "href") == ["/goal"]
+
+    goal = %Goal{title: "Backend developer, Elixir", target_stack: "Learn Elixir"}
+    assert attribute(scoped_shell(goal), "#stage-gap", "href") == ["/gap"]
   end
 
   test "skip links come first and point at the main content and the coach" do
@@ -78,10 +92,22 @@ defmodule SwitchbackWeb.LayoutsTest do
 
   defp scoped_shell(goal, attrs \\ %{}) do
     learner = %Learner{display_name: "Ana", home_stack: "TypeScript (Node.js)"}
-    assigns = Map.merge(%{flash: %{}, scope: %Scope{learner: learner}, goal: goal}, attrs)
+
+    assigns =
+      Map.merge(
+        %{flash: %{}, scope: %Scope{learner: learner}, goal: goal, active: :profile, link: true},
+        attrs
+      )
 
     rendered_to_string(~H"""
-    <Layouts.app flash={@flash} current_scope={@scope} goal={@goal} active={:profile} done={[]}>
+    <Layouts.app
+      flash={@flash}
+      current_scope={@scope}
+      goal={@goal}
+      goal_link={@link}
+      active={@active}
+      done={[]}
+    >
       <h1 id="page-h1">Skill profile</h1>
     </Layouts.app>
     """)
@@ -121,15 +147,31 @@ defmodule SwitchbackWeb.LayoutsTest do
   end
 
   describe "the running head" do
-    test "names who, from and to, with the distance and a Change goal link" do
-      goal = %Goal{title: "Backend developer, Elixir", target_stack: "Learn Elixir"}
+    test "sits in the top bar as Your goal, with Change goal, and no name, home stack or distance" do
+      goal = %Goal{title: "Learn Elixir", target_stack: "Learn Elixir"}
       doc = scoped_shell(goal)
 
-      assert text(doc, "#running-head") =~ "Ana"
-      assert text(doc, "#running-head") =~ "TypeScript (Node.js)"
-      assert text(doc, "#running-head") =~ "Backend developer, Elixir"
-      assert LazyHTML.query(doc, "#running-head [data-distance=far]") |> Enum.count() == 1
-      assert attribute(doc, "#running-head #change-goal", "href") == ["/goal"]
+      assert text(doc, "header #running-head") =~ ~r/Your goal:\s*Elixir/
+      assert attribute(doc, "header #running-head #change-goal", "href") == ["/goal"]
+      refute text(doc, "#running-head") =~ "Ana"
+      refute text(doc, "#running-head") =~ "TypeScript (Node.js)"
+      assert LazyHTML.query(doc, "main #running-head, [data-distance]") |> Enum.empty?()
+    end
+
+    test "without a goal the bar says so and offers Set a goal" do
+      doc = scoped_shell(nil)
+
+      assert text(doc, "header #no-goal") =~ "No goal yet"
+      assert attribute(doc, "header #no-goal #set-goal", "href") == ["/goal"]
+      assert LazyHTML.query(doc, "#running-head") |> Enum.empty?()
+    end
+
+    test "on Goal itself it names the goal without a link back to Goal" do
+      goal = %Goal{title: "Backend developer, Elixir", target_stack: "Learn Elixir"}
+      doc = scoped_shell(goal, %{active: :gap, link: false})
+
+      assert text(doc, "header #running-head") =~ "Backend developer, Elixir"
+      assert LazyHTML.query(doc, "#change-goal, #set-goal") |> Enum.empty?()
     end
   end
 

@@ -37,15 +37,23 @@ defmodule SwitchbackWeb.GoalLiveTest do
     assert {:error, {:redirect, %{to: "/"}}} = live(build_conn(), ~p"/goal")
   end
 
-  test "the page says where you are: a trail on Skill profile, the way back, no current tab", %{
-    conn: conn
+  test "Goal & gap is the current tab, and the bar names the goal with no link back to Goal", %{
+    conn: conn,
+    scope: scope
   } do
     {:ok, view, _html} = live(conn, ~p"/goal")
 
-    assert has_element?(view, "#stage-profile[data-trail]", "you are on Goal")
-    assert has_element?(view, "#running-head #goal-here[aria-current=page]")
-    assert has_element?(view, "#running-head #back-to-profile")
-    refute has_element?(view, "#stages [aria-current]")
+    assert has_element?(view, "#stage-gap[aria-current=page]", "Goal & gap")
+    assert has_element?(view, "header #no-goal", "No goal yet")
+    refute has_element?(view, "#set-goal")
+
+    {:ok, _} = Learners.set_goal(scope, %{kind: :project, title: "Ship it", skills: []})
+    {:ok, view, _html} = live(conn, ~p"/goal")
+
+    assert has_element?(view, "header #running-head", "Your goal:")
+    assert has_element?(view, "header #running-head", "Ship it")
+    refute has_element?(view, "#change-goal")
+    refute has_element?(view, "[data-trail]")
   end
 
   defp pick_role(view, role, stack \\ "any") do
@@ -378,7 +386,6 @@ defmodule SwitchbackWeb.GoalLiveTest do
       pick_role(view, "backend-engineer")
 
       assert has_element?(view, "section#continue-field #to-gap", "See the gap")
-      assert has_element?(view, "#continue-field [data-ribbon]")
       assert has_element?(view, "#stages #stage-gap [data-ribbon]")
     end
 
