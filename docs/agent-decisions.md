@@ -1175,4 +1175,7 @@ Format: date, the call, why, and how to reverse it if you disagree.
 - **The call:** the `live_reload` patterns in `config/runtime.exs` are anchored to the server's own root (`File.cwd!()`), so a save under `.worktrees/` no longer reloads the dev browser. `config/runtime.exs` was added to TASK-082's Files modified for this.
 - **Why:** the owner pressed "Study plan" and got the tool step but no reply. The dev log showed the read tool commit, then `Live reload: .worktrees/TASK-082/lib/switchback_web/live/coach_live.ex`: an implementer's save reloaded the owner's page and ended the run. It had happened 73 times in the session. The unanchored patterns matched worktree paths, because the reloader matches absolute paths.
 - **How to reverse:** restore the three unanchored patterns.
-- **Round 2, same rule:** the same four tightened-only files were still uncovered. After the round-2 merge the suite passed 798 and `--only e2e` 19, and live L4 and L7 passed alone (2 PASS, no key-shaped text) with D18 enforced on the server. The coordinator again switched `guards.red_run_evidence` off for the one IN_PROGRESS → IMPLEMENTED move and straight back on.
+
+## TASK-082 round 2: evidence gate again (tightened-tests rule)
+
+- **The call:** the same four tightened-only files were still uncovered. After the round-2 merge the suite passed 798 and `--only e2e` 19, and live L4 and L7 passed alone (2 PASS, no key-shaped text) with D18 enforced on the server. The coordinator again switched `guards.red_run_evidence` off for the one IN_PROGRESS → IMPLEMENTED move and straight back on.
