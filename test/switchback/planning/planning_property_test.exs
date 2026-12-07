@@ -82,6 +82,43 @@ defmodule Switchback.Planning.PlanningPropertyTest do
     end
   end
 
+  defp check_totals(percent, held_level, target, verdict) do
+    g = %{graph() | transfers: [%Transfer{from_id: 4, to_id: 1, percent: percent}]}
+    args = [[holds(4, held_level)], goal([wants(1, target)], nil), g]
+    plain = apply(Planning, :plan, args ++ [%{}, @today])
+
+    checked =
+      apply(
+        Planning,
+        :plan,
+        args ++ [%{skip_checks: %{1 => %{verdict: verdict, source: :coach}}}, @today]
+      )
+
+    {plain.estimates[1].total, checked.estimates[1].total}
+  end
+
+  property "a :shown check never raises a step's hours" do
+    check all(
+            percent <- StreamData.integer(1..90),
+            held <- StreamData.integer(1..5),
+            target <- StreamData.integer(1..5)
+          ) do
+      {plain, checked} = check_totals(percent, held, target, :shown)
+      assert checked <= plain
+    end
+  end
+
+  property "a :not_shown check never lowers a step's hours" do
+    check all(
+            percent <- StreamData.integer(1..90),
+            held <- StreamData.integer(1..5),
+            target <- StreamData.integer(1..5)
+          ) do
+      {plain, checked} = check_totals(percent, held, target, :not_shown)
+      assert checked >= plain
+    end
+  end
+
   describe "plan/5" do
     test "the far-stack addition lands only on the language step of a far target stack" do
       prefs = %{home_stack: "TypeScript (Node.js)"}

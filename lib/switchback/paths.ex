@@ -77,7 +77,12 @@ defmodule Switchback.Paths do
              weekdays: learner.weekdays,
              order_preferences: learner.order_preferences,
              order_waivers: Enum.map(learner.order_waivers, &List.to_tuple/1),
-             home_stack: learner.home_stack
+             home_stack: learner.home_stack,
+             skip_checks:
+               Map.new(
+                 Learners.list_skip_checks(scope),
+                 &{&1.skill_id, %{verdict: &1.verdict, source: &1.source}}
+               )
            }
          }}
     end

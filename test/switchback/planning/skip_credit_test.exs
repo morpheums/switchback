@@ -155,4 +155,60 @@ defmodule Switchback.Planning.SkipCreditTest do
       assert [%{skill_id: 1}] = layout.skipped
     end
   end
+
+  describe "check/3" do
+    defp checked(percent, verdict, source \\ :coach) do
+      credit = SkipCredit.best(1, %{2 => 3}, graph([transfer(2, 1, percent)]))
+      SkipCredit.check(credit, %{verdict: verdict, source: source}, "MySQL")
+    end
+
+    test "shown adds 15 points and caps at 90" do
+      assert %{percent: 45, generic_percent: 30, basis: "checked", verdict: "shown"} =
+               checked(30, :shown)
+
+      assert checked(80, :shown).percent == 90
+    end
+
+    test "partly keeps the percent but is still marked checked" do
+      assert %{percent: 30, basis: "checked", verdict: "partly"} = checked(30, :partly)
+    end
+
+    test "not shown halves, rounding down, and never goes below 1" do
+      assert checked(45, :not_shown).percent == 22
+      assert checked(2, :not_shown).percent == 1
+      assert checked(1, :not_shown).percent == 1
+    end
+
+    test "the checked reason names the target, the verdict and the generic credit" do
+      credit = checked(30, :shown, :editor)
+
+      assert credit.reason ==
+               "Skip about 45% of MySQL: shown in a check (30% from PostgreSQL at level 3)"
+
+      assert credit.check_source == "editor"
+      assert credit.skill_id == 2
+    end
+
+    test "a generic credit says so" do
+      assert %{basis: "generic", verdict: nil, generic_percent: 30} =
+               SkipCredit.best(1, %{2 => 3}, graph([transfer(2, 1, 30)]))
+    end
+
+    test "a check never creates a credit, and checking twice changes nothing more" do
+      assert SkipCredit.check(nil, %{verdict: :shown, source: :coach}, "MySQL") == nil
+      once = checked(30, :shown)
+      assert SkipCredit.check(once, %{verdict: :shown, source: :coach}, "MySQL") == once
+    end
+
+    test "in the plan, a check reaches the gap item and the estimate once" do
+      g = graph([transfer(2, 1, 30)])
+      goal = %{skills: [%GoalSkill{skill_id: 1, target_level: 3}], target_stack: nil}
+      held = [%ProfileSkill{skill_id: 2, level: 3}]
+      prefs = %{skip_checks: %{1 => %{verdict: :shown, source: :coach}}}
+      plan = Planning.plan(held, goal, g, prefs, @today)
+
+      assert [%{skip_credit: %{percent: 45, basis: "checked"}}] = plan.gap_items
+      assert plan.estimates[1].credit.percent == 45
+    end
+  end
 end

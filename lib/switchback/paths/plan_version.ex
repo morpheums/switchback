@@ -6,6 +6,9 @@ defmodule Switchback.Paths.PlanVersion do
 
   alias Switchback.Planning.{GapItem, Plan}
 
+  # Keeps the credit keys loaded as atoms before `String.to_existing_atom/1` meets them.
+  @credit_keys [:basis, :verdict, :check_source, :generic_percent]
+
   schema "plan_versions" do
     field :number, :integer
     field :cause, :string
@@ -58,6 +61,8 @@ defmodule Switchback.Paths.PlanVersion do
 
   defp restore_item(item), do: item
 
-  defp to_existing_atom(key) when is_binary(key), do: String.to_existing_atom(key)
+  defp to_existing_atom(key) when is_binary(key),
+    do: Enum.find(@credit_keys, &(Atom.to_string(&1) == key)) || String.to_existing_atom(key)
+
   defp to_existing_atom(key), do: key
 end

@@ -177,6 +177,42 @@ defmodule Switchback.Paths.VersionsTest do
     assert stored.snapshot == plan
   end
 
+  test "a checked credit is restored with its keys and values intact", %{
+    scope: scope,
+    elixir: elixir
+  } do
+    credit = %{
+      skill_id: 9,
+      skill_name: "Ruby",
+      level: 2,
+      percent: 45,
+      source: "transfer",
+      reason: "r",
+      basis: "checked",
+      verdict: "shown",
+      check_source: "coach",
+      generic_percent: 30
+    }
+
+    gap = %Switchback.Planning.GapItem{
+      skill_id: elixir.id,
+      skill_name: "Elixir",
+      held_level: 0,
+      target_level: 3,
+      status: :missing,
+      skip_credit: credit
+    }
+
+    plan = %Switchback.Planning.Plan{gap_items: [gap], finish_date: ~D[2027-01-10]}
+    {:ok, _} = Paths.store_version(scope, plan, "test")
+    [stored] = Paths.versions(scope)
+
+    assert [%{skip_credit: %{basis: "checked", verdict: "shown", generic_percent: 30}}] =
+             stored.snapshot.gap_items
+
+    assert stored.snapshot == plan
+  end
+
   test "another learner's versions are never visible", %{scope: scope} do
     {:ok, _} = Paths.current_with_version(scope)
     {:ok, other} = Learners.create_learner()
