@@ -1,5 +1,5 @@
 defmodule SwitchbackWeb.CoachComponents do
-  @moduledoc "Pieces of the AI coach panel: status, notices, action list, turns, page dividers, compose and rail."
+  @moduledoc "Pieces of the AI coach panel: the switch, status, notices, action list, turns, page dividers and compose."
   use SwitchbackWeb, :html
 
   alias Switchback.Coach.Error
@@ -8,8 +8,8 @@ defmodule SwitchbackWeb.CoachComponents do
   alias SwitchbackWeb.CoachPage
   alias SwitchbackWeb.CodeCard
 
-  @rows ~w(no_key auth refused retrying unreachable spend_limit timeout malformed unfinished too_long
-           crashed stopped)a
+  @rows ~w(no_key switched_off auth refused retrying unreachable spend_limit timeout malformed
+           unfinished too_long crashed stopped)a
 
   @tools %{
     "read_overview" => {"Read your profile and path", "read your profile and path"},
@@ -55,45 +55,69 @@ defmodule SwitchbackWeb.CoachComponents do
   def detail_for(%Error{kind: :connection}), do: "2 tries"
   def detail_for(%Error{}), do: nil
 
-  @doc "The status word beside the title."
-  def status_word(:ready), do: "AI on"
+  @doc "The status word beside the title, for the states the switch does not show."
   def status_word(:busy), do: "Working"
   def status_word(:retrying), do: "Retrying"
   def status_word(:rejected), do: "Key rejected"
-  def status_word(:off), do: "AI off"
 
   attr :id, :string, required: true
-  attr :status, :atom, required: true
-  attr :class, :any, default: nil
-  attr :dot_only, :boolean, default: false
+  attr :status, :atom, values: [:busy, :retrying, :rejected], required: true
 
   @doc "The status word with its dot. The word is always present, in text."
   def status(assigns) do
     ~H"""
     <span
       id={@id}
-      class={[
-        "inline-flex items-center gap-1.75 text-caption font-label",
-        status_ink(@status),
-        @class
-      ]}
+      class={["inline-flex items-center gap-1.75 text-caption font-label", status_ink(@status)]}
     >
       <span aria-hidden="true" class={["size-1.75 rounded-full", status_dot(@status)]} />
-      <span class={@dot_only && "sr-only"}>{status_word(@status)}</span>
+      {status_word(@status)}
     </span>
     """
   end
 
-  defp status_ink(:ready), do: "text-ink"
-  defp status_ink(status) when status in [:busy, :retrying], do: "text-ink-2"
-  defp status_ink(_muted), do: "text-muted"
+  defp status_ink(:rejected), do: "text-muted"
+  defp status_ink(_working), do: "text-ink-2"
 
-  defp status_dot(:ready), do: "bg-ink"
+  defp status_dot(:rejected), do: "shadow-[inset_0_0_0_1.5px_var(--color-muted)]"
 
-  defp status_dot(status) when status in [:busy, :retrying],
+  defp status_dot(_working),
     do: "bg-ink-2 shadow-[0_0_0_3px_oklch(0.212_0.006_256/0.14)] motion-safe:animate-pulse"
 
-  defp status_dot(_ring), do: "shadow-[inset_0_0_0_1.5px_var(--color-muted)]"
+  attr :id, :string, required: true
+  attr :on, :boolean, required: true
+  attr :locked, :boolean, default: false, doc: "Off and not switchable, for a missing key"
+  attr :labelledby, :string, required: true
+  attr :describedby, :string, default: nil
+  attr :class, :any, default: nil
+
+  @doc "The coach's On and Off switch. Its name never changes; `aria-checked` carries the state."
+  def switch(assigns) do
+    ~H"""
+    <button
+      id={@id}
+      type="button"
+      role="switch"
+      aria-checked={to_string(@on)}
+      aria-labelledby={@labelledby}
+      aria-describedby={@describedby}
+      aria-disabled={@locked && "true"}
+      phx-click={!@locked && "switch"}
+      class={[
+        "group/switch inline-flex flex-none items-center gap-2 rounded-sm px-1 py-1 text-small font-semibold text-ink-2 transition-colors duration-(--dur-fast) hover:bg-ink/6 aria-disabled:cursor-not-allowed aria-disabled:text-muted aria-disabled:hover:bg-transparent max-[1179px]:min-h-11 rail:flex-col rail:gap-1",
+        @class
+      ]}
+    >
+      <span
+        aria-hidden="true"
+        class="relative h-4.5 w-8 flex-none rounded-[9px] bg-muted transition-colors duration-(--dur-fast) group-aria-checked/switch:bg-shell group-aria-disabled/switch:bg-line-graph"
+      >
+        <span class="absolute top-0.5 left-0.5 size-3.5 rounded-full bg-white shadow-[0_1px_2px_oklch(0.2_0.006_256/0.3)] ease-out group-aria-checked/switch:translate-x-3.5 motion-safe:transition-transform motion-safe:duration-160" />
+      </span>
+      <span aria-hidden="true">{if @on, do: "On", else: "Off"}</span>
+    </button>
+    """
+  end
 
   attr :id, :string, required: true
   attr :row, :atom, values: @rows, required: true
@@ -141,6 +165,16 @@ defmodule SwitchbackWeb.CoachComponents do
       danger: false,
       bold: "AI coach is off: ANTHROPIC_API_KEY is not set.",
       plain: "Everything on this page still works by hand.",
+      action: nil
+    }
+  end
+
+  defp copy(:switched_off, _detail, _done) do
+    %{
+      icon: "hero-information-circle",
+      danger: false,
+      bold: "The coach is off.",
+      plain: "Turn it on to ask about this page. Everything works by hand.",
       action: nil
     }
   end
@@ -614,55 +648,4 @@ defmodule SwitchbackWeb.CoachComponents do
 
   defp placeholder(_disabled, _busy),
     do: "Ask the coach or paste a job ad"
-
-  attr :status, :atom, required: true
-  attr :failed, :atom, default: nil, doc: "nil, :rejected or :unfinished"
-
-  @doc "The folded rail. A failure turns the dot to danger and writes the problem in text."
-  def rail(assigns) do
-    ~H"""
-    <div
-      id="coach-rail"
-      class="hidden h-full flex-col items-center gap-3 py-3 in-data-[coach=folded]:min-[1180px]:flex"
-    >
-      <button
-        id="coach-rail-open"
-        type="button"
-        data-coach-action="unfold"
-        aria-label={rail_label(@status, @failed)}
-        class="relative grid size-9 cursor-pointer place-items-center rounded-md hover:bg-ink/6"
-      >
-        <.icon name="hero-chat-bubble-oval-left-ellipsis" class="size-5 text-ink-2" />
-        <span
-          :if={@failed}
-          id="coach-rail-dot"
-          data-failed
-          aria-hidden="true"
-          class="absolute top-1 right-1 size-2.25 rounded-full bg-danger shadow-[0_0_0_2px_var(--color-coach)]"
-        />
-      </button>
-      <.status id="coach-rail-status" status={@status} dot_only />
-      <span
-        id="coach-rail-label"
-        aria-hidden="true"
-        class={[
-          "rotate-180 py-1.5 text-caption font-semibold tracking-[0.01em] [writing-mode:vertical-rl]",
-          if(@failed, do: "text-danger", else: "text-ink-2")
-        ]}
-      >
-        {rail_text(@failed)}
-      </span>
-    </div>
-    """
-  end
-
-  defp rail_label(_status, :rejected),
-    do: "Open the AI coach. Key rejected: the last request failed."
-
-  defp rail_label(_status, :unfinished), do: "Open the AI coach. The last request did not finish."
-  defp rail_label(status, nil), do: "Open the AI coach. #{status_word(status)}."
-
-  defp rail_text(:rejected), do: "AI coach · Key rejected"
-  defp rail_text(:unfinished), do: "AI coach · Did not finish"
-  defp rail_text(nil), do: "AI coach"
 end

@@ -4,8 +4,7 @@ defmodule SwitchbackWeb.E2E.CoachTest do
   import Switchback.CoachScript
 
   alias Switchback.Fixtures.Anthropic, as: Fixture
-  alias Switchback.{Learners, Paths}
-  alias Switchback.Learners.Scope
+  alias Switchback.Paths
 
   @moduletag :capture_log
 
@@ -13,22 +12,39 @@ defmodule SwitchbackWeb.E2E.CoachTest do
     put_coach_key("test-key-not-real")
   end
 
-  test "E5: the coach folds and unfolds by keyboard; Shift+Enter is a newline, Enter sends", %{
-    conn: conn
-  } do
-    {:ok, learner} = Learners.create_learner()
-    script([Fixture.text("Hello from the coach.")])
+  test "E5: the switch turns the coach Off and On by keyboard, through a stage change and a reload; Shift+Enter is a newline, Enter sends",
+       %{conn: conn} do
+    scope = learner_with_goal([{"Elixir", 3}])
+    script([Fixture.text("Hello from the coach."), Fixture.text("Second reply.")])
+
+    focused = fn conn ->
+      evaluate(conn, "document.activeElement.id", &assert(&1 == "coach-switch"))
+    end
 
     conn
-    |> sign_in(Scope.for_learner(learner))
+    |> sign_in(scope)
     |> visit(~p"/profile")
     |> assert_has(".phx-connected #coach-input:not([disabled])")
-    |> press("#coach-panel [data-coach-action=fold]", "Enter")
-    |> assert_has("html[data-coach=folded] #coach-rail-open")
+    |> type("#coach-input", "Hi")
+    |> press("#coach-input", "Enter")
+    |> assert_has("#coach-turn [data-role=coach]", text: "Hello from the coach.")
+    |> press("#coach-switch", "Space")
+    |> assert_has("#coach-switch[aria-checked=false]")
     |> refute_has("#coach-input")
-    |> press("#coach-rail-open", "Enter")
-    |> assert_has("html[data-coach=open] #coach-input")
-    |> refute_has("#coach-rail-open")
+    |> then(focused)
+    |> click("#stage-gap")
+    |> assert_has("#coach-switch[aria-checked=false]")
+    |> refute_has("#coach-input")
+    |> press("#coach-switch", "Enter")
+    |> assert_has("#coach-switch[aria-checked=true]")
+    |> assert_has("#coach-turn [data-role=coach]", text: "Hello from the coach.")
+    |> press("#coach-switch", "Enter")
+    |> assert_has("#coach-switch[aria-checked=false]")
+    |> reload_page()
+    |> assert_has(".phx-connected #coach-switch[aria-checked=false]")
+    |> refute_has("#coach-input")
+    |> press("#coach-switch", "Enter")
+    |> assert_has("#coach-input:not([disabled])")
     |> type("#coach-input", "line one")
     |> press("#coach-input", "Shift+Enter")
     |> type("#coach-input", "line two")
@@ -36,11 +52,10 @@ defmodule SwitchbackWeb.E2E.CoachTest do
       "document.querySelector('#coach-input').value",
       &assert(&1 == "line one\nline two")
     )
-    |> refute_has("#coach-turn")
     |> press("#coach-input", "Enter")
-    |> assert_has("#coach-turn [data-role=coach]", text: "Hello from the coach.")
+    |> assert_has("#coach-turn [data-role=coach]", text: "Second reply.")
 
-    sent = "[Page: Skill profile · Today: #{Switchback.Clock.today()}]\nline one\nline two"
+    sent = "[Page: Gap analysis · Today: #{Switchback.Clock.today()}]\nline one\nline two"
     assert %{"messages" => [%{"content" => ^sent}]} = last_request()
   end
 
