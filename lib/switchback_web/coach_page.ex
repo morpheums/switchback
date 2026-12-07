@@ -22,7 +22,8 @@ defmodule SwitchbackWeb.CoachPage do
     },
     goal: %{
       name: "Goal",
-      empty: "I can set your goal from a job ad, show what it asks for, or drop a skill you do not need.",
+      empty:
+        "I can set your goal from a job ad, show what it asks for, or drop a skill you do not need.",
       starters: [
         "Set my goal from a job ad",
         "What does my goal ask for?",
@@ -40,7 +41,8 @@ defmodule SwitchbackWeb.CoachPage do
     },
     path: %{
       name: "Learning path",
-      empty: "I can move a step, explain why it sits where it does, or change your daily minutes and study days.",
+      empty:
+        "I can move a step, explain why it sits where it does, or change your daily minutes and study days.",
       starters: [
         "Why is the first step first?",
         "Move a step earlier",
