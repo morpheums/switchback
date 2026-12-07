@@ -66,6 +66,11 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
 
 - **Connect Claude Code to `/mcp`.** From a scratch folder, with `mix dev` running, use the command in the account menu (Connect your coding agent): export the copied token, then run the `claude mcp add` line. Run `/mcp` in Claude Code to see it connected, then run the `today` prompt. It is listed as `/switchback:today (MCP)` and typed as `/mcp__switchback__today`; this form comes from a docs summary and is unverified. Report which handshake it used and any tool it refused.
 
+## Recording (addition section 10)
+
+- **Choose the account or CV for the recording**, and try the check on it before recording to see which questions come up.
+- **Decide the cut of the video** (`docs/video-outline.md`).
+
 ## Before the repo goes public and the entry is submitted
 
 - **Session logs:** run `elixir scripts/scrub_session_logs.exs`, skim the new files in `.session-logs/scrubbed/`, add anything private to `.session-logs/scrub-terms.txt` (never committed), then `git add -f .session-logs/scrubbed` and commit. The script knows patterns and listed terms only; on day 1 it passed a log that named a private project. Read the output of commands that touch GitHub or folders outside this repo. A commit cannot be taken back.
