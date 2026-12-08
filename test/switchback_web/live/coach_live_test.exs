@@ -185,6 +185,25 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert has_element?(coach, "#coach-log", "All read.")
     end
 
+    test "a GitHub import run by the coach shows its tick line", %{conn: conn} do
+      Switchback.GitHubFixtures.stub()
+      import = {"import_from_github", %{"username" => Switchback.GitHubFixtures.username()}}
+      script([Fixture.tool_use([import]), Fixture.text("Imported.")])
+
+      coach = mount_coach(conn)
+      Req.Test.allow(Switchback.GitHub, self(), coach.pid)
+      send_message(coach, "Import my GitHub")
+      render_async(coach)
+
+      assert has_element?(coach, "li[data-line=done]", "Imported your GitHub account")
+    end
+
+    test "every tool but offer_replies has a tick line" do
+      for name <- Switchback.Coach.ToolSpecs.names() -- ["offer_replies"] do
+        assert SwitchbackWeb.CoachComponents.listed_tool?(name), "#{name} has no tick line"
+      end
+    end
+
     test "a question shows its replies, and a click sends that answer", %{conn: conn} do
       Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
         Req.Test.json(

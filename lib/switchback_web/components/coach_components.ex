@@ -15,6 +15,7 @@ defmodule SwitchbackWeb.CoachComponents do
   @tools %{
     "read_overview" => {"Read your profile and path", "read your profile and path"},
     "search_skills" => {"Searched the skill catalogue", "search the skill catalogue"},
+    "import_from_github" => {"Imported your GitHub account", "import your GitHub account"},
     "update_profile" => {"Updated your profile", "update your profile"},
     "set_goal" => {"Set your goal", "set your goal"},
     "adjust_goal" => {"Changed your goal", "change your goal"},
