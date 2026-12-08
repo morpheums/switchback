@@ -65,12 +65,11 @@ Without a key the coach panel says "AI coach is off: ANTHROPIC_API_KEY is not se
 `POST /mcp` is a hand-written Model Context Protocol endpoint (D20), so a coding agent such as Claude Code can read your path and report work. It takes the same bearer resume token as the JSON API.
 
 - Tools: `read_overview`, `search_skills`, `record_progress`, `record_skip_check` and `todays_session` (editor only). There is also a `today` prompt.
-- In the account menu, "Connect your coding agent" shows the setup command. "Copy token" copies the token only when you click it.
-- The command has this shape, with your server's URL:
+- In the account menu, "Connect your coding agent" shows the setup command with your token masked. "Copy command" copies the whole command, your token included, and the server sends the token only when you click it. Run it in a terminal, from the folder you will practise in.
+- The command has this shape, with your server's URL and your token:
 
 ```sh
-export SWITCHBACK_TOKEN="<paste the token>"
-claude mcp add --transport http switchback <url>/mcp --header "Authorization: Bearer $SWITCHBACK_TOKEN"
+claude mcp add --transport http switchback <url>/mcp --header "Authorization: Bearer <token>"
 ```
 
 - The server needs no `ANTHROPIC_API_KEY` for this path: your own agent is the model. No source code is sent. Your agent sends only what it chooses to put in a tool call, such as the minutes spent and a one-line note.

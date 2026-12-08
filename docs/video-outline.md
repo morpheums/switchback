@@ -28,7 +28,7 @@ The demo controls are on `/dev/demo` (`dev_support/switchback_web/live/demo_live
 | 2:10 | Same learner; a check started, then the keyless tab for the rows | Keyed for the fault, then keyless | Fault switch on timeout or 500 before the check; switch off after |
 | 2:35 | Same learner | Either | None |
 
-Editor shot (1:45): the terminal runs Claude Code connected to `/mcp`, started from a scratch folder. Use the command in the account menu's "Connect your coding agent": export the copied token, then run the `claude mcp add` line. The prompt is listed as `/switchback:today (MCP)` and typed `/mcp__switchback__today`. That form comes from a docs summary and is unverified, so try it first and fix this line to what Claude Code shows.
+Editor shot (1:45): the terminal runs Claude Code connected to `/mcp`, started from a scratch folder. Copy the command from the account menu's "Connect your coding agent" and run it in that folder. The prompt is listed as `/switchback:today (MCP)` and typed `/mcp__switchback__today`. That form comes from a docs summary and is unverified, so try it first and fix this line to what Claude Code shows.
 
 ## Recording notes still in force
 
