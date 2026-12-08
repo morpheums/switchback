@@ -213,7 +213,7 @@ defmodule Switchback.Coach.AnthropicTest do
   end
 
   test "failure row 4: a spend limit is not retried" do
-    reply(429, Fixture.error("billing_error", "spend limit reached"))
+    reply(429, Fixture.spend_limit())
 
     assert {:error, %Error{kind: :spend_limit}} = call()
     assert count_requests() == 1

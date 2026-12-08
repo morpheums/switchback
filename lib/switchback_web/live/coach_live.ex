@@ -261,6 +261,7 @@ defmodule SwitchbackWeb.CoachLive do
       user: opts[:shown] || text,
       replied: opts[:replied] == true,
       sent: CoachPage.line(socket.assigns.page, Clock.today()) <> text,
+      words: text,
       lines: [],
       working: true,
       error: nil,
@@ -296,7 +297,9 @@ defmodule SwitchbackWeb.CoachLive do
     scope = socket.assigns.current_scope
     history = socket.assigns.history
     caller = self()
-    opts = [ref: ref, caller: caller, replied: turn.replied] ++ Coach.run_opts()
+
+    opts =
+      [ref: ref, caller: caller, replied: turn.replied, reply: turn.words] ++ Coach.run_opts()
 
     socket
     |> assign(run_ref: ref, status: :busy)

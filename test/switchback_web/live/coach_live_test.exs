@@ -185,6 +185,25 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert has_element?(coach, "#coach-log", "All read.")
     end
 
+    test "a GitHub import run by the coach shows its tick line", %{conn: conn} do
+      Switchback.GitHubFixtures.stub()
+      import = {"import_from_github", %{"username" => Switchback.GitHubFixtures.username()}}
+      script([Fixture.tool_use([import]), Fixture.text("Imported.")])
+
+      coach = mount_coach(conn)
+      Req.Test.allow(Switchback.GitHub, self(), coach.pid)
+      send_message(coach, "Import my GitHub")
+      render_async(coach)
+
+      assert has_element?(coach, "li[data-line=done]", "Imported your GitHub account")
+    end
+
+    test "every tool but offer_replies has a tick line" do
+      for name <- Switchback.Coach.ToolSpecs.names() -- ["offer_replies"] do
+        assert SwitchbackWeb.CoachComponents.listed_tool?(name), "#{name} has no tick line"
+      end
+    end
+
     test "a question shows its replies, and a click sends that answer", %{conn: conn} do
       Req.Test.expect(Switchback.Coach.Anthropic, fn conn ->
         Req.Test.json(
@@ -487,8 +506,20 @@ defmodule SwitchbackWeb.CoachLiveTest do
       refute has_element?(coach, "#coach-status")
     end
 
+    test "failure row 3: a 400 names the API's own reason, cut short", %{conn: conn} do
+      reason = "messages.0.content: " <> String.duplicate("x", 180) <> " and the rest of it"
+      stub_json(Fixture.error("invalid_request_error", reason), 400)
+      coach = mount_coach(conn)
+      send_message(coach, "Hi")
+      render_async(coach)
+
+      shown = "The request was refused: " <> String.slice(reason, 0, 200) <> "."
+      assert has_element?(coach, "#coach-notice", shown)
+      refute has_element?(coach, "#coach-notice", "the rest of it")
+    end
+
     test "failure row 4: the spend limit stops at once and says so", %{conn: conn} do
-      stub_json(Fixture.error("billing_error", "spend limit reached"), 429)
+      stub_json(Fixture.spend_limit(), 429)
       coach = mount_coach(conn)
       send_message(coach, "Hi")
       render_async(coach)
@@ -1199,7 +1230,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       refute has_element?(coach, "#coach-reply-5")
     end
 
-    test "clicking I don't know sends a reply run", %{
+    test "clicking I don't know records not shown, even when the model says shown", %{
       conn: conn,
       scope: scope,
       rust: rust
@@ -1211,7 +1242,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
       record = %{
         "skill_id" => rust.id,
-        "verdict" => "not_shown",
+        "verdict" => "shown",
         "question" => "What does it do?",
         "answer_quote" => "I don't know",
         "reason" => "Gave up."
@@ -1224,6 +1255,34 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert [%{verdict: :not_shown}] = Learners.list_skip_checks(scope)
       assert has_element?(coach, "li[data-line=done]", "Recorded a skip check")
       refute has_element?(coach, "#coach-replies")
+    end
+
+    test "failure row 15: a quote found only in the page line is refused and records nothing", %{
+      conn: conn,
+      scope: scope,
+      rust: rust
+    } do
+      set_goal(scope, rust)
+      show_code_script(rust, "Enum.map([1], & &1)")
+      coach = request_skip_check(conn)
+      drain_requests()
+
+      record = %{
+        "skill_id" => rust.id,
+        "verdict" => "shown",
+        "question" => "What does it do?",
+        "answer_quote" => "Page: Skill profile",
+        "reason" => "Named it."
+      }
+
+      script([Fixture.tool_use([{"record_skip_check", record}]), Fixture.text("Noted.")])
+      send_message(coach, "It maps over the list")
+      render_async(coach)
+
+      assert [%{"messages" => messages} | _] = drain_requests()
+      assert List.last(messages)["content"] == sent("Skill profile", "It maps over the list")
+      assert Learners.list_skip_checks(scope) == []
+      assert has_element?(coach, "li[data-line=failed]", "Not done: record a skip check")
     end
 
     test "a skip check whose request times out records nothing and offers Try again",
