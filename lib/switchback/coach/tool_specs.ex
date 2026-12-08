@@ -2,6 +2,7 @@ defmodule Switchback.Coach.ToolSpecs do
   @moduledoc "The coach's tool specs for the Messages API: every object strict, every property required."
 
   alias Switchback.Skills
+  alias Switchback.Skills.Skill
   alias Switchback.Tiers
 
   @limits %{query: 80, username: 39, code: 1_500, evidence: 300, note: 500, reason: 300}
@@ -92,7 +93,7 @@ defmodule Switchback.Coach.ToolSpecs do
         "Add a skill that only this learner sees.",
         %{
           name: string("Skill name.", 120),
-          kind: enum(["language", "framework", "tool", "practice", "platform"]),
+          kind: enum(Enum.map(Skill.kinds(), &to_string/1)),
           base_hours: %{type: "number", description: "Hours to learn it from scratch."},
           category: nullable("string", "Optional group name.")
         },

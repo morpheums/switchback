@@ -14,7 +14,7 @@ defmodule Switchback.Skills.Seed do
 
   @templates_path Path.expand("../../../priv/data/goal_templates.json", __DIR__)
   @external_resource @templates_path
-  @templates_json File.read!(@templates_path)
+  @templates @templates_path |> File.read!() |> Jason.decode!()
 
   @overlay_path Path.expand("../../../priv/data/skill_overlay.json", __DIR__)
   @external_resource @overlay_path
@@ -25,8 +25,8 @@ defmodule Switchback.Skills.Seed do
   `:stacks` lists the stack slugs that fit it, recommended first; a stack's is empty.
   """
   def goal_templates! do
-    data = Jason.decode!(@templates_json)
-    templates(data["roles"], :role) ++ templates(data["stacks"], :stack)
+    %{"roles" => roles, "stacks" => stacks} = @templates
+    templates(roles, :role) ++ templates(stacks, :stack)
   end
 
   @doc "Template skill names that match no skill in the kit or the overlay."
