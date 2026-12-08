@@ -10,7 +10,7 @@ defmodule SwitchbackWeb.SessionComponents do
 
   attr :click, :any, required: true, doc: "an event name or a `JS` command"
   attr :id, :string, required: true
-  attr :variant, :string, default: "small"
+  attr :variant, :string, default: "outline"
   attr :class, :any, default: nil
   slot :inner_block, required: true
 
@@ -71,16 +71,17 @@ defmodule SwitchbackWeb.SessionComponents do
         <% @confirm -> %>
           <p
             id="confirm-early"
+            tabindex="-1"
             data-from={@finish && elem(@finish, 0)}
             data-to={@finish && elem(@finish, 1)}
-            class="basis-full text-small text-ink-2"
+            class="basis-full rounded-sm text-small text-ink-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
           >
             {@confirm}
           </p>
+          <.link_button id="cancel-early" click="cancel_early">Cancel</.link_button>
           <.button id="confirm-done" type="button" variant="go" phx-click="complete_step">
             Mark {@session.step.skill_name} done
           </.button>
-          <.link_button id="cancel-early" click="cancel_early">Cancel</.link_button>
         <% @session.logged_today? -> %>
           <span id="session-logged" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-small">
             <span class="inline-flex items-center gap-2 font-semibold">
@@ -100,7 +101,7 @@ defmodule SwitchbackWeb.SessionComponents do
             <span class="text-muted">
               Next session {Format.weekday_date(@today.next_session, @date)}.
             </span>
-            <.link_button id="undo-session" click="undo_session">Undo</.link_button>
+            <.link_button id="undo-session" variant="small" click="undo_session">Undo</.link_button>
           </span>
           <p :if={@note} id="session-note" class="basis-full text-small text-muted">{@note}</p>
         <% @day_off? -> %>
@@ -115,7 +116,12 @@ defmodule SwitchbackWeb.SessionComponents do
               <.icon name="hero-check-circle" class="size-4 shrink-0" />
               {@completed}
             </span>
-            <.link_button :if={@undo_complete?} id="undo-complete" click="undo_complete">
+            <.link_button
+              :if={@undo_complete?}
+              id="undo-complete"
+              variant="small"
+              click="undo_complete"
+            >
               Undo
             </.link_button>
           </p>
@@ -325,9 +331,13 @@ defmodule SwitchbackWeb.SessionComponents do
     <.card id="session-card" aria-labelledby="session-card-title">
       <.card_head id="session-card-title" title="Today's session">
         <:tools>
-          <div class="flex min-h-10 flex-wrap items-center justify-end gap-x-4 gap-y-2">
-            <.link_button :if={@todo} id="done-early" variant="default" click="ask_early">
-              I've finished {@todo}
+          <div class="flex min-h-10 flex-wrap items-center justify-end gap-x-2.5 gap-y-2">
+            <.link_button
+              :if={@todo}
+              id="vscode-connect"
+              click={JS.dispatch("click", to: "#agent-connect-open")}
+            >
+              <.icon name="hero-link" class="size-4" /> Connect your coding agent
             </.link_button>
             <.button
               :if={@todo}
@@ -341,10 +351,7 @@ defmodule SwitchbackWeb.SessionComponents do
         </:tools>
       </.card_head>
       <p :if={@todo} id="vscode-help" class="-mt-1 px-5 pb-3 text-right text-small text-muted">
-        Opens Claude Code with today's prompt typed in. Press Enter to start. Not connected yet?
-        <.link_button id="vscode-connect" click={JS.dispatch("click", to: "#agent-connect-open")}>
-          Connect your coding agent
-        </.link_button>
+        Opens Claude Code with today's prompt typed in. Press Enter to start.
       </p>
       <div
         class="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-4 px-5"
@@ -385,6 +392,15 @@ defmodule SwitchbackWeb.SessionComponents do
             >
               <.icon name="hero-check-micro" class="size-3.5" /> Done for today
             </span>
+            <.link_button
+              :if={@todo}
+              id="done-early"
+              variant="go"
+              click="ask_early"
+              class="ml-auto max-[560px]:ml-0"
+            >
+              <.icon name="hero-flag" class="size-4" /> I've finished {@todo}
+            </.link_button>
           </div>
           <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-small max-[560px]:grid-cols-1 max-[560px]:gap-y-0 max-[560px]:[&>dd]:mb-2">
             <dt class="text-caption font-label text-muted">What it covers</dt>

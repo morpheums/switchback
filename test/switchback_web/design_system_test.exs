@@ -73,7 +73,7 @@ defmodule SwitchbackWeb.DesignSystemTest do
 
   test "no old token name is used in lib" do
     old =
-      ~r/\b(bg-bg|bg-surface|hover:bg-surface|text-(badge|note|meta|prose|button-lg|section|display)|rounded-(hair|tail|tag|bar|inner|btn|btn-lg|seg|panel|card|family)|shadow-primary(-hover)?|primary-on-lvl)\b/
+      ~r/\b(bg-bg|bg-surface|hover:bg-surface|bg-control(-hover)?|text-(badge|note|meta|prose|button-lg|section|display)|rounded-(hair|tail|tag|bar|inner|btn|btn-lg|seg|panel|card|family)|shadow-primary(-hover)?|primary-on-lvl)\b/
 
     hits =
       for path <- Path.wildcard("{lib,dev_support}/**/*.{ex,heex}"),

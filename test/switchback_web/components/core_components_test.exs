@@ -86,11 +86,16 @@ defmodule SwitchbackWeb.CoreComponentsTest do
       |> Enum.join(" ")
     end
 
-    test "the default draws the 3:1 control edge, and no action is underlined: underlined text only navigates" do
-      assert button_classes("default") =~ ~r/(?<![\w:-])border-line-control\b/
-      assert button_classes("quiet") == button_classes("small")
+    test "the default is the anthracite fill, the outline and small draw the ink edge, and no action is underlined: underlined text only navigates" do
+      assert button_classes("default") =~ ~r/(?<![\w:-])bg-ink-2(?![\w-])/
+      assert button_classes("default") =~ ~r/(?<![\w:-])text-white(?![\w-])/
 
-      for variant <- ~w(solid go default small quiet icon danger),
+      for variant <- ~w(outline small),
+          do: assert(button_classes(variant) =~ ~r/(?<![\w:-])border-ink(?![\w-])/, variant)
+
+      assert button_classes("quiet") == button_classes("outline")
+
+      for variant <- ~w(solid go default outline small quiet icon danger),
           do: refute(button_classes(variant) =~ @underline, variant)
 
       underlined =

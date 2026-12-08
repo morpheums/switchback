@@ -833,7 +833,7 @@ defmodule SwitchbackWeb.PathComponents do
           :for={{route, index} <- Enum.with_index(Map.get(@rule, :routes, []))}
           id={"route-#{index}"}
           type="button"
-          variant="small"
+          variant="outline"
           phx-click="take_route"
           phx-value-index={index}
         >
@@ -843,7 +843,7 @@ defmodule SwitchbackWeb.PathComponents do
           :if={@rule.kind == :refused}
           id="rule-ok"
           type="button"
-          variant="small"
+          variant="outline"
           phx-click="dismiss_rule"
         >
           OK
@@ -852,7 +852,7 @@ defmodule SwitchbackWeb.PathComponents do
           :if={@rule.kind == :pushback}
           id="move-anyway"
           type="button"
-          variant="small"
+          variant="outline"
           phx-click="move_anyway"
         >
           Move anyway
@@ -861,7 +861,7 @@ defmodule SwitchbackWeb.PathComponents do
           :if={@rule.kind == :pushback}
           id="keep-order"
           type="button"
-          variant="quiet"
+          variant="outline"
           phx-click="dismiss_rule"
         >
           Keep the order

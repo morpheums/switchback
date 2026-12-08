@@ -57,7 +57,7 @@ defmodule SwitchbackWeb.AgentConnect do
       </div>
       <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
         <.button id="agent-connect-close" type="button" variant="quiet">Close</.button>
-        <.button id="agent-token-copy" type="button" variant="solid" autofocus>Copy command</.button>
+        <.button id="agent-token-copy" type="button" autofocus>Copy command</.button>
       </div>
     </dialog>
     """
