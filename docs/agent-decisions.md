@@ -2250,3 +2250,9 @@ Builds the joint recommendation the owner approved with "Go for it" (.impeccable
 - **The mocks live in the main tree.** They are copied to .impeccable/mocks/headers/, which .impeccable/mocks/.gitignore keeps out of git like every other mock. No .cjs file and no state-demo.json, which holds a session cookie. The surface brief names the folder.
 - **The e2e helper takes a goal title.** `learner_with_goal/2` takes an optional title. title_line_test sets a long one, because with "Backend developer" the tabs never clipped at 1280, even at the base. To reverse: drop the argument and the test's 1280 case.
 - **Tests.** title_line_test is new and tagged `:e2e`, so its base run is captured by hand. At 2704101 the 1440 case reads h1 tops of 80, 122, 122, 80 and 166.66, and the 1280 case reads a 62 px clip. Profile's Continue and Skip checks are pinned to the whole label, because a substring check passed with the old label too. The session-meta unit test is deleted, since its line is gone. "Once the first step is done" now checks the field's title and the card's "I've finished" name. To reverse: restore the tests from 2704101.
+- **TASK-133: gate switch for the hand-captured e2e file (2026-12-08).**
+  - red-run.sh confirmed RED at 2704101 for the six changed LiveView and component test files.
+  - test/e2e/title_line_test.exs is new and tagged `:e2e`, which red-run's base run excludes. By hand it fails at 2704101: 0/2, with h1 tops 80, 122, 122, 80 and 166.66, and the bar clipped by 62 px at 1280.
+  - The suite passes 1129 on the merged branch (cb5631d), and the title-line and Open in VS Code e2e tests pass.
+  - The gate goes off for this one move and back on.
+  - To reverse: set the task back to IN_PROGRESS.
