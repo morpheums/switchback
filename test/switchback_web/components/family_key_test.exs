@@ -37,6 +37,14 @@ defmodule SwitchbackWeb.FamilyKeyTest do
     assert count(key(id: "family-key", learn: true), "#family-key [data-learn]") == 1
   end
 
+  test "partway and saved add their entries, each with a hidden swatch" do
+    assert count(key(id: "k"), "#k [data-partway], #k [data-saved]") == 0
+
+    doc = key(id: "k", kinds: [:tool], partway: true, saved: true)
+    assert count(doc, "#k [data-partway] [aria-hidden=true]") == 1
+    assert count(doc, "#k [data-saved] [aria-hidden=true]") == 1
+  end
+
   test "kinds limits the families shown, and here and interchange add their entries" do
     doc = key(id: "route-key", kinds: [:tool, :language])
 

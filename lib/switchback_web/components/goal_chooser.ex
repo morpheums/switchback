@@ -323,7 +323,7 @@ defmodule SwitchbackWeb.GoalChooser do
     >
       <span class="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span class="text-title font-bold">{Tiers.target_name(@tile.template.name)}</span>
-        <DistanceBadge.badge :if={@tile.distance} distance={@tile.distance} />
+        <DistanceBadge.badge :if={@tile.distance} distance={@tile.distance} variant={:tile} />
       </span>
       <span class="text-caption text-muted">
         {Enum.map_join(@tile.template.skills, ", ", & &1.skill)}

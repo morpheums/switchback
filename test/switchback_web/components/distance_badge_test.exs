@@ -7,11 +7,11 @@ defmodule SwitchbackWeb.DistanceBadgeTest do
   alias Switchback.Tiers
   alias SwitchbackWeb.DistanceBadge
 
-  defp badge(distance) do
-    assigns = %{distance: distance}
+  defp badge(distance, variant \\ :light) do
+    assigns = %{distance: distance, variant: variant}
 
     ~H"""
-    <DistanceBadge.badge distance={@distance} />
+    <DistanceBadge.badge distance={@distance} variant={@variant} />
     """
     |> rendered_to_string()
     |> LazyHTML.from_fragment()
@@ -26,6 +26,22 @@ defmodule SwitchbackWeb.DistanceBadgeTest do
 
       assert count(doc, "[data-distance=#{distance}]") == 1
       assert text(doc, "[data-effect]") =~ "x#{Tiers.factor(distance)} hours"
+    end
+  end
+
+  test "one pill serves every placement, with the multiplier kept for screen readers" do
+    for variant <- [:light, :dark, :tile] do
+      doc = badge(:far, variant)
+
+      assert count(doc, "[data-distance=far][data-variant=#{variant}]") == 1
+      assert count(doc, "[data-distance] [aria-hidden=true] > span") == 3
+      assert count(doc, "[data-effect].sr-only") == 1
+    end
+  end
+
+  test "the bars light as many segments as the distance is far" do
+    for {distance, lit} <- [close: 1, medium: 2, far: 3] do
+      assert count(badge(distance), "[data-bar][data-lit]") == lit
     end
   end
 end

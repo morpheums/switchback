@@ -381,7 +381,8 @@ defmodule SwitchbackWeb.GoalLive do
         end
       end)
 
-    %{at: at, part: Enum.reverse(part), new: new}
+    kinds = goal_skills |> Enum.map(& &1.skill.kind) |> Enum.uniq()
+    %{at: at, part: Enum.reverse(part), new: new, kinds: kinds}
   end
 
   # Group headers and draft impact lines are stream items too, so the table body stays one stream.
@@ -481,13 +482,10 @@ defmodule SwitchbackWeb.GoalLive do
         ways_q={@ways_q}
       />
 
-      <p :if={@goal && @total == 0} id="goal-empty" class="text-ink-2">
-        This goal has no skills yet. Use Add a skill below.
-      </p>
-
       <.skills_card
         goal={@goal}
         total={@total}
+        kinds={@counts.kinds}
         action_error={@action_error}
         add_form={@add_form}
         results?={@results?}

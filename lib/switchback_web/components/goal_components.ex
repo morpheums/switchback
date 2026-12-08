@@ -10,6 +10,7 @@ defmodule SwitchbackWeb.GoalComponents do
 
   alias Switchback.Learners.{Goal, Scope}
   alias Switchback.Skills
+  alias SwitchbackWeb.DistanceBadge
   alias SwitchbackWeb.Format
   alias SwitchbackWeb.LevelLine
   alias SwitchbackWeb.SkillSearch
@@ -18,7 +19,7 @@ defmodule SwitchbackWeb.GoalComponents do
 
   attr :goal, Goal, default: nil
   attr :total, :integer, required: true
-  attr :counts, :map, default: %{at: 0, part: [], new: 0}
+  attr :counts, :map, default: %{at: 0, part: [], new: 0, kinds: []}
   attr :distance, :atom, default: nil, values: [nil, :close, :medium, :far]
 
   attr :picking, :boolean,
@@ -46,9 +47,14 @@ defmodule SwitchbackWeb.GoalComponents do
       >
         <b class="font-semibold text-ink">{@goal.title}</b>
         <span :if={@distance} id="distance-slot" class="ml-1.5">
-          <.distance_pill distance={@distance} />
+          <DistanceBadge.badge distance={@distance} />
         </span>
-        {if @goal.template_key, do: "from a template", else: "described by hand"}. It needs
+        <span
+          :if={@current_scope.learner.home_stack}
+          id="goal-home"
+          data-home={@current_scope.learner.home_stack}
+        >
+          from {@current_scope.learner.home_stack}</span>. It needs
         <b class="font-semibold text-ink">{Format.plural(@total, "skill")}</b><.lede_counts counts={
           @counts
         } />
@@ -121,6 +127,7 @@ defmodule SwitchbackWeb.GoalComponents do
 
   attr :goal, Goal, default: nil
   attr :total, :integer, required: true
+  attr :kinds, :list, default: [], doc: "the families the goal's skills use"
   attr :action_error, :string, default: nil
   attr :add_form, Phoenix.HTML.Form, required: true
   attr :results?, :boolean, required: true
@@ -135,7 +142,7 @@ defmodule SwitchbackWeb.GoalComponents do
     <.card :if={@total > 0 or @goal} aria-labelledby="skills-title">
       <.action_error id="goal-action-error" message={@action_error} />
       <.card_head id="skills-title" title="Goal skills" count={@total}>
-        <LevelLine.family_key id="family-key" />
+        <LevelLine.family_key id="family-key" kinds={@kinds} learn />
         <:tools>
           <.button
             :if={@goal}
@@ -153,6 +160,10 @@ defmodule SwitchbackWeb.GoalComponents do
           </.button>
         </:tools>
       </.card_head>
+
+      <p :if={@goal && @total == 0} id="goal-empty" class="px-5 pb-3 text-ink-2">
+        This goal has no skills yet. Use Add a skill above.
+      </p>
 
       <SkillSearch.panel
         :if={@goal}

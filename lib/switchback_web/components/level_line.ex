@@ -291,6 +291,8 @@ defmodule SwitchbackWeb.LevelLine do
   attr :kinds, :list, default: nil, doc: "the families to show; all of them when nil"
   attr :here, :boolean, default: false, doc: "adds the you-are-here entry"
   attr :interchange, :boolean, default: false, doc: "adds the shortened-by-what-you-know entry"
+  attr :partway, :boolean, default: false, doc: "adds the part-way entry"
+  attr :saved, :boolean, default: false, doc: "adds the saved-by-what-you-know entry"
   attr :rest, :global
 
   def family_key(assigns) do
@@ -333,6 +335,12 @@ defmodule SwitchbackWeb.LevelLine do
         </svg>
         {name}
       </li>
+      <li :if={@partway} data-partway class="inline-flex items-center gap-1.5 whitespace-nowrap">
+        <span
+          aria-hidden="true"
+          class="size-3.5 shrink-0 rounded-full border-2 border-partial-edge bg-[linear-gradient(to_top,var(--color-partial)_50%,white_50%)]"
+        /> Part-way
+      </li>
       <li :if={@here} data-here class="inline-flex items-center gap-1.5 whitespace-nowrap">
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="shrink-0">
           <circle cx="8" cy="8" r="7" fill="var(--color-signal)" />
@@ -349,6 +357,10 @@ defmodule SwitchbackWeb.LevelLine do
           <circle cx="8" cy="8" r="3.5" fill="white" stroke="var(--color-ink)" stroke-width="1.5" />
         </svg>
         Shortened by what you know
+      </li>
+      <li :if={@saved} data-saved class="inline-flex items-center gap-1.5 whitespace-nowrap">
+        <span aria-hidden="true" class="h-2.5 w-5 shrink-0 rounded-xs bg-transfer" />
+        Saved by what you know
       </li>
       <li :if={@learn} data-learn class="inline-flex items-center gap-1.5 whitespace-nowrap">
         <svg width="26" height="10" viewBox="0 0 26 10" aria-hidden="true" class="shrink-0">

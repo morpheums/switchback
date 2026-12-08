@@ -111,6 +111,37 @@ defmodule SwitchbackWeb.GoalLiveTest do
     assert has_element?(view, "#distance-slot [data-distance=far]")
   end
 
+  test "the lede names the home stack the goal is far from, and drops the phrase without one", %{
+    conn: conn,
+    learner: learner
+  } do
+    {:ok, view, _html} = live(conn, ~p"/goal")
+    pick_role(view, "backend-engineer", "stack-elixir")
+    assert has_element?(view, "#goal-home[data-home='TypeScript (Node.js)']")
+
+    learner |> Ecto.Changeset.change(home_stack: nil) |> Repo.update!()
+    {:ok, view, _html} = live(conn, ~p"/goal")
+    assert has_element?(view, "#goal-title")
+    refute has_element?(view, "#goal-home")
+  end
+
+  test "the skills card key lists only the families in use, and the dashed entry", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    Repo.update!(Ecto.Changeset.change(skills["Elixir"], kind: :language))
+    {:ok, view, _html} = live(conn, ~p"/goal")
+    pick_role(view, "backend-engineer", "stack-elixir")
+
+    kinds = scope |> Learners.list_goal_skills() |> Enum.map(& &1.skill.kind) |> Enum.uniq()
+    assert length(kinds) == 2
+
+    for kind <- kinds, do: assert(has_element?(view, "#family-key [data-family=#{kind}]"))
+    refute has_element?(view, "#family-key [data-family=framework]")
+    assert has_element?(view, "#family-key [data-learn]")
+  end
+
   test "a role offers only its own stacks, the recommended one first and the rest behind Other stacks",
        %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/goal")

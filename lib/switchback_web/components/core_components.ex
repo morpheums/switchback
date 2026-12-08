@@ -377,7 +377,7 @@ defmodule SwitchbackWeb.CoreComponents do
   def card_head(assigns) do
     ~H"""
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pt-3.5 pb-3">
-      <h2 id={@id} class="text-title font-semibold tracking-title">
+      <h2 id={@id} data-count={@count} class="text-title font-semibold tracking-title">
         {@title}<span :if={@count} class="ml-1.5 font-normal text-muted">{@count}</span>
       </h2>
       {render_slot(@inner_block)}
@@ -997,48 +997,6 @@ defmodule SwitchbackWeb.CoreComponents do
         {"transition-all ease-in duration-200", "opacity-100 translate-y-0 sm:scale-100",
          "opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"}
     )
-  end
-
-  @doc "How far the goal is from the home stack: an outlined pill, signal bars then the word; the hours multiplier stays as screen-reader text."
-  attr :distance, :atom, required: true, values: [:close, :medium, :far]
-  attr :dark, :boolean, default: false
-  attr :class, :any, default: nil
-
-  def distance_pill(assigns) do
-    assigns =
-      assign(assigns,
-        lit: %{close: 1, medium: 2, far: 3}[assigns.distance],
-        factor: Switchback.Tiers.factor(assigns.distance)
-      )
-
-    ~H"""
-    <span
-      data-distance={@distance}
-      class={[
-        "inline-flex items-center gap-1.5 rounded-full border-[1.5px] py-0.5 pr-2.5 pl-2 align-middle text-caption leading-[1.2] font-bold tracking-[0.04em] whitespace-nowrap uppercase",
-        if(@dark, do: "border-white/50 text-white", else: "border-ink bg-page text-ink"),
-        @class
-      ]}
-    >
-      <span aria-hidden="true" class="flex h-2.5 items-end gap-0.5">
-        <span
-          :for={n <- 1..3}
-          class={[
-            "block w-[3px] rounded-[1px]",
-            n == 1 && "h-1",
-            n == 2 && "h-[7px]",
-            n == 3 && "h-2.5",
-            if(n <= @lit,
-              do: "bg-current",
-              else: if(@dark, do: "bg-white/30", else: "bg-line-strong")
-            )
-          ]}
-        />
-      </span>
-      {@distance |> to_string() |> String.capitalize()}
-      <span data-effect class="sr-only">, x{@factor} hours</span>
-    </span>
-    """
   end
 
   @doc "Interpolates the `%{key}` placeholders of a changeset error message."
