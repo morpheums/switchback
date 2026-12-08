@@ -35,7 +35,7 @@ The first command should list the commits for that decision. The second should s
 
 | | |
 |---|---|
-| Stack you built in | Elixir 1.20, Phoenix 1.8 LiveView, SQLite (assigned tier: Far; home stack: TypeScript) |
+| Stack you built in | Elixir 1.20, Phoenix 1.8 LiveView, SQLite (assigned tier: Far; home stack: C# (.NET)) |
 | Interface (API, CLI, UI, other) | UI (Phoenix LiveView) |
 | Coding agent(s) and model(s) | Claude Code. Claude Fable 5.2 for design, planning and review; cheaper Claude models for implementation, run by the Nazgul loop plugin |
 | LLM used in the agent feature | Claude through the Anthropic Messages API |

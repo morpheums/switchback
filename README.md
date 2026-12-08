@@ -16,7 +16,7 @@
 
 ![Gap analysis: what you know trims the path](docs/images/gap.png)
 
-Switchback takes your current skills and a goal (a role, a project or a new stack) and returns a path to work through step by step. An entry for the Proxify hackathon "Go beyond your stack". Assigned tier: Far (home stack: TypeScript).
+Switchback takes your current skills and a goal (a role, a project or a new stack) and returns a path to work through step by step. An entry for the Proxify hackathon "Go beyond your stack". Assigned tier: Far (home stack: C# (.NET)).
 
 ## How it works
 

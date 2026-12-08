@@ -12,7 +12,7 @@ This document has three readers: the owner, who approves it; the planner (the to
 ## 1. Context
 
 - Proxify hackathon "Go beyond your stack": build a service that takes a developer's current skills and a goal, and returns a personal learning path they can work through step by step. Solo, built with coding agents, in an assigned unfamiliar stack. 332 people registered.
-- Assigned tier: **Far** (Rust or Elixir). Home stack: TypeScript.
+- Assigned tier: **Far** (Rust or Elixir). Home stack: C# (.NET). Corrected 8 Dec: this line first said TypeScript; the tier is the same.
 - Deadline: Wed 9 Dec 2026 09:00 CET. Practical cut-off: **Tue 8 Dec, evening**.
 - The owner wants to place as high as possible, with a really good frontend and an intake that is smart and interactive instead of a form.
 - Claude Code (subscription) builds everything. The Anthropic API credits are only for the product's own LLM calls.

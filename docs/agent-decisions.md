@@ -2419,3 +2419,9 @@ The signed plan and the owner's overrides are built. These are the calls they le
 - **The call.** Rule 2 of the session brief now puts the exercise in a scratch folder under `/tmp/switchback/`, not in the learner's project or home folder.
 - **Why.** In the editor take, the agent made `~/switchback-scratch`, so the VS Code breadcrumb and the chat's commands showed the owner's macOS username. The owner chose "tmp". An exercise is one session's kata, so losing it at reboot costs little.
 - **To reverse.** Restore the old rule 2 text in `session_brief.ex` and its test.
+
+## 2026-12-08: The home stack is C# (.NET) (owner's word, TASK-140)
+
+- **The call.** The README, the work log's stack row and line 15 of the approved design now say home stack C# (.NET). The design keeps a dated note that the line first said TypeScript; its other mentions of TypeScript are the demo persona and the reasoning of the day, left as they were.
+- **Why.** The owner confirmed C# (.NET) on 8 Dec. The kit's tiers table puts Elixir in C#'s Far column too, so the tier and the stack choice stand.
+- **To reverse.** Put "TypeScript" back in those three lines.
