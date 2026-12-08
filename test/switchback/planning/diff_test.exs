@@ -59,6 +59,15 @@ defmodule Switchback.Planning.DiffTest do
     assert Enum.any?(diff.moved, &(&1.skill_id == 2 and &1.reason =~ "later"))
   end
 
+  test "describe numbers a move as the path does and never gives two steps one number" do
+    diff = Diff.between(plan([1, 2, 3]), plan([3, 1, 2]))
+
+    assert Diff.describe(diff, %{3 => 1, 2 => 2}) == "S3 moved to step 1, S2 moved to step 2."
+
+    swap = Diff.between(plan([1, 2]), plan([2, 1]))
+    assert Diff.describe(swap, %{}) == "only steps you already know moved."
+  end
+
   test "added reasons depend on auto_added" do
     new = %{plan([1, 2]) | steps: [step(1, 1), step(2, 2, auto: true)]}
     diff = Diff.between(plan([1]), new)
