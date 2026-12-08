@@ -116,10 +116,10 @@ defmodule SwitchbackWeb.GoalChooser do
         </div>
 
         <p class="m-0 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 border-t border-line px-5 pt-3 pb-3.5 text-small text-muted">
-          <button
+          <.button
             id="more-templates-toggle"
             type="button"
-            class="cursor-pointer rounded-xs font-semibold text-ink underline underline-offset-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            variant="small"
             aria-controls="more-templates"
             aria-expanded="false"
             phx-click={
@@ -128,7 +128,7 @@ defmodule SwitchbackWeb.GoalChooser do
             }
           >
             Other ways to set a goal
-          </button>
+          </.button>
           <span>Keep your stack with a role, pick a framework, or describe it yourself.</span>
         </p>
         <div id="more-templates" hidden class="grid gap-5 px-5 pb-5">
@@ -368,14 +368,9 @@ defmodule SwitchbackWeb.GoalChooser do
         <div class="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
           <h3 class="text-lg font-bold tracking-title">{Tiers.target_name(@stack.name)}</h3>
           <DistanceBadge.badge :if={@distance} distance={@distance} />
-          <button
-            id="change-stack"
-            type="button"
-            phx-click="change_stack"
-            class="cursor-pointer rounded-xs text-small text-ink-2 underline underline-offset-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          >
+          <.button id="change-stack" type="button" variant="small" phx-click="change_stack">
             Change stack
-          </button>
+          </.button>
         </div>
         <p id="stack-done-line" class="mt-0.5 text-small text-muted">
           <span :if={@distance}>

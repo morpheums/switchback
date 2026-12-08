@@ -285,7 +285,9 @@ defmodule SwitchbackWeb.ProgressLive do
             >
               <.icon name="hero-check-circle" class="size-4" /> Done with {@session.step.skill_name}
             </.button>
-            <.link_button id="need-more" click="need_more">Need more time</.link_button>
+            <.link_button id="need-more" variant="default" click="need_more">
+              Need more time
+            </.link_button>
             <.link_button :if={@session.logged_today?} id="undo-session" click="undo_session">
               Undo
             </.link_button>

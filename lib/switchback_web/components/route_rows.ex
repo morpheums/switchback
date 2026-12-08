@@ -137,17 +137,17 @@ defmodule SwitchbackWeb.RouteRows do
           <span :if={@helped? and @layout.unused != []}>
             {length(@layout.unused)} more {if length(@layout.unused) == 1, do: "skill", else: "skills"} you know shorten no step.
           </span>
-          <button
+          <.button
             :if={@layout.unused != []}
             id="toggle-unused"
             type="button"
+            variant="small"
             phx-click="toggle_unused"
             aria-expanded={to_string(@show_unused?)}
             aria-controls="unused-skills"
-            class="cursor-pointer text-ink-2 underline underline-offset-2 hover:text-ink"
           >
             {if @show_unused?, do: "Hide them", else: "Show them"}
-          </button>
+          </.button>
         </p>
         <ul
           :if={@show_unused?}

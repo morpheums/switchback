@@ -64,6 +64,9 @@ defmodule SwitchbackWeb.StartLive do
   def handle_event("github_submit", _params, %{assigns: %{github_run: %{}}} = socket),
     do: {:noreply, socket}
 
+  def handle_event("github_submit", _params, %{assigns: %{read: %{}}} = socket),
+    do: {:noreply, socket}
+
   def handle_event("github_submit", %{"username" => username}, socket) do
     case String.trim(username) do
       "" ->
@@ -82,6 +85,9 @@ defmodule SwitchbackWeb.StartLive do
   end
 
   def handle_event("cv_remove", _params, socket), do: {:noreply, socket}
+
+  def handle_event("cv_read", _params, %{assigns: %{github_run: %{}}} = socket),
+    do: {:noreply, socket}
 
   def handle_event("cv_read", _params, %{assigns: %{coach: :ready, read: nil}} = socket) do
     case consume_cv(socket) do
@@ -418,11 +424,12 @@ defmodule SwitchbackWeb.StartLive do
 
   # Each stage of the read, finished except the last while the read runs.
   defp progress_lines(read) do
-    lines =
-      [{"Read #{read.file}", true}] ++
-        if(read.found > 0, do: [{"Found #{StartController.skills(read.found)}", true}], else: []) ++
+    later =
+      if(read.found > 0, do: [{"Found #{StartController.skills(read.found)}", true}], else: []) ++
         if(read.checking?, do: [{"Checking them against the skill graph…", false}], else: [])
 
+    first = if later == [] and !read.done?, do: "Reading #{read.file}…", else: "Read #{read.file}"
+    lines = [{first, true} | later]
     last = length(lines) - 1
 
     lines
@@ -442,6 +449,7 @@ defmodule SwitchbackWeb.StartLive do
       |> assign(:file, chosen_file(assigns, assigns.uploads.cv))
       |> assign(:error, cv_error(assigns, assigns.uploads.cv))
       |> assign(:reading?, assigns.read != nil)
+      |> assign(:busy?, assigns.github_run != nil or assigns.read != nil)
       |> assign(:kinds, @kinds)
 
     ~H"""
@@ -527,6 +535,8 @@ defmodule SwitchbackWeb.StartLive do
                   type="submit"
                   variant="solid"
                   busy={@github_run != nil}
+                  aria-disabled={@github_run && "true"}
+                  disabled={@reading?}
                   aria-describedby="start-github-help"
                 >
                   {if @github_run, do: "Reading…", else: "Read my GitHub"}
@@ -544,8 +554,8 @@ defmodule SwitchbackWeb.StartLive do
                     />
                     <.icon
                       :if={!done?}
-                      name="hero-arrow-path"
-                      class="size-3 shrink-0 motion-safe:animate-spin"
+                      name="hero-ellipsis-horizontal-micro"
+                      class="size-3 shrink-0 text-muted"
                     />
                     {text}
                   </li>
@@ -577,7 +587,7 @@ defmodule SwitchbackWeb.StartLive do
                 upload={@uploads.cv}
                 class="sr-only"
                 tabindex="-1"
-                disabled={@coach == :off}
+                disabled={@coach == :off or @github_run != nil}
               />
               <div class="way__body way__body--fill">
                 <div :if={@file} id="start-cv-file-row" class="file">
@@ -603,9 +613,13 @@ defmodule SwitchbackWeb.StartLive do
                   id="start-cv-zone"
                   for={@uploads.cv.ref}
                   tabindex={@error && "0"}
-                  aria-disabled={@coach == :off && "true"}
-                  phx-drop-target={@coach == :ready && @uploads.cv.ref}
-                  class={["drop", @error && "drop--err", @coach == :off && "drop--off"]}
+                  aria-disabled={(@coach == :off or @github_run != nil) && "true"}
+                  phx-drop-target={@coach == :ready && !@github_run && @uploads.cv.ref}
+                  class={[
+                    "drop",
+                    @error && "drop--err",
+                    (@coach == :off or @github_run != nil) && "drop--off"
+                  ]}
                 >
                   <.icon name="hero-arrow-up-tray" class="size-5 shrink-0" />
                   <span>
@@ -633,7 +647,8 @@ defmodule SwitchbackWeb.StartLive do
                   type="submit"
                   variant="solid"
                   busy={@reading?}
-                  disabled={@reading?}
+                  aria-disabled={@reading? && "true"}
+                  disabled={@github_run != nil}
                   aria-describedby="start-cv-help"
                 >
                   {if @reading?, do: "Reading…", else: "Read my CV"}
@@ -643,7 +658,7 @@ defmodule SwitchbackWeb.StartLive do
                   id="start-cv-choose"
                   type="button"
                   variant="solid"
-                  disabled={@coach == :off}
+                  disabled={@coach == :off or @github_run != nil}
                   aria-controls={@uploads.cv.ref}
                   aria-describedby={cv_describedby(@error, @coach)}
                   phx-click={JS.dispatch("click", to: "##{@uploads.cv.ref}")}
@@ -665,10 +680,11 @@ defmodule SwitchbackWeb.StartLive do
                       class="size-3 shrink-0 text-target-ink"
                     />
                     <.icon
-                      :if={state != true}
-                      name="hero-arrow-path"
-                      class="size-3 shrink-0 motion-safe:animate-spin"
+                      :if={state == false}
+                      name="hero-ellipsis-horizontal-micro"
+                      class="size-3 shrink-0 text-muted"
                     />
+                    <.icon :if={state == :retry} name="hero-arrow-path-micro" class="size-3 shrink-0" />
                     {text}
                   </li>
                 </ul>
@@ -709,6 +725,17 @@ defmodule SwitchbackWeb.StartLive do
               </div>
               <div class="way__act">
                 <.button
+                  :if={@busy?}
+                  id="start-manual-link"
+                  type="button"
+                  variant="solid"
+                  disabled
+                  aria-describedby="start-manual-help"
+                >
+                  Choose skills
+                </.button>
+                <.button
+                  :if={!@busy?}
                   id="start-manual-link"
                   variant="solid"
                   href={~p"/start?add=1"}

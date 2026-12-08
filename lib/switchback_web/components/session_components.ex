@@ -10,22 +10,15 @@ defmodule SwitchbackWeb.SessionComponents do
 
   attr :click, :any, required: true, doc: "an event name or a `JS` command"
   attr :id, :string, required: true
+  attr :variant, :string, default: "small"
   attr :class, :any, default: nil
   slot :inner_block, required: true
 
   def link_button(assigns) do
     ~H"""
-    <button
-      id={@id}
-      type="button"
-      phx-click={@click}
-      class={[
-        @class,
-        "cursor-pointer text-small text-ink-2 underline decoration-line-graph underline-offset-3 hover:text-ink hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-      ]}
-    >
+    <.button type="button" variant={@variant} phx-click={@click} id={@id} class={@class}>
       {render_slot(@inner_block)}
-    </button>
+    </.button>
     """
   end
 
@@ -333,7 +326,7 @@ defmodule SwitchbackWeb.SessionComponents do
       <.card_head id="session-card-title" title="Today's session">
         <:tools>
           <div class="flex min-h-10 flex-wrap items-center justify-end gap-x-4 gap-y-2">
-            <.link_button :if={@todo} id="done-early" click="ask_early">
+            <.link_button :if={@todo} id="done-early" variant="default" click="ask_early">
               I've finished {@todo}
             </.link_button>
             <.button

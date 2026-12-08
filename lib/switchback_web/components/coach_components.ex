@@ -504,7 +504,7 @@ defmodule SwitchbackWeb.CoachComponents do
       id={@id}
       type="button"
       aria-label={@level && "#{@text}, level #{@level.level}, #{@level.name}"}
-      class="flex min-h-10 w-full items-center justify-between gap-2.5 rounded-md border border-coach-line bg-page px-[13px] py-2 text-left text-[14.5px] leading-snug text-ink transition-[border-color,box-shadow,translate] duration-(--dur-fast) ease-out enabled:hover:border-ink enabled:hover:shadow-[0_3px_8px_-4px_oklch(0.2_0.006_256/0.3)] enabled:active:translate-y-px disabled:bg-sunken disabled:text-muted"
+      class="flex min-h-10 w-full items-center justify-between gap-2.5 rounded-md border border-line-control bg-page px-[13px] py-2 text-left text-[14.5px] leading-snug text-ink transition-[border-color,box-shadow,translate] duration-(--dur-fast) ease-out enabled:hover:border-ink enabled:hover:shadow-[0_3px_8px_-4px_oklch(0.2_0.006_256/0.3)] enabled:active:translate-y-px disabled:bg-sunken disabled:text-muted"
       {@rest}
     >
       <span>{@text}</span>

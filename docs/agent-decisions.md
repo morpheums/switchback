@@ -2256,3 +2256,16 @@ Builds the joint recommendation the owner approved with "Go for it" (.impeccable
   - The suite passes 1129 on the merged branch (cb5631d), and the title-line and Open in VS Code e2e tests pass.
   - The gate goes off for this one move and back on.
   - To reverse: set the task back to IN_PROGRESS.
+
+## TASK-134: Start's busy state, and every action a button (2026-12-08)
+
+Both owner-approved plans are built as signed. These are the calls they left open.
+
+- **progress_live.ex joins the file list.** `need-more` is called there, and the plan gives it the default size. To reverse: drop `variant="default"` from it.
+- **The drop zone looks off during a GitHub read.** The plan turns it off (no drop target, `aria-disabled`), so it also takes the existing `drop--off` look. Its words stay "Drop your CV here". To reverse: take `@github_run != nil` out of its class list in start_live.ex.
+- **The dead `.file button:disabled` rule goes.** It hid the old quiet underline on Remove. Utilities beat that component rule anyway, so it did nothing once quiet became small. To reverse: restore the line from 813b7d9.
+- **`cursor: progress` is in the busy rule but never shows.** The existing `pointer-events: none` on a busy button hides any cursor. The plan asks for both, so both stay. To reverse: drop `cursor: progress`.
+- **Copy command has no spinner while busy.** Its busy state comes from the account hook's JS, not from `phx-click`, so the button's spinner stays hidden. It does take the new `ink-2` fill. Adding a spinner means changing the hook, which the plan does not cover, so it is left for the owner to decide.
+- **The coach's reply buttons take the edge too.** The starter questions and the level replies are one `reply_button/1`, so changing it once gives both the `line-control` edge. To reverse: set `border-coach-line` back on it.
+- **Tests.** The button test is in core_components_test. The busy, guard and no-spin checks are in start_live_test: one existing CV test is tightened, a retry check is added, and there are two new GitHub tests. The alignment check is a new `:e2e` test in layout_test. Each fails at 813b7d9, and the `:e2e` one was run by hand: tops 418, 432, 432. To reverse: restore the tests from 813b7d9.
+- **The mocks stay in the main tree.** The plans and renders are copied to .impeccable/mocks/headers/, which git ignores.

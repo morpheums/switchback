@@ -326,9 +326,8 @@ defmodule SwitchbackWeb.StartLiveTest do
       refute Enum.any?(stored, &String.contains?(&1, marker))
     end
 
-    test "while the read runs the button is busy and the first progress line shows", %{
-      conn: conn
-    } do
+    test "while the read runs its button stays busy and focusable, the other ways are off, and a GitHub read is refused",
+         %{conn: conn} do
       test = self()
 
       Req.Test.stub(Switchback.Coach.Anthropic, fn conn ->
@@ -344,9 +343,20 @@ defmodule SwitchbackWeb.StartLiveTest do
       read_cv(view)
 
       assert_receive {:in_flight, request}
-      assert has_element?(view, "#start-cv-read[aria-busy=true][disabled]")
+
+      assert has_element?(
+               view,
+               "#start-cv-read[aria-busy=true][aria-disabled=true]:not([disabled])"
+             )
+
       assert has_element?(view, "#start-cv-remove[disabled]")
-      assert has_element?(view, "#start-cv-progress[role=status]", "Read ana-cv.txt")
+      assert has_element?(view, "#start-github-submit[disabled]")
+      assert has_element?(view, "button#start-manual-link[disabled]:not([href])")
+      assert has_element?(view, "#start-cv-progress[role=status]", "Reading ana-cv.txt…")
+      refute has_element?(view, "#start-cv-progress [class*=animate-spin]")
+
+      render_hook(view, "github_submit", %{"username" => @user})
+      refute has_element?(view, "#start-github-submit[aria-busy]")
 
       send(request, :release)
       render_async(view)
@@ -391,6 +401,7 @@ defmodule SwitchbackWeb.StartLiveTest do
 
       assert_receive {:in_flight, request}
       assert has_element?(view, "#start-cv-progress #start-cv-retry", "Retrying (1 of")
+      refute has_element?(view, "#start-cv-progress [class*=animate-spin]")
 
       send(request, :release)
       render_async(view)
@@ -458,6 +469,49 @@ defmodule SwitchbackWeb.StartLiveTest do
       assert length(rows) == 3
       assert Enum.all?(rows, &(&1.source == :github and not &1.confirmed))
       assert learner.home_stack == "JavaScript (Node.js)"
+    end
+
+    test "while it reads, the CV controls and Choose skills are off and no progress line spins",
+         %{
+           conn: conn
+         } do
+      Fx.stub(hold: true)
+      view = mount_live(conn, ~p"/")
+
+      view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
+      assert_receive {:held, request}
+
+      assert has_element?(
+               view,
+               "#start-github-submit[aria-busy=true][aria-disabled=true]:not([disabled])"
+             )
+
+      assert has_element?(view, "#start-cv-choose[disabled]")
+      assert has_element?(view, "#start-cv-form input[type=file][disabled]")
+      assert has_element?(view, "#start-cv-zone[aria-disabled=true]:not([phx-drop-target])")
+      assert has_element?(view, "button#start-manual-link[disabled]:not([href])")
+      assert has_element?(view, "#start-github-progress li", "Reading repos…")
+      refute has_element?(view, "#start-github-progress [class*=animate-spin]")
+
+      send(request, :release)
+      render_async(view)
+    end
+
+    test "a CV chosen before a GitHub read cannot be read while it runs", %{conn: conn} do
+      Fx.stub(hold: true)
+      view = mount_live(conn, ~p"/")
+      choose(view, "ana-cv.txt", "Elixir")
+
+      view |> form("#start-github-form", %{"username" => @user}) |> render_submit()
+      assert_receive {:held, request}
+      assert has_element?(view, "#start-cv-read[disabled]")
+
+      read_cv(view)
+      refute has_element?(view, "#start-cv-read[aria-busy]")
+      refute has_element?(view, "#start-cv-progress li")
+
+      send(request, :release)
+      render_async(view)
     end
 
     test "the count of repos read leaves out a repo that was skipped", %{conn: conn} do
