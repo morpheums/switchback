@@ -1988,3 +1988,14 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - One edit slip: a one-token rename in `route_rows_test.exs` was run with `sed` instead of the Edit tool. The result is the same as an Edit would have produced.
 
   To reverse: revert the fix chunk 3 commits.
+
+- **TASK-115 fix chunk 4 (Path, Progress).**
+  - "What it covers" has no per-skill prose in the data (the "Routing, plugs" lines are transfer notes between skill pairs). It now reads "From level H to T. Level T, <name>: <depth>." from the level rubric, which is real data but generic to the level. Reverse: set `ProgressView.covers/2` back to "From level H to T."
+  - The Time row's worked sum is `from zero − level saving − known-skill saving = net`, with `from zero = hours + logged + saves`. Far-stack hours on a part-way language step fall into "from zero", as on Gap. A step with no saving keeps the estimate's reason line plus its session count.
+  - The early question's new finish comes from `Paths.preview_completion/2`, which plans with the skill at its completion level and confirmed. The text keeps the sessions and profile sentences and adds "Your finish moves from A to B." (or "stays" or "You would be finished").
+  - Stage ledes are `66ch` (about 540 px at 17 px), set in each stage's own markup because there is no shared lede component. DESIGN.md still says 54ch; the refresh in this task must change it.
+  - Path's level column is 150 px with the meter at 72 px (`level_meter` gained a `width`); the stacked 390 px label still reads "Level".
+  - The shared Estimate chip moved to `LevelLine.estimate_chip/1`; Gap's private copy is gone.
+  - One slip: a scripted edit was attempted and blocked before it ran; the edits were redone with the Edit tool.
+
+  To reverse: revert the fix chunk 4 commits.
