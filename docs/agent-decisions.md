@@ -2316,3 +2316,19 @@ The signed plan and the owner's overrides are built. These are the calls they le
   - On the merged branch (4dedc13) the full suite passes (1136), and coach_test passes 4/4.
   - The gate goes off for this one move, then back on.
   - To reverse: set the task back to IN_PROGRESS.
+
+## TASK-137: the finish question inline in Today's session; history step numbers (2026-12-08)
+
+- **Escape sits on the title, Cancel and the confirm, not on the frame.** The signed plan put `phx-keydown="cancel_early" phx-key="Escape"` on the frame. LiveView sends `phx-keydown` only from the focused element itself, and the frame is never focused: focus sits on the title, then the buttons. A browser run confirmed that Escape did nothing. The same binding now sits on the three focusable parts. That needs no JS and no window listener, so Escape in the coach or the Connect dialog does not close the question. A new e2e check in keyboard_test guards it, because the LiveView test passed with the dead binding. To reverse: move the two attributes back to `#confirm-early` in session_components.ex.
+- **The skill line keeps 40 px while the question is open.** Without that, the line rose 8 px when I've finished left it. To reverse: drop `@confirm && "min-h-10"` in `session_card`.
+- **Stacking.** Below a 760 px container the facts stack as label over value. Below 480 px the undo line, Cancel and the confirm stack full width, lesser first. The plan named only the 760 px break. At 390 px the two buttons do not fit side by side. To reverse: drop the `@max-[480px]` classes in `finish_question`.
+- **Fact wording beyond the plan's example.** "1 left drops out." for one session and "No sessions drop out." for none. "Nothing is left to learn." when no step follows. The finish reads "Stays <date>" when it stays and "You would be finished." on the last step. These keep the old paragraph's cases. To reverse: edit `finish_question` in session_components.ex.
+- **The arrow is read as "to".** "→" is `aria-hidden`, with a visually hidden "to", so a screen reader says "Tue 12 Jan 2027 to Thu 31 Dec". To reverse: drop the two spans.
+- **Confirm shows "Saving…" while it works,** like Done with <skill>. To reverse: drop `phx-disable-with` on `#confirm-done`.
+- **History: a step with no number on the path is left out of the moved list.** `Diff.describe/2` fell back to the raw plan position for a moved step that is not in the path's numbers, which happens when the step is already at target. That position is another step's number, so the line read "REST API moved to step 4, Elixir moved to step 4". The same fallback also hit the path-changed banner on Path and Progress. Such a step has no place on the path, so moving it changes nothing the learner sees. If only such steps moved, the line says "only steps you already know moved." rather than the old "the hours changed.", which would be untrue. lib/switchback/planning/diff.ex and its test were added to Files modified for this. To reverse: restore `numbers[&1.skill_id] || &1.to` in `describe/2`.
+- **Tests.**
+  - diff_test checks the numbering and the only-finished-moved line.
+  - progress_live_test checks the frame in `#session-card`, not in `#continue-field`, the facts, their reading order, and that Connect and Open in VS Code stay. It also checks no button in the continue field, focus on the title, and Escape.
+  - red-run.sh confirmed both RED at 15e8460.
+  - The `:e2e` keyboard_test check was run by hand with the base lib checked out: 3/4, the new case failing at `#confirm-early-title:focus`. It needs the one-move gate switch at IMPLEMENTED.
+- **The mocks stay in the main tree.** confirm-A.md, confirm-ABC.png and q-A.png are copied to .impeccable/mocks/headers/, which git ignores. q-A.png was added because confirm-A.md cites it.
