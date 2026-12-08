@@ -199,11 +199,10 @@ defmodule SwitchbackWeb.CoreComponents do
   """
   attr :id, :string, required: true
   attr :unit, :string, default: "", doc: "text that follows the value and never changes"
-  slot :inner_block, required: true
+  attr :value, :any, required: true, doc: "the number or date text, with no surrounding space"
 
   def tween(assigns) do
     ~H"""
-    <span id={@id} phx-hook=".Tween">{render_slot(@inner_block)}</span>{@unit}
     <script :type={Phoenix.LiveView.ColocatedHook} name=".Tween">
       export default {
         mounted() {
@@ -253,6 +252,11 @@ defmodule SwitchbackWeb.CoreComponents do
         }
       }
     </script>
+    <span id={@id} phx-hook=".Tween">{@value}</span>{String.replace(
+      @unit,
+      " ",
+      " "
+    )}
     """
   end
 
@@ -407,7 +411,7 @@ defmodule SwitchbackWeb.CoreComponents do
         {@title}<span :if={@count} class="ml-1.5 font-normal text-muted">{@count}</span>
       </h2>
       {render_slot(@inner_block)}
-      <div class="ml-auto flex flex-wrap items-center gap-2">{render_slot(@tools)}</div>
+      <div class="ml-auto flex flex-wrap items-center justify-end gap-2">{render_slot(@tools)}</div>
     </div>
     """
   end

@@ -89,6 +89,18 @@ defmodule SwitchbackWeb.PathLiveTest do
       refute has_element?(view, "#steps-table")
     end
 
+    test "the lede has no space before a period or colon, and hours and minutes keep their numbers",
+         %{conn: conn, scope: scope, skills: skills} do
+      set_goal(scope, skills)
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      text =
+        view |> element("#path-lede") |> render() |> LazyHTML.from_fragment() |> LazyHTML.text()
+
+      refute text =~ ~r/[\s\x{00A0}][.:]/u
+      assert text =~ ~r/\d\x{00A0}minutes/u
+    end
+
     test "lists the steps in order with hours, sessions and the reason", %{
       conn: conn,
       scope: scope,
@@ -99,7 +111,7 @@ defmodule SwitchbackWeb.PathLiveTest do
       {:ok, view, _html} = live(conn, ~p"/path")
 
       assert step_ids(view) == Enum.map(plan.steps, & &1.skill_id)
-      assert has_element?(view, "#steps-total", "In all #{plan.total_hours} h")
+      assert has_element?(view, "#steps-total", "In all #{plan.total_hours} h")
 
       [first | _] = plan.steps
       assert has_element?(view, "#step-#{first.skill_id}[data-current]")
@@ -539,7 +551,7 @@ defmodule SwitchbackWeb.PathLiveTest do
       assert has_element?(
                view,
                "#budget-toggle[aria-expanded=false]",
-               "20 min a day · Mon to Fri"
+               "20 min a day · Mon to Fri"
              )
 
       refute has_element?(view, "#budget-drawer")
@@ -578,7 +590,7 @@ defmodule SwitchbackWeb.PathLiveTest do
 
       assert finish_text(view) != before
       assert Learners.get_learner(scope.learner.id).minutes_per_day == 40
-      assert has_element?(view, "#budget-toggle", "40 min a day · Mon to Fri")
+      assert has_element?(view, "#budget-toggle", "40 min a day · Mon to Fri")
       assert String.to_integer(sessions.()) < String.to_integer(before_sessions)
       assert flag.() != before_flag
     end
@@ -596,7 +608,7 @@ defmodule SwitchbackWeb.PathLiveTest do
       |> render_change()
 
       assert Learners.get_learner(scope.learner.id).minutes_per_day == 45
-      assert has_element?(view, "#budget-toggle", "45 min a day")
+      assert has_element?(view, "#budget-toggle", "45 min a day")
       refute has_element?(view, "#budget-minutes-error")
     end
 
@@ -965,13 +977,13 @@ defmodule SwitchbackWeb.PathLiveTest do
     } do
       set_goal(scope, skills)
       {:ok, view, _html} = live(conn, ~p"/path")
-      assert has_element?(view, "#path-lede", "at 20 minutes a day")
+      assert has_element?(view, "#path-lede", "at 20 minutes a day")
 
       {:ok, _} = Learners.set_time_budget(scope, %{minutes_per_day: 40})
       {:ok, _} = Paths.current_with_version(scope)
 
-      assert has_element?(view, "#path-lede", "at 40 minutes a day")
-      assert has_element?(view, "#budget-toggle", "40 min a day")
+      assert has_element?(view, "#path-lede", "at 40 minutes a day")
+      assert has_element?(view, "#budget-toggle", "40 min a day")
     end
   end
 

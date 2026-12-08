@@ -120,8 +120,7 @@ defmodule SwitchbackWeb.RouteRows do
                 id="route-saves"
                 class="block text-caption leading-tight font-semibold text-transfer"
               >
-                saved
-                <.tween id="route-saves-hours" unit=" h">{@layout.saves}</.tween>
+                saved <.tween id="route-saves-hours" value={@layout.saves} unit=" h" />
               </span>
             </td>
             <td class="h-13 border-t border-line-strong"></td>

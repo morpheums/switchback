@@ -44,7 +44,11 @@ defmodule SwitchbackWeb.GapComponents do
     >
       <.icon name="hero-sparkles-micro" class="size-3" /> Check what I can skip
     </.button>
-    <span :if={!@coach?} id="check-skips-reason" class="w-full text-caption text-muted">
+    <span
+      :if={!@coach?}
+      id="check-skips-reason"
+      class="w-0 min-w-full text-right text-caption text-muted"
+    >
       The AI coach is off: ANTHROPIC_API_KEY is not set.
     </span>
     """
@@ -273,9 +277,7 @@ defmodule SwitchbackWeb.GapComponents do
       <.standing counts={@counts} />
       <span :if={@saved > 0}>
         What you know trims
-        <b class="font-semibold text-transfer"><.tween id="gap-saved-hours" unit=" h">
-          {@saved}
-        </.tween></b>
+        <b class="font-semibold text-transfer"><.tween id="gap-saved-hours" value={@saved} unit=" h" /></b>
         from the path.
       </span>
     </p>
@@ -291,12 +293,13 @@ defmodule SwitchbackWeb.GapComponents do
       {estimate_lead(@estimates)}, {estimate_names(@estimates)}: <.link
         navigate={~p"/profile"}
         class="underline underline-offset-3 hover:text-ink"
-      >
-        confirm {if @estimate_count == 1, do: "it", else: "them"} on Skill profile
-      </.link>.
+      >{confirm_label(@estimate_count)}</.link>.
     </p>
     """
   end
+
+  defp confirm_label(1), do: "confirm it on Skill profile"
+  defp confirm_label(_many), do: "confirm them on Skill profile"
 
   defp estimate_lead(estimates) do
     n = length(estimates)
@@ -395,19 +398,19 @@ defmodule SwitchbackWeb.GapComponents do
       class="rounded-lg border border-line-strong bg-page px-5 pt-4 pb-4.5 shadow-card"
     >
       <h2 id="gap-summary-title" class="text-title leading-snug font-semibold text-ink-2">
-        <b id="summary-zero" data-value={@split.zero} class="font-bold text-ink">{@split.zero} h</b>
+        <b id="summary-zero" data-value={@split.zero} class="font-bold text-ink">{@split.zero}&nbsp;h</b>
         from zero
         <span class="sr-only">minus</span><span
           aria-hidden="true"
           class="px-1.5 font-normal text-muted"
         >−</span>
-        <b id="summary-known" data-value={@known} class="font-bold text-transfer">{@known} h</b>
+        <b id="summary-known" data-value={@known} class="font-bold text-transfer">{@known}&nbsp;h</b>
         you already know
         <span class="sr-only">equals</span><span
           aria-hidden="true"
           class="px-1.5 font-normal text-muted"
         >=</span>
-        <b id="summary-hours" data-value={@hours} class="font-bold text-ink">{@hours} h</b>
+        <b id="summary-hours" data-value={@hours} class="font-bold text-ink">{@hours}&nbsp;h</b>
         to learn
         <span
           :if={@moved?}
@@ -426,24 +429,27 @@ defmodule SwitchbackWeb.GapComponents do
           class="relative flex h-8.5 gap-0.5"
         >
           <span
+            :if={@split.at > 0}
             data-part="known-at"
             style={"width: #{percent(@split.at, @split.zero)}"}
             class="h-full min-w-1 rounded-l-md bg-transfer"
           />
           <span
+            :if={@split.part > 0}
             data-part="known-part"
             style={"width: #{percent(@split.part, @split.zero)}"}
-            class="h-full min-w-1 bg-transfer-2"
+            class="h-full min-w-1 bg-transfer-2 first:rounded-l-md"
           />
           <span
+            :if={@split.carry > 0}
             data-part="known-carry"
             data-grew={@moved? && @was.known < @known && ""}
             style={"width: #{percent(@split.carry, @split.zero)}"}
-            class="h-full min-w-1 bg-transfer-3 data-[grew]:shadow-[inset_0_0_0_2px_var(--color-transfer)]"
+            class="h-full min-w-1 bg-transfer-3 first:rounded-l-md data-[grew]:shadow-[inset_0_0_0_2px_var(--color-transfer)]"
           />
           <span class="flex h-full min-w-0 flex-1 items-center gap-1.5 overflow-hidden rounded-r-md border-2 border-l-0 border-dashed border-ink-2 bg-page px-3 text-small font-semibold whitespace-nowrap text-ink">
-            {@hours} h to learn
-            <span class="font-normal text-muted max-[760px]:hidden">{@sessions} sessions of 20 min</span>
+            {@hours}&nbsp;h to learn
+            <span class="font-normal text-muted max-[760px]:hidden">{@sessions} sessions of 20&nbsp;min</span>
           </span>
           <span
             :if={@moved?}
@@ -491,7 +497,7 @@ defmodule SwitchbackWeb.GapComponents do
         >
           <span aria-hidden="true" class={["mt-1 size-3.5 shrink-0 rounded-xs", fill]} />
           <span>
-            <b class="font-bold text-ink">{hours} h</b> {text}
+            <b class="font-bold text-ink">{hours}&nbsp;h</b> {text}
             <span class="block text-caption text-muted">{source}</span>
           </span>
         </li>

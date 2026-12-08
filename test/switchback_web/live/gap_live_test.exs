@@ -217,9 +217,53 @@ defmodule SwitchbackWeb.GapLiveTest do
 
     # Git is skipped: 25% of its 10 h would have taken it to level 2, which rounds to 3 h.
     saved = plan.estimates[skills["Phoenix"].id].credit.hours + 3
-    assert has_element?(view, "#route-saves", "#{saved} h")
+    assert has_element?(view, "#route-saves", "#{saved} h")
     assert has_element?(view, "#gap-lede #gap-saved-hours", "#{saved}")
-    assert has_element?(view, "#gap-lede", "#{saved} h")
+    assert has_element?(view, "#gap-lede", "#{saved} h")
+  end
+
+  test "the hours bar draws only the segments that have hours", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    set_goal(scope, skills, [{"Phoenix", 3}, {"Git", 2}])
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    refute has_element?(view, "#summary-bar [data-part=known-at]")
+    refute has_element?(view, "#summary-bar [data-part=known-part]")
+    refute has_element?(view, "#summary-bar [data-part=known-carry]")
+
+    Learners.put_profile_skill(scope, %{skill_id: skills["Git"].id, level: 3})
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    assert has_element?(view, "#summary-bar [data-part=known-at]")
+    refute has_element?(view, "#summary-bar [data-part=known-part]")
+  end
+
+  test "the lede has no space before a period or colon and keeps a number with its unit", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    set_goal(scope, skills, [{"Phoenix", 3}, {"Git", 2}])
+
+    {:ok, _} =
+      Learners.record_profile_skill(scope, %{
+        skill_id: skills["Git"].id,
+        level: 3,
+        source: :github
+      })
+
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    for id <- ["#gap-lede", "#gap-estimates-note"] do
+      text = view |> element(id) |> render() |> LazyHTML.from_fragment() |> LazyHTML.text()
+      refute text =~ ~r/[\s\x{00A0}][.:]/u
+    end
+
+    lede = view |> element("#gap-lede") |> render() |> LazyHTML.from_fragment() |> LazyHTML.text()
+    assert lede =~ ~r/\d\x{00A0}h\b/u
   end
 
   describe "the lede's standing sentence drops zero clauses" do

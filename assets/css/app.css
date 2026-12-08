@@ -389,10 +389,10 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
 #skills-table tr[data-row]:not([data-open]):is(:hover, :focus-within) > * { background: oklch(0.985 0.001 258); }
 #skills-table tr[data-family] + tr[data-row]:not([data-open]) > * { border-top-color: transparent; }
 #skills-table tr[data-open] > *, #skills-table tr[data-open] + tr[data-detail] > td { background: var(--color-page); visibility: visible; }
-#skills-table tr[data-open] > * { border-top: 1.5px solid var(--color-shell); }
-#skills-table tr[data-open] > :first-child { border-left: 1.5px solid var(--color-shell); border-top-left-radius: 10px; }
-#skills-table tr[data-open] > :last-child { border-right: 1.5px solid var(--color-shell); border-top-right-radius: 10px; }
-#skills-table tr[data-open] + tr[data-detail] > td { border: 1.5px solid var(--color-shell); border-top: 0; border-radius: 0 0 10px 10px; box-shadow: var(--shadow-lift); }
+#skills-table tr[data-open], #skills-table tr[data-open] + tr[data-detail] { position: relative; }
+#skills-table tr[data-open]::after, #skills-table tr[data-open] + tr[data-detail]::after { content: ""; position: absolute; inset: 0; pointer-events: none; border: 1.5px solid var(--color-shell); box-shadow: var(--shadow-lift); }
+#skills-table tr[data-open]::after { border-bottom: 0; border-radius: 10px 10px 0 0; clip-path: inset(-40px -40px 0 -40px); }
+#skills-table tr[data-open] + tr[data-detail]::after { border-top: 0; border-radius: 0 0 10px 10px; clip-path: inset(0 -40px -40px -40px); }
 #skills-table tr[data-open] + tr[data-detail] + tr[data-row]:not([data-open]) > * { border-top-color: transparent; }
 
 @media (max-width: 760px) {
@@ -416,7 +416,7 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
   #skills-table [data-cell="years"]::before { content: "·"; margin: 0 7px; }
   #skills-table [data-cell="last"]::before { content: "· Last used"; margin: 0 5px 0 7px; }
   #skills-table:is([data-no-years]) [data-cell="years"], #skills-table:is([data-no-last-used]) [data-cell="last"] { display: none; }
-  #skills-table tr[data-open] { border: 1.5px solid var(--color-shell); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--color-page); }
+  #skills-table tr[data-open] { border-top: 0; background: var(--color-page); }
   #skills-table tr[data-open] + tr[data-detail] > td { padding-top: 0; }
 }
 

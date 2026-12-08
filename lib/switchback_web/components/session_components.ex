@@ -64,7 +64,7 @@ defmodule SwitchbackWeb.SessionComponents do
     ~H"""
     <.continue_field title={@title}>
       <p id="session-meta" class="basis-full text-small text-muted">
-        {@meta} · {@minutes} minutes{if @today.step_number,
+        {@meta} · {@minutes}&nbsp;minutes{if @today.step_number,
           do: " · step #{@today.step_number} of #{@today.steps}"}
       </p>
       <%= cond do %>
@@ -234,7 +234,7 @@ defmodule SwitchbackWeb.SessionComponents do
   defp link_view(%{session: %{} = session}, date, minutes),
     do: %{
       title: "Today: #{session.step.skill_name}, session #{session.number} of #{session.planned}",
-      meta: "#{short_date(date)} · #{minutes} minutes"
+      meta: "#{short_date(date)} · #{minutes} minutes"
     }
 
   defp link_view(_today, _date, _minutes),

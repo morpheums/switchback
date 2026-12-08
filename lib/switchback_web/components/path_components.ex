@@ -51,14 +51,14 @@ defmodule SwitchbackWeb.PathComponents do
         {count(length(@rows), "step")} to the goal. You finish on <b
           id="finish-date"
           class="font-semibold text-ink"
-        ><.tween id="finish-date-text">{Format.weekday_date(@plan.finish_date, @today)}</.tween></b>: {count(
+        ><.tween id="finish-date-text" value={Format.weekday_date(@plan.finish_date, @today)} /></b>: {count(
           @plan.weeks,
           "week"
-        )} at {@current_scope.learner.minutes_per_day} minutes a day, {days_label(
+        )} at {@current_scope.learner.minutes_per_day}&nbsp;minutes a day, {days_label(
           @current_scope.learner.weekdays
         )}.
         <span :if={@saved_hours > 0}>
-          What you already know saves <b class="font-semibold text-transfer"><.tween id="path-saved-hours" unit=" h">{@saved_hours}</.tween></b>.
+          What you already know saves <b class="font-semibold text-transfer"><.tween id="path-saved-hours" value={@saved_hours} unit=" h" /></b>.
         </span>
       </p>
       <:field>
@@ -189,7 +189,7 @@ defmodule SwitchbackWeb.PathComponents do
             aria-expanded={to_string(@budget_open?)}
             aria-controls="budget-drawer"
           >
-            {@current_scope.learner.minutes_per_day} min a day · {days_label(
+            {@current_scope.learner.minutes_per_day}&nbsp;min a day · {days_label(
               @current_scope.learner.weekdays
             )}
             <.icon
@@ -363,9 +363,11 @@ defmodule SwitchbackWeb.PathComponents do
                 </span>
               </th>
               <td id="steps-total" data-cell="hours" class="px-3 text-right font-bold tabular-nums">
-                <span class="sr-only">In all </span><.tween id="steps-total-hours" unit=" h">
-                  {@plan.total_hours}
-                </.tween>
+                <span class="sr-only">In all </span><.tween
+                  id="steps-total-hours"
+                  value={@plan.total_hours}
+                  unit=" h"
+                />
               </td>
               <td></td>
             </tr>

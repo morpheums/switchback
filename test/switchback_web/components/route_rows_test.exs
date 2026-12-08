@@ -198,7 +198,7 @@ defmodule SwitchbackWeb.RouteRowsTest do
       |> render_rows()
 
     assert doc |> LazyHTML.query("#route-hours") |> LazyHTML.text() =~ "14 h"
-    assert doc |> LazyHTML.query("#route-saves") |> LazyHTML.text() =~ "8 h"
+    assert doc |> LazyHTML.query("#route-saves") |> LazyHTML.text() =~ "8 h"
     assert doc |> LazyHTML.query("#held-skills #held-5") |> LazyHTML.text() =~ "Git"
   end
 
