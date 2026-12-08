@@ -41,7 +41,7 @@ defmodule SwitchbackWeb.AgentConnect do
         class="mt-2 rounded-sm border border-line-strong bg-sunken px-3 py-2.5 font-mono text-[12.5px] leading-normal whitespace-pre-wrap wrap-break-word"
       >{@head}<span aria-hidden="true">••••••••</span><span class="sr-only">your token</span>{@tail}</pre>
       <p id="agent-connect-prompt" class="mt-3 text-small text-ink-2">
-        In Claude Code the session prompt shows as <code class="font-mono">/switchback:today</code>.
+        Then start today's session in Claude Code by typing <code class="font-mono">/mcp__switchback__today</code>.
       </p>
       <p id="agent-token-status" role="status" class="mt-3 min-h-5 text-small font-medium"></p>
       <div id="agent-token-manual" hidden class="mt-2">
