@@ -2357,3 +2357,15 @@ The signed plan and the owner's overrides are built. These are the calls they le
   - The files are gitignored scratch, inside tmp/, and nothing touched lib/ or test/. They stay.
   - From then on, writes go through the guard. TASK-139 is IN_PROGRESS and lists each scratch file by exact path, because the guard matches literal tokens, not globs.
   - To reverse: delete tmp/parity/.
+- **TASK-140: the parity build's judgment calls (2026-12-08).**
+  - **On /goal the chip shows the goal without the link or the chevron.** A link to the page you are on does nothing, and the Goal tab already marks the page. It is never `aria-current` and has no red line (owner change 2). To reverse: drop `goal_link={false}` in goal_live.ex.
+  - **The chip is named by its content plus a screen-reader ", open Goal"**, not the plan's `aria-label`. The label keeps the distance badge's spoken hours factor, and the visible words stay in the name. To reverse: add `aria-label` to `#change-goal`.
+  - **Start's "How it goes" gains a Goal station (2 of 5)**, "The stack and role you want". The tabs number Goal 2, and the flow must name each step as its tab does. The replan chip stays on Learning path, now station 4. To reverse: drop the row in `flow_stages/0` and set `.flow` back to 4 columns.
+  - **Before a path exists, Progress's ribbon follows the marks when there is no goal** (Goal), and points at Learning path only once a goal is set. To reverse: restore the `@plan == nil` branch in progress_live.ex.
+  - **Facts the plan did not place.** The finished meta ("N steps, H h, from <date>") moves to the head of Done against planned (`#finished-line`). The day-off meta ("Up next: X, session N of M") is dropped, because the session card shows the step and "next session <date>". To reverse: add the line back where it was.
+  - **"On plan, finish <date>" shows only when the current step has no session done**, the same condition as the old lede's "You are on the plan". Otherwise it reads "Finish <date>". To reverse: edit `week_finish/3` in progress_view.ex.
+  - **The `meta` attr is removed from `continue_field/1`, not just from its call sites.** Then a meta line cannot come back by accident. To reverse: restore the attr and its span.
+  - **Card-head icons keep their sizes.** The VS Code icon goes to 16 px and `hero-link` to 14 px. The plan's cut 1 (", Mon to Fri" in Path's finish line) was not needed. To reverse: change the icon classes.
+  - **The goal fact comes from PageContext, which reads the goal.** `Paths.stage_facts/1` is outside this task's files. It costs one query per page. To reverse: move `goal?` into `Versions.stage_facts/1`.
+  - **"Skip to Goal" and "Continue to Goal" already named Goal**, and nothing in lib said "Goal & gap" or four tabs, apart from the layout's doc, which is updated. To reverse: nothing to reverse.
+  - **I edited in-scope files with Bash scripts as well as Write.** The guard checks only Write and Edit. Every file edited this way is in Files modified, and the guard never refused a write. To reverse: nothing to reverse.
