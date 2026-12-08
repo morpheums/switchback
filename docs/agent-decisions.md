@@ -2439,3 +2439,14 @@ The signed plan and the owner's overrides are built. These are the calls they le
 - **Why.** In the take, pasting the job ad set the goal and the coach said nothing, twice. On Claude Opus 5.5, text written in the same turn as a tool call comes back as a progress-update `thinking` block, empty by default; `offer_replies` asked for the question beside the call, so the reply was dropped, and the last turn had nothing left to say. L9 failed live before the change; after it L9 passed twice and the full live suite passed, 26 of 26.
 - **Not taken.** `thinking.display: "updates"` (beta) returns those notes as summaries, not the words the model wrote, so it would not give the learner the exact question.
 - **To reverse.** Restore the two prompt lines and the `offer_replies` description, and drop L9.
+
+## 2026-12-08: The v4 demo video (TASK-140)
+
+- **The calls.**
+  - The tour was recorded again from a fresh learner, because the first take caught the coach's silent reply to the job ad.
+  - The coach's Git question was left unanswered on camera, because picking a level would state a fact about the owner.
+  - The third skip check (Elixir) is cut down to its verdict.
+  - The voice-over script reads `ELEVENLABS_API_KEY` from the repo's `.env` when the shell has none, as the app does for its own key. It never prints the key.
+- **Why.** These keep the video true to the app and to the owner, and fit the tour into the 2:23 before the editor clip.
+- **Evidence.** v4 is 2:59.9, with the editor clip at 2:23 for 25 s. Every scene was checked frame by frame against its caption.
+- **To reverse.** Edit `tmp/video/mkedl3.py` and `tmp/video/captions3.json`, then rebuild with `build3.py`. Drop the `.env` fallback from `tmp/video/vo.cjs`.
