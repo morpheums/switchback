@@ -197,50 +197,39 @@
   *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
 }
 
-/* Connected views (DESIGN 3.14): the lit step keeps its colour, the rest falls to soft tints and a line-graph ring, never to opacity. */
+/* Connected views: dimmed rows lower text contrast only; lines, stations and meters keep their family colours. */
 :is(
   [data-step][data-lit="off"],
   #gap-rows:not(:has([data-lit])):has(> tr:is(:hover, :focus-within)) > tr:not(:hover, :focus-within)
 ) {
-  [data-part="badge"] { background: var(--color-primary-soft); color: var(--color-ink-2); box-shadow: inset 0 0 0 1px var(--color-line-graph); }
-  &[data-status="partial"] [data-part="badge"] { background: var(--color-partial-tint); color: var(--color-ink); }
   [data-part="name"] { color: var(--color-ink-2); }
-  [data-part="meter"] > [data-filled] { background: var(--color-line-graph); }
-  [data-part="meter"] > :not([data-filled]) { border-color: var(--color-line-graph); }
-  [data-part="helper-bar"] > * { background: var(--color-line-graph); }
   [data-part="saving"] { color: var(--color-muted); }
   [data-part="fill"] { background: var(--color-primary-soft); color: var(--color-ink-2); box-shadow: inset 0 0 0 1px var(--color-line-graph); }
   &[data-status="partial"] [data-part="fill"] { background: var(--color-partial-tint); color: var(--color-ink); }
   [data-part="saved"] { border-color: var(--color-line-graph); background: var(--color-page); color: var(--color-muted); }
 }
 
-/* Stations and level lines of a dimmed step fall to neutral greys. */
-:is(
-  [data-step][data-lit="off"],
-  #gap-rows:not(:has([data-lit])):has(> tr:is(:hover, :focus-within)) > tr:not(:hover, :focus-within)
-) {
-  [data-station] { --fam: var(--color-line-graph) !important; border-color: var(--color-line-graph) !important; outline-color: var(--color-line-graph) !important; background-image: none; background-color: var(--color-page); box-shadow: none; }
-  svg[data-part="meter"] { --line: var(--color-line-graph) !important; }
-  [data-part="helper-bar"] > * { background: var(--color-line-graph); }
-  [data-cell="seg"] { --fam: var(--color-line-graph) !important; }
-}
-
 /* Gap's route rows stack when the work area is narrow: the step and its level line, then labelled cells. */
 @container rows (max-width: 900px) {
   #gap-table, #gap-table > tbody, #gap-table > tfoot, #gap-table tr, #gap-table td, #gap-table th { display: block; }
+  #gap-table [hidden] { display: none; }
   #gap-table > colgroup { display: none; }
   #gap-table > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  #gap-table tr[data-step] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 4px; border-bottom: 1px solid var(--color-line); }
+  #gap-table tr[data-step] { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 12px 4px 0; }
   #gap-table tr[data-step] > td, #gap-table tr[data-step] > th { min-height: 0; padding: 0; border: 0; }
   #gap-table [data-cell="step"] { order: 1; flex: 1 1 14rem; min-width: 0; }
-  #gap-table [data-cell="remove"] { order: 2; margin-left: auto; width: auto; }
+  #gap-table [data-cell="open"] { order: 2; margin-left: auto; width: auto; }
   #gap-table [data-cell="have"] { order: 3; flex: 0 0 auto; margin-left: 34px; }
-  #gap-table [data-cell="needs"], #gap-table [data-cell="helped"], #gap-table [data-cell="saves"], #gap-table [data-cell="time"] { order: 4; flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-left: 34px; text-align: left; }
+  #gap-table [data-cell="time"] { order: 4; flex: 0 0 auto; margin-left: auto; text-align: right; }
+  #gap-table [data-cell="helped"] { order: 5; flex: 1 1 100%; margin-left: 34px; }
   #gap-table td[data-empty] { display: none; }
-  #gap-table [data-label]::before { content: attr(data-label); flex: 0 0 5.5rem; font-size: var(--text-caption); font-weight: var(--font-weight-label); color: var(--color-muted); }
+  #gap-table tr[data-detail] > td { padding: 4px 4px 12px 34px; border: 0; }
+  #gap-table tbody > tr:not([data-detail]):not(:has(+ tr[data-detail]:not([hidden]))) { border-bottom: 1px solid var(--color-line); padding-bottom: 12px; }
+  #gap-table tbody > tr[data-detail]:not([hidden]) { border-bottom: 1px solid var(--color-line); }
   #gap-table tfoot tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 12px 4px; }
   #gap-table tfoot td, #gap-table tfoot th { min-height: 0; height: auto; padding: 0; border: 0; }
   #gap-table tfoot [colspan] { flex: 1 1 100%; }
+  #gap-table #route-total > th { flex: 1 1 0; }
 }
 
 /* The open step and its detail read as one white container, lifted off the table; the line stays outside it. */
@@ -348,10 +337,12 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
   .btn-go--solid:disabled, .btn-go--solid:disabled:hover { background: var(--color-sunken); color: var(--color-muted); box-shadow: inset 0 0 0 1px var(--color-line-strong); translate: none; }
 
   .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 24px; padding: 4px 0 0; margin: 0; list-style: none; }
-  .flow li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 2px 12px; align-content: start; padding-top: 12px; border-top: 1px solid var(--color-line-strong); }
+  .flow li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 0; align-content: start; }
+  .flow li > [data-station] { margin-bottom: 8px; justify-self: start; position: relative; z-index: 1; }
+  .flow li:not(:last-child)::before { content: ""; position: absolute; top: 11px; left: 24px; right: -24px; height: 3px; border-radius: 2px; background: var(--color-ink-2); }
   .flow h3 { font-size: var(--text-title); font-weight: var(--font-weight-semibold); letter-spacing: -0.012em; line-height: 24px; }
-  .flow p { grid-column: 2; font-size: var(--text-small); color: var(--color-muted); }
-  .flow .chip { grid-column: 2; justify-self: start; margin-top: 8px; }
+  .flow p { font-size: var(--text-small); color: var(--color-muted); }
+  .flow .chip { justify-self: start; margin-top: 8px; }
 
   @media (max-width: 960px) {
     .ways { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; max-width: 640px; }
@@ -359,10 +350,13 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
     .way__do { grid-row: auto; grid-template-rows: none; }
     .way + .way { margin-top: 16px; }
   }
-  @media (max-width: 900px) { .flow { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; } }
   @media (max-width: 760px) {
     .way .btn-go--solid { flex: 1; }
-    .flow { grid-template-columns: minmax(0, 1fr); }
+    .flow { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .flow li { grid-template-columns: 24px minmax(0, 1fr); gap: 0 12px; padding-bottom: 18px; }
+    .flow li > [data-station] { grid-row: 1 / span 4; margin: 0; }
+    .flow h3, .flow p, .flow .chip { grid-column: 2; }
+    .flow li:not(:last-child)::before { top: 24px; bottom: 0; left: 10.5px; right: auto; width: 3px; height: auto; }
   }
 }
 
@@ -400,10 +394,9 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
 #skills-table tr[data-row]:not([data-open]):is(:hover, :focus-within) > * { background: oklch(0.985 0.001 258); }
 #skills-table tr[data-family] + tr[data-row]:not([data-open]) > * { border-top-color: transparent; }
 #skills-table tr[data-open] > *, #skills-table tr[data-open] + tr[data-detail] > td { background: var(--color-page); visibility: visible; }
-#skills-table tr[data-open] > * { border-top: 1.5px solid var(--color-shell); }
-#skills-table tr[data-open] > :first-child { border-left: 1.5px solid var(--color-shell); border-top-left-radius: 10px; }
-#skills-table tr[data-open] > :last-child { border-right: 1.5px solid var(--color-shell); border-top-right-radius: 10px; }
-#skills-table tr[data-open] + tr[data-detail] > td { border: 1.5px solid var(--color-shell); border-top: 0; border-radius: 0 0 10px 10px; box-shadow: var(--shadow-lift); }
+/* One outline from the detail cell up over the h-12 open row; a pseudo on a row itself widens the columns. */
+#skills-table tr[data-open] + tr[data-detail] > td { position: relative; }
+#skills-table tr[data-open] + tr[data-detail] > td::after { content: ""; position: absolute; top: calc(var(--spacing) * -12); right: 0; bottom: 0; left: 0; pointer-events: none; border: 1.5px solid var(--color-shell); border-radius: 10px; box-shadow: var(--shadow-lift); }
 #skills-table tr[data-open] + tr[data-detail] + tr[data-row]:not([data-open]) > * { border-top-color: transparent; }
 
 @media (max-width: 760px) {
@@ -428,6 +421,8 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
   #skills-table [data-cell="last"]::before { content: "· Last used"; margin: 0 5px 0 7px; }
   #skills-table:is([data-no-years]) [data-cell="years"], #skills-table:is([data-no-last-used]) [data-cell="last"] { display: none; }
   #skills-table tr[data-open] { border: 1.5px solid var(--color-shell); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--color-page); }
+  #skills-table tr[data-open] + tr[data-detail] > td { border: 1.5px solid var(--color-shell); border-top: 0; border-radius: 0 0 10px 10px; box-shadow: var(--shadow-lift); }
+  #skills-table tr[data-open] + tr[data-detail] > td::after { display: none; }
   #skills-table tr[data-open] + tr[data-detail] > td { padding-top: 0; }
 }
 

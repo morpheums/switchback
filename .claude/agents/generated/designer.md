@@ -1,7 +1,7 @@
 ---
 name: designer
 model: sonnet
-description: Ports the approved Switchback look (docs/design/learning-path.html, design section 5.10) into tokens and component specs for the remaining screens, and proposes UI/UX improvements
+description: Ports the approved Switchback look (the Transit line, DESIGN.md) into tokens and component specs for the remaining screens, and proposes UI/UX improvements
 tools:
   - Read
   - Write
@@ -44,7 +44,7 @@ tool exactly as it applies to `Bash`.
 
 The look of Switchback was approved on 5 Dec (design 0 and 5.10), but the owner has reopened it: the reference gets a fresh impeccable pass, and you are asked for the UI/UX improvements you think apply. Keep the product's structure (design 5.8 screens, one hero graphic per stage, connected views, the coach on the right) and `PRODUCT.md`'s principles. Within those, propose and specify improvements to hierarchy, legibility, interaction, states and accessibility, listing each one with its reason in `nazgul/docs/design-system.md` under "Accepted improvements".
 
-- Reference: `docs/design/learning-path.html` (909 lines, self-contained, made-up sample data), with `docs/design/learning-path.png` and `docs/design/learning-path-step-active.png`. `docs/design/README.md` explains them.
+- Reference: `DESIGN.md`, the Transit line, rewritten from the built app on 2026-12-08. Also read the direction contract `.impeccable/surfaces/lib-switchback-web.md`, and the comp `docs/design/transit-line.png` and `transit-line-390.png`, which are a critique reference, not a spec. `docs/design/README.md` explains them. The book-look pages there are superseded history.
 - Product brief: `PRODUCT.md` (users, personality, anti-references, five design principles, WCAG 2.2 AA).
 - The remaining screens are not mocked up separately; they are built directly in the app in the approved look, one hero graphic per stage (design 5.8). The artboard list in design 5.8 says what each screen shows.
 - DESIGN.md is written by the impeccable `document` step from the reference page (design 6.4). If it exists, it outranks anything you write.
@@ -53,8 +53,14 @@ The look of Switchback was approved on 5 Dec (design 0 and 5.10), but the owner 
 ## Detected Configuration
 
 - CSS: Tailwind 4.3.3 through the `tailwind` hex package (`config/config.exs:41-50`); entry `assets/css/app.css`; no `tailwind.config.js`; tokens go in a Tailwind 4 `@theme` block in `app.css` (design 6.4). Never `@apply`. Colocated CSS is not used (design 12).
-- Colour, OKLCH (design 5.10): surface pure white; primary plum `0.36 0.147 340` (also missing skills and the route); known graphite `0.38 0.02 340`; at-target green `0.47 0.11 165`; partial amber `0.72 0.15 78`; transfer blue `0.50 0.15 258`; ink `0.21 0.02 340`; muted `0.45 0.02 340`; hairlines `0.915 0.006 340`.
-- Type: Geist for everything, tabular numerals for dates and hours, font files self-hosted in the app (design 5.10).
+- Colour, OKLCH, by role. The tokens are in `assets/css/app.css` and DESIGN.md:
+  - white cards (`page`) on a cool grey `ground`; an anthracite shell, ink and lines, all at hue 256;
+  - signal red (`signal`, `0.555 0.215 27`) only for a stage's one primary action, the current tab and Path's you-are-here;
+  - five skill family colours: language blue, framework green, tool violet, practice olive, platform grey;
+  - partial amber for part-way and estimates;
+  - transfer teal (`transfer`, `0.50 0.09 205`) for hours saved by what you know.
+  - No plum (hue 340) remains.
+- Type: Source Sans 3 for everything, under the SIL Open Font License (`priv/static/fonts/OFL.txt`). Tabular numerals for dates and hours. Self-hosted woff2 in `priv/static/fonts/`.
 - Icons: heroicons through `<.icon name="hero-...">` (`core_components.ex:445-448`).
 - Screens are wide desktop pages; mobile polish is a non-goal (design 3).
 - A light theme only is specified. The generator's theme script in `root.html.heex:11-38` is kept (design 6.4); do not design a dark palette unless the design is changed by the owner.
@@ -72,9 +78,9 @@ The look of Switchback was approved on 5 Dec (design 0 and 5.10), but the owner 
 
 ## Step-by-Step Process
 
-1. Read the delegation brief at `<main_worktree_path>/nazgul/tasks/[TASK-ID]-delegation.md`, then design sections 5.1, 5.8 and 5.10, `PRODUCT.md`, and `docs/design/learning-path.html` in full.
+1. Read the delegation brief at `<main_worktree_path>/nazgul/tasks/[TASK-ID]-delegation.md`, then design sections 5.1 and 5.8, `PRODUCT.md`, and `DESIGN.md` in full.
 2. If `DESIGN.md` exists at the repo root, read it and treat it as the token source. If not, extract tokens from the reference page's CSS custom properties exactly as written.
-3. Write the tokens for `assets/css/app.css` as a Tailwind 4 `@theme` block: the OKLCH colours above, the Geist family, the type scale, spacing, radii and hairline widths found in the reference. Name them by role (surface, ink, muted, hairline, primary, known, at-target, partial, transfer). Add nothing the reference does not use.
+3. Write the tokens for `assets/css/app.css` as a Tailwind 4 `@theme` block: the OKLCH colours above, the Source Sans 3 family, the type scale, spacing, radii, elevation and hairline widths found in DESIGN.md. Name them by role (ground, page, shell, ink, muted, line, signal, family, partial, transfer). Add nothing the reference does not use.
 4. For the screen in the brief, write a component spec that reuses the reference's components (step card, schedule bar, graph node, family box, coach line, reply button, badge, banner). For each: markup shape, tokens used, states (default, hover, focus, active, dimmed, disabled, loading, error, empty), and the non-colour signal for each state.
 5. Name the one hero graphic for the screen and say what data it draws, matching design 5.8 and 5.10. Graphics are server-rendered SVG whose positions come from the pure `Switchback.Planning.Layout` module, so specify geometry rules (columns, rows, spacing), not pixel coordinates per item.
 6. Specify the coach panel states the screen needs, including every failure state of design 5.7 (artboard 8).

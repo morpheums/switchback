@@ -113,10 +113,23 @@ defmodule SwitchbackWeb.LevelLine do
     """
   end
 
+  @doc "The dashed amber tag on a level the learner has not confirmed."
+  def estimate_chip(assigns) do
+    ~H"""
+    <span
+      data-estimate
+      class="inline-flex h-5.5 shrink-0 items-center rounded-[5px] border border-dashed border-partial-edge bg-partial-tint px-2 text-caption font-semibold text-partial-ink"
+    >
+      Estimate
+    </span>
+    """
+  end
+
   @doc "Level held and level needed on one line: solid to what you have, dashed to what is left, the target an outlined stop."
   attr :held, :integer, required: true
   attr :target, :integer, required: true
   attr :kind, :atom, required: true, values: Switchback.Skills.Skill.kinds()
+  attr :width, :integer, default: 96, doc: "pixels wide; the drawing scales"
   attr :rest, :global
 
   def level_meter(assigns) do
@@ -124,8 +137,8 @@ defmodule SwitchbackWeb.LevelLine do
 
     ~H"""
     <svg
-      width="96"
-      height="18"
+      width={@width}
+      height={Float.round(@width * 18 / 96, 1)}
       viewBox="0 0 96 18"
       aria-hidden="true"
       data-part="meter"
@@ -211,13 +224,13 @@ defmodule SwitchbackWeb.LevelLine do
   end
 
   @doc """
-  A step's station: its number in a ring of the skill family's colour.
+  A step's station: its number in a ring of the skill family's colour, or of ink-2 for `:neutral`, a stop that is not a skill.
 
   Part-way is half amber, done a neutral fill with a check, and today's step the signal disc.
   An interchange, a step a known skill shortens, takes a second ring. The caller supplies the screen-reader text.
   """
   attr :number, :integer, required: true
-  attr :kind, :atom, required: true, values: Switchback.Skills.Skill.kinds()
+  attr :kind, :atom, required: true, values: [:neutral | Switchback.Skills.Skill.kinds()]
   attr :partial, :boolean, default: false
   attr :done, :boolean, default: false
   attr :here, :boolean, default: false
@@ -236,7 +249,7 @@ defmodule SwitchbackWeb.LevelLine do
       data-status={@status}
       data-here={@here && ""}
       data-interchange={@interchange && ""}
-      style={"--fam: var(--color-family-#{@kind})"}
+      style={"--fam: #{station_colour(@kind)}"}
       class={[
         "relative inline-grid shrink-0 place-items-center rounded-full leading-none font-bold tabular-nums",
         size(@small, @here),
@@ -252,6 +265,9 @@ defmodule SwitchbackWeb.LevelLine do
     </span>
     """
   end
+
+  defp station_colour(:neutral), do: "var(--color-ink-2)"
+  defp station_colour(kind), do: "var(--color-family-#{kind})"
 
   defp status(%{done: true}), do: "done"
   defp status(%{partial: true}), do: "partial"
@@ -291,6 +307,8 @@ defmodule SwitchbackWeb.LevelLine do
   attr :kinds, :list, default: nil, doc: "the families to show; all of them when nil"
   attr :here, :boolean, default: false, doc: "adds the you-are-here entry"
   attr :interchange, :boolean, default: false, doc: "adds the shortened-by-what-you-know entry"
+  attr :partway, :boolean, default: false, doc: "adds the part-way entry"
+  attr :saved, :boolean, default: false, doc: "adds the saved-by-what-you-know entry"
   attr :rest, :global
 
   def family_key(assigns) do
@@ -333,6 +351,12 @@ defmodule SwitchbackWeb.LevelLine do
         </svg>
         {name}
       </li>
+      <li :if={@partway} data-partway class="inline-flex items-center gap-1.5 whitespace-nowrap">
+        <span
+          aria-hidden="true"
+          class="size-3.5 shrink-0 rounded-full border-2 border-partial-edge bg-[linear-gradient(to_top,var(--color-partial)_50%,white_50%)]"
+        /> Part-way
+      </li>
       <li :if={@here} data-here class="inline-flex items-center gap-1.5 whitespace-nowrap">
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="shrink-0">
           <circle cx="8" cy="8" r="7" fill="var(--color-signal)" />
@@ -349,6 +373,10 @@ defmodule SwitchbackWeb.LevelLine do
           <circle cx="8" cy="8" r="3.5" fill="white" stroke="var(--color-ink)" stroke-width="1.5" />
         </svg>
         Shortened by what you know
+      </li>
+      <li :if={@saved} data-saved class="inline-flex items-center gap-1.5 whitespace-nowrap">
+        <span aria-hidden="true" class="h-2.5 w-5 shrink-0 rounded-xs bg-transfer" />
+        Saved by what you know
       </li>
       <li :if={@learn} data-learn class="inline-flex items-center gap-1.5 whitespace-nowrap">
         <svg width="26" height="10" viewBox="0 0 26 10" aria-hidden="true" class="shrink-0">

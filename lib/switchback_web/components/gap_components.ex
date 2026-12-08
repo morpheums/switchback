@@ -44,7 +44,11 @@ defmodule SwitchbackWeb.GapComponents do
     >
       <.icon name="hero-sparkles-micro" class="size-3" /> Check what I can skip
     </.button>
-    <span :if={!@coach?} id="check-skips-reason" class="w-full text-caption text-muted">
+    <span
+      :if={!@coach?}
+      id="check-skips-reason"
+      class="w-0 min-w-full text-right text-caption text-muted"
+    >
       The AI coach is off: ANTHROPIC_API_KEY is not set.
     </span>
     """
@@ -251,37 +255,71 @@ defmodule SwitchbackWeb.GapComponents do
     "block h-9 w-full rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-2 aria-[invalid=true]:border-danger"
   end
 
-  attr :goal_noun, :string, required: true
+  attr :title, :string, required: true
   attr :counts, :map, required: true
   attr :saved, :integer, required: true
-  attr :estimates, :integer, required: true
+  attr :estimates, :list, required: true, doc: "`Layout.estimates/1`"
 
   def page_head(assigns) do
+    assigns = assign(assigns, :estimate_count, length(assigns.estimates))
+
     ~H"""
+    <.goal_gap_switch current={:gap} />
     <h1
       id="gap-heading"
       class="scroll-mt-20 text-(length:--text-page) leading-[1.1] font-heavy tracking-page"
     >
       Gap analysis
     </h1>
-    <p id="gap-lede" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
-      The {@goal_noun} needs <b class="font-semibold text-ink">{Format.plural(@counts.total, "skill")}</b>.
+    <p id="gap-lede" class="mt-2.5 max-w-[66ch] text-lead text-ink-2">
+      <b class="font-semibold text-ink">{@title}</b>
+      needs <b class="font-semibold text-ink">{Format.plural(@counts.total, "skill")}</b>.
       <.standing counts={@counts} />
       <span :if={@saved > 0}>
         What you know trims
-        <b class="font-semibold text-transfer"><.tween id="gap-saved-hours" unit=" h">
-          {@saved}
-        </.tween></b>
+        <b class="font-semibold text-transfer"><.tween id="gap-saved-hours" value={@saved} unit=" h" /></b>
         from the path.
       </span>
     </p>
-    <p :if={@estimates > 0} id="gap-estimates-note" class="mt-1.5 max-w-[54ch] text-small text-muted">
-      {@estimates} of your levels {if @estimates == 1, do: "is an estimate", else: "are estimates"}.
-      <.link navigate={~p"/profile"} class="underline underline-offset-3 hover:text-ink">
-        Check them on Skill profile
-      </.link>
+    <p
+      :if={@estimates != []}
+      id="gap-estimates-note"
+      data-count={@estimate_count}
+      data-named={min(@estimate_count, 3)}
+      data-more={max(@estimate_count - 3, 0)}
+      data-source={estimate_source(@estimates)}
+      class="mt-1.5 max-w-[66ch] text-lead text-ink-2"
+    >
+      {estimate_lead(@estimates)}, {estimate_names(@estimates)}: <.link
+        navigate={~p"/profile"}
+        class="underline underline-offset-3 hover:text-ink"
+      >{confirm_label(@estimate_count)}</.link>.
     </p>
     """
+  end
+
+  defp confirm_label(1), do: "confirm it on Skill profile"
+  defp confirm_label(_many), do: "confirm them on Skill profile"
+
+  defp estimate_lead(estimates) do
+    n = length(estimates)
+    github = if estimate_source(estimates) == "github", do: "GitHub ", else: ""
+    {verb, noun} = if n == 1, do: {"is a", "estimate"}, else: {"are", "estimates"}
+    "#{Format.plural(n, "level")} behind these numbers #{verb} #{github}#{noun}"
+  end
+
+  defp estimate_source(estimates),
+    do: if(Enum.all?(estimates, &(&1.source == :github)), do: "github", else: "other")
+
+  defp estimate_names(estimates) do
+    {named, rest} = Enum.split(estimates, 3)
+    labels = Enum.map(named, &"#{&1.name} #{&1.level}")
+    labels = if rest == [], do: labels, else: labels ++ ["#{length(rest)} more"]
+
+    case Enum.split(labels, -1) do
+      {[], [one]} -> one
+      {init, [last]} -> Enum.join(init, ", ") <> " and " <> last
+    end
   end
 
   attr :counts, :map, required: true
@@ -360,19 +398,19 @@ defmodule SwitchbackWeb.GapComponents do
       class="rounded-lg border border-line-strong bg-page px-5 pt-4 pb-4.5 shadow-card"
     >
       <h2 id="gap-summary-title" class="text-title leading-snug font-semibold text-ink-2">
-        <b id="summary-zero" data-value={@split.zero} class="font-bold text-ink">{@split.zero} h</b>
+        <b id="summary-zero" data-value={@split.zero} class="font-bold text-ink">{@split.zero}&nbsp;h</b>
         from zero
         <span class="sr-only">minus</span><span
           aria-hidden="true"
           class="px-1.5 font-normal text-muted"
         >−</span>
-        <b id="summary-known" data-value={@known} class="font-bold text-transfer">{@known} h</b>
+        <b id="summary-known" data-value={@known} class="font-bold text-transfer">{@known}&nbsp;h</b>
         you already know
         <span class="sr-only">equals</span><span
           aria-hidden="true"
           class="px-1.5 font-normal text-muted"
         >=</span>
-        <b id="summary-hours" data-value={@hours} class="font-bold text-ink">{@hours} h</b>
+        <b id="summary-hours" data-value={@hours} class="font-bold text-ink">{@hours}&nbsp;h</b>
         to learn
         <span
           :if={@moved?}
@@ -391,24 +429,27 @@ defmodule SwitchbackWeb.GapComponents do
           class="relative flex h-8.5 gap-0.5"
         >
           <span
+            :if={@split.at > 0}
             data-part="known-at"
             style={"width: #{percent(@split.at, @split.zero)}"}
             class="h-full min-w-1 rounded-l-md bg-transfer"
           />
           <span
+            :if={@split.part > 0}
             data-part="known-part"
             style={"width: #{percent(@split.part, @split.zero)}"}
-            class="h-full min-w-1 bg-transfer-2"
+            class="h-full min-w-1 bg-transfer-2 first:rounded-l-md"
           />
           <span
+            :if={@split.carry > 0}
             data-part="known-carry"
             data-grew={@moved? && @was.known < @known && ""}
             style={"width: #{percent(@split.carry, @split.zero)}"}
-            class="h-full min-w-1 bg-transfer-3 data-[grew]:shadow-[inset_0_0_0_2px_var(--color-transfer)]"
+            class="h-full min-w-1 bg-transfer-3 first:rounded-l-md data-[grew]:shadow-[inset_0_0_0_2px_var(--color-transfer)]"
           />
           <span class="flex h-full min-w-0 flex-1 items-center gap-1.5 overflow-hidden rounded-r-md border-2 border-l-0 border-dashed border-ink-2 bg-page px-3 text-small font-semibold whitespace-nowrap text-ink">
-            {@hours} h to learn
-            <span class="font-normal text-muted max-[760px]:hidden">{@sessions} sessions of 20 min</span>
+            {@hours}&nbsp;h to learn
+            <span class="font-normal text-muted max-[760px]:hidden">{@sessions} sessions of 20&nbsp;min</span>
           </span>
           <span
             :if={@moved?}
@@ -456,7 +497,7 @@ defmodule SwitchbackWeb.GapComponents do
         >
           <span aria-hidden="true" class={["mt-1 size-3.5 shrink-0 rounded-xs", fill]} />
           <span>
-            <b class="font-bold text-ink">{hours} h</b> {text}
+            <b class="font-bold text-ink">{hours}&nbsp;h</b> {text}
             <span class="block text-caption text-muted">{source}</span>
           </span>
         </li>

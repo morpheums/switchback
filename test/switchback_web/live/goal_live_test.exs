@@ -56,6 +56,19 @@ defmodule SwitchbackWeb.GoalLiveTest do
     refute has_element?(view, "[data-trail]")
   end
 
+  test "the Goal | Gap analysis switch marks Goal current and links to Gap analysis", %{
+    conn: conn
+  } do
+    {:ok, view, _html} = live(conn, ~p"/goal")
+
+    assert has_element?(view, "#goal-gap-switch #switch-goal[aria-current=page]")
+    refute has_element?(view, "#switch-gap[aria-current]")
+    assert has_element?(view, ~s(#switch-gap[href="/gap"]))
+
+    view |> element("#switch-gap") |> render_click()
+    assert_redirect(view, ~p"/gap")
+  end
+
   defp pick_role(view, role, stack \\ "any") do
     view |> element("#template-#{role}") |> render_click()
     view |> element("#stack-choice-#{stack}") |> render_click()
@@ -109,6 +122,37 @@ defmodule SwitchbackWeb.GoalLiveTest do
     assert has_element?(view, "#goal-skill-#{skills["SQL"].id}")
     assert has_element?(view, "#goal-skill-#{skills["Elixir"].id}")
     assert has_element?(view, "#distance-slot [data-distance=far]")
+  end
+
+  test "the lede names the home stack the goal is far from, and drops the phrase without one", %{
+    conn: conn,
+    learner: learner
+  } do
+    {:ok, view, _html} = live(conn, ~p"/goal")
+    pick_role(view, "backend-engineer", "stack-elixir")
+    assert has_element?(view, "#goal-home[data-home='TypeScript (Node.js)']")
+
+    learner |> Ecto.Changeset.change(home_stack: nil) |> Repo.update!()
+    {:ok, view, _html} = live(conn, ~p"/goal")
+    assert has_element?(view, "#goal-title")
+    refute has_element?(view, "#goal-home")
+  end
+
+  test "the skills card key lists only the families in use, and the dashed entry", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    Repo.update!(Ecto.Changeset.change(skills["Elixir"], kind: :language))
+    {:ok, view, _html} = live(conn, ~p"/goal")
+    pick_role(view, "backend-engineer", "stack-elixir")
+
+    kinds = scope |> Learners.list_goal_skills() |> Enum.map(& &1.skill.kind) |> Enum.uniq()
+    assert length(kinds) == 2
+
+    for kind <- kinds, do: assert(has_element?(view, "#family-key [data-family=#{kind}]"))
+    refute has_element?(view, "#family-key [data-family=framework]")
+    assert has_element?(view, "#family-key [data-learn]")
   end
 
   test "a role offers only its own stacks, the recommended one first and the rest behind Other stacks",
@@ -648,7 +692,7 @@ defmodule SwitchbackWeb.GoalLiveTest do
       assert has_element?(view, "#to-gap")
     end
 
-    test "the goal skills are one table with You have and a target meter", %{
+    test "the goal skills are one table with a Have to need line per skill", %{
       conn: conn,
       scope: scope,
       skills: skills
@@ -656,10 +700,74 @@ defmodule SwitchbackWeb.GoalLiveTest do
       {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: skills["SQL"].id, level: 2})
       {:ok, view, _html} = live(conn, ~p"/goal")
       pick_role(view, "backend-engineer")
+      sql = skills["SQL"].id
+      docker = skills["Docker"].id
 
       assert has_element?(view, "table#goal-table caption")
-      assert has_element?(view, "#have-#{skills["SQL"].id}", "2")
-      assert has_element?(view, "#have-#{skills["Docker"].id} .sr-only", "New to you")
+      assert has_element?(view, "#goal-skill-#{sql} [data-part=meter][data-held='2']")
+      assert has_element?(view, "#goal-skill-#{docker} [data-part=meter][data-held='0']")
+      assert has_element?(view, "#goal-skill-#{docker} [data-sub=new]")
+
+      assert has_element?(
+               view,
+               "#goal-skill-#{sql} [data-part=meter][data-target='#{stored_target(scope, sql)}']"
+             )
+    end
+
+    test "a drafted target shows what it was, and a saved one shows nothing", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+      pick_role(view, "backend-engineer")
+      id = skills["SQL"].id
+      saved = stored_target(scope, id)
+      draft = if saved == 5, do: 4, else: saved + 1
+
+      refute has_element?(view, "#target-was-#{id}")
+      set_target(view, id, draft)
+
+      assert has_element?(view, "#target-was-#{id}[data-was='#{saved}']")
+      assert has_element?(view, "#goal-skill-#{id} [data-part=meter][data-target='#{draft}']")
+
+      view |> element("#cancel-target-#{id}") |> render_click()
+      refute has_element?(view, "#target-was-#{id}")
+    end
+
+    test "the lede counts the skills held at the level, part-way and new", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+      pick_role(view, "backend-engineer")
+      assert has_element?(view, "#goal-title[data-at='0'][data-part='0'][data-new='6']")
+
+      for name <- ["SQL", "Git"] do
+        id = skills[name].id
+
+        {:ok, _} =
+          Learners.put_profile_skill(scope, %{skill_id: id, level: stored_target(scope, id)})
+      end
+
+      docker = skills["Docker"].id
+      {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: docker, level: 1})
+      set_target(view, docker, 3)
+      view |> form("#level-form-#{docker}") |> render_submit()
+      {:ok, view, _html} = live(conn, ~p"/goal")
+
+      assert has_element?(view, "#goal-title[data-at='2'][data-part='1'][data-new='3']")
+      assert has_element?(view, "#goal-title [data-clause=part]", "Docker")
+
+      for name <- ["REST API", "Microservices"] do
+        {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: skills[name].id, level: 1})
+      end
+
+      {:ok, view, _html} = live(conn, ~p"/goal")
+
+      assert has_element?(view, "#goal-title[data-at='2'][data-part='3'][data-new='1']")
+      assert has_element?(view, "#goal-title [data-clause=part]", "3 are part-way")
     end
 
     test "a goal skill already held is refused, so a stale event cannot reset its level", %{

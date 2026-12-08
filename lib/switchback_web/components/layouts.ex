@@ -149,7 +149,7 @@ defmodule SwitchbackWeb.Layouts do
                 <span
                   :if={@ribbon == :progress and key == :progress}
                   id="today-marker"
-                  class="rounded-[4px] bg-on-shell px-1.5 py-0.5 text-tick leading-none font-heavy text-shell"
+                  class="rounded-[4px] bg-on-shell px-1.5 py-0.5 text-tick leading-none font-heavy text-shell max-[760px]:absolute max-[760px]:top-0.5 max-[760px]:right-1 max-[760px]:px-1"
                 >
                   Today
                 </span>
@@ -552,9 +552,12 @@ defmodule SwitchbackWeb.Layouts do
         <span class="text-on-shell-muted">Your goal:</span>
         <strong class="font-semibold text-on-shell">{Switchback.Tiers.target_name(@goal.title)}</strong>
       </span>
-      <span :if={@distance} class="shrink-0 rounded-full bg-page px-2.5 py-0.5">
-        <SwitchbackWeb.DistanceBadge.badge distance={@distance} />
-      </span>
+      <SwitchbackWeb.DistanceBadge.badge
+        :if={@distance}
+        distance={@distance}
+        variant={:dark}
+        class="shrink-0"
+      />
       <.link :if={@link} id="change-goal" navigate={~p"/goal"} class={bar_link()}>Change goal</.link>
     </p>
     <p :if={!@goal} id="no-goal" class={head_class()}>

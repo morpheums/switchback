@@ -41,24 +41,24 @@ defmodule SwitchbackWeb.PathComponents do
       >
         Learning path
       </h1>
-      <p :if={!@goal} id="path-no-goal" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
+      <p :if={!@goal} id="path-no-goal" class="mt-2.5 max-w-[66ch] text-lead text-ink-2">
         No goal yet. Set one to see what you need.
       </p>
-      <p :if={@nothing?} id="path-nothing" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
+      <p :if={@nothing?} id="path-nothing" class="mt-2.5 max-w-[66ch] text-lead text-ink-2">
         Nothing to learn yet: you already meet the goal.
       </p>
-      <p :if={@plan && !@nothing?} id="path-lede" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
+      <p :if={@plan && !@nothing?} id="path-lede" class="mt-2.5 max-w-[66ch] text-lead text-ink-2">
         {count(length(@rows), "step")} to the goal. You finish on <b
           id="finish-date"
           class="font-semibold text-ink"
-        ><.tween id="finish-date-text">{Format.weekday_date(@plan.finish_date, @today)}</.tween></b>: {count(
+        ><.tween id="finish-date-text" value={Format.weekday_date(@plan.finish_date, @today)} /></b>: {count(
           @plan.weeks,
           "week"
-        )} at {@current_scope.learner.minutes_per_day} minutes a day, {days_label(
+        )} at {@current_scope.learner.minutes_per_day}&nbsp;minutes a day, {days_label(
           @current_scope.learner.weekdays
         )}.
         <span :if={@saved_hours > 0}>
-          What you already know saves <b class="font-semibold text-transfer"><.tween id="path-saved-hours" unit=" h">{@saved_hours}</.tween></b>.
+          What you already know saves <b class="font-semibold text-transfer"><.tween id="path-saved-hours" value={@saved_hours} unit=" h" /></b>.
         </span>
       </p>
       <:field>
@@ -189,7 +189,7 @@ defmodule SwitchbackWeb.PathComponents do
             aria-expanded={to_string(@budget_open?)}
             aria-controls="budget-drawer"
           >
-            {@current_scope.learner.minutes_per_day} min a day · {days_label(
+            {@current_scope.learner.minutes_per_day}&nbsp;min a day · {days_label(
               @current_scope.learner.weekdays
             )}
             <.icon
@@ -267,10 +267,12 @@ defmodule SwitchbackWeb.PathComponents do
   attr :rule, :map, default: nil
   attr :numbers, :map, required: true
   attr :today, Date, required: true
+  attr :today_info, :map, default: nil, doc: "`Paths.today/3`; its session numbers today's step"
 
   def steps_section(assigns) do
     assigns =
       assign(assigns,
+        session: assigns.today_info && assigns.today_info.session,
         tab_stop_id: tab_stop_id(assigns.pinned, assigns.rows),
         last_kind: assigns.rows |> List.last() |> then(&(&1 && &1.skill.kind)) || :tool,
         kinds: assigns.rows |> Enum.map(& &1.skill.kind) |> Enum.uniq(),
@@ -287,16 +289,6 @@ defmodule SwitchbackWeb.PathComponents do
           interchange={@interchange?}
         />
       </.card_head>
-      <p :if={@pinned} id="pin-line" class="px-5 pb-2 text-small text-ink-2">
-        Pinned: <b class="font-semibold text-ink">{pinned_name(@rows, @pinned)}</b>
-        ·
-        <button
-          id="clear-pin"
-          type="button"
-          phx-click="clear_pin"
-          class="cursor-pointer underline underline-offset-2 hover:text-ink"
-        >Clear</button>
-      </p>
       <p
         :if={@missing_step}
         id="step-missing"
@@ -324,7 +316,7 @@ defmodule SwitchbackWeb.PathComponents do
           <colgroup>
             <col style="width: 56px" />
             <col />
-            <col style="width: 190px" />
+            <col style="width: 150px" />
             <col style="width: 176px" />
             <col style="width: 72px" />
             <col style="width: 48px" />
@@ -335,7 +327,7 @@ defmodule SwitchbackWeb.PathComponents do
                 <span class="sr-only">Station</span>
               </th>
               <th scope="col" class={[th_class(), "text-left"]}>Step</th>
-              <th scope="col" class={[th_class(), "text-left"]}>Level</th>
+              <th scope="col" data-col="level" class={[th_class(), "text-left"]}>Have → need</th>
               <th scope="col" class={[th_class(), "text-left"]}>Dates</th>
               <th scope="col" class={[th_class(), "text-right"]}>Time</th>
               <th scope="col" class={th_class()}><span class="sr-only">Details</span></th>
@@ -347,6 +339,7 @@ defmodule SwitchbackWeb.PathComponents do
             row={row}
             today={@today}
             open?={row.id == @pinned}
+            session={@session}
             tab_stop?={row.id == @tab_stop_id}
             rule={@rule}
             numbers={@numbers}
@@ -370,9 +363,11 @@ defmodule SwitchbackWeb.PathComponents do
                 </span>
               </th>
               <td id="steps-total" data-cell="hours" class="px-3 text-right font-bold tabular-nums">
-                <span class="sr-only">In all </span><.tween id="steps-total-hours" unit=" h">
-                  {@plan.total_hours}
-                </.tween>
+                <span class="sr-only">In all </span><.tween
+                  id="steps-total-hours"
+                  value={@plan.total_hours}
+                  unit=" h"
+                />
               </td>
               <td></td>
             </tr>
@@ -396,8 +391,6 @@ defmodule SwitchbackWeb.PathComponents do
 
   defp tab_stop_id(nil, [%{id: id} | _rows]), do: id
   defp tab_stop_id(pinned, _rows), do: pinned
-
-  defp pinned_name(rows, id), do: Enum.find_value(rows, &(&1.id == id && &1.step.skill_name))
 
   defp td, do: "h-16 border-b border-line px-3 align-middle whitespace-nowrap"
 
@@ -549,6 +542,7 @@ defmodule SwitchbackWeb.PathComponents do
   attr :row, :map, required: true
   attr :today, Date, required: true
   attr :open?, :boolean, required: true
+  attr :session, :map, default: nil
   attr :tab_stop?, :boolean, required: true
   attr :rule, :map, default: nil
   attr :numbers, :map, required: true
@@ -592,11 +586,17 @@ defmodule SwitchbackWeb.PathComponents do
                 <span class={["font-label", LevelLine.family_text(@row.skill.kind)]}>
                   {LevelLine.family_name(@row.skill.kind)}
                 </span>
-                <span :if={@row.slot.sessions > 0}>
+                <span :if={@row.slot.sessions > 0 and !(@row.current? and @session)}>
                   · {Format.plural(@row.slot.sessions, "session")}
                 </span>
-                <span :if={@row.current?} id="today-tag" class="font-semibold text-ink">
-                  · Today<span class="sr-only">, continue here</span>
+                <span
+                  :if={@row.current?}
+                  id="today-tag"
+                  data-session={@session && @session.number}
+                  data-of={@session && @session.planned}
+                  class="font-semibold text-ink"
+                >
+                  · today<span :if={@session}>, session {@session.number} of {@session.planned}</span><span class="sr-only">, continue here</span>
                 </span>
                 <span :if={@row.helper}>
                   · {@row.helper.name} saves <b class="font-semibold text-transfer">{@row.saves} h</b>
@@ -606,15 +606,19 @@ defmodule SwitchbackWeb.PathComponents do
           </span>
         </th>
         <td data-level data-cell="level" data-label="Level" class={[td(), "text-ink-2 tabular-nums"]}>
-          <span class="inline-flex items-center gap-2.5">
-            <LevelLine.level_meter
-              held={@row.step.held_level}
-              target={@row.step.target_level}
-              kind={@row.skill.kind}
-            />
-            <span>
-              {@row.step.held_level}<span aria-hidden="true"> → </span><span class="sr-only"> to </span>{@row.step.target_level}
+          <span class="inline-flex flex-col items-start gap-1">
+            <span class="inline-flex items-center gap-2.5">
+              <LevelLine.level_meter
+                held={@row.step.held_level}
+                target={@row.step.target_level}
+                kind={@row.skill.kind}
+                width={72}
+              />
+              <span>
+                {@row.step.held_level}<span aria-hidden="true"> → </span><span class="sr-only"> to </span>{@row.step.target_level}
+              </span>
             </span>
+            <LevelLine.estimate_chip :if={@row.estimate?} />
           </span>
         </td>
         <td data-dates data-cell="dates" data-label="Dates" class={[td(), "text-ink-2"]}>
@@ -646,7 +650,7 @@ defmodule SwitchbackWeb.PathComponents do
       <tr :if={@open?} id={"step-detail-#{@row.id}"} data-detail>
         <td data-cell="seg" class={seg(false)} style={fam(@row.skill.kind)}></td>
         <td colspan="5" data-cell="detail" class="px-3 pt-1 pb-4">
-          <.detail row={@row} rule={@rule} numbers={@numbers} />
+          <.detail row={@row} rule={@rule} numbers={@numbers} session={@session} />
         </td>
       </tr>
     </tbody>
@@ -672,6 +676,11 @@ defmodule SwitchbackWeb.PathComponents do
     |> Enum.join(", ")
   end
 
+  defp sessions_text(%{current?: true}, %{planned: planned, done: done, remaining: left}),
+    do: "#{Format.plural(planned, "session")} · #{done} done, #{left} left"
+
+  defp sessions_text(row, _session), do: Format.plural(row.slot.sessions, "session")
+
   attr :slot, :any, required: true
   attr :today, Date, required: true
 
@@ -693,6 +702,7 @@ defmodule SwitchbackWeb.PathComponents do
   attr :row, :map, required: true
   attr :rule, :map, default: nil
   attr :numbers, :map, required: true
+  attr :session, :map, default: nil
 
   defp detail(assigns) do
     ~H"""
@@ -708,16 +718,40 @@ defmodule SwitchbackWeb.PathComponents do
         </dd>
         <dt class="text-caption font-label text-muted">Helped by</dt>
         <dd id={"helped-by-#{@row.id}"} class="text-ink-2">
-          <%= if @row.helper do %>
-            {@row.helper.name}
-            <b class="font-semibold text-ink"><span class="sr-only">level </span>{@row.helper.level}</b>
-            · {@row.helper.percent}% of the step skipped · <.credit_source helper={@row.helper} />
-          <% else %>
-            Nothing you know
+          <%= cond do %>
+            <% @row.helper -> %>
+              {@row.helper.name}
+              <b class="font-semibold text-ink"><span class="sr-only">level </span>{@row.helper.level}</b>
+              · {@row.helper.percent}% of the step skipped · <.credit_source helper={@row.helper} />
+            <% @row.status == :partial -> %>
+              You are at level {@row.held} already
+            <% true -> %>
+              Nothing you know
           <% end %>
         </dd>
         <dt class="text-caption font-label text-muted">Time</dt>
-        <dd id={"time-#{@row.id}"} class="text-ink-2">{@row.estimate.reason}</dd>
+        <dd
+          id={"time-#{@row.id}"}
+          data-zero={@row.zero}
+          data-saved={@row.saves}
+          data-net={@row.zero - @row.saves}
+          class="text-ink-2"
+        >
+          <%= if @row.saves > 0 do %>
+            {@row.zero} h from zero
+            <span :if={@row.already > 0}>
+              − <b data-saving class="font-semibold text-transfer">{@row.already} h</b>, you are at level {@row.held}
+            </span>
+            <span :if={@row.carry > 0 and @row.helper}>
+              − <b data-saving class="font-semibold text-transfer">{@row.carry} h</b>, you know {@row.helper.name} at level {@row.helper.level}
+            </span>
+            = <b class="font-semibold text-ink">{@row.zero - @row.saves} h</b>,
+          <% else %>
+            {@row.estimate.reason} ·
+          <% end %>
+          {sessions_text(@row, @session)}
+          <LevelLine.estimate_chip :if={@row.estimate?} />
+        </dd>
         <dt class="text-caption font-label text-muted">Why here</dt>
         <dd id={"why-here-#{@row.id}"} class="max-w-[62ch] text-ink-2">{@row.step.reason}</dd>
       </dl>

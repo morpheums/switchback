@@ -89,6 +89,18 @@ defmodule SwitchbackWeb.PathLiveTest do
       refute has_element?(view, "#steps-table")
     end
 
+    test "the lede has no space before a period or colon, and hours and minutes keep their numbers",
+         %{conn: conn, scope: scope, skills: skills} do
+      set_goal(scope, skills)
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      text =
+        view |> element("#path-lede") |> render() |> LazyHTML.from_fragment() |> LazyHTML.text()
+
+      refute text =~ ~r/[\s\x{00A0}][.:]/u
+      assert text =~ ~r/\d\x{00A0}minutes/u
+    end
+
     test "lists the steps in order with hours, sessions and the reason", %{
       conn: conn,
       scope: scope,
@@ -99,7 +111,7 @@ defmodule SwitchbackWeb.PathLiveTest do
       {:ok, view, _html} = live(conn, ~p"/path")
 
       assert step_ids(view) == Enum.map(plan.steps, & &1.skill_id)
-      assert has_element?(view, "#steps-total", "In all #{plan.total_hours} h")
+      assert has_element?(view, "#steps-total", "In all #{plan.total_hours}\u00A0h")
 
       [first | _] = plan.steps
       assert has_element?(view, "#step-#{first.skill_id}[data-current]")
@@ -193,7 +205,7 @@ defmodule SwitchbackWeb.PathLiveTest do
       {:ok, view, _html} = live(conn, ~p"/path")
 
       [first | _] = plan.steps
-      assert has_element?(view, "#step-#{first.skill_id} #today-tag", "Today")
+      assert has_element?(view, "#step-#{first.skill_id} #today-tag", ~r/today/)
 
       assert view
              |> render()
@@ -281,10 +293,51 @@ defmodule SwitchbackWeb.PathLiveTest do
       {:ok, plan} = Paths.current(scope)
       {:ok, view, _html} = live(conn, ~p"/path")
 
-      for slot <- Paths.path_steps(plan) do
+      for slot <- tl(Paths.path_steps(plan)) do
         sub = view |> element("#step-#{slot.step.skill_id} [data-part=sub]") |> render() |> text()
         assert sub =~ "#{slot.sessions} session"
       end
+    end
+
+    test "today's step counts its session out of the planned ones", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      {:ok, plan} = Paths.current(scope)
+      %{session: session} = Paths.today(scope, Switchback.Clock.today(), plan)
+      first = hd(Paths.path_steps(plan)).step.skill_id
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      assert has_element?(
+               view,
+               "#step-#{first} #today-tag[data-session='#{session.number}'][data-of='#{session.planned}']"
+             )
+
+      assert view
+             |> render()
+             |> LazyHTML.from_fragment()
+             |> LazyHTML.query("[data-of]")
+             |> Enum.count() == 1
+    end
+
+    test "a held level that is an estimate carries the Estimate chip in the level column", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills, [{"Elixir", 3}, {"Phoenix", 3}])
+      Learners.put_profile_skill(scope, %{skill_id: skills["Elixir"].id, level: 2})
+
+      Learners.put_profile_skill(scope, %{skill_id: skills["Phoenix"].id, level: 1},
+        confirm: true
+      )
+
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      assert has_element?(view, "#step-#{skills["Elixir"].id} [data-level] [data-estimate]")
+      refute has_element?(view, "#step-#{skills["Phoenix"].id} [data-estimate]")
     end
 
     test "an open step lays its facts out as labelled rows", %{
@@ -399,6 +452,69 @@ defmodule SwitchbackWeb.PathLiveTest do
       refute has_element?(view, "#banner-line", "after a check")
     end
 
+    test "a part-way step's Time row is the worked sum from zero, with the Estimate chip", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills, [{"Elixir", 3}])
+      Learners.put_profile_skill(scope, %{skill_id: skills["Elixir"].id, level: 2})
+      elixir = skills["Elixir"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+      view |> element("#open-#{elixir}") |> render_click()
+
+      assert has_element?(
+               view,
+               "#time-#{elixir}[data-zero='4'][data-saved='2'][data-net='2']"
+             )
+
+      assert has_element?(view, "#time-#{elixir} [data-saving]", "2 h")
+      assert has_element?(view, "#time-#{elixir} [data-estimate]")
+    end
+
+    test "a confirmed level has no Estimate chip on the Time row", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills, [{"Elixir", 3}])
+      Learners.put_profile_skill(scope, %{skill_id: skills["Elixir"].id, level: 2}, confirm: true)
+      elixir = skills["Elixir"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+      view |> element("#open-#{elixir}") |> render_click()
+
+      assert has_element?(view, "#time-#{elixir}[data-zero='4']")
+      refute has_element?(view, "#time-#{elixir} [data-estimate]")
+    end
+
+    test "an open step shows no Pinned line; its chevron closes it", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills)
+      elixir = skills["Elixir"].id
+      {:ok, view, _html} = live(conn, ~p"/path")
+      view |> element("#open-#{elixir}") |> render_click()
+
+      assert has_element?(view, "#step-detail-#{elixir}")
+      refute has_element?(view, "#pin-line")
+      refute has_element?(view, "#clear-pin")
+
+      view |> element("#open-#{elixir}") |> render_click()
+      refute has_element?(view, "#step-detail-#{elixir}")
+    end
+
+    test "the level column is headed Have to need", %{conn: conn, scope: scope, skills: skills} do
+      set_goal(scope, skills)
+      {:ok, view, _html} = live(conn, ~p"/path")
+
+      assert has_element?(view, "#steps-table th[data-col=level]")
+
+      assert view |> element("#steps-table th[data-col=level]") |> render() |> text() =~
+               "Have → need"
+    end
+
     test "shows the hours math, and one row is open at a time", %{
       conn: conn,
       scope: scope,
@@ -435,7 +551,7 @@ defmodule SwitchbackWeb.PathLiveTest do
       assert has_element?(
                view,
                "#budget-toggle[aria-expanded=false]",
-               "20 min a day · Mon to Fri"
+               "20\u00A0min a day · Mon to Fri"
              )
 
       refute has_element?(view, "#budget-drawer")
@@ -474,7 +590,7 @@ defmodule SwitchbackWeb.PathLiveTest do
 
       assert finish_text(view) != before
       assert Learners.get_learner(scope.learner.id).minutes_per_day == 40
-      assert has_element?(view, "#budget-toggle", "40 min a day · Mon to Fri")
+      assert has_element?(view, "#budget-toggle", "40\u00A0min a day · Mon to Fri")
       assert String.to_integer(sessions.()) < String.to_integer(before_sessions)
       assert flag.() != before_flag
     end
@@ -492,7 +608,7 @@ defmodule SwitchbackWeb.PathLiveTest do
       |> render_change()
 
       assert Learners.get_learner(scope.learner.id).minutes_per_day == 45
-      assert has_element?(view, "#budget-toggle", "45 min a day")
+      assert has_element?(view, "#budget-toggle", "45\u00A0min a day")
       refute has_element?(view, "#budget-minutes-error")
     end
 
@@ -861,13 +977,13 @@ defmodule SwitchbackWeb.PathLiveTest do
     } do
       set_goal(scope, skills)
       {:ok, view, _html} = live(conn, ~p"/path")
-      assert has_element?(view, "#path-lede", "at 20 minutes a day")
+      assert has_element?(view, "#path-lede", "at 20\u00A0minutes a day")
 
       {:ok, _} = Learners.set_time_budget(scope, %{minutes_per_day: 40})
       {:ok, _} = Paths.current_with_version(scope)
 
-      assert has_element?(view, "#path-lede", "at 40 minutes a day")
-      assert has_element?(view, "#budget-toggle", "40 min a day")
+      assert has_element?(view, "#path-lede", "at 40\u00A0minutes a day")
+      assert has_element?(view, "#budget-toggle", "40\u00A0min a day")
     end
   end
 

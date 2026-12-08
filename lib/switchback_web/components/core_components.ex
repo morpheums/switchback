@@ -199,11 +199,12 @@ defmodule SwitchbackWeb.CoreComponents do
   """
   attr :id, :string, required: true
   attr :unit, :string, default: "", doc: "text that follows the value and never changes"
-  slot :inner_block, required: true
+  attr :value, :any, required: true, doc: "the number or date text, with no surrounding space"
 
   def tween(assigns) do
+    assigns = update(assigns, :unit, &String.replace(&1, " ", " "))
+
     ~H"""
-    <span id={@id} phx-hook=".Tween">{render_slot(@inner_block)}</span>{@unit}
     <script :type={Phoenix.LiveView.ColocatedHook} name=".Tween">
       export default {
         mounted() {
@@ -253,6 +254,7 @@ defmodule SwitchbackWeb.CoreComponents do
         }
       }
     </script>
+    <span id={@id} phx-hook=".Tween">{@value}</span>{@unit}
     """
   end
 
@@ -308,7 +310,7 @@ defmodule SwitchbackWeb.CoreComponents do
       aria-labelledby={"#{@id}-title"}
       class="flex min-w-0 flex-col items-end gap-2.5 text-right max-[900px]:items-start max-[900px]:text-left max-[760px]:items-stretch"
     >
-      <p class="text-small text-muted">
+      <p class="text-small text-balance text-muted">
         <span id={"#{@id}-title"} class="font-semibold text-ink-2">{@title}</span><span :if={@meta}> · {@meta}</span>
       </p>
       <div
@@ -318,6 +320,32 @@ defmodule SwitchbackWeb.CoreComponents do
         {render_slot(@inner_block)}
       </div>
     </section>
+    """
+  end
+
+  @doc "The two-item switch above the Goal and Gap analysis headings."
+  attr :current, :atom, required: true, values: [:goal, :gap]
+
+  def goal_gap_switch(assigns) do
+    ~H"""
+    <ul id="goal-gap-switch" aria-label="Goal and gap" class="mb-3 flex list-none gap-1 p-0">
+      <li :for={{key, label, path} <- [{:goal, "Goal", "/goal"}, {:gap, "Gap analysis", "/gap"}]}>
+        <.link
+          id={"switch-#{key}"}
+          navigate={path}
+          aria-current={@current == key && "page"}
+          class={[
+            "inline-flex h-[30px] items-center rounded-[7px] px-[11px] text-small font-semibold no-underline transition-colors duration-(--dur-fast) ease-out",
+            if(@current == key,
+              do: "bg-page text-ink shadow-[inset_0_0_0_1px_var(--color-line-strong)]",
+              else: "text-ink-2 hover:bg-line"
+            )
+          ]}
+        >
+          {label}
+        </.link>
+      </li>
+    </ul>
     """
   end
 
@@ -377,11 +405,11 @@ defmodule SwitchbackWeb.CoreComponents do
   def card_head(assigns) do
     ~H"""
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pt-3.5 pb-3">
-      <h2 id={@id} class="text-title font-semibold tracking-title">
+      <h2 id={@id} data-count={@count} class="text-title font-semibold tracking-title">
         {@title}<span :if={@count} class="ml-1.5 font-normal text-muted">{@count}</span>
       </h2>
       {render_slot(@inner_block)}
-      <div class="ml-auto flex flex-wrap items-center gap-2">{render_slot(@tools)}</div>
+      <div class="ml-auto flex flex-wrap items-center justify-end gap-2">{render_slot(@tools)}</div>
     </div>
     """
   end

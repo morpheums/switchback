@@ -86,7 +86,7 @@ defmodule SwitchbackWeb.ConnectedViewsTest do
     assert has_element?(view, "#bar-#{phoenix}[aria-pressed=true]")
     assert has_element?(view, "#bar-#{docker}[aria-pressed=false]")
     assert has_element?(view, "#step-detail-#{phoenix}")
-    assert has_element?(view, "#pin-line", "Phoenix")
+    refute has_element?(view, "#pin-line")
 
     view |> element("#bar-#{phoenix}") |> render_click()
     assert_patch(view, ~p"/path")
@@ -133,7 +133,7 @@ defmodule SwitchbackWeb.ConnectedViewsTest do
 
     {:ok, view, _html} = live(conn, ~p"/path?step=#{number}")
     assert has_element?(view, "#path-views[data-pinned=\"#{phoenix}\"]")
-    assert has_element?(view, "#pin-line", "Phoenix")
+    assert has_element?(view, "#step-detail-#{phoenix}")
   end
 
   test "the plot is one tab stop, on the pinned bar once there is a pin", %{

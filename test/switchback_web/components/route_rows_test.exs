@@ -16,6 +16,8 @@ defmodule SwitchbackWeb.RouteRowsTest do
         status: :missing,
         auto?: false,
         held: 0,
+        estimate?: false,
+        held_source: nil,
         target: 3,
         needs_first: [],
         helper: nil,
@@ -86,7 +88,80 @@ defmodule SwitchbackWeb.RouteRowsTest do
     assert doc |> LazyHTML.query("#helped-by-1") |> LazyHTML.text() =~ "level 2 already"
     assert doc |> LazyHTML.query("#helped-by-2") |> LazyHTML.text() =~ "Nothing you know"
     assert doc |> LazyHTML.query("#needs-first-2") |> LazyHTML.text() =~ "Nothing"
-    assert doc |> LazyHTML.query("#saves-2") |> LazyHTML.text() =~ "No saving"
+    assert count(doc, "#time-1 [data-part=saving]") == 1
+    assert count(doc, "#time-2 [data-part=saving]") == 0
+  end
+
+  test "a row has the mock's four columns and a chevron that opens its detail" do
+    doc =
+      layout([row(1, "Docker", 1, saves: 5, hours: 3), row(2, "Elixir", 2, [])]) |> render_rows()
+
+    assert count(doc, "#gap-table thead th") == 5
+    assert count(doc, "#gap-row-1 > :is(td, th)") == 5
+    assert count(doc, "#open-1[aria-controls=gap-detail-1][aria-expanded=false]") == 1
+    assert count(doc, "#gap-detail-1[hidden]") == 1
+
+    assert doc |> LazyHTML.query("#time-1 [data-part=saving]") |> LazyHTML.attribute("data-hours") ==
+             ["5"]
+  end
+
+  test "the total row counts the steps" do
+    doc = layout([row(1, "Docker", 1, []), row(2, "Elixir", 2, [])]) |> render_rows()
+
+    assert count(doc, "#route-total[data-steps='2']") == 1
+    assert doc |> LazyHTML.query("#route-total th") |> LazyHTML.text() =~ "In all, 2 steps"
+  end
+
+  test "Needs first and Remove live in the detail, and an automatic step cannot be removed" do
+    doc =
+      layout([
+        row(1, "One", 1, auto?: true),
+        row(2, "Two", 2, needs_first: [Map.put(ref(1, "One"), :number, 1)])
+      ])
+      |> render_rows()
+
+    assert count(doc, "#gap-detail-2 #needs-first-2") == 1
+    assert count(doc, "#gap-detail-2 #remove-2") == 1
+    assert count(doc, "#gap-row-2 #remove-2") == 0
+    assert count(doc, "#remove-1") == 0
+    assert count(doc, "#pin-2 [data-sub=after][data-after=One]") == 1
+  end
+
+  test "the Estimate chip shows under the held level and by the helper only when they are estimates" do
+    helper =
+      Map.merge(ref(9, "Express.js"), %{level: 3, percent: 40, family: "x", estimate?: true})
+
+    doc =
+      layout([
+        row(1, "Docker", 1, status: :partial, held: 2, estimate?: true, held_source: :github),
+        row(2, "Phoenix", 2, helper: helper, saves: 3),
+        row(3, "Git", 3, status: :partial, held: 1)
+      ])
+      |> render_rows()
+
+    assert count(doc, "#have-1 [data-estimate]") == 1
+    assert count(doc, "#have-3 [data-estimate]") == 0
+    assert count(doc, "#helped-by-2 [data-estimate]") == 1
+    assert count(doc, "#helped-by-1 [data-estimate]") == 0
+  end
+
+  test "a pinned step with a check opens its detail, and the others stay closed" do
+    check = %{
+      skill_id: 1,
+      question: "q",
+      answer: "a",
+      reason: "r",
+      verdict: :shown,
+      updated_at: ~U[2026-12-07 10:00:00Z]
+    }
+
+    doc =
+      layout([row(1, "One", 1, []), row(2, "Two", 2, [])])
+      |> render_rows(pinned: 1, checks: %{1 => check})
+
+    assert count(doc, "#gap-detail-1:not([hidden]) #check-detail-1") == 1
+    assert count(doc, "#open-1[aria-expanded=true]") == 1
+    assert count(doc, "#gap-detail-2[hidden]") == 1
   end
 
   test "only one row button is a tab stop: the pinned step, else the first" do
@@ -123,7 +198,7 @@ defmodule SwitchbackWeb.RouteRowsTest do
       |> render_rows()
 
     assert doc |> LazyHTML.query("#route-hours") |> LazyHTML.text() =~ "14 h"
-    assert doc |> LazyHTML.query("#route-saves") |> LazyHTML.text() =~ "−8 h"
+    assert doc |> LazyHTML.query("#route-saves") |> LazyHTML.text() =~ "8\u00A0h"
     assert doc |> LazyHTML.query("#held-skills #held-5") |> LazyHTML.text() =~ "Git"
   end
 

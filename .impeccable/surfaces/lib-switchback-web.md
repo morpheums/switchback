@@ -15,6 +15,8 @@ Constraints: Phoenix LiveView and HEEx, Tailwind 4 tokens in assets/css/app.css,
 
 Approved comp (code-led critique reference): .impeccable/mocks/decision/transit-line.png and transit-line.html.
 
+Build reference (owner-approved 2026-12-07, with every recommendation that came with them): the revised screen mockups .impeccable/mocks/screens/{goal,gap,path,progress}.html, the revised comp transit-line.html with its captures .impeccable/mocks/screens/shots/transit-line-profile-{1440,390}.png, and every state shot in .impeccable/mocks/screens/shots/. Where the build and the decision comp differ, these win.
+
 ## Direction contract
 
 THESIS: The route to a new stack drawn as a rail line: each skill a station, everything you already know an interchange that saves time, the finish date an arrival. It refuses the category's one-hue course dashboard with progress rings and tinted cards.

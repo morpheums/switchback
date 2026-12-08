@@ -275,6 +275,31 @@ defmodule Switchback.Paths do
     end
   end
 
+  @doc "The plan as it would be once `skill_id` is marked done, as `complete_step/2` would leave it; nothing is stored."
+  @spec preview_completion(Scope.t(), pos_integer()) ::
+          {:ok, Plan.t()} | {:error, :no_goal | :not_a_step}
+  def preview_completion(%Scope{} = scope, skill_id) do
+    with {:ok, inputs} <- inputs(scope),
+         {:ok, plan} <- current(scope),
+         %Step{} = step <- Enum.find(plan.steps, &(&1.skill_id == skill_id)) do
+      level = completion_level(step)
+
+      profile =
+        case Enum.split_with(inputs.profile, &(&1.skill_id == skill_id)) do
+          {[], rest} ->
+            [%Learners.ProfileSkill{skill_id: skill_id, level: level, confirmed: true} | rest]
+
+          {held, rest} ->
+            Enum.map(held, &%{&1 | level: level, confirmed: true}) ++ rest
+        end
+
+      {:ok, build(%{inputs | profile: profile}, logged_minutes(scope))}
+    else
+      nil -> {:error, :not_a_step}
+      {:error, _} = error -> error
+    end
+  end
+
   @doc "Hours and finish date now and with `skill_id` at `level`, as `{now, with_change}` pairs; nothing is stored."
   @spec target_impact(Scope.t(), pos_integer(), 1..5) ::
           {:ok, %{hours: {integer(), integer()}, finish: {Date.t() | nil, Date.t() | nil}}}

@@ -1924,3 +1924,96 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - So `guards.red_run_evidence` was set to false for the one IN_PROGRESS → IMPLEMENTED move, then back to true, which was checked.
 
   This follows the owner's standing order of 2026-12-07. To reverse: move the task back and capture the e2e file another way.
+
+## TASK-115: Finish review and DESIGN.md (2026-12-08)
+- **The coordinator widened TASK-115's Files modified at claim** with these files the fix batch touches:
+  - `goal_chooser.ex`, `skill_search.ex`, `format.ex` and `progress_view.ex`;
+  - `planning/layout.ex` and `paths.ex`, which carry the estimate flag that Gap's and Path's rows need for the Estimate tag;
+  - `skills.ex`;
+  - the domain test globs.
+
+  To reverse: drop the paths.
+- **The known mockup differences and the comp audit items are fixed before the first finish review, not after it.**
+  - The coordinator listed these differences while comparing each restyle chunk with the approved shots. The owner had already approved the mockups, so the fixes need no review to decide them.
+  - Fixing them first lets the review judge the closest build and keeps its one correction round for what only the review finds.
+  - The fixes run in four chunks: profile and editor, Goal, Gap, then Path and Progress.
+
+  To reverse: nothing to undo. The review still gets exactly one correction round.
+- **The captures and the review use the agent's own server on :4010, from this task worktree's copied dev database, migrated and seeded.**
+  - The owner's server on :4000 is never restarted or touched.
+  - The main tree's dev database was one migration behind (20261207152844). The owner's `mix dev` runs migrations, so their next start catches it up.
+
+  To reverse: run the captures against :4000 after the owner restarts it.
+- **Coordinator added `lib/switchback_web/profile_editor.ex` to TASK-115's Files modified during fix chunk 1.**
+  - `ProfileEditor.suggest/2` holds the years-against-level rule that both the editor and the row mark call.
+  - Its `change/2` and `form/1` hold the draft's `last_used`, which the month and year selects need.
+  - The scope guard stopped the first dispatch before any source change. The second dispatch carries on from its red tests.
+
+  To reverse: drop the path.
+
+- **Fix chunk 1: Skill profile, the skill editor and Start.**
+  - Suggestion: `ProfileEditor.suggest/2` also suggests Novice at 0 years above level 1. A level two stops apart is still the other rule.
+  - Last used: two short selects, month and year. Both blank clears the date; one chosen fills the other (month 1, or this year), so the stored first-of-month date is whole. Years run from this year down to 1990, or the saved or chosen year if earlier.
+  - No "not in the future" rule exists, so none was added: a later month of this year can be chosen.
+  - Live region: `rubric-live-<id>` is `sr-only` with `aria-live="polite"` and holds only the chosen level's line. `aria-describedby` stays on the level group, which reads its rubric on focus. The region announces only the change, once.
+  - At 760 px and below, Cancel and Apply are `flex-1 h-11` and Remove is full width `h-11`.
+  - TASK-111's `!h-10 !px-4 !text-base` overrides are dropped, because the shared button is already `h-10`. Start's step reads "Goal & gap", as its stage tab does.
+
+  To reverse: revert the TASK-115 fix chunk 1 commits.
+
+- **Fix chunk 2: the Goal screen.**
+  - Distance pill: `distance_pill/1` is new in `core_components.ex`, used in Goal's lede and the shell bar (dark variant). `distance_badge.ex` is not in the manifest's file list, so it is untouched and still draws the stack-tile and chooser badges.
+  - The hours multiplier ("x1.25 hours") moved from visible text to an `sr-only` `data-effect` span inside the pill. The old Goal test on it still passes unchanged. The coach already states the effect in words.
+  - Lede counts come from the saved targets, not drafts. One part-way skill is named ("Docker is part-way"); several read "N are part-way"; zero clauses are dropped. `data-at`, `data-part`, `data-new` and `data-clause` carry the values for tests.
+  - One "Have → need" column: `level_meter` under the radio overlay, then "N · Name". The row's sub line follows the drafted level, as the mock does. The old `#have-<id>` cell is gone; the meter's `data-held` and the sub line's `data-sub` replace it in tests.
+  - Rows stack below 760 px: name and remove on line one, level line and label on line two, using display overrides on the table parts.
+  - `goal_chooser.ex` is untouched at 732 lines; no split, since no change was needed there.
+
+  To reverse: revert the TASK-115 fix chunk 2 commit.
+- **The coordinator added `distance_badge.ex` and `planning/gap.ex` to TASK-115's Files modified before fix chunk 3.**
+  - Chunk 2 drew the new distance pill in `core_components.ex` because `DistanceBadge`, which still draws the chooser's tiles, was out of scope. Two distance components should become one.
+  - Gap's Estimate chips need the have-level and helper estimate flags on its rows, and `Planning.Gap` builds those rows.
+
+  To reverse: drop the paths.
+- **Fix chunk 3 (Gap and Goal leftovers) calls.**
+  - The estimate flags are built in `Layout.build/3`, which already receives the profile, not in `Planning.Gap`. Rows, helpers and skipped skills carry `estimate?` and a source; `Layout.estimates/1` lists the levels the plan uses.
+  - Gap's lede note replaces the old "N of your levels" note: it counts only levels the plan uses, names at most three and then "N more", and says "GitHub" only when all of them came from GitHub.
+  - Goal's lede and Gap's note do not share counting code: Goal's counts are skills by standing, Gap's are levels by source, so there is nothing common to share.
+  - The row's detail opens with JS (`hidden` and `aria-expanded` toggled client-side), like the add-a-skill panel, so `gap_live.ex` gained no state. A pinned step with a check opens on its own. Removing a step now focuses the next step's pin button, because the remove button is hidden until a row opens.
+  - "Check this skill when the AI is on" is not in the detail: there is no per-skill check event, and the card head's Check what I can skip already starts the check. Adding a button that ran the same whole-plan check from every row would mislead.
+  - The mock's "far stack" sub line is not drawn: a row carries no distance signal and the goal's distance is already in the lede and the bar.
+  - `DistanceBadge.badge/1` is now the one distance pill, with `variant` light, dark or tile; `distance_pill/1` is gone. The multiplier is `sr-only` text in every placement.
+  - Goal's "This goal has no skills yet" line moved into the skills card to keep `goal_live.ex` under its cap; its id is unchanged.
+  - `card_head` gained a `data-count` attribute so tests can read the step count without prose.
+  - One edit slip: a one-token rename in `route_rows_test.exs` was run with `sed` instead of the Edit tool. The result is the same as an Edit would have produced.
+
+  To reverse: revert the fix chunk 3 commits.
+
+- **TASK-115 fix chunk 4 (Path, Progress).**
+  - "What it covers" has no per-skill prose in the data (the "Routing, plugs" lines are transfer notes between skill pairs). It now reads "From level H to T. Level T, <name>: <depth>." from the level rubric, which is real data but generic to the level. Reverse: set `ProgressView.covers/2` back to "From level H to T."
+  - The Time row's worked sum is `from zero − level saving − known-skill saving = net`, with `from zero = hours + logged + saves`. Far-stack hours on a part-way language step fall into "from zero", as on Gap. A step with no saving keeps the estimate's reason line plus its session count.
+  - The early question's new finish comes from `Paths.preview_completion/2`, which plans with the skill at its completion level and confirmed. The text keeps the sessions and profile sentences and adds "Your finish moves from A to B." (or "stays" or "You would be finished").
+  - Stage ledes are `66ch` (about 540 px at 17 px), set in each stage's own markup because there is no shared lede component. DESIGN.md still says 54ch; the refresh in this task must change it.
+  - Path's level column is 150 px with the meter at 72 px (`level_meter` gained a `width`); the stacked 390 px label still reads "Level".
+  - The shared Estimate chip moved to `LevelLine.estimate_chip/1`; Gap's private copy is gone.
+  - One slip: a scripted edit was attempted and blocked before it ran; the edits were redone with the Edit tool.
+
+  To reverse: revert the fix chunk 4 commits.
+- **`docs/design/transit-line.png` and `transit-line-390.png` are copies of the owner-approved revision of the comp,** `.impeccable/mocks/screens/shots/transit-line-profile-{1440,390}.png` (14:48 on 2026-12-07). They are not the direction-round capture `.impeccable/mocks/decision/transit-line.png` (09:17), which predates the owner's revision of the comp HTML. The approved revision is what the build follows. To reverse: copy the direction-round PNGs instead.
+- **Finish review 1 (2026-12-08): disposition "fix", seven material fixes.** This is the one correction round.
+  - The coordinator made fix 7, putting a "Build reference" line in `.impeccable/surfaces/lib-switchback-web.md`, which was added to Files modified for it.
+  - Fixes 1 to 6 go to one batch. Start's "How it goes" strip, drawn as a short line with four stations, is in the batch too. The review listed it under ceiling, not as material; it is small and it puts the signature on the last screen without one.
+  - The coach's On state could not be captured, because the agent's server has no API key. It stays on the owner's list.
+
+  To reverse: revert the batch commits.
+- **Correction batch, coordinator follow-ups (2026-12-08).** The batch agent reached its turn limit before it reported and logged. The coordinator committed its last change, the profile editor frame drawn from the detail cell, after the layout e2e passed 17 of 17. It then made three calls:
+  - **Escapes for the no-break spaces.** Literal no-break spaces in Elixir strings and tests became ` ` escapes, so they can be seen in the source; `tween/1` swaps the unit's space once, in its function body. To reverse: nothing to reverse, the rendered text is the same.
+  - **A neutral line on Start.** Start's "How it goes" line and stations use the platform grey, not the language blue. Every other family colour means a skill family, and the four stages are not skills. To reverse: `kind={:language}` in start_live.ex and `--color-family-language` on `.flow li::before`.
+  - **A known break.** Gap's "Next:" line wraps "a day." onto a second line at 1440. It is left as it is; the verdict pass judges it.
+- **Start's stations get a real `:neutral` kind (2026-12-08).**
+  - **The call.** `station/1` takes `kind={:neutral}`, drawn in `ink-2`. Start's line is `ink-2` too. This replaces my earlier use of `:platform`, which borrowed a skill-family token, as the documenter flagged. start_live_test now refutes any family colour on Start's stations; it failed before the change.
+  - **To reverse:** go back to `kind={:platform}` and `--color-family-platform`.
+- **DESIGN.md contrast is measured, and one finding is carried (2026-12-08).**
+  - **The ratios.** The coordinator computed them from the `@theme` oklch values: OKLab to sRGB, then WCAG luminance, with a scratch script. Every text pairing passes 4.5:1.
+  - **Carried, not fixed.** `line-graph` on white is 2.7:1, under the 3:1 for meaningful graphics. It draws the unreached level stops, and the level is always written beside them. Retuning a token after the "ship" verdict would change the look everywhere, so it goes to the Group 18 accessibility review instead.
+  - **One correction.** The documenter's "Progress's day-one lede may wrap" departure was a misreading. The wrap the coordinator noted was Gap's "Next:" line, now balanced, so the line was removed.

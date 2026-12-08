@@ -38,6 +38,59 @@ defmodule Switchback.PathsTest do
            )
   end
 
+  describe "preview_completion/2" do
+    setup %{scope: scope} do
+      [one, two] =
+        for {name, hours} <- [{"One", 100.0}, {"Two", 50.0}] do
+          Repo.insert!(%Skill{
+            name: name,
+            slug: String.downcase(name),
+            kind: :tool,
+            base_hours: hours
+          })
+        end
+
+      {:ok, _} =
+        Learners.set_goal(scope, %{
+          kind: :project,
+          title: "Ship",
+          skills: [%{skill_id: one.id, target_level: 3}, %{skill_id: two.id, target_level: 3}]
+        })
+
+      {:ok, _} =
+        Learners.set_time_budget(scope, %{minutes_per_day: 60, weekdays: [1, 2, 3, 4, 5]})
+
+      %{one: one, two: two}
+    end
+
+    test "marking a step done gives an earlier finish and fewer hours, and writes nothing", %{
+      scope: scope,
+      one: one,
+      two: two
+    } do
+      {:ok, now} = Paths.current(scope)
+      assert {:ok, after_done} = Paths.preview_completion(scope, one.id)
+
+      assert Date.compare(after_done.finish_date, now.finish_date) == :lt
+      assert after_done.total_hours == now.total_hours - now.estimates[one.id].total
+
+      assert Enum.map(
+               Enum.filter(after_done.steps, &Switchback.Planning.Step.open?/1),
+               & &1.skill_id
+             ) == [two.id]
+
+      assert Learners.list_profile(scope) == []
+      assert Paths.versions(scope) == []
+    end
+
+    test "refuses a skill that is not a step", %{scope: scope, two: two} do
+      assert {:error, :not_a_step} = Paths.preview_completion(scope, two.id + 100)
+
+      {:ok, other} = Learners.create_learner()
+      assert {:error, :no_goal} = Paths.preview_completion(Scope.for_learner(other), two.id)
+    end
+  end
+
   describe "preview_target/3" do
     setup %{scope: scope} do
       elixir =

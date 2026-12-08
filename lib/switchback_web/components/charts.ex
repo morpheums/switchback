@@ -10,6 +10,8 @@ defmodule SwitchbackWeb.Charts do
   alias SwitchbackWeb.LevelLine
 
   @doc "Done and Planned: shapes and fills, never colour alone."
+  attr :interchange, :boolean, default: false, doc: "adds the shortened-by-what-you-know entry"
+
   def progress_key(assigns) do
     ~H"""
     <ul id="progress-key" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted">
@@ -19,6 +21,13 @@ defmodule SwitchbackWeb.Charts do
       <li class="flex items-center gap-1.5">
         <i class="inline-block h-2.5 w-4 rounded-[4px] shadow-[inset_0_0_0_1px_var(--color-line-strong)]">
         </i>Planned
+      </li>
+      <li :if={@interchange} data-interchange class="flex items-center gap-1.5">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" class="shrink-0">
+          <circle cx="8" cy="8" r="6.5" fill="white" stroke="var(--color-ink)" stroke-width="1.5" />
+          <circle cx="8" cy="8" r="3.5" fill="white" stroke="var(--color-ink)" stroke-width="1.5" />
+        </svg>
+        Shortened by what you know
       </li>
     </ul>
     """
@@ -76,6 +85,7 @@ defmodule SwitchbackWeb.Charts do
                   done={row.planned > 0 and row.done >= row.planned}
                   partial={row.done > 0 and row.done < row.planned}
                   here={row.current?}
+                  interchange={Map.get(row, :interchange?, false)}
                   small
                 />
                 <span class="sr-only">{badge_words(row)}</span>

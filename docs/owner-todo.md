@@ -133,3 +133,13 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
 - **Frontend foundations (TASK-113).** Restart `mix dev` so the seeds add the overlay edges, then look at a frontend path: HTML and CSS should come before React.js, Vue.js, Angular and Svelte.
 - **Path's line (TASK-113).** Look at Learning path's route line at 1440 px and at 390 px: the stations, the interchange rings, the red "you are here", the terminus, and the open step's white box.
 - Try a new learner's first day on Progress, the coach on each page, and the motion with and without reduced motion (TASK-114).
+- **Finish review (TASK-115).**
+  - **Your look.** Impeccable's finish review returned "fix" with seven items; one correction batch fixed them, and the verdict pass returned "ship". Look at the six screens yourself at 1440 px and at 390 px.
+  - **New in this round:**
+    - the Goal | Gap analysis switch above both headings;
+    - Gap's tools at the right of "Steps to learn";
+    - Path keeping its colours with a step open;
+    - Start's "How it goes" as a grey line of four stations.
+  - **Restart `mix dev`.** The dev database is one migration behind, 20261207152844.
+- **The coach's On state was never captured (TASK-115).** The agent's server has no key. With your key, look at the coach's opening starters, a level check with the five year replies, and Expert reachable from them.
+- **DESIGN.md is rewritten from the built app (TASK-115).** It describes the Transit line. The book-look pages in `docs/design/` are kept as history; `docs/design/README.md` says which is current.

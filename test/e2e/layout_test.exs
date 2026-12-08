@@ -208,6 +208,68 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
     assert_receive {:overflow, [0, 0, "grid"]}
   end
 
+  @tag browser_context_opts: [viewport: %{width: 1440, height: 900}]
+  test "with a step open on Learning path the other stations and meters keep their family colours",
+       %{conn: conn} do
+    test = self()
+
+    conn
+    |> sign_in(learner_with_goal([{"Elixir", 3}, {"Phoenix", 3}]))
+    |> visit(~p"/path")
+    |> assert_has(".phx-connected #steps-table [data-step-button]")
+    |> click("#open-1")
+    |> assert_has("#steps-table tbody[data-open]")
+    |> assert_has("#steps-table tbody[data-lit=off]")
+    |> evaluate(
+      """
+      (() => {
+        const probe = document.createElement('i');
+        probe.style.color = 'var(--color-line-graph)';
+        document.body.append(probe);
+        const grey = getComputedStyle(probe).color;
+        const off = document.querySelector('#steps-table tbody[data-lit=off]');
+        const station = getComputedStyle(off.querySelector('[data-station]')).borderTopColor;
+        const meter = getComputedStyle(off.querySelector('svg[data-part=meter]')).getPropertyValue('--line');
+        const seg = getComputedStyle(off.querySelector('[data-cell=seg]')).getPropertyValue('--fam');
+        return {station_grey: station === grey, meter_grey: meter.includes('line-graph'), seg_grey: seg.includes('line-graph')};
+      })()
+      """,
+      &send(test, {:colours, &1})
+    )
+
+    assert_receive {:colours,
+                    %{"station_grey" => false, "meter_grey" => false, "seg_grey" => false}}
+  end
+
+  @tag browser_context_opts: [viewport: %{width: 390, height: 844}]
+  test "at 390 Goal does not scroll sideways, and its skill rows stack", %{conn: conn} do
+    test = self()
+
+    conn
+    |> sign_in(learner_with_goal([{"Elixir", 3}, {"Phoenix", 3}]))
+    |> visit(~p"/goal")
+    |> assert_has(".phx-connected #goal-skills [data-part=meter]")
+    |> evaluate(
+      """
+      (async () => {
+        await document.fonts.ready;
+        const table = document.querySelector('#goal-table');
+        const row = table.querySelector('#goal-skills tr[id^=goal-skill-]');
+        const top = (sel) => row.querySelector(sel).getBoundingClientRect().top;
+        return [
+          document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          table.parentElement.scrollWidth - table.parentElement.clientWidth,
+          getComputedStyle(row).display,
+          top('[data-part=meter]') > top('button[id^=remove-]')
+        ];
+      })()
+      """,
+      &send(test, {:overflow, &1})
+    )
+
+    assert_receive {:overflow, [0, 0, "grid", true]}
+  end
+
   defp open_profile_row(conn, attrs \\ %{}) do
     scope = learner_with_goal([{"Elixir", 3}])
     [%{skill_id: id}] = Learners.list_goal_skills(scope)
@@ -233,17 +295,21 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
         const left = (el) => el.getBoundingClientRect().left;
         const row = document.querySelector('#toggle-#{id}').closest('tr');
         const editor = document.querySelector('#editor-#{id}').closest('td');
-        return {table: right(document.querySelector('#skills-table')), cell: right(row.lastElementChild), editor: right(editor), row_left: left(row.firstElementChild), editor_left: left(editor), width: getComputedStyle(editor).borderBottomWidth};
+        const detail = editor.closest('tr');
+        const frame = getComputedStyle(editor, '::after');
+        const columns = Array.from(document.querySelectorAll('#skills-table thead th')).reduce((sum, th) => sum + th.getBoundingClientRect().width, 0);
+        return {table: right(document.querySelector('#skills-table')), row: right(row), detail: right(detail), row_left: left(row), detail_left: left(detail), edges: [frame.borderTopWidth, frame.borderRightWidth, frame.borderBottomWidth, frame.borderLeftWidth], columns: columns, table_width: document.querySelector('#skills-table').getBoundingClientRect().width};
       })()
       """,
       &send(test, {:spans, &1})
     )
 
     assert_receive {:spans, spans}
-    assert_near(spans["cell"], spans["table"])
-    assert_near(spans["editor"], spans["table"])
-    assert_near(spans["row_left"], spans["editor_left"])
-    refute spans["width"] == "0px"
+    assert_near(spans["row"], spans["table"])
+    assert_near(spans["detail"], spans["table"])
+    assert_near(spans["row_left"], spans["detail_left"])
+    assert_near(spans["columns"], spans["table_width"])
+    refute "0px" in spans["edges"]
   end
 
   defp toggle_ring(conn, id) do

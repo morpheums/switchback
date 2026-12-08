@@ -26,10 +26,14 @@ defmodule Switchback.Planning.Layout do
           status: :missing | :partial,
           auto?: boolean(),
           held: 0..5,
+          estimate?: boolean(),
+          held_source: atom() | nil,
           target: 1..5,
           needs_first: [map()],
           helper: map() | nil,
           saves: non_neg_integer(),
+          already: non_neg_integer(),
+          zero: non_neg_integer(),
           carry: non_neg_integer(),
           hours: non_neg_integer(),
           reason: String.t() | nil
@@ -56,6 +60,7 @@ defmodule Switchback.Planning.Layout do
   @spec build(Plan.t(), Graph.t(), [struct()]) :: t()
   def build(%Plan{} = plan, %Graph{} = graph, profile) do
     held = held_levels(profile)
+    flags = estimate_flags(profile)
     items = Map.new(plan.gap_items, &{&1.skill_id, &1})
 
     learn =
@@ -67,7 +72,7 @@ defmodule Switchback.Planning.Layout do
 
     rows =
       for {step, number} <- Enum.with_index(learn, 1) do
-        row(step, number, items[step.skill_id], plan, graph, numbers)
+        row(step, number, items[step.skill_id], {plan, graph, numbers, flags})
       end
 
     skipped =
@@ -77,7 +82,9 @@ defmodule Switchback.Planning.Layout do
         skill
         |> Map.merge(%{
           level: item.held_level,
-          saves: base(graph, item.skill_id, 0, item.target_level)
+          saves: base(graph, item.skill_id, 0, item.target_level),
+          estimate?: flags[item.skill_id] != nil,
+          source: flags[item.skill_id]
         })
       end
 
@@ -130,7 +137,13 @@ defmodule Switchback.Planning.Layout do
           last?: number == length(slots),
           needs: row.needs_first,
           helper: row.helper,
-          saves: row.saves
+          saves: row.saves,
+          already: row.already,
+          carry: row.carry,
+          zero: row.zero,
+          held: row.held,
+          estimate?: row.estimate?,
+          held_source: row.held_source
         }
       end
 
@@ -139,6 +152,20 @@ defmodule Switchback.Planning.Layout do
     for {row, hint} <- Enum.zip(rows, move_hints(entries)) do
       Map.merge(row, %{up_hint: hint.up, down_hint: hint.down})
     end
+  end
+
+  @doc "The unconfirmed levels behind the rows: held levels, skipped skills and helpers, each skill once, in route order."
+  @spec estimates(t()) :: [%{name: String.t(), level: pos_integer(), source: atom()}]
+  def estimates(%__MODULE__{} = layout) do
+    held = for %{estimate?: true} = r <- layout.rows, do: {r.skill, r.held, r.held_source}
+    helpers = for %{helper: %{estimate?: true} = h} <- layout.rows, do: {h, h.level, h.source}
+    skipped = for %{estimate?: true} = s <- layout.skipped, do: {s, s.level, s.source}
+
+    (held ++ skipped ++ helpers)
+    |> Enum.uniq_by(fn {skill, _level, _source} -> skill.skill_id end)
+    |> Enum.map(fn {skill, level, source} ->
+      %{name: skill.name, level: level, source: source}
+    end)
   end
 
   @doc """
@@ -186,7 +213,7 @@ defmodule Switchback.Planning.Layout do
 
   defp needs?(entry, number), do: Enum.any?(entry.needs, &(&1.number == number))
 
-  defp row(step, number, item, plan, graph, numbers) do
+  defp row(step, number, item, {plan, graph, numbers, flags}) do
     held_level = step.held_level || 0
     estimate = plan.estimates[step.skill_id]
     credit = estimate.credit
@@ -201,10 +228,14 @@ defmodule Switchback.Planning.Layout do
       status: if(held_level > 0, do: :partial, else: :missing),
       auto?: step.auto_added,
       held: held_level,
+      estimate?: held_level > 0 and flags[step.skill_id] != nil,
+      held_source: if(held_level > 0, do: flags[step.skill_id]),
       target: step.target_level,
       needs_first: needs_first(graph, step.skill_id, numbers),
-      helper: credit && helper(graph, credit),
+      helper: credit && helper(graph, credit, flags),
       saves: credit_hours(credit) + already,
+      already: already,
+      zero: estimate.total + estimate.logged + credit_hours(credit) + already,
       carry: credit_hours(credit),
       hours: estimate.total,
       reason: (item && item.reason) || step.reason
@@ -221,11 +252,13 @@ defmodule Switchback.Planning.Layout do
     |> Enum.sort_by(& &1.number)
   end
 
-  defp helper(graph, credit) do
+  defp helper(graph, credit, flags) do
     graph
     |> ref(credit.skill_id, credit.skill_name)
     |> Map.merge(%{
       level: credit.level,
+      estimate?: flags[credit.skill_id] != nil,
+      source: flags[credit.skill_id],
       percent: credit.percent,
       family: family(graph, credit.skill_id),
       basis: Map.get(credit, :basis, "generic"),
@@ -268,6 +301,12 @@ defmodule Switchback.Planning.Layout do
           kind: skill.kind,
           custom?: skill.learner_id != nil
         }
+    end
+  end
+
+  defp estimate_flags(profile) do
+    for %{level: level, confirmed: false} = row <- profile, level > 0, into: %{} do
+      {row.skill_id, row.source}
     end
   end
 

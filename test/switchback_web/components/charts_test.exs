@@ -64,6 +64,24 @@ defmodule SwitchbackWeb.ChartsTest do
       refute has?(doc, "#progress-row-1 [data-here], #progress-row-3 [data-here]")
     end
 
+    test "a step a known skill shortens takes the interchange ring, and the key shows it on request" do
+      doc =
+        progress([
+          progress_row(1, "Git", 1, 0, 10, true),
+          Map.put(progress_row(2, "Elixir", 2, 0, 10, false), :interchange?, true)
+        ])
+
+      assert has?(doc, "#progress-row-2 [data-station][data-interchange]")
+      refute has?(doc, "#progress-row-1 [data-interchange]")
+
+      assert has?(
+               render_doc(&Charts.progress_key/1, interchange: true),
+               "#progress-key [data-interchange]"
+             )
+
+      refute has?(render_doc(&Charts.progress_key/1, []), "#progress-key [data-interchange]")
+    end
+
     test "has no Behind column: missed days only move the finish" do
       doc = progress([progress_row(7, "Elixir", 1, 4, 10, true)])
 

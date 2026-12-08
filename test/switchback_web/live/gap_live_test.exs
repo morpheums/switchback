@@ -63,15 +63,100 @@ defmodule SwitchbackWeb.GapLiveTest do
     {:ok, view, _html} = live(conn, ~p"/gap")
 
     assert has_element?(view, "#gap-estimates-note a[href='/profile']")
-    assert has_element?(view, "#gap-estimates-note", "2 of your levels")
+    assert has_element?(view, "#gap-estimates-note[data-count='2'][data-source=github]")
 
     {:ok, _} = Learners.confirm_profile_skill(scope, git)
     {:ok, view, _html} = live(conn, ~p"/gap")
-    assert has_element?(view, "#gap-estimates-note", "1 of your levels")
+    assert has_element?(view, "#gap-estimates-note[data-count='1']")
 
     {:ok, _} = Learners.confirm_profile_skill(scope, phoenix)
     {:ok, view, _html} = live(conn, ~p"/gap")
     refute has_element?(view, "#gap-estimates-note")
+  end
+
+  test "the note counts only the levels the plan uses, and names the source only when it is GitHub",
+       %{conn: conn, scope: scope, skills: skills} do
+    set_goal(scope, skills, [{"Phoenix", 3}])
+
+    for {name, source} <- [{"Phoenix", :github}, {"PostgreSQL", :github}, {"Git", :cv}] do
+      {:ok, _} =
+        Learners.record_profile_skill(scope, %{
+          skill_id: skills[name].id,
+          level: 2,
+          source: source
+        })
+    end
+
+    {:ok, view, _html} = live(conn, ~p"/gap")
+    assert has_element?(view, "#gap-estimates-note[data-count='1'][data-source=github]")
+
+    {:ok, _} =
+      Learners.record_profile_skill(scope, %{
+        skill_id: skills["Docker"].id,
+        level: 2,
+        source: :cv
+      })
+
+    set_goal(scope, skills, [{"Phoenix", 3}, {"Docker", 3}])
+    {:ok, view, _html} = live(conn, ~p"/gap")
+    assert has_element?(view, "#gap-estimates-note[data-count='2'][data-source=other]")
+  end
+
+  test "the note names at most three estimates and counts the rest", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    names = ["Phoenix", "Git", "Docker", "Elixir"]
+    set_goal(scope, skills, for(name <- names, do: {name, 5}))
+
+    for name <- names do
+      {:ok, _} =
+        Learners.record_profile_skill(scope, %{
+          skill_id: skills[name].id,
+          level: 2,
+          source: :github
+        })
+    end
+
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    assert has_element?(
+             view,
+             "#gap-estimates-note[data-count='4'][data-named='3'][data-more='1']"
+           )
+  end
+
+  test "the route card counts its steps and its key lists only the families in use", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    set_goal(scope, skills, [{"Phoenix", 3}, {"Docker", 3}])
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    assert has_element?(view, "#route-title[data-count='3']")
+    assert has_element?(view, "#gap-key [data-family=tool]")
+    refute has_element?(view, "#gap-key [data-family=language]")
+    assert has_element?(view, "#gap-key [data-partway]")
+    assert has_element?(view, "#gap-key [data-interchange]")
+    assert has_element?(view, "#gap-key [data-saved]")
+    refute has_element?(view, "#gap-key [data-learn]")
+  end
+
+  test "the Goal | Gap analysis switch marks Gap current and links back to Goal", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    set_goal(scope, skills, [{"Phoenix", 3}])
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    assert has_element?(view, "#goal-gap-switch #switch-gap[aria-current=page]")
+    refute has_element?(view, "#switch-goal[aria-current]")
+
+    view |> element("#switch-goal") |> render_click()
+    assert_redirect(view, ~p"/goal")
   end
 
   test "without a goal it says so and leads to Goal", %{conn: conn} do
@@ -132,9 +217,53 @@ defmodule SwitchbackWeb.GapLiveTest do
 
     # Git is skipped: 25% of its 10 h would have taken it to level 2, which rounds to 3 h.
     saved = plan.estimates[skills["Phoenix"].id].credit.hours + 3
-    assert has_element?(view, "#route-saves", "#{saved} h")
+    assert has_element?(view, "#route-saves", "#{saved}\u00A0h")
     assert has_element?(view, "#gap-lede #gap-saved-hours", "#{saved}")
-    assert has_element?(view, "#gap-lede", "#{saved} h")
+    assert has_element?(view, "#gap-lede", "#{saved}\u00A0h")
+  end
+
+  test "the hours bar draws only the segments that have hours", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    set_goal(scope, skills, [{"Phoenix", 3}, {"Git", 2}])
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    refute has_element?(view, "#summary-bar [data-part=known-at]")
+    refute has_element?(view, "#summary-bar [data-part=known-part]")
+    refute has_element?(view, "#summary-bar [data-part=known-carry]")
+
+    Learners.put_profile_skill(scope, %{skill_id: skills["Git"].id, level: 3})
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    assert has_element?(view, "#summary-bar [data-part=known-at]")
+    refute has_element?(view, "#summary-bar [data-part=known-part]")
+  end
+
+  test "the lede has no space before a period or colon and keeps a number with its unit", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    set_goal(scope, skills, [{"Phoenix", 3}, {"Git", 2}])
+
+    {:ok, _} =
+      Learners.record_profile_skill(scope, %{
+        skill_id: skills["Git"].id,
+        level: 3,
+        source: :github
+      })
+
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    for id <- ["#gap-lede", "#gap-estimates-note"] do
+      text = view |> element(id) |> render() |> LazyHTML.from_fragment() |> LazyHTML.text()
+      refute text =~ ~r/[\s\x{00A0}][.:]/u
+    end
+
+    lede = view |> element("#gap-lede") |> render() |> LazyHTML.from_fragment() |> LazyHTML.text()
+    assert lede =~ ~r/\d\x{00A0}h\b/u
   end
 
   describe "the lede's standing sentence drops zero clauses" do

@@ -10,6 +10,7 @@ defmodule SwitchbackWeb.StartLive do
   alias Switchback.Intake
   alias Switchback.Intake.CV
   alias Switchback.Learners.Scope
+  alias SwitchbackWeb.LevelLine
   alias SwitchbackWeb.StartController
 
   require Logger
@@ -731,12 +732,7 @@ defmodule SwitchbackWeb.StartLive do
           </div>
           <ol id="flow" class="flow">
             <li :for={{n, name, line} <- flow_stages()}>
-              <span
-                aria-hidden="true"
-                class="grid size-6.5 place-items-center rounded-full bg-sunken text-caption font-semibold text-ink-2"
-              >
-                {n}
-              </span>
+              <LevelLine.station number={n} kind={:neutral} />
               <h3><span class="sr-only">Stage {n}: </span>{name}</h3>
               <p>{line}</p>
               <span
@@ -762,7 +758,7 @@ defmodule SwitchbackWeb.StartLive do
   defp flow_stages do
     [
       {1, "Skill profile", "From your repos, your CV or by hand"},
-      {2, "Goal and Gap analysis", "What you can skip"},
+      {2, "Goal & gap", "What you can skip"},
       {3, "Learning path", "Steps, hours and dates"},
       {4, "Progress check", "20 minutes a day"}
     ]
