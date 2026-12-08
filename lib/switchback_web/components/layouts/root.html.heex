@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content={get_csrf_token()} />
     <.live_title default="Switchback" suffix=" · Switchback" phx-no-format>{assigns[:page_title]}</.live_title>
+    <link rel="icon" href={~p"/images/favicon.svg"} type="image/svg+xml" />
+    <link rel="icon" href={~p"/favicon.ico"} sizes="48x48" />
     <link
       rel="preload"
       href={~p"/fonts/source-sans-3-latin.woff2"}
