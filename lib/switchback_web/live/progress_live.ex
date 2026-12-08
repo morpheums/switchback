@@ -294,7 +294,6 @@ defmodule SwitchbackWeb.ProgressLive do
             :if={@session && !(@session.prompt? && !@more_dismissed?)}
             today={@today_info}
             date={@today}
-            minutes={@current_scope.learner.minutes_per_day}
             error?={@error?}
             confirm={
               if(@confirm? && @early_finish,
@@ -351,7 +350,14 @@ defmodule SwitchbackWeb.ProgressLive do
         No step {@missing_step}
       </p>
 
-      <.session_card :if={@card} card={@card} next={@next_line} />
+      <.session_card
+        :if={@card}
+        card={@card}
+        next={@next_line}
+        todo={
+          todo_skill(@session, @today_info, @more_dismissed?, @error? || (@confirm? && @early_finish))
+        }
+      />
 
       <.card :if={@chart?} id="progress-card" aria-labelledby="progress-title">
         <.card_head id="progress-title" title="Done against planned">
@@ -362,6 +368,14 @@ defmodule SwitchbackWeb.ProgressLive do
     </Layouts.app>
     """
   end
+
+  # The card's actions show exactly when the session field offers Done for today.
+  defp todo_skill(%{logged_today?: false} = session, today, more_dismissed?, held) do
+    if (!session.prompt? or more_dismissed?) and !today.day_off? and !held,
+      do: session.step.skill_name
+  end
+
+  defp todo_skill(_session, _today, _more_dismissed?, _held), do: nil
 
   defp logged_note(session, plan, today) do
     "#{Format.plural(session.remaining, "session")} of #{session.step.skill_name} left. " <>

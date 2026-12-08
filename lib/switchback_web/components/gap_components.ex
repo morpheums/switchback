@@ -264,7 +264,6 @@ defmodule SwitchbackWeb.GapComponents do
     assigns = assign(assigns, :estimate_count, length(assigns.estimates))
 
     ~H"""
-    <.goal_gap_switch current={:gap} />
     <h1
       id="gap-heading"
       class="scroll-mt-20 text-(length:--text-page) leading-[1.1] font-heavy tracking-page"

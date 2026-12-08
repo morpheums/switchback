@@ -758,7 +758,7 @@ defmodule SwitchbackWeb.StartLive do
   defp flow_stages do
     [
       {1, "Skill profile", "From your repos, your CV or by hand"},
-      {2, "Goal & gap", "What you can skip"},
+      {2, "Gap analysis", "What you can skip"},
       {3, "Learning path", "Steps, hours and dates"},
       {4, "Progress check", "20 minutes a day"}
     ]

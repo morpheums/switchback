@@ -40,9 +40,14 @@ defmodule SwitchbackWeb.LayoutsTest do
 
     assert ids == Enum.map(@tabs, &"stage-#{&1}")
 
-    for {tab, name} <-
-          Enum.zip(@tabs, ["Skill profile", "Goal & gap", "Learning path", "Progress check"]) do
+    for {tab, name, short} <-
+          Enum.zip([
+            @tabs,
+            ["Skill profile", "Gap analysis", "Learning path", "Progress check"],
+            ["Profile", "Gap", "Path", "Progress"]
+          ]) do
       assert text(doc, "#stage-#{tab}") =~ name
+      assert text(doc, "#stage-#{tab} [aria-hidden]") =~ short
     end
 
     assert attribute(doc, "nav#stages [aria-current]", "id") == ["stage-path"]
@@ -54,9 +59,9 @@ defmodule SwitchbackWeb.LayoutsTest do
            |> Enum.count() == 0
   end
 
-  test "Goal & gap is the current tab on its stage, and leads to the gap only once there is a goal" do
+  test "Gap analysis is the current tab on its stage, and opens the gap with or without a goal" do
     assert attribute(shell(%{active: :gap}), "nav#stages [aria-current]", "id") == ["stage-gap"]
-    assert attribute(scoped_shell(nil), "#stage-gap", "href") == ["/goal"]
+    assert attribute(scoped_shell(nil), "#stage-gap", "href") == ["/gap"]
 
     goal = %Goal{title: "Backend developer, Elixir", target_stack: "Learn Elixir"}
     assert attribute(scoped_shell(goal), "#stage-gap", "href") == ["/gap"]

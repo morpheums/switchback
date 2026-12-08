@@ -323,33 +323,7 @@ defmodule SwitchbackWeb.CoreComponents do
     """
   end
 
-  @doc "The two-item switch above the Goal and Gap analysis headings."
-  attr :current, :atom, required: true, values: [:goal, :gap]
-
-  def goal_gap_switch(assigns) do
-    ~H"""
-    <ul id="goal-gap-switch" aria-label="Goal and gap" class="mb-3 flex list-none gap-1 p-0">
-      <li :for={{key, label, path} <- [{:goal, "Goal", "/goal"}, {:gap, "Gap analysis", "/gap"}]}>
-        <.link
-          id={"switch-#{key}"}
-          navigate={path}
-          aria-current={@current == key && "page"}
-          class={[
-            "inline-flex h-[30px] items-center rounded-[7px] px-[11px] text-small font-semibold no-underline transition-colors duration-(--dur-fast) ease-out",
-            if(@current == key,
-              do: "bg-page text-ink shadow-[inset_0_0_0_1px_var(--color-line-strong)]",
-              else: "text-ink-2 hover:bg-line"
-            )
-          ]}
-        >
-          {label}
-        </.link>
-      </li>
-    </ul>
-    """
-  end
-
-  @doc "The chapter head: the heading and lede on the left, the continue field's actions on the right, on the ground."
+  @doc "The chapter head: the heading and lede on the left, the continue field's actions on the right, both top-aligned."
   slot :inner_block, required: true, doc: "heading, lede and small context"
   slot :field, required: true, doc: "the continue field"
 
@@ -358,7 +332,7 @@ defmodule SwitchbackWeb.CoreComponents do
     <div
       id="chapter"
       phx-hook=".Chapter"
-      class="flex items-end justify-between gap-x-10 gap-y-4 max-[900px]:flex-col max-[900px]:items-stretch"
+      class="flex items-start justify-between gap-x-10 gap-y-4 max-[900px]:flex-col max-[900px]:items-stretch"
     >
       <div class="min-w-0 flex-1 pt-1.5">{render_slot(@inner_block)}</div>
       <div class="max-w-[460px] min-w-0 max-[900px]:max-w-none">{render_slot(@field)}</div>

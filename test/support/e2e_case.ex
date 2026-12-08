@@ -17,7 +17,8 @@ defmodule SwitchbackWeb.E2ECase do
       use PhoenixTest.Playwright.Case, async: false
       use SwitchbackWeb, :verified_routes
 
-      import SwitchbackWeb.E2ECase, only: [sign_in: 2, learner_with_goal: 1, put_coach_key: 1]
+      import SwitchbackWeb.E2ECase,
+        only: [sign_in: 2, learner_with_goal: 1, learner_with_goal: 2, put_coach_key: 1]
 
       @moduletag :e2e
 
@@ -52,7 +53,7 @@ defmodule SwitchbackWeb.E2ECase do
   end
 
   @doc "A learner with a goal of `skills` (name to target level), each skill new to the catalogue."
-  def learner_with_goal(skills) do
+  def learner_with_goal(skills, title \\ "Backend developer") do
     {:ok, learner} = Learners.create_learner()
     scope = Scope.for_learner(learner)
 
@@ -63,7 +64,7 @@ defmodule SwitchbackWeb.E2ECase do
         %{skill_id: skill.id, target_level: level}
       end
 
-    {:ok, _} = Learners.set_goal(scope, %{kind: :role, title: "Backend developer", skills: rows})
+    {:ok, _} = Learners.set_goal(scope, %{kind: :role, title: title, skills: rows})
     scope
   end
 

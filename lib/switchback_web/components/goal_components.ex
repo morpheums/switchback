@@ -31,7 +31,6 @@ defmodule SwitchbackWeb.GoalComponents do
   def goal_chapter(assigns) do
     ~H"""
     <.chapter>
-      <.goal_gap_switch current={:goal} />
       <h1
         id="goal-heading"
         class="scroll-mt-20 text-(length:--text-page) leading-[1.1] font-heavy tracking-page"

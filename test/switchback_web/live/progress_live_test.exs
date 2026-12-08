@@ -59,22 +59,6 @@ defmodule SwitchbackWeb.ProgressLiveTest do
     end
   end
 
-  test "a session whose step has no number leaves the step out of its line" do
-    session = %{step: %{skill_name: "Elixir"}, number: 1, planned: 3, logged_today?: false}
-    today = %{session: session, step_number: nil, steps: 4, day_off?: false}
-
-    html =
-      render_component(&SwitchbackWeb.SessionComponents.session_field/1,
-        today: today,
-        date: ~D[2026-12-07],
-        minutes: 20
-      )
-
-    meta = html |> LazyHTML.from_fragment() |> LazyHTML.query("#session-meta") |> LazyHTML.text()
-    assert meta =~ "20\u00A0minutes"
-    refute meta =~ "step"
-  end
-
   describe "connected views" do
     setup %{scope: scope, skills: skills} do
       set_goal(scope, skills)
@@ -185,13 +169,29 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       :ok
     end
 
-    test "shows the step, the minutes and the session number", %{conn: conn} do
+    test "the continue field holds the Today line and Done for today; the session card holds I've finished and Open in VS Code",
+         %{conn: conn} do
       {:ok, view, _html} = live(conn, "/progress")
 
       assert has_element?(view, "#continue-field-title", "Today: Elixir, session 1 of")
-      assert text(view, "#session-meta") =~ "20\u00A0minutes · step 1 of"
-      assert has_element?(view, "#done-today", "Done for today")
-      assert has_element?(view, "#done-early", "I've finished Elixir")
+      assert has_element?(view, "#continue-field #done-today", "Done for today")
+      refute has_element?(view, "#continue-field #done-early")
+      refute has_element?(view, "#continue-field #open-in-vscode")
+      assert has_element?(view, "#session-card #done-early", "I've finished Elixir")
+      assert has_element?(view, ~s(#session-card #open-in-vscode[aria-describedby="vscode-help"]))
+      assert has_element?(view, "#session-card #vscode-help #vscode-connect")
+    end
+
+    test "Open in VS Code shows the unmodified VS Code icon as a static image, and no external-link icon",
+         %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert has_element?(view, ~s(#open-in-vscode img[src="/images/vscode.svg"][alt=""]))
+
+      refute has_element?(
+               view,
+               "#open-in-vscode svg, #open-in-vscode .hero-arrow-top-right-on-square"
+             )
     end
 
     test "Open in VS Code types in the prompt the Connect dialog names, and carries nothing else",
@@ -314,18 +314,16 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       assert {:ok, %{logged_today?: true}} = Paths.session_state(scope, Clock.today())
     end
 
-    test "once the first step is done the session meta names the step the learner is on", %{
-      conn: conn,
-      scope: scope,
-      skills: skills
-    } do
+    test "once the first step is done, the field and the card's early finish name the step the learner is on",
+         %{conn: conn, scope: scope} do
       {:ok, plan} = Paths.current(scope)
-      [first | _] = Paths.path_steps(plan)
+      [first, second | _] = Paths.path_steps(plan)
       {:ok, _} = Paths.complete_step(scope, first.step.skill_id)
 
       {:ok, view, _html} = live(conn, "/progress")
 
-      assert text(view, "#session-meta") =~ "step 2 of #{map_size(skills)}"
+      assert has_element?(view, "#continue-field-title", "Today: #{second.step.skill_name}")
+      assert has_element?(view, "#done-early", "I've finished #{second.step.skill_name}")
     end
 
     test "a second Done for today click leaves one session row", %{conn: conn, scope: scope} do
@@ -494,6 +492,8 @@ defmodule SwitchbackWeb.ProgressLiveTest do
 
       view |> element("#done-early") |> render_click()
 
+      refute has_element?(view, "#done-early")
+      refute has_element?(view, "#open-in-vscode")
       assert text(view, "#confirm-early") =~ "Mark Elixir done now? Its"
 
       assert text(view, "#confirm-early") =~
