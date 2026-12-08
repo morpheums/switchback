@@ -119,6 +119,15 @@ defmodule SwitchbackWeb.LayoutsTest do
     |> LazyHTML.from_fragment()
   end
 
+  test "the resume-link toast sits in the header's light-on-dark text but sets its own ink on its white" do
+    doc = scoped_shell(nil)
+    classes = fn selector -> doc |> attribute(selector, "class") |> hd() |> String.split() end
+
+    assert "text-on-shell" in classes.("header")
+    assert Enum.count(LazyHTML.query(doc, "header #toast")) == 1
+    assert ["bg-page", "text-ink"] -- classes.("#toast") == []
+  end
+
   describe "the bookmark ribbon" do
     test "marks exactly one stage tab, with the words for screen readers" do
       doc = shell(%{ribbon: :path})
