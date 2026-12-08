@@ -2346,3 +2346,9 @@ The signed plan and the owner's overrides are built. These are the calls they le
   - After "Mark <skill> done", focus fell to the body and the completed line wasn't announced. The base 15e8460 had the same gap, but TASK-137 rewrote that path. The fix is small, so I chose fixing it over overriding the gate.
   - Focus goes to `#undo-complete`, which always shows after a completion, so the learner can step back at once. The line sits in an always-rendered `role="status"` region, which is `sr-only` while empty.
   - To reverse: revert 3bdc7bd.
+- **TASK-137 retry 1: gate switch for the hand-captured e2e case (2026-12-08).**
+  - test/e2e/keyboard_test.exs still has no red-run entry. Its hand capture at 15e8460 is recorded above.
+  - The retry's new non-e2e test is RED at 15e8460 (red-run.sh) and at 957a213 (by hand: 0/1).
+  - The merged tree passes `mix precommit` (1140).
+  - The owner ran tmp/gate.sh with `!`, because auto mode refused it for me. The gate is back on (true).
+  - To reverse: set the task back to IN_PROGRESS.
