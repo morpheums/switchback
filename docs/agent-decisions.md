@@ -2000,3 +2000,9 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
 
   To reverse: revert the fix chunk 4 commits.
 - **`docs/design/transit-line.png` and `transit-line-390.png` are copies of the owner-approved revision of the comp,** `.impeccable/mocks/screens/shots/transit-line-profile-{1440,390}.png` (14:48 on 2026-12-07). They are not the direction-round capture `.impeccable/mocks/decision/transit-line.png` (09:17), which predates the owner's revision of the comp HTML. The approved revision is what the build follows. To reverse: copy the direction-round PNGs instead.
+- **Finish review 1 (2026-12-08): disposition "fix", seven material fixes.** This is the one correction round.
+  - The coordinator made fix 7, putting a "Build reference" line in `.impeccable/surfaces/lib-switchback-web.md`, which was added to Files modified for it.
+  - Fixes 1 to 6 go to one batch. Start's "How it goes" strip, drawn as a short line with four stations, is in the batch too. The review listed it under ceiling, not as material; it is small and it puts the signature on the last screen without one.
+  - The coach's On state could not be captured, because the agent's server has no API key. It stays on the owner's list.
+
+  To reverse: revert the batch commits.
