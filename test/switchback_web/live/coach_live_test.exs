@@ -488,7 +488,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
     end
 
     test "failure row 4: the spend limit stops at once and says so", %{conn: conn} do
-      stub_json(Fixture.error("billing_error", "spend limit reached"), 429)
+      stub_json(Fixture.spend_limit(), 429)
       coach = mount_coach(conn)
       send_message(coach, "Hi")
       render_async(coach)

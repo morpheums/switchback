@@ -193,8 +193,11 @@ defmodule Switchback.Coach.Anthropic do
     Error.new(kind, status: status, retry_after: retry_after(response), message: message)
   end
 
-  defp rate_limit(%Req.Response{body: %{"error" => %{"type" => "billing_error"}}}),
-    do: {:spend_limit, "The spend limit was reached."}
+  # The monthly spend cap is a 429 rate_limit_error told apart only by this code (API errors page).
+  defp rate_limit(%Req.Response{
+         body: %{"error" => %{"details" => %{"error_code" => "enforced_spend_limit_reached"}}}
+       }),
+       do: {:spend_limit, "The spend limit was reached."}
 
   defp rate_limit(_response), do: {:rate_limited, "The API rate limit was hit."}
 

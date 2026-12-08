@@ -54,4 +54,17 @@ defmodule Switchback.Fixtures.Anthropic do
 
   def error(type, message),
     do: %{"type" => "error", "error" => %{"type" => type, "message" => message}}
+
+  @doc "The monthly spend cap's 429 as the API errors page documents it: no `retry-after`."
+  def spend_limit do
+    %{
+      "type" => "error",
+      "error" => %{
+        "type" => "rate_limit_error",
+        "message" => "You have reached your API usage limits: ...",
+        "details" => %{"error_code" => "enforced_spend_limit_reached"}
+      },
+      "request_id" => "req_fixture"
+    }
+  end
 end

@@ -5,7 +5,7 @@ Where the build agent leaves things that need the owner. Remove an item once it 
 ## On the keyed server (the build has no key and must not use one)
 
 - **Live API check**, in your own terminal with `ANTHROPIC_API_KEY` set:
-  - Spend limit: the client assumes a 429 with error type `billing_error` and does not retry it.
+  - Spend limit: the client matches the documented 429 with `error.details.error_code` `enforced_spend_limit_reached` (TASK-127) and does not retry it. Nothing to provoke; if a real cap is ever hit, it should show "The spend limit was reached." after one request.
   - Whether `claude-opus-5-5` accepts the body the design describes, including `max_tokens` and `output_config.effort`.
   - Refusal fallback: the header `anthropic-beta: server-side-fallback-2026-07-01` plus `"fallbacks": "default"`.
   - Typical latency, to tune the 120 s `receive_timeout`.
