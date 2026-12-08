@@ -10,7 +10,7 @@
   <img alt="Elixir 1.20" src="https://img.shields.io/badge/Elixir-1.20-4B275F?logo=elixir&logoColor=white">
   <img alt="Phoenix LiveView 1.2" src="https://img.shields.io/badge/Phoenix_LiveView-1.2-F0532D?logo=phoenixframework&logoColor=white">
   <img alt="Claude" src="https://img.shields.io/badge/Claude-coach-D97757?logo=anthropic&logoColor=white">
-  <img alt="1161 tests passing" src="https://img.shields.io/badge/tests-1161%20passing-2EA043">
+  <img alt="1162 tests passing" src="https://img.shields.io/badge/tests-1162%20passing-2EA043">
   <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-6E7681">
 </p>
 
@@ -75,7 +75,7 @@ All are optional. The app runs with none of them set.
 
 Elixir 1.20 on Erlang/OTP 29, Phoenix 1.8 with LiveView, SQLite through Ecto, Claude through the Anthropic API.
 
-**Tests:** 1161 tests (ExUnit, including doctests and properties) run with `mix test`, with no network and no key. Browser (e2e) and live suites run separately. See [docs/testing.md](docs/testing.md).
+**Tests:** 1162 tests (ExUnit, including doctests and properties) run with `mix test`, with no network and no key. Browser (e2e) and live suites run separately. See [docs/testing.md](docs/testing.md).
 
 Built for the Proxify hackathon "Go beyond your stack".
 
