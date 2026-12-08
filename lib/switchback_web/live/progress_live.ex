@@ -351,7 +351,7 @@ defmodule SwitchbackWeb.ProgressLive do
         No step {@missing_step}
       </p>
 
-      <.session_card :if={@card} card={@card} />
+      <.session_card :if={@card} card={@card} next={@next_line} />
 
       <.card :if={@chart?} id="progress-card" aria-labelledby="progress-title">
         <.card_head id="progress-title" title="Done against planned">
@@ -359,23 +359,6 @@ defmodule SwitchbackWeb.ProgressLive do
         </.card_head>
         <.progress_chart rows={@rows} scale={@scale} pinned={@pinned} />
       </.card>
-
-      <p
-        :if={@next_line}
-        id="next-step"
-        class="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-small text-ink-2"
-      >
-        <span>
-          After {@next_line.current}: <b class="font-semibold text-ink">{@next_line.next}</b>{@next_line.dates}
-        </span>
-        <.link
-          id="see-path"
-          navigate={~p"/path"}
-          class="ml-auto text-ink-2 underline decoration-line-strong underline-offset-3 hover:decoration-muted"
-        >
-          See the whole path
-        </.link>
-      </p>
     </Layouts.app>
     """
   end
