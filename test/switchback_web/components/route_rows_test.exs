@@ -105,6 +105,13 @@ defmodule SwitchbackWeb.RouteRowsTest do
              ["5"]
   end
 
+  test "the total row counts the steps" do
+    doc = layout([row(1, "Docker", 1, []), row(2, "Elixir", 2, [])]) |> render_rows()
+
+    assert count(doc, "#route-total[data-steps='2']") == 1
+    assert doc |> LazyHTML.query("#route-total th") |> LazyHTML.text() =~ "In all, 2 steps"
+  end
+
   test "Needs first and Remove live in the detail, and an automatic step cannot be removed" do
     doc =
       layout([

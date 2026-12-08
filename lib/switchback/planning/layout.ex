@@ -32,6 +32,8 @@ defmodule Switchback.Planning.Layout do
           needs_first: [map()],
           helper: map() | nil,
           saves: non_neg_integer(),
+          already: non_neg_integer(),
+          zero: non_neg_integer(),
           carry: non_neg_integer(),
           hours: non_neg_integer(),
           reason: String.t() | nil
@@ -135,7 +137,13 @@ defmodule Switchback.Planning.Layout do
           last?: number == length(slots),
           needs: row.needs_first,
           helper: row.helper,
-          saves: row.saves
+          saves: row.saves,
+          already: row.already,
+          carry: row.carry,
+          zero: row.zero,
+          held: row.held,
+          estimate?: row.estimate?,
+          held_source: row.held_source
         }
       end
 
@@ -226,6 +234,8 @@ defmodule Switchback.Planning.Layout do
       needs_first: needs_first(graph, step.skill_id, numbers),
       helper: credit && helper(graph, credit, flags),
       saves: credit_hours(credit) + already,
+      already: already,
+      zero: estimate.total + estimate.logged + credit_hours(credit) + already,
       carry: credit_hours(credit),
       hours: estimate.total,
       reason: (item && item.reason) || step.reason

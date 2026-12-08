@@ -113,10 +113,23 @@ defmodule SwitchbackWeb.LevelLine do
     """
   end
 
+  @doc "The dashed amber tag on a level the learner has not confirmed."
+  def estimate_chip(assigns) do
+    ~H"""
+    <span
+      data-estimate
+      class="inline-flex h-5.5 shrink-0 items-center rounded-[5px] border border-dashed border-partial-edge bg-partial-tint px-2 text-caption font-semibold text-partial-ink"
+    >
+      Estimate
+    </span>
+    """
+  end
+
   @doc "Level held and level needed on one line: solid to what you have, dashed to what is left, the target an outlined stop."
   attr :held, :integer, required: true
   attr :target, :integer, required: true
   attr :kind, :atom, required: true, values: Switchback.Skills.Skill.kinds()
+  attr :width, :integer, default: 96, doc: "pixels wide; the drawing scales"
   attr :rest, :global
 
   def level_meter(assigns) do
@@ -124,8 +137,8 @@ defmodule SwitchbackWeb.LevelLine do
 
     ~H"""
     <svg
-      width="96"
-      height="18"
+      width={@width}
+      height={Float.round(@width * 18 / 96, 1)}
       viewBox="0 0 96 18"
       aria-hidden="true"
       data-part="meter"

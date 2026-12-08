@@ -360,6 +360,7 @@ defmodule SwitchbackWeb.PathLive do
           rule={@rule}
           numbers={@numbers}
           today={@today}
+          today_info={@today_info}
         />
         <.schedule_card
           :if={@plan && !@nothing?}

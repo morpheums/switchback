@@ -6,6 +6,7 @@ defmodule SwitchbackWeb.RouteRows do
     only: [button: 1, icon: 1, skill_icon: 1, th_class: 0, tween: 1]
 
   import SwitchbackWeb.GapComponents, only: [check_detail: 1, credit_source: 1]
+  import SwitchbackWeb.LevelLine, only: [estimate_chip: 1]
 
   alias Phoenix.LiveView.JS
   alias Switchback.Planning.Layout
@@ -105,13 +106,13 @@ defmodule SwitchbackWeb.RouteRows do
             </td>
             <td class={td()}></td>
           </tr>
-          <tr :if={@layout.rows != []} id="route-total">
+          <tr :if={@layout.rows != []} id="route-total" data-steps={length(@layout.rows)}>
             <th
               scope="row"
               colspan="3"
               class="h-13 border-t border-line-strong px-3 text-left font-semibold"
             >
-              In all
+              In all, {length(@layout.rows)} {if length(@layout.rows) == 1, do: "step", else: "steps"}
             </th>
             <td id="route-hours" class="h-13 border-t border-line-strong px-3 text-right">
               <b class="font-semibold">{@layout.hours} h</b>
@@ -419,17 +420,6 @@ defmodule SwitchbackWeb.RouteRows do
         </div>
       </td>
     </tr>
-    """
-  end
-
-  defp estimate_chip(assigns) do
-    ~H"""
-    <span
-      data-estimate
-      class="inline-flex h-5.5 shrink-0 items-center rounded-[5px] border border-dashed border-partial-edge bg-partial-tint px-2 text-caption font-semibold text-partial-ink"
-    >
-      Estimate
-    </span>
     """
   end
 
