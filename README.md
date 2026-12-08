@@ -72,6 +72,8 @@ Without a key the coach panel says "AI coach is off: ANTHROPIC_API_KEY is not se
 claude mcp add --transport http switchback <url>/mcp --header "Authorization: Bearer <token>"
 ```
 
+- To start today's session, type `/mcp__switchback__today` in Claude Code. Or, on a study day, use "Open in VS Code" under Progress's "Done for today". It opens a Claude Code tab in VS Code with that prompt typed in, and you press Enter to start: Claude Code never sends a prompt a link carries. It needs the Claude Code extension. `claude mcp add` saves the server for the folder you ran it in, and the link opens in whichever VS Code window has focus, so have that folder open.
+- The session's rules ask your agent to open the exercise folder in your editor for you (in VS Code, `code -n <folder>`), then give you its path and the test command.
 - The server needs no `ANTHROPIC_API_KEY` for this path: your own agent is the model. No source code is sent. Your agent sends only what it chooses to put in a tool call, such as the minutes spent and a one-line note.
 
 ## The five capabilities

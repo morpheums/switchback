@@ -28,7 +28,7 @@ The demo controls are on `/dev/demo` (`dev_support/switchback_web/live/demo_live
 | 2:10 | Same learner; a check started, then the keyless tab for the rows | Keyed for the fault, then keyless | Fault switch on timeout or 500 before the check; switch off after |
 | 2:35 | Same learner | Either | None |
 
-Editor shot (1:45): the terminal runs Claude Code connected to `/mcp`, started from a scratch folder. Copy the command from the account menu's "Connect your coding agent" and run it in that folder. Run the prompt by typing `/mcp__switchback__today`, the form the owner's live run confirmed on 2026-12-08.
+Editor shot (1:45): the terminal runs Claude Code connected to `/mcp`, started from a scratch folder. Copy the command from the account menu's "Connect your coding agent" and run it in that folder. Run the prompt by typing `/mcp__switchback__today`, the form the owner's live run confirmed on 2026-12-08. To shoot it in VS Code instead, open that folder in VS Code and click "Open in VS Code" on Progress: Claude Code's tab opens with the prompt typed in, and you press Enter. Either way the session's rules ask the agent to open the exercise folder in VS Code with `code -n`.
 
 ## Recording notes still in force
 

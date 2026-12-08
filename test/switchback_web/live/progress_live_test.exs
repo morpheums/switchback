@@ -194,6 +194,16 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       assert has_element?(view, "#done-early", "I've finished Elixir")
     end
 
+    test "Open in VS Code types in the prompt the Connect dialog names, and carries nothing else",
+         %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/progress")
+      href = "vscode://anthropic.claude-code/open?prompt=%2Fmcp__switchback__today"
+
+      assert has_element?(view, ~s(#open-in-vscode[href="#{href}"]), "Open in VS Code")
+      %{"prompt" => prompt} = href |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
+      assert has_element?(view, "#agent-connect-prompt code", prompt)
+    end
+
     test "day one shows today's session in place of the chart, and the chart follows a logged session",
          %{conn: conn, scope: scope} do
       {:ok, view, _html} = live(conn, "/progress")
@@ -295,6 +305,7 @@ defmodule SwitchbackWeb.ProgressLiveTest do
 
       assert text(view, "#continue-field-title") =~ "Day off today. Next session #{next}"
       refute has_element?(view, "#done-today")
+      refute has_element?(view, "#open-in-vscode")
       assert has_element?(view, "#study-anyway", "Study anyway")
 
       view |> element("#study-anyway") |> render_click()
@@ -336,6 +347,7 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       assert text(view, "#session-logged") =~ "Next session"
       assert {:ok, %{logged_today?: true}} = Paths.session_state(scope, Clock.today())
       refute has_element?(view, "#done-today")
+      refute has_element?(view, "#open-in-vscode")
 
       view |> element("#undo-session") |> render_click()
 
