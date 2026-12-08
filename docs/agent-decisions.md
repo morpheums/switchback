@@ -2269,3 +2269,10 @@ Both owner-approved plans are built as signed. These are the calls they left ope
 - **The coach's reply buttons take the edge too.** The starter questions and the level replies are one `reply_button/1`, so changing it once gives both the `line-control` edge. To reverse: set `border-coach-line` back on it.
 - **Tests.** The button test is in core_components_test. The busy, guard and no-spin checks are in start_live_test: one existing CV test is tightened, a retry check is added, and there are two new GitHub tests. The alignment check is a new `:e2e` test in layout_test. Each fails at 813b7d9, and the `:e2e` one was run by hand: tops 418, 432, 432. To reverse: restore the tests from 813b7d9.
 - **The mocks stay in the main tree.** The plans and renders are copied to .impeccable/mocks/headers/, which git ignores.
+- **TASK-134: gate switch for the hand-captured e2e file (2026-12-08).**
+  - red-run.sh confirmed RED at 813b7d9 for core_components_test and start_live_test.
+  - test/e2e/layout_test.exs is tagged `:e2e`, which red-run's base run excludes. By hand it fails at 813b7d9: the busy button tops are [418, 432, 432].
+  - The suite passes 1132 on the merged branch (dc82e44), and layout_test passes.
+  - The gate goes off for this one move, then back on.
+  - The owner rejected the merged button look on sight ("This is awful"). A follow-up task replaces it, and the Start busy-state part stays.
+  - To reverse: set the task back to IN_PROGRESS.
