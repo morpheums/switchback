@@ -2332,3 +2332,9 @@ The signed plan and the owner's overrides are built. These are the calls they le
   - red-run.sh confirmed both RED at 15e8460.
   - The `:e2e` keyboard_test check was run by hand with the base lib checked out: 3/4, the new case failing at `#confirm-early-title:focus`. It needs the one-move gate switch at IMPLEMENTED.
 - **The mocks stay in the main tree.** confirm-A.md, confirm-ABC.png and q-A.png are copied to .impeccable/mocks/headers/, which git ignores. q-A.png was added because confirm-A.md cites it.
+- **TASK-137: gate switch for the hand-captured e2e case (2026-12-08).**
+  - red-run.sh confirmed RED at 15e8460 for diff_test and progress_live_test.
+  - test/e2e/keyboard_test.exs is tagged `:e2e`, so red-run's base run excludes it. Run by hand at 15e8460, its new case fails at `assert_has("#confirm-early-title:focus")`; 3 of 4 pass.
+  - On the merged branch (957a213) the full suite passes (1139), and keyboard_test, layout_test and open_in_vscode_test pass (24).
+  - The gate goes off for this one move, then back on.
+  - To reverse: set the task back to IN_PROGRESS.
