@@ -99,6 +99,62 @@ defmodule Switchback.Planning.LayoutTest do
              Layout.build(checked, graph(), profile).rows |> hd() |> Map.fetch!(:helper)
   end
 
+  describe "estimate flags" do
+    defp layout_for(profile, targets),
+      do: Layout.build(plan_for(profile, targets), graph(), profile)
+
+    defp profile_row(id, level, source, confirmed),
+      do: %ProfileSkill{skill_id: id, level: level, source: source, confirmed: confirmed}
+
+    test "a row says whether its held level and its helper's level are unconfirmed estimates" do
+      layout =
+        layout_for(
+          [
+            profile_row(4, 4, :github, false),
+            profile_row(5, 2, :cv, false),
+            profile_row(6, 3, :github, true)
+          ],
+          [{1, 3}, {5, 3}, {6, 3}]
+        )
+
+      assert %{estimate?: true, source: :github} = row(layout, 1).helper
+      assert %{estimate?: false} = row(layout, 1)
+      assert %{estimate?: true, held_source: :cv} = row(layout, 5)
+      assert [%{skill_id: 6, estimate?: false}] = layout.skipped
+    end
+
+    test "a confirmed level is never flagged" do
+      layout =
+        layout_for([profile_row(4, 4, :github, true), profile_row(5, 2, :github, true)], [
+          {1, 3},
+          {5, 3}
+        ])
+
+      assert %{estimate?: false} = row(layout, 1).helper
+      assert %{estimate?: false} = row(layout, 5)
+      assert Layout.estimates(layout) == []
+    end
+
+    test "estimates lists only the levels the plan uses, each once, with its source" do
+      layout =
+        layout_for(
+          [
+            profile_row(4, 4, :github, false),
+            profile_row(5, 2, :cv, false),
+            profile_row(11, 3, :github, false)
+          ],
+          [{1, 3}, {2, 3}, {5, 3}]
+        )
+
+      found = layout |> Layout.estimates() |> Enum.sort_by(& &1.name)
+
+      assert [
+               %{name: "Docker", level: 2, source: :cv},
+               %{name: "TypeScript", level: 4, source: :github}
+             ] = found
+    end
+  end
+
   test "a part-way step saves the level already held and names no helper" do
     {_profile, _plan, layout} = fixture()
     docker = row(layout, 5)
