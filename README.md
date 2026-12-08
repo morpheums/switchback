@@ -18,6 +18,8 @@
 
 Switchback takes your current skills and a goal (a role, a project or a new stack) and returns a path to work through step by step. An entry for the Proxify hackathon "Go beyond your stack". Assigned tier: Far (home stack: C# (.NET)).
 
+**Watch the 3-minute demo:** [youtu.be/rvwGz4Fc1jo](https://youtu.be/rvwGz4Fc1jo)
+
 ## How it works
 
 Five steps, one tab each:
