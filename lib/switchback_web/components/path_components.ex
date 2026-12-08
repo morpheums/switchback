@@ -41,13 +41,13 @@ defmodule SwitchbackWeb.PathComponents do
       >
         Learning path
       </h1>
-      <p :if={!@goal} id="path-no-goal" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
+      <p :if={!@goal} id="path-no-goal" class="mt-2.5 max-w-[66ch] text-lead text-ink-2">
         No goal yet. Set one to see what you need.
       </p>
-      <p :if={@nothing?} id="path-nothing" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
+      <p :if={@nothing?} id="path-nothing" class="mt-2.5 max-w-[66ch] text-lead text-ink-2">
         Nothing to learn yet: you already meet the goal.
       </p>
-      <p :if={@plan && !@nothing?} id="path-lede" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
+      <p :if={@plan && !@nothing?} id="path-lede" class="mt-2.5 max-w-[66ch] text-lead text-ink-2">
         {count(length(@rows), "step")} to the goal. You finish on <b
           id="finish-date"
           class="font-semibold text-ink"

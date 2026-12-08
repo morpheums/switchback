@@ -227,14 +227,14 @@ defmodule SwitchbackWeb.ProgressLive do
         <p
           :if={!@plan && !@load_error?}
           id="progress-no-path"
-          class="mt-2.5 max-w-[54ch] text-lead text-ink-2"
+          class="mt-2.5 max-w-[66ch] text-lead text-ink-2"
         >
           Your first session appears here once you have a path.
         </p>
         <p
           :if={@plan && !@finished}
           id="progress-lede"
-          class="mt-2.5 max-w-[54ch] text-lead text-ink-2"
+          class="mt-2.5 max-w-[66ch] text-lead text-ink-2"
         >
           {@lede}
         </p>

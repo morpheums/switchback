@@ -266,7 +266,7 @@ defmodule SwitchbackWeb.GapComponents do
     >
       Gap analysis
     </h1>
-    <p id="gap-lede" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
+    <p id="gap-lede" class="mt-2.5 max-w-[66ch] text-lead text-ink-2">
       <b class="font-semibold text-ink">{@title}</b>
       needs <b class="font-semibold text-ink">{Format.plural(@counts.total, "skill")}</b>.
       <.standing counts={@counts} />
@@ -285,7 +285,7 @@ defmodule SwitchbackWeb.GapComponents do
       data-named={min(@estimate_count, 3)}
       data-more={max(@estimate_count - 3, 0)}
       data-source={estimate_source(@estimates)}
-      class="mt-1.5 max-w-[54ch] text-lead text-ink-2"
+      class="mt-1.5 max-w-[66ch] text-lead text-ink-2"
     >
       {estimate_lead(@estimates)}, {estimate_names(@estimates)}: <.link
         navigate={~p"/profile"}

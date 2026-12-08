@@ -43,7 +43,7 @@ defmodule SwitchbackWeb.GoalComponents do
         data-at={@counts.at}
         data-part={length(@counts.part)}
         data-new={@counts.new}
-        class="mt-2.5 max-w-[54ch] text-lead text-ink-2"
+        class="mt-2.5 max-w-[66ch] text-lead text-ink-2"
       >
         <b class="font-semibold text-ink">{@goal.title}</b>
         <span :if={@distance} id="distance-slot" class="ml-1.5">
@@ -59,7 +59,7 @@ defmodule SwitchbackWeb.GoalComponents do
           @counts
         } />
       </p>
-      <p :if={!@goal} class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
+      <p :if={!@goal} class="mt-2.5 max-w-[66ch] text-lead text-ink-2">
         Pick the stack you are switching to, then a role for it. You can tune each skill's target after.
       </p>
       <:field>

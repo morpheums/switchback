@@ -365,7 +365,7 @@ defmodule SwitchbackWeb.GapLive do
           >
             Gap analysis
           </h1>
-          <p id="gap-no-goal" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
+          <p id="gap-no-goal" class="mt-2.5 max-w-[66ch] text-lead text-ink-2">
             No goal yet. Set one to see what you need.
           </p>
         </div>
