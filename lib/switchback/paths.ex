@@ -41,7 +41,7 @@ defmodule Switchback.Paths do
           {:ok, %{plan: Plan.t(), version: PlanVersion.t(), diff: Diff.t()}}
           | {:error, :no_goal | Ecto.Changeset.t()}
   def current_with_version(%Scope{} = scope, opts \\ []),
-    do: sync(scope, "plan changed", true, Keyword.get(opts, :author, :you))
+    do: sync(scope, "plan changed", author: Keyword.get(opts, :author, :you))
 
   @doc """
   Clears the learner's check for `skill_id` and stores the resulting plan version, in one transaction.
@@ -67,7 +67,7 @@ defmodule Switchback.Paths do
       Repo.transact(
         fn ->
           with {:ok, value} <- write.(),
-               {:ok, %{version: version}} <- sync(scope, "plan changed", false) do
+               {:ok, %{version: version}} <- sync(scope, "plan changed", broadcast: false) do
             {:ok, {value, version}}
           end
         end,
@@ -83,20 +83,20 @@ defmodule Switchback.Paths do
   defp latest_number(%Scope{learner: %{id: id}}),
     do: Repo.one(from v in PlanVersion, where: v.learner_id == ^id, select: max(v.number)) || 0
 
-  defp sync(scope, cause, broadcast?, author \\ :you) do
+  defp sync(scope, cause, opts) do
     with {:ok, inputs} <- inputs(scope) do
       logged = logged_minutes(scope)
       plan = build(inputs, logged)
       prune_waivers(scope, inputs, plan)
       baseline = if logged == %{}, do: plan, else: build(inputs, %{})
-      store_and_broadcast(scope, plan, baseline, {cause, author}, broadcast?)
+      store_and_broadcast(scope, plan, baseline, cause, opts)
     end
   end
 
-  defp store_and_broadcast(scope, plan, baseline, {cause, author}, broadcast?) do
+  defp store_and_broadcast(scope, plan, baseline, cause, opts) do
     with {:ok, {version, previous, stored?}} <-
-           store_if_changed(scope, baseline, cause, author) do
-      if stored? and broadcast?, do: broadcast(scope, version)
+           store_if_changed(scope, baseline, cause, Keyword.get(opts, :author, :you)) do
+      if stored? and Keyword.get(opts, :broadcast, true), do: broadcast(scope, version)
       {:ok, synced(plan, version, previous, baseline)}
     end
   end
@@ -109,31 +109,27 @@ defmodule Switchback.Paths do
     }
 
   defp inputs(%Scope{} = scope) do
-    case Learners.get_goal(scope) do
-      nil ->
-        {:error, :no_goal}
+    with {:ok, goal} <- Learners.fetch_goal(scope) do
+      learner = Learners.refresh_learner(scope)
 
-      goal ->
-        learner = Learners.refresh_learner(scope)
-
-        {:ok,
-         %{
-           profile: Learners.list_profile(scope),
-           goal: %{skills: Learners.list_goal_skills(scope), target_stack: goal.target_stack},
-           graph: Skills.graph(scope),
-           prefs: %{
-             minutes_per_day: learner.minutes_per_day,
-             weekdays: learner.weekdays,
-             order_preferences: learner.order_preferences,
-             order_waivers: Enum.map(learner.order_waivers, &List.to_tuple/1),
-             home_stack: learner.home_stack,
-             skip_checks:
-               Map.new(
-                 Learners.list_skip_checks(scope),
-                 &{&1.skill_id, %{verdict: &1.verdict, source: &1.source}}
-               )
-           }
-         }}
+      {:ok,
+       %{
+         profile: Learners.list_profile(scope),
+         goal: %{skills: Learners.list_goal_skills(scope), target_stack: goal.target_stack},
+         graph: Skills.graph(scope),
+         prefs: %{
+           minutes_per_day: learner.minutes_per_day,
+           weekdays: learner.weekdays,
+           order_preferences: learner.order_preferences,
+           order_waivers: Enum.map(learner.order_waivers, &List.to_tuple/1),
+           home_stack: learner.home_stack,
+           skip_checks:
+             Map.new(
+               Learners.list_skip_checks(scope),
+               &{&1.skill_id, %{verdict: &1.verdict, source: &1.source}}
+             )
+         }
+       }}
     end
   end
 
@@ -145,22 +141,22 @@ defmodule Switchback.Paths do
   @doc """
   Moves a step to `position` after the rule check the coach uses.
 
-  A free move, or a recommended-order move with `insist?`, is stored as the learner's order
+  A free move, or a recommended-order move with `insist: true`, is stored as the learner's order
   preferences and returns the new plan. An insisted move also records a waiver for each
   recommended edge it breaks, so the planner honours it; this is the only writer of waivers. A hard-prerequisite move is refused with its chain and
   routes, and a recommended-order move is pushed back; neither stores anything.
   """
-  @spec reorder(Scope.t(), pos_integer(), integer(), boolean()) ::
+  @spec reorder(Scope.t(), pos_integer(), integer(), keyword()) ::
           {:ok, Plan.t()}
           | {:refused, [map()], [map()]}
           | {:pushback, String.t(), map()}
           | {:error, :no_goal | :not_in_path | :unknown_skill}
-  def reorder(%Scope{} = scope, skill_id, position, insist? \\ false) do
+  def reorder(%Scope{} = scope, skill_id, position, opts \\ []) do
     with {:ok, inputs} <- inputs(scope) do
       plan = build(inputs, logged_minutes(scope))
 
-      case Planner.classify_move(plan.steps, skill_id, position, inputs.graph, insist: insist?) do
-        :allowed -> apply_move(scope, inputs, plan, {skill_id, position}, insist?)
+      case Planner.classify_move(plan.steps, skill_id, position, inputs.graph, opts) do
+        :allowed -> apply_move(scope, inputs, plan, {skill_id, position}, opts)
         other -> other
       end
     end
@@ -205,10 +201,15 @@ defmodule Switchback.Paths do
     end
   end
 
-  defp apply_move(scope, inputs, plan, {skill_id, position}, insist?) do
+  defp apply_move(scope, inputs, plan, {skill_id, position}, opts) do
     ids = plan.steps |> Planner.move(skill_id, position) |> Enum.map(& &1.skill_id)
     existing = live_waivers(inputs, plan)
-    candidates = if insist?, do: existing ++ edges_of(skill_id, ids, inputs.graph), else: existing
+
+    candidates =
+      if Keyword.get(opts, :insist, false),
+        do: existing ++ edges_of(skill_id, ids, inputs.graph),
+        else: existing
+
     waivers = ids |> Planner.broken_edges(inputs.graph) |> Enum.filter(&(&1 in candidates))
 
     with {:ok, _learner} <- Learners.set_order(scope, ids, Enum.map(waivers, &Tuple.to_list/1)),
@@ -436,16 +437,16 @@ defmodule Switchback.Paths do
       order = old |> PlanVersion.restore() |> Map.fetch!(:snapshot) |> Map.fetch!(:steps)
       ids = for step <- order, step.skill_id in live, do: step.skill_id
 
-      apply_restore(scope, ids, ids == Enum.map(current.steps, & &1.skill_id), number)
+      if ids == Enum.map(current.steps, & &1.skill_id),
+        do: {:error, :no_change},
+        else: apply_restore(scope, ids, number)
     else
       nil -> {:error, :not_found}
       {:error, _} = error -> error
     end
   end
 
-  defp apply_restore(_scope, _ids, true, _number), do: {:error, :no_change}
-
-  defp apply_restore(scope, ids, false, number) do
+  defp apply_restore(scope, ids, number) do
     result =
       Repo.transact(
         fn ->
@@ -453,7 +454,7 @@ defmodule Switchback.Paths do
                waivers = restored_waivers(inputs, ids),
                {:ok, _learner} <-
                  Learners.set_order(scope, ids, Enum.map(waivers, &Tuple.to_list/1)),
-               {:ok, %{version: version}} <- sync(scope, "Restored v#{number}", false) do
+               {:ok, %{version: version}} <- sync(scope, "Restored v#{number}", broadcast: false) do
             {:ok, version}
           end
         end,

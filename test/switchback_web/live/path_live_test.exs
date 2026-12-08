@@ -1025,7 +1025,7 @@ defmodule SwitchbackWeb.PathLiveTest do
     test "insisting does not override a hard prerequisite", %{scope: scope, skills: skills} do
       set_goal(scope, skills)
 
-      assert {:refused, _, _} = Paths.reorder(scope, skills["Phoenix"].id, 1, true)
+      assert {:refused, _, _} = Paths.reorder(scope, skills["Phoenix"].id, 1, insist: true)
       assert Learners.get_learner(scope.learner.id).order_preferences == []
     end
 
@@ -1052,7 +1052,7 @@ defmodule SwitchbackWeb.PathLiveTest do
       rabbit = skills["RabbitMQ"].id
       position = Enum.find_index(order(scope), &(&1 == skills["OTP"].id)) + 1
 
-      assert {:ok, _plan} = Paths.reorder(scope, rabbit, position, true)
+      assert {:ok, _plan} = Paths.reorder(scope, rabbit, position, insist: true)
 
       stored = Learners.get_learner(scope.learner.id).order_preferences
       assert Enum.find_index(stored, &(&1 == rabbit)) == position - 1
@@ -1068,7 +1068,7 @@ defmodule SwitchbackWeb.PathLiveTest do
       position = Enum.find_index(order(scope), &(&1 == otp)) + 1
       assert Enum.find_index(order(scope), &(&1 == rabbit)) > position - 1
 
-      assert {:ok, plan} = Paths.reorder(scope, rabbit, position, true)
+      assert {:ok, plan} = Paths.reorder(scope, rabbit, position, insist: true)
 
       planned = Enum.map(plan.steps, & &1.skill_id)
       assert Enum.find_index(planned, &(&1 == rabbit)) < Enum.find_index(planned, &(&1 == otp))
@@ -1095,7 +1095,7 @@ defmodule SwitchbackWeb.PathLiveTest do
       set_goal(scope, skills)
       before = order(scope)
 
-      assert {:refused, _, _} = Paths.reorder(scope, skills["Phoenix"].id, 1, true)
+      assert {:refused, _, _} = Paths.reorder(scope, skills["Phoenix"].id, 1, insist: true)
 
       assert order(scope) == before
       assert Learners.get_learner(scope.learner.id).order_waivers == []
@@ -1114,7 +1114,7 @@ defmodule SwitchbackWeb.PathLiveTest do
       set_goal(scope, skills)
       %{"RabbitMQ" => %{id: rabbit}, "OTP" => %{id: otp}, "Docker" => %{id: docker}} = skills
       position = Enum.find_index(order(scope), &(&1 == otp)) + 1
-      {:ok, _} = Paths.reorder(scope, rabbit, position, true)
+      {:ok, _} = Paths.reorder(scope, rabbit, position, insist: true)
       assert Learners.get_learner(scope.learner.id).order_waivers == [[rabbit, otp]]
 
       {:ok, _} = Learners.remove_goal_skill(scope, otp)

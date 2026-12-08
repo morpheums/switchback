@@ -66,7 +66,7 @@ defmodule SwitchbackWeb.PathLive do
   def handle_event("move", %{"id" => id, "dir" => dir}, socket) when dir in ~w(up down) do
     with {:ok, id} <- Params.parse_id(id),
          {:ok, position} <- target_position(socket.assigns.rows, id, dir) do
-      {:noreply, request_move(socket, id, position, dir, false)}
+      {:noreply, request_move(socket, id, position, dir)}
     else
       _ -> {:noreply, socket}
     end
@@ -77,7 +77,7 @@ defmodule SwitchbackWeb.PathLive do
         _params,
         %{assigns: %{rule: %{kind: :pushback} = rule}} = socket
       ) do
-    {:noreply, request_move(socket, rule.id, rule.position, rule.dir, true)}
+    {:noreply, request_move(socket, rule.id, rule.position, rule.dir, insist: true)}
   end
 
   def handle_event("move_anyway", _params, socket), do: {:noreply, socket}
@@ -194,12 +194,12 @@ defmodule SwitchbackWeb.PathLive do
   defp pin_path(nil), do: ~p"/path"
   defp pin_path(step), do: ~p"/path?step=#{step}"
 
-  defp request_move(socket, id, position, dir, insist?) do
+  defp request_move(socket, id, position, dir, opts \\ []) do
     scope = socket.assigns.current_scope
     learner = Learners.refresh_learner(scope)
     previous = {learner.order_preferences, learner.order_waivers}
 
-    case Paths.reorder(scope, id, position, insist?) do
+    case Paths.reorder(scope, id, position, opts) do
       {:ok, _plan} ->
         socket = socket |> assign(rule: nil) |> load()
         name = Enum.find_value(socket.assigns.rows, &(&1.id == id && &1.step.skill_name))

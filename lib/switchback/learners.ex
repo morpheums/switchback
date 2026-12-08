@@ -115,7 +115,7 @@ defmodule Switchback.Learners do
   end
 
   defp upsert_profile_skill(%Scope{learner: %Learner{id: id}}, attrs, changeset_fun, opts) do
-    skill_id = attrs[:skill_id] || attrs["skill_id"]
+    skill_id = attrs[:skill_id]
 
     if skill_visible?(id, skill_id) do
       row =
@@ -288,6 +288,15 @@ defmodule Switchback.Learners do
   @spec get_goal(Scope.t()) :: Goal.t() | nil
   def get_goal(%Scope{learner: %Learner{id: id}}), do: Repo.get_by(Goal, learner_id: id)
 
+  @doc "The scope's goal as `{:ok, goal}`, or `{:error, :no_goal}` when the learner has none."
+  @spec fetch_goal(Scope.t()) :: {:ok, Goal.t()} | {:error, :no_goal}
+  def fetch_goal(%Scope{} = scope) do
+    case get_goal(scope) do
+      nil -> {:error, :no_goal}
+      goal -> {:ok, goal}
+    end
+  end
+
   @doc "The goal's skills in skill order. Soft-removed rows are left out unless `include_removed: true`."
   @spec list_goal_skills(Scope.t(), keyword()) :: [GoalSkill.t()]
   def list_goal_skills(%Scope{} = scope, opts \\ []) do
@@ -362,8 +371,8 @@ defmodule Switchback.Learners do
   @doc "Adds a goal skill, or brings back a removed one at the new level. The goal must exist."
   @spec add_goal_skill(Scope.t(), map()) :: {:ok, GoalSkill.t()} | {:error, term()}
   def add_goal_skill(%Scope{learner: %Learner{id: id}} = scope, attrs) when is_map(attrs) do
-    with %Goal{} = goal <- get_goal(scope) || {:error, :no_goal},
-         skill_id = attrs[:skill_id] || attrs["skill_id"],
+    with {:ok, goal} <- fetch_goal(scope),
+         skill_id = attrs[:skill_id],
          true <- skill_visible?(id, skill_id) || {:error, :unknown_skill} do
       row = Repo.get_by(GoalSkill, goal_id: goal.id, skill_id: skill_id)
 
@@ -385,7 +394,7 @@ defmodule Switchback.Learners do
   @doc "Soft-removes a goal skill, so a removed prerequisite is not added again."
   @spec remove_goal_skill(Scope.t(), term()) :: {:ok, GoalSkill.t()} | {:error, term()}
   def remove_goal_skill(%Scope{} = scope, skill_id) do
-    with %Goal{} = goal <- get_goal(scope) || {:error, :no_goal},
+    with {:ok, goal} <- fetch_goal(scope),
          %GoalSkill{} = row <-
            Repo.get_by(GoalSkill, goal_id: goal.id, skill_id: skill_id) || {:error, :not_found} do
       row |> Ecto.Changeset.change(removed: true) |> Repo.update()
@@ -466,8 +475,8 @@ defmodule Switchback.Learners do
   defp replace_goal(learner_id, attrs, rows) do
     changeset = Goal.changeset(%Goal{learner_id: learner_id}, attrs)
 
-    with {:ok, resolved} <- resolve_rows(learner_id, rows, changeset.valid?),
-         true <- changeset.valid? || {:error, %{changeset | action: :insert}} do
+    with {:ok, _goal} <- Ecto.Changeset.apply_action(changeset, :insert),
+         {:ok, resolved} <- resolve_rows(learner_id, rows) do
       Repo.transact(fn -> write_goal(changeset, learner_id, resolved) end)
     end
   end
@@ -485,9 +494,7 @@ defmodule Switchback.Learners do
     end
   end
 
-  defp resolve_rows(_learner_id, _rows, false), do: {:ok, []}
-
-  defp resolve_rows(learner_id, rows, true) do
+  defp resolve_rows(learner_id, rows) do
     Enum.reduce_while(rows, {:ok, []}, fn {skill_id, level}, {:ok, acc} ->
       changeset = GoalSkill.changeset(%GoalSkill{}, %{skill_id: skill_id, target_level: level})
 
