@@ -452,7 +452,7 @@ defmodule SwitchbackWeb.PathComponents do
                 phx-debounce="400"
                 aria-invalid={@error && "true"}
                 aria-describedby={@error && "budget-minutes-error"}
-                class="block h-9 w-24 rounded-md border border-line-strong bg-page px-3 text-right text-ink tabular-nums hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-2 aria-[invalid=true]:border-danger"
+                class="block h-9 w-24 rounded-md border border-line-control bg-page px-3 text-right text-ink tabular-nums hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-2 aria-[invalid=true]:border-danger"
               />
             </div>
           </div>

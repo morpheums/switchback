@@ -190,7 +190,7 @@ defmodule SwitchbackWeb.ProfileComponents do
           }
           wrapper_class="mb-0 min-w-56 flex-1"
           class={[
-            "block h-9 w-full max-w-md rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none",
+            "block h-9 w-full max-w-md rounded-md border border-line-control bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none",
             @import_error && @import_error.field? && "!border-2 !border-danger"
           ]}
         />
@@ -320,7 +320,7 @@ defmodule SwitchbackWeb.ProfileComponents do
           phx-debounce="150"
           wrapper_class="mb-0"
           label_class="mb-1 block text-caption font-semibold text-muted"
-          class="block h-9.5 w-full max-w-md rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-line-graph focus:border-ink focus:shadow-input-focus focus:outline-none"
+          class="block h-9.5 w-full max-w-md rounded-md border border-line-control bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink focus:shadow-input-focus focus:outline-none"
         />
       </.form>
       <p :if={@searched? and not @results?} id="search-empty" class="mt-1.5 text-small text-muted">
@@ -375,7 +375,7 @@ defmodule SwitchbackWeb.ProfileComponents do
               max="80"
               step="0.5"
               inputmode="decimal"
-              class="h-9.5 w-20 rounded-md border border-line-strong bg-page px-2.5 text-right text-base text-ink tabular-nums hover:border-line-graph focus:border-ink focus:shadow-input-focus focus:outline-none"
+              class="h-9.5 w-20 rounded-md border border-line-control bg-page px-2.5 text-right text-base text-ink tabular-nums hover:border-muted focus:border-ink focus:shadow-input-focus focus:outline-none"
             />
           </label>
           <span class="ml-auto flex flex-wrap items-center gap-2.5">

@@ -2022,3 +2022,9 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - **Their evidence.** It is in the task notes. layout_test failed 5 of 17 at base b042b0a in the correction batch's hand-run. motion_and_theme_test failed 2 in chunk 3's hand-run.
   - **The move.** As the owner directed, the coordinator ran the one-move gate switch: `guards.red_run_evidence` false, the transition, then true again, verified `true`.
   - **To reverse:** move TASK-115 back to IN_PROGRESS.
+- **Text fields get a 3:1 edge, `line-control` (GROUP-18 required fix 7, done in TASK-111's rework, 2026-12-08).**
+  - **The problem.** The a11y reviewer found every text field's border at about 1.4:1, failing WCAG 1.4.11. The fields drew the `line-strong` hairline; the coach's ask field drew `coach-line`.
+  - **The fix.** A new token, `--color-line-control: oklch(0.60 0.006 256)`, measures 3.95:1 on white, 3.67:1 on sunken and 3.21:1 on the coach grey. All ten field class strings, the ones with `focus:shadow-input-focus`, now draw it. Hover goes to `muted` instead of the lighter `line-graph`.
+  - **Why fix it unattended.** The reviewer offered deferring it to the owner. PRODUCT.md and the contract both require WCAG 2.2 AA, and buttons and cards keep the hairline, so the look moves only where the rule demands.
+  - **The guard.** design_system_test computes the token's contrast and checks every field uses it.
+  - **To reverse:** swap `border-line-control` back to `border-line-strong` (and `border-coach-line` for the coach), and drop the token.

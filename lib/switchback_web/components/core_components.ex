@@ -581,7 +581,7 @@ defmodule SwitchbackWeb.CoreComponents do
   end
 
   defp field_class do
-    "block h-9 w-full rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none disabled:border-line disabled:bg-sunken"
+    "block h-9 w-full rounded-md border border-line-control bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none disabled:border-line disabled:bg-sunken"
   end
 
   defp error_border, do: "!border-2 !border-danger"

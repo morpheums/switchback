@@ -252,7 +252,7 @@ defmodule SwitchbackWeb.GapComponents do
   defp name_or(name, _fallback), do: name
 
   defp input_class do
-    "block h-9 w-full rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-2 aria-[invalid=true]:border-danger"
+    "block h-9 w-full rounded-md border border-line-control bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-2 aria-[invalid=true]:border-danger"
   end
 
   attr :title, :string, required: true

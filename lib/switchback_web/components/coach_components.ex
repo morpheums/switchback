@@ -591,7 +591,7 @@ defmodule SwitchbackWeb.CoachComponents do
           disabled={@disabled or @busy}
           aria-describedby={@describedby}
           placeholder={(@disabled && @note) || placeholder(@disabled, @busy)}
-          class="block h-[46px] max-h-40 w-full resize-none rounded-[10px] border border-coach-line bg-page py-[11px] pr-[52px] pl-3.5 text-base leading-[22px] text-ink shadow-[inset_0_1px_2px_oklch(0.2_0.006_256/0.05)] transition-[border-color,box-shadow] duration-(--dur-fast) ease-out placeholder:text-muted focus:border-ink focus:shadow-input-focus focus:outline-none disabled:cursor-not-allowed disabled:border-line disabled:bg-sunken disabled:shadow-none"
+          class="block h-[46px] max-h-40 w-full resize-none rounded-[10px] border border-line-control bg-page py-[11px] pr-[52px] pl-3.5 text-base leading-[22px] text-ink shadow-[inset_0_1px_2px_oklch(0.2_0.006_256/0.05)] transition-[border-color,box-shadow] duration-(--dur-fast) ease-out placeholder:text-muted focus:border-ink focus:shadow-input-focus focus:outline-none disabled:cursor-not-allowed disabled:border-line disabled:bg-sunken disabled:shadow-none"
         >{@form[:message].value}</textarea>
         <button
           :if={@busy}
