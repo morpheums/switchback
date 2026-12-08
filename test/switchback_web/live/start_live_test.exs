@@ -110,6 +110,7 @@ defmodule SwitchbackWeb.StartLiveTest do
     for {name, n} <-
           Enum.with_index(["Skill profile", "Goal & gap", "Learning path", "Progress check"], 1) do
       assert has_element?(view, "#flow li:nth-child(#{n}) h3", name)
+      assert has_element?(view, "#flow li:nth-child(#{n}) [data-station]")
     end
   end
 

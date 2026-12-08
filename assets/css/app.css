@@ -337,10 +337,12 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
   .btn-go--solid:disabled, .btn-go--solid:disabled:hover { background: var(--color-sunken); color: var(--color-muted); box-shadow: inset 0 0 0 1px var(--color-line-strong); translate: none; }
 
   .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 24px; padding: 4px 0 0; margin: 0; list-style: none; }
-  .flow li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 2px 12px; align-content: start; padding-top: 12px; border-top: 1px solid var(--color-line-strong); }
+  .flow li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 0; align-content: start; }
+  .flow li > [data-station] { margin-bottom: 8px; justify-self: start; position: relative; z-index: 1; }
+  .flow li:not(:last-child)::before { content: ""; position: absolute; top: 11px; left: 24px; right: -24px; height: 3px; border-radius: 2px; background: var(--color-family-language); }
   .flow h3 { font-size: var(--text-title); font-weight: var(--font-weight-semibold); letter-spacing: -0.012em; line-height: 24px; }
-  .flow p { grid-column: 2; font-size: var(--text-small); color: var(--color-muted); }
-  .flow .chip { grid-column: 2; justify-self: start; margin-top: 8px; }
+  .flow p { font-size: var(--text-small); color: var(--color-muted); }
+  .flow .chip { justify-self: start; margin-top: 8px; }
 
   @media (max-width: 960px) {
     .ways { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; max-width: 640px; }
@@ -348,10 +350,13 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
     .way__do { grid-row: auto; grid-template-rows: none; }
     .way + .way { margin-top: 16px; }
   }
-  @media (max-width: 900px) { .flow { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; } }
   @media (max-width: 760px) {
     .way .btn-go--solid { flex: 1; }
-    .flow { grid-template-columns: minmax(0, 1fr); }
+    .flow { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .flow li { grid-template-columns: 24px minmax(0, 1fr); gap: 0 12px; padding-bottom: 18px; }
+    .flow li > [data-station] { grid-row: 1 / span 4; margin: 0; }
+    .flow h3, .flow p, .flow .chip { grid-column: 2; }
+    .flow li:not(:last-child)::before { top: 24px; bottom: 0; left: 10.5px; right: auto; width: 3px; height: auto; }
   }
 }
 
