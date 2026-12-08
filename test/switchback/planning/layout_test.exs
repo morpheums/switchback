@@ -99,6 +99,19 @@ defmodule Switchback.Planning.LayoutTest do
              Layout.build(checked, graph(), profile).rows |> hd() |> Map.fetch!(:helper)
   end
 
+  test "a checked credit that rounds to no hours keeps its helper and says it was checked" do
+    profile = [holds(4, 4)]
+    goal = %{skills: [wants(1, 1)], target_stack: nil}
+    prefs = %{skip_checks: %{1 => %{verdict: :not_shown, source: :coach}}}
+    plan = Planning.plan(profile, goal, graph(), prefs, @today)
+    layout = Layout.build(plan, graph(), profile)
+
+    assert plan.estimates[1].credit == nil
+    assert [%{saves: 0, carry: 0} = row] = layout.rows
+    assert %{skill_id: 4, basis: "checked", verdict: "not_shown", percent: 10} = row.helper
+    assert layout.unused == []
+  end
+
   describe "estimate flags" do
     defp layout_for(profile, targets),
       do: Layout.build(plan_for(profile, targets), graph(), profile)

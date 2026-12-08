@@ -3,7 +3,8 @@ defmodule Switchback.Planning.Layout do
   The route rows behind Gap analysis and the open steps of the Learning path.
 
   One row per step still to learn, in route order and numbered from 1: what it needs first,
-  the known skill that shortens it, the hours that saves and the hours left. Steps already at
+  the known skill behind its skip credit (kept when the credit rounds to no hours), the hours
+  that saves and the hours left. Steps already at
   target are `skipped`; known skills that help no step are `unused`. Pure: no Repo, HTTP or clock.
   """
 
@@ -219,7 +220,8 @@ defmodule Switchback.Planning.Layout do
   defp row(step, number, item, {plan, graph, numbers, flags}) do
     held_level = step.held_level || 0
     estimate = plan.estimates[step.skill_id]
-    credit = estimate.credit
+    credit = item && item.skip_credit
+    carry = if estimate.credit, do: estimate.credit.hours, else: 0
 
     already =
       base(graph, step.skill_id, 0, step.target_level) -
@@ -236,17 +238,14 @@ defmodule Switchback.Planning.Layout do
       target: step.target_level,
       needs_first: needs_first(graph, step.skill_id, numbers),
       helper: credit && helper(graph, credit, flags),
-      saves: credit_hours(credit) + already,
+      saves: carry + already,
       already: already,
-      zero: estimate.total + estimate.logged + credit_hours(credit) + already,
-      carry: credit_hours(credit),
+      zero: estimate.total + estimate.logged + carry + already,
+      carry: carry,
       hours: estimate.total,
       reason: (item && item.reason) || step.reason
     }
   end
-
-  defp credit_hours(nil), do: 0
-  defp credit_hours(credit), do: credit.hours
 
   defp needs_first(graph, id, numbers) do
     for pre <- graph.hard |> Map.get(id, []) |> Enum.uniq(), n = numbers[pre] do
