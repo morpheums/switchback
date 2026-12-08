@@ -2017,3 +2017,8 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - **The ratios.** The coordinator computed them from the `@theme` oklch values: OKLab to sRGB, then WCAG luminance, with a scratch script. Every text pairing passes 4.5:1.
   - **Carried, not fixed.** `line-graph` on white is 2.7:1, under the 3:1 for meaningful graphics. It draws the unreached level stops, and the level is always written beside them. Retuning a token after the "ship" verdict would change the look everywhere, so it goes to the Group 18 accessibility review instead.
   - **One correction.** The documenter's "Progress's day-one lede may wrap" departure was a misreading. The wrap the coordinator noted was Gap's "Next:" line, now balanced, so the line was removed.
+- **TASK-115's gate switch (2026-12-08).**
+  - **The block.** The IMPLEMENTED transition was blocked only by the two hand-captured e2e files, test/e2e/layout_test.exs and test/e2e/motion_and_theme_test.exs. red-run.sh does not run e2e files.
+  - **Their evidence.** It is in the task notes. layout_test failed 5 of 17 at base b042b0a in the correction batch's hand-run. motion_and_theme_test failed 2 in chunk 3's hand-run.
+  - **The move.** As the owner directed, the coordinator ran the one-move gate switch: `guards.red_run_evidence` false, the transition, then true again, verified `true`.
+  - **To reverse:** move TASK-115 back to IN_PROGRESS.
