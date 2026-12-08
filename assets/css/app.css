@@ -197,32 +197,16 @@
   *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; }
 }
 
-/* Connected views (DESIGN 3.14): the lit step keeps its colour, the rest falls to soft tints and a line-graph ring, never to opacity. */
+/* Connected views: dimmed rows lower text contrast only; lines, stations and meters keep their family colours. */
 :is(
   [data-step][data-lit="off"],
   #gap-rows:not(:has([data-lit])):has(> tr:is(:hover, :focus-within)) > tr:not(:hover, :focus-within)
 ) {
-  [data-part="badge"] { background: var(--color-primary-soft); color: var(--color-ink-2); box-shadow: inset 0 0 0 1px var(--color-line-graph); }
-  &[data-status="partial"] [data-part="badge"] { background: var(--color-partial-tint); color: var(--color-ink); }
   [data-part="name"] { color: var(--color-ink-2); }
-  [data-part="meter"] > [data-filled] { background: var(--color-line-graph); }
-  [data-part="meter"] > :not([data-filled]) { border-color: var(--color-line-graph); }
-  [data-part="helper-bar"] > * { background: var(--color-line-graph); }
   [data-part="saving"] { color: var(--color-muted); }
   [data-part="fill"] { background: var(--color-primary-soft); color: var(--color-ink-2); box-shadow: inset 0 0 0 1px var(--color-line-graph); }
   &[data-status="partial"] [data-part="fill"] { background: var(--color-partial-tint); color: var(--color-ink); }
   [data-part="saved"] { border-color: var(--color-line-graph); background: var(--color-page); color: var(--color-muted); }
-}
-
-/* Stations and level lines of a dimmed step fall to neutral greys. */
-:is(
-  [data-step][data-lit="off"],
-  #gap-rows:not(:has([data-lit])):has(> tr:is(:hover, :focus-within)) > tr:not(:hover, :focus-within)
-) {
-  [data-station] { --fam: var(--color-line-graph) !important; border-color: var(--color-line-graph) !important; outline-color: var(--color-line-graph) !important; background-image: none; background-color: var(--color-page); box-shadow: none; }
-  svg[data-part="meter"] { --line: var(--color-line-graph) !important; }
-  [data-part="helper-bar"] > * { background: var(--color-line-graph); }
-  [data-cell="seg"] { --fam: var(--color-line-graph) !important; }
 }
 
 /* Gap's route rows stack when the work area is narrow: the step and its level line, then labelled cells. */

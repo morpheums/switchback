@@ -144,6 +144,21 @@ defmodule SwitchbackWeb.GapLiveTest do
     refute has_element?(view, "#gap-key [data-learn]")
   end
 
+  test "the Goal | Gap analysis switch marks Gap current and links back to Goal", %{
+    conn: conn,
+    scope: scope,
+    skills: skills
+  } do
+    set_goal(scope, skills, [{"Phoenix", 3}])
+    {:ok, view, _html} = live(conn, ~p"/gap")
+
+    assert has_element?(view, "#goal-gap-switch #switch-gap[aria-current=page]")
+    refute has_element?(view, "#switch-goal[aria-current]")
+
+    view |> element("#switch-goal") |> render_click()
+    assert_redirect(view, ~p"/goal")
+  end
+
   test "without a goal it says so and leads to Goal", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/gap")
 

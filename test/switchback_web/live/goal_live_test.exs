@@ -56,6 +56,19 @@ defmodule SwitchbackWeb.GoalLiveTest do
     refute has_element?(view, "[data-trail]")
   end
 
+  test "the Goal | Gap analysis switch marks Goal current and links to Gap analysis", %{
+    conn: conn
+  } do
+    {:ok, view, _html} = live(conn, ~p"/goal")
+
+    assert has_element?(view, "#goal-gap-switch #switch-goal[aria-current=page]")
+    refute has_element?(view, "#switch-gap[aria-current]")
+    assert has_element?(view, ~s(#switch-gap[href="/gap"]))
+
+    view |> element("#switch-gap") |> render_click()
+    assert_redirect(view, ~p"/gap")
+  end
+
   defp pick_role(view, role, stack \\ "any") do
     view |> element("#template-#{role}") |> render_click()
     view |> element("#stack-choice-#{stack}") |> render_click()
