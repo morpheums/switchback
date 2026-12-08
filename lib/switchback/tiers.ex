@@ -119,6 +119,24 @@ defmodule Switchback.Tiers do
   @spec stacks() :: [String.t()]
   def stacks, do: @stacks
 
+  @doc """
+  The home stack in the table that a language belongs to, or nil when no row has it.
+
+      iex> Switchback.Tiers.stack_for_language("C#")
+      "C# (.NET)"
+      iex> Switchback.Tiers.stack_for_language("C++")
+      "C / C++"
+      iex> Switchback.Tiers.stack_for_language("Elixir")
+      "Elixir"
+      iex> Switchback.Tiers.stack_for_language("SQL")
+      nil
+  """
+  @spec stack_for_language(String.t()) :: String.t() | nil
+  def stack_for_language(language) when language in ["C", "C++"], do: "C / C++"
+
+  def stack_for_language(language) when is_binary(language),
+    do: Enum.find(@stacks, &(key(&1) == key(language)))
+
   defp key(name) do
     key = name |> String.trim() |> String.downcase()
     Map.get(@aliases, key, key)

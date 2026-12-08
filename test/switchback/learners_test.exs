@@ -90,6 +90,19 @@ defmodule Switchback.LearnersTest do
     assert Learners.get_learner(learner.id).home_stack == "Elixir (Phoenix)"
   end
 
+  test "home_stack/1 reads the profile when no import set one, and keeps an import's stack", %{
+    scope: scope
+  } do
+    csharp = Repo.insert!(%Skill{name: "C#", slug: "csharp", kind: :language, base_hours: 10.0})
+    assert Learners.home_stack(scope) == nil
+
+    {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: csharp.id, level: 5})
+    assert Learners.home_stack(scope) == "C# (.NET)"
+
+    {:ok, _} = Learners.set_home_stack(scope, "Go")
+    assert Learners.home_stack(scope) == "Go"
+  end
+
   test "the general changeset never casts the time budget or last_seen_at" do
     changeset =
       Learner.changeset(%Learner{}, %{

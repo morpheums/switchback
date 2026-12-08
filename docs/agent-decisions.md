@@ -2425,3 +2425,10 @@ The signed plan and the owner's overrides are built. These are the calls they le
 - **The call.** The README, the work log's stack row and line 15 of the approved design now say home stack C# (.NET). The design keeps a dated note that the line first said TypeScript; its other mentions of TypeScript are the demo persona and the reasoning of the day, left as they were.
 - **Why.** The owner confirmed C# (.NET) on 8 Dec. The kit's tiers table puts Elixir in C#'s Far column too, so the tier and the stack choice stand.
 - **To reverse.** Put "TypeScript" back in those three lines.
+
+## 2026-12-08: Every profile has a home stack, not only a GitHub import (owner's catch, TASK-140)
+
+- **The call.** `Learners.home_stack/1` is the one place the home stack comes from: the stack a GitHub import stored, else `HomeStack.from_profile/1`, the tiers-table stack of the language the profile rates highest (ties: more years). The planner's distance, the bar's distance badge, Profile, Goal and the editor's brief all read it. `Tiers.stack_for_language/1` now holds the language-to-stack names Evidence used to keep alone.
+- **Why.** Only the GitHub import set a home stack, so a learner who came in by CV or by hand (the demo's C# developer) saw "No home stack yet", no distance badge, and a plan without the Far factor. The design says the home stack is derived and matched against the tiers table; the CV and by-hand routes never derived it. Nothing is stored for them, so the stack follows the profile as it changes.
+- **Evidence.** Seven new tests and a doctest failed first, then passed; full suite 1161 passed, e2e 53 passed, Credo clean.
+- **To reverse.** Point the readers back at `learner.home_stack` and drop `Learners.home_stack/1`, `HomeStack` and its tests.

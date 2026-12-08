@@ -24,11 +24,11 @@ defmodule Switchback.Coach.SessionBrief do
     learner = Learners.refresh_learner(scope)
     names = Skills.level_names()
 
-    [who(scope, learner, names), today(scope, learner, names), @rules]
+    [who(scope, names), today(scope, learner, names), @rules]
     |> Enum.join("\n\n")
   end
 
-  defp who(scope, learner, names) do
+  defp who(scope, names) do
     skills =
       scope
       |> Learners.list_profile()
@@ -36,7 +36,7 @@ defmodule Switchback.Coach.SessionBrief do
       |> Enum.take(@max_skills)
       |> Enum.map_join(", ", &"#{&1.skill.name} (#{level_name(names, &1.level)})")
 
-    stack = if learner.home_stack in [nil, ""], do: "no home stack set", else: learner.home_stack
+    stack = Learners.home_stack(scope) || "no home stack set"
     known = if skills == "", do: "no skills on their profile yet", else: skills
     "The learner: #{stack}. Strongest skills: #{known}."
   end

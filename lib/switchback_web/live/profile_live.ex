@@ -444,6 +444,7 @@ defmodule SwitchbackWeb.ProfileLive do
     <Layouts.app
       flash={@flash}
       current_scope={@current_scope}
+      home_stack={@home_stack}
       socket={@socket}
       active={:profile}
       done={@marks.done}
@@ -471,7 +472,7 @@ defmodule SwitchbackWeb.ProfileLive do
           unconfirmed={@unconfirmed}
           add_open?={@add_open?}
           github_open?={@github_open?}
-          home_stack={@current_scope.learner.home_stack}
+          home_stack={@home_stack}
         />
 
         <.github_import

@@ -320,6 +320,7 @@ defmodule SwitchbackWeb.PathLive do
     <Layouts.app
       flash={@flash}
       current_scope={@current_scope}
+      home_stack={@home_stack}
       socket={@socket}
       active={:path}
       done={@marks.done}

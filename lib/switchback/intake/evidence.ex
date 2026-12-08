@@ -9,14 +9,6 @@ defmodule Switchback.Intake.Evidence do
   alias Switchback.Intake.Signals
   alias Switchback.Tiers
 
-  @stack_names %{
-    "TypeScript" => "TypeScript (Node.js)",
-    "JavaScript" => "JavaScript (Node.js)",
-    "C" => "C / C++",
-    "C++" => "C / C++",
-    "C#" => "C# (.NET)"
-  }
-
   @typedoc "One inferred skill, ready to become a profile skill."
   @type row :: %{
           skill: String.t(),
@@ -116,12 +108,10 @@ defmodule Switchback.Intake.Evidence do
   """
   @spec home_stack(term()) :: String.t() | nil
   def home_stack(repos) when is_list(repos) do
-    stacks = MapSet.new(Tiers.stacks())
-
     repos
     |> Enum.filter(&(is_map(&1) and &1["fork"] != true and is_binary(&1["language"])))
-    |> Enum.map(&{stack_name(&1["language"]), Signals.parse_date(&1["pushed_at"])})
-    |> Enum.filter(fn {stack, _} -> MapSet.member?(stacks, stack) end)
+    |> Enum.map(&{Tiers.stack_for_language(&1["language"]), Signals.parse_date(&1["pushed_at"])})
+    |> Enum.reject(fn {stack, _} -> is_nil(stack) end)
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
     |> Enum.max_by(
       fn {stack, dates} -> {length(dates), latest(dates), stack} end,
@@ -134,8 +124,6 @@ defmodule Switchback.Intake.Evidence do
   end
 
   def home_stack(_), do: nil
-
-  defp stack_name(language), do: Map.get(@stack_names, language, language)
 
   defp latest(dates) do
     case Enum.reject(dates, &is_nil/1) do

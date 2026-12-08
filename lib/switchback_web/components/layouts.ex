@@ -73,6 +73,11 @@ defmodule SwitchbackWeb.Layouts do
     doc: "the one stage tab that holds the place to continue (UX-47); nil on Start"
 
   attr :goal, :any, default: nil, doc: "the learner's `%Goal{}` for the goal chip, or nil"
+
+  attr :home_stack, :string,
+    default: nil,
+    doc: "`Learners.home_stack/1`, for the chip's distance; else the stored one"
+
   attr :goal_link, :boolean, default: true, doc: "false on Goal, where the chip would lead"
   attr :head, :boolean, default: true, doc: "false leaves out the goal chip (Start)"
 
@@ -195,7 +200,7 @@ defmodule SwitchbackWeb.Layouts do
           :if={@current_scope && @head}
           goal={@goal}
           link={@goal_link}
-          home_stack={@current_scope.learner.home_stack}
+          home_stack={@home_stack || @current_scope.learner.home_stack}
         />
         <div class="flex items-center gap-2 max-[1179px]:ml-auto max-[1023px]:order-2 max-[1023px]:pr-(--pad)">
           <button

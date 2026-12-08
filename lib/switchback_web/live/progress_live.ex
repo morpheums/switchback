@@ -228,6 +228,7 @@ defmodule SwitchbackWeb.ProgressLive do
     <Layouts.app
       flash={@flash}
       current_scope={@current_scope}
+      home_stack={@home_stack}
       socket={@socket}
       active={:progress}
       done={@marks.done}

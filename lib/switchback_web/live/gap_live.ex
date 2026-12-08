@@ -323,6 +323,7 @@ defmodule SwitchbackWeb.GapLive do
     <Layouts.app
       flash={@flash}
       current_scope={@current_scope}
+      home_stack={@home_stack}
       socket={@socket}
       active={:gap}
       done={@marks.done}

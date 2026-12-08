@@ -281,6 +281,20 @@ defmodule SwitchbackWeb.GoalLiveTest do
   end
 
   describe "choosing a template" do
+    test "without a GitHub import the home stack is the stack of the profile's strongest language",
+         %{conn: conn, scope: scope, learner: learner} do
+      learner |> Ecto.Changeset.change(home_stack: nil) |> Repo.update!()
+      csharp = Repo.insert!(%Skill{name: "C#", slug: "csharp", kind: :language, base_hours: 5.0})
+      {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: csharp.id, level: 5})
+      {:ok, view, _html} = live(conn, ~p"/goal")
+
+      assert has_element?(view, "#home-stack-line b", "C# (.NET)")
+      assert has_element?(view, "#stack-group-far #stack-tile-stack-elixir [data-distance=far]")
+
+      pick_role(view, "backend-engineer", "stack-elixir")
+      assert has_element?(view, "header #running-head [data-distance=far]")
+    end
+
     test "step 1 names the home stack and groups the language stacks by distance", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/goal")
 

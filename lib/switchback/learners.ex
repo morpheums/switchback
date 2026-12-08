@@ -5,7 +5,7 @@ defmodule Switchback.Learners do
 
   require Logger
 
-  alias Switchback.Learners.{Goal, GoalSkill, Learner, ProfileSkill, Scope, SkipCheck}
+  alias Switchback.Learners.{Goal, GoalSkill, HomeStack, Learner, ProfileSkill, Scope, SkipCheck}
   alias Switchback.Repo
   alias Switchback.Skills
 
@@ -428,6 +428,18 @@ defmodule Switchback.Learners do
   @spec set_home_stack(Scope.t(), term()) :: learner_result()
   def set_home_stack(%Scope{} = scope, stack) do
     scope |> refresh_learner() |> Learner.changeset(%{home_stack: stack}) |> Repo.update()
+  end
+
+  @doc """
+  The learner's home stack: the one a GitHub import stored, else the one the skill profile shows
+  (`HomeStack.from_profile/1`), or nil.
+  """
+  @spec home_stack(Scope.t()) :: String.t() | nil
+  def home_stack(%Scope{} = scope) do
+    case refresh_learner(scope) do
+      %Learner{home_stack: stack} when stack not in [nil, ""] -> stack
+      _ -> scope |> list_profile() |> HomeStack.from_profile()
+    end
   end
 
   @doc "The time-budget changeset for `attrs`, validated but not stored: the one place the budget's rules live."

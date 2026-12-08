@@ -38,6 +38,27 @@ defmodule Switchback.PathsTest do
            )
   end
 
+  test "without a GitHub import the plan counts the distance from the stack the profile shows",
+       %{scope: scope} do
+    csharp = Repo.insert!(%Skill{name: "C#", slug: "csharp", kind: :language, base_hours: 30.0})
+
+    elixir =
+      Repo.insert!(%Skill{name: "Elixir", slug: "elixir", kind: :language, base_hours: 30.0})
+
+    {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: csharp.id, level: 5})
+
+    {:ok, _} =
+      Learners.set_goal(scope, %{
+        kind: :project,
+        title: "Ship",
+        target_stack: "Elixir",
+        skills: [%{skill_id: elixir.id, target_level: 3}]
+      })
+
+    assert {:ok, %Plan{estimates: estimates}} = Paths.current(scope)
+    assert estimates[elixir.id].distance == :far
+  end
+
   describe "preview_completion/2" do
     setup %{scope: scope} do
       [one, two] =

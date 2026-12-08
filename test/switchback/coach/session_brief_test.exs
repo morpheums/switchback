@@ -89,6 +89,12 @@ defmodule Switchback.Coach.SessionBriefTest do
     assert positions == Enum.sort(positions)
   end
 
+  test "without a GitHub import it names the stack the profile shows", %{scope: scope} do
+    {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: skill("C#", "csharp").id, level: 5})
+
+    assert SessionBrief.build(scope) =~ "The learner: C# (.NET)."
+  end
+
   test "says plainly that there is no goal" do
     {:ok, learner} = Learners.create_learner()
     brief = SessionBrief.build(Scope.for_learner(learner))

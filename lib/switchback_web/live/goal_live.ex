@@ -428,6 +428,7 @@ defmodule SwitchbackWeb.GoalLive do
     <Layouts.app
       flash={@flash}
       current_scope={@current_scope}
+      home_stack={@home_stack}
       socket={@socket}
       active={:goal}
       done={@marks.done}
@@ -449,7 +450,7 @@ defmodule SwitchbackWeb.GoalLive do
         languages={@languages}
         frameworks={@frameworks}
         held={@held}
-        home_stack={@current_scope.learner.home_stack}
+        home_stack={@home_stack}
         manual_form={@manual_form}
         pending={@pending}
         role={@role}
