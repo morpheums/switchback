@@ -2276,3 +2276,26 @@ Both owner-approved plans are built as signed. These are the calls they left ope
   - The gate goes off for this one move, then back on.
   - The owner rejected the merged button look on sight ("This is awful"). A follow-up task replaces it, and the Start busy-state part stays.
   - To reverse: set the task back to IN_PROGRESS.
+
+## TASK-135: Buttons redo, variant B (2026-12-08)
+
+The signed plan and the owner's overrides are built. These are the calls they left open.
+
+- **The icons are `hero-flag` and `hero-link`.** The owner asked for "an icon" on I've finished and on Connect your coding agent, and named none. A flag reads as "finished the whole thing", and a link as "connect". Both sit before the label at `size-4`, like Done for today's `hero-check-circle`. To reverse: change the `name=` on `#done-early` and `#vscode-connect` in session_components.ex.
+- **Focus lands on the question text.** `#confirm-early` takes `tabindex="-1"` and the server's `sb:focus` event, so a screen reader reads the whole question, and Tab then reaches Cancel and Mark X done. Cancel hands focus back to I've finished, because the question it was on is gone. To reverse: point the `sb:focus` in `ask_early` at `#cancel-early`, or drop the one in `cancel_early`.
+- **Copy command becomes a default button.** It was the 44 px solid, beside a Close that is now a 40 px outline. "Solid stays 44 px on Start only" and "one height in a row" both point to the 40 px anthracite. Its busy state keeps the same `ink-2` fill. To reverse: put `variant="solid"` back on `#agent-token-copy` in agent_connect.ex.
+- **Quiet now maps to the 40 px outline, so two quiet buttons that sit inside a line become small.** These are the path-changed banner's Dismiss, beside the small What changed, and What the levels mean, in the skill table's footer. To reverse: set them back to `variant="quiet"`.
+- **The outline and order rules reach rows the plan did not name.**
+  - Goal's Keep my goal now comes before Replace goal, as an outline.
+  - Gap's custom-skill Cancel now comes before Add, as an outline.
+  - Path's rule-check buttons (the routes, OK, Move anyway, Keep the order) are one row of 40 px outlines, so the row no longer mixes 26 px and 40 px buttons.
+  - Profile's Check my levels with the coach takes outline beside Continue to Goal, so two filled buttons do not sit side by side.
+  - To reverse: restore those buttons from 955844d.
+- **Start over's red-edged confirm grows from 36 px to 40 px,** to match its Cancel in the same row. To reverse: set it back to `h-9 px-3.5 border font-label` in layouts.ex.
+- **The error page's Reload stays solid.** It stands alone, so the one-height rule does not reach it. To reverse: nothing to undo.
+- **Tests.**
+  - core_components_test checks that the default draws `bg-ink-2` and that outline and small draw the ink edge.
+  - design_system_test now treats `bg-control` as a dead token name.
+  - progress_live_test checks where Connect and I've finished sit, the lesser-first order in both rows, and the focus events.
+  - Each fails at 955844d. The `:e2e` open_in_vscode_test is unchanged and still passes.
+- **The mocks stay in the main tree.** button-redo-B.md, buttons-ABC.png and b2-placements.png are copied to .impeccable/mocks/headers/, which git ignores.

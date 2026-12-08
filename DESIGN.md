@@ -19,8 +19,6 @@ colors:
   line-strong: "oklch(0.878 0.006 254)"
   line-graph: "oklch(0.70 0.006 256)"
   line-control: "oklch(0.60 0.006 256)"
-  control: "oklch(0.935 0.005 258)"
-  control-hover: "oklch(0.905 0.006 256)"
   signal: "oklch(0.555 0.215 27)"
   signal-press: "oklch(0.49 0.19 27)"
   family-language: "oklch(0.485 0.161 260)"
@@ -117,13 +115,23 @@ components:
   button-solid-hover:
     backgroundColor: "{colors.shell-hover}"
   button-default:
-    backgroundColor: "{colors.control}"
+    backgroundColor: "{colors.ink-2}"
+    textColor: "{colors.page}"
+    rounded: "{rounded.md}"
+    height: "40px"
+    padding: "0 16px"
+  button-default-hover:
+    backgroundColor: "{colors.primary}"
+  button-outline:
+    backgroundColor: "{colors.page}"
     textColor: "{colors.ink}"
     rounded: "{rounded.md}"
     height: "40px"
     padding: "0 16px"
+  button-outline-hover:
+    backgroundColor: "{colors.primary-tint}"
   button-small:
-    backgroundColor: "{colors.control}"
+    backgroundColor: "{colors.page}"
     textColor: "{colors.ink}"
     rounded: "{rounded.md}"
     height: "26px"
@@ -214,17 +222,16 @@ A neutral, slightly cool grey world in which every hue has one job.
 - **Coach Grey** (`coach`, `coach-line`, `coach-you`): the coach column, its border, and the learner's own bubbles.
 - **Ink** (`ink`, `ink-2`, `muted`): text, from figures and names down to meta.
 - **Lines** (`line`, `line-strong`, `line-graph`): row rules, card and button borders, and graphic strokes (empty stops, dimmed rings, scrollbars).
-- **Field edge** (`line-control`): the border of every text field (read-only link and command fields included), select and the coach's ask field, at 3:1 or more against white and the coach grey (WCAG 1.4.11). Hover darkens it to `muted`, and focus to `ink` with the focus shadow. design_system_test guards it. It is also the edge of every default and small button and of the coach's reply buttons.
-- **Control Grey** (`control`, `control-hover`): the fill of default and small buttons, a step below white so an action reads as pressable; hover takes `control-hover`. No hue, and always below the anthracite `solid` and the red `go`.
+- **Field edge** (`line-control`): the border of every text field (read-only link and command fields included), select and the coach's ask field, at 3:1 or more against white and the coach grey (WCAG 1.4.11). Hover darkens it to `muted`, and focus to `ink` with the focus shadow. design_system_test guards it. It is also the edge of the coach's reply buttons.
 - **Anthracite Primary** (`primary`, `primary-hover`, `primary-tint`, `primary-soft`): neutral emphasis despite the name. Lit rows take `primary-tint`, dimmed fills fall back to `primary-soft`, a lit station takes a `primary` ring.
 - **Continue Grey** (`ribbon`): the small notched continue-here marker on a stage tab. Decoration only; screen-reader text says "continue here". On Progress check it is replaced by the white "Today" tag.
 
 ### Named Rules
-**The One Red Rule.** Signal red appears only on the stage's one primary button, the current tab, and Path's "you are here". A second red thing on a screen is a bug.
+**The One Red Rule.** Signal red appears only on the stage's one primary button, the current tab, and Path's "you are here". A second red thing on a screen is a bug. The one exception is the owner's: Progress check has two red buttons, Done for today (the session) and I've finished <skill> (the whole skill). Every other screen keeps one.
 
 **The Family Line Rule.** Family colours belong to skill families. A line that is not a skill, such as Start's stages, is neutral grey.
 
-**The Action Rule.** Underlined text only navigates; every action is a button on the grey `control` fill with a 3:1 `line-control` edge (default beside a 40 px button, small inside a line of text or beside a lesser action), always below the red go and the anthracite solid. These stay links: See the whole path, Change goal, Gap's confirm-estimates link, the .ics export and the error-summary anchors. core_components_test guards it.
+**The Action Rule.** Underlined text only navigates; every action is a button. The default is anthracite, a step lighter and smaller than the solid (`ink-2` fill, white label, 40 px); a lesser answer beside a filled button takes `outline` (page fill, 1.5 px `ink` edge), so two filled buttons never sit side by side; `small` is the outline at 26 px, only inside a line of text or a table row. Red keeps the only hue. Buttons in one row share one 40 px height; the 44 px solid is Start's alone. In a row the lesser button sits on the left and the leader on the right, and source order matches. These stay links: See the whole path, Change goal, Gap's confirm-estimates link, the .ics export and the error-summary anchors. core_components_test guards it.
 
 **The Colour-Plus Rule.** No state is colour alone: estimates are dashed and say Estimate, part-way stations are half filled, done is a check, interchanges take a second ring, dimmed rows keep a line-graph ring.
 
@@ -243,8 +250,9 @@ WCAG 2.x ratios, computed on 2026-12-08 from the `@theme` oklch values through O
 | white on `signal` | 5.3:1 | the primary button |
 | white on `signal-press` | 6.9:1 | the pressed primary |
 | white on `primary` | 13.6:1 | the anthracite button |
-| white on `ink-2` | 10.1:1 | the busy anthracite button |
-| `ink` on `control`, `control-hover` | 14.6, 13.3:1 | button labels |
+| white on `ink-2` | 10.1:1 | the default button's label, and the busy anthracite button |
+| `ink-2` on `ground` | 9.0:1 | the default button's fill against the page ground |
+| `ink` on `page`, `ground` | 17.6, 15.8:1 | the outline and small buttons' edge and label |
 | `partial-ink` on `partial-tint` | 5.8:1 | Estimate chip text |
 | `partial-ink` on `page` | 6.3:1 | estimate text |
 | `transfer` on `page` | 5.7:1 | hours saved |
@@ -263,7 +271,7 @@ WCAG 2.x ratios, computed on 2026-12-08 from the `@theme` oklch values through O
 | `distance-far-on-dark` on `shell` | 6.46:1 | Far badge in the running head |
 | `partial-edge` on `page` | 3.4:1 | the estimate outline, as a graphic |
 | `line-control` on `page`, `sunken`, `coach` | 3.95, 3.67, 3.21:1 | text field edges |
-| `line-control` on `page`, `ground`, `sunken`, `primary-tint`, `coach` | 3.95, 3.52, 3.67, 3.36, 3.21:1 | button edges: default, small and the coach's replies |
+| `line-control` on `page`, `ground`, `sunken`, `primary-tint`, `coach` | 3.95, 3.52, 3.67, 3.36, 3.21:1 | the coach's reply button edges |
 | `line-graph` on `page` | **2.7:1** | unreached level stops and quiet rings |
 | `partial` on `page` | 1.9:1 | amber fill, always with `partial-edge` or text |
 
@@ -340,7 +348,7 @@ Gently rounded rectangles: controls 8 px (`md`), cards 12 px (`lg`), open frames
 - `#chapter` holds the `h1`, the lede (`max-w-[66ch]`, `text-lead text-ink-2`) and the continue field. Its `.Chapter` hook fades the head and the hero from 0.6 to 1 in 180 ms on arrival from another stage, never on the first page load and never under reduced motion.
 
 ### Continue field (`continue_field/1`)
-- A quiet line ("Next: set your goal" in semibold `ink-2`, then " · " and meta in `muted`) above the actions, right-aligned. The primary `go` button comes first in source order. Below 900 px it left-aligns; below 760 px the actions stack full width at 44 px. Titles in use: "Next: set your goal", "Next: see what you can skip", "Next: your learning path", "Next: choose a goal", and once a path exists "Today: <skill>, session N of M".
+- A quiet line ("Next: set your goal" in semibold `ink-2`, then " · " and meta in `muted`) above the actions, right-aligned. The primary `go` button goes last in its row, after any lesser button. Below 900 px it left-aligns; below 760 px the actions stack full width at 44 px. Titles in use: "Next: set your goal", "Next: see what you can skip", "Next: your learning path", "Next: choose a goal", and once a path exists "Today: <skill>, session N of M".
 
 ### Cards and card head (`card/1`, `card_head/1`)
 - White `page`, 1 px `line-strong`, radius `lg`, `shadow-card`. The head: the `h2` at title size with an optional muted count ("Your skills 10"), an inline key, then tools pushed right.
@@ -348,14 +356,15 @@ Gently rounded rectangles: controls 8 px (`md`), cards 12 px (`lg`), open frames
 ### Buttons (`button/1`)
 - **go:** 40 px, signal fill, white semibold text, `shadow-signal`; hover `signal-press`; press moves 1 px down. One per stage screen.
 - **solid:** 44 px, min 172 px, `shell` fill, white text; hover `shell-hover` and 1 px up. Start's three cards. The profile editor's Apply is the same anthracite fill in the editor's own 40 px style.
-- **default:** 40 px, `control` fill, 1 px `line-control` edge (3:1 on every ground), ink label text; hover `control-hover` with a `muted` edge; expanded `control-hover` with an `ink-2` edge. Beside a 40 px button: I've finished, Need more time. **small:** default at 26 px with caption text, inside a line of text or beside a lesser action (Undo, Cancel, Show them, Change stack, Other ways to set a goal, Connect your coding agent). **quiet:** the same as small; it is kept as a name only. **icon:** 32 px square. **danger:** default with danger text.
-- `link_button/1` is a small `button/1` with a `phx-click`; pass `variant="default"` beside a 40 px button. Underlined text is a link and never an action (the Action Rule).
-- Busy: a spinner shows, the width holds, `aria-busy="true"`, pointer events off. A busy button takes `aria-disabled="true"`, never native `disabled`, so it keeps focus. Busy solid: `ink-2` fill, white label and spinner (10.1:1), no shadow and no lift; the spinner and the word ("Reading…") carry the state, not the colour. Copy command's busy state is the same. Disabled: `not-allowed`; default and small go to `sunken` with a `line-strong` edge, muted text and no shadow; solid goes to `sunken` with muted text.
+- **default:** 40 px, `ink-2` fill and edge, white label at 600 (10.1:1); hover `primary`; expanded `shell`. Open in VS Code, Add a skill, Read GitHub, the Schedule card's toggles, Copy command, Start over's Cancel. **outline:** 40 px, page fill, 1.5 px `ink` edge, ink label at 600; hover and expanded `primary-tint`. The lesser answer beside a filled leader: Need more time, Cancel, Keep my goal, Close, Remove, Connect your coding agent (with `hero-link`), Check my levels with the coach. **small:** the outline at 26 px with caption text, only inside a line of text or a table row (the logged line's Undo, Show them, Restore, Change stack, Dismiss, What the levels mean). **quiet:** the same as outline; it is kept as a name only. **icon:** 32 px square. **danger:** page fill with a danger edge and danger text.
+- On Progress, I've finished <skill> is a `go` with `hero-flag`, at the right end of the skill line in Today's session; its question opens in the continue field (Cancel, then Mark <skill> done) and takes focus, and Cancel hands focus back to I've finished.
+- `link_button/1` is an outline `button/1` with a `phx-click`; pass `variant="small"` inside a line of text. Underlined text is a link and never an action (the Action Rule).
+- Busy: a spinner shows, the width holds, `aria-busy="true"`, pointer events off. A busy button takes `aria-disabled="true"`, never native `disabled`, so it keeps focus. Busy solid: `ink-2` fill, white label and spinner (10.1:1), no shadow and no lift; the spinner and the word ("Reading…") carry the state, not the colour. Copy command is a default button, so it keeps the same `ink-2` fill while busy. Disabled: `not-allowed`; default, outline and small go to `sunken` with a `line-strong` edge, muted text and no shadow; solid goes to `sunken` with muted text.
 - Focus: a 2 px `ink` ring, offset 2 px.
 
 ### Skill table and open editor (`profile_components.ex`, `skill_editor.ex`)
 - `#skills-table`: family group rows (a filled family badge and "N skills"), then one 48 px row per skill: chevron, icon and name, source (icon plus "By hand" or "GitHub"), level line, Estimate chip and Confirm where unconfirmed, Years and Last used. The Years and Last used columns are hidden until a skill has data (`data-no-years`, `data-no-last-used`).
-- Open: the row and its detail row read as one white container: one 1.5 px `shell` outline, radius 10, `shadow-lift`, drawn from the detail cell up over the row. The editor holds the level control (five real radios drawn as stops on the family line, each with a "4 Strong" pill; the chosen stop is a 24 px ring with a dot and a 2 px family-colour pill; hovering another previews its rubric line), Years, Last used (month and year selects), the suggestion ("0 years usually reads as 1 · Novice" with "Use 1 · Novice"), then Remove (quiet), Cancel (page fill, `line-strong` border) and Apply (`shell` fill, white text, the editor's own 40 px action style, not the `go` red: Apply commits a draft inside the table, it does not move the stage on). Nothing is saved before Apply; after Apply a toast offers Undo.
+- Open: the row and its detail row read as one white container: one 1.5 px `shell` outline, radius 10, `shadow-lift`, drawn from the detail cell up over the row. The editor holds the level control (five real radios drawn as stops on the family line, each with a "4 Strong" pill; the chosen stop is a 24 px ring with a dot and a 2 px family-colour pill; hovering another previews its rubric line), Years, Last used (month and year selects), the suggestion ("0 years usually reads as 1 · Novice" with "Use 1 · Novice"), then Remove (outline), Cancel (outline) and Apply (`shell` fill, white text, the editor's own 40 px action style, not the `go` red: Apply commits a draft inside the table, it does not move the stage on). Nothing is saved before Apply; after Apply a toast offers Undo.
 - Hover: rows take a near-white wash. Below 760 px rows stack and the frame becomes borders on the row and its detail.
 
 ### Level lines and stations (`level_line.ex`)
@@ -386,7 +395,7 @@ Gently rounded rectangles: controls 8 px (`md`), cards 12 px (`lg`), open frames
 
 ### Progress: week strip, session card, done against planned (`session_components.ex`, `charts.ex`)
 - `#week-strip`: seven 26 px day dots with date and weekday: today a solid ink ring, done a check, planned a dashed `line-graph` ring, day off a dash. Its key sits below it in words. Beside it "0 of 5 sessions this week" and when the current skill ends.
-- Session card, "Today's session": the station (signal for today) on a family-colour line, name, meter, family, session count and dates, then label and value rows (What it covers, Why first, Time with the Estimate chip). The line, in today's family colour, ends at the next stop (owner's pick, 2026-12-08): a small plain station of the next step in its own family colour, then, past a `line` hairline, one row `#next-step` with "Next stop", the next skill's icon and name, its family word in the family colour, its start date and sessions, and "See the whole path" pushed right (on its own line at 390 px). On the last step the line ends at Path's terminus bar and `#session-finish` reads "Then you're done: finish <date>". The line never runs off the card's edge. The continue field holds only "Today: X, session N of M", "Done for today" (go) and the Ctrl Enter hint. The card's head, at least 40 px tall, holds "I've finished X" (quiet) and "Open in VS Code" (default), with one muted help line under them tied to the button by `aria-describedby`: Claude Code opens with today's prompt typed in and Enter starts it, and "Connect your coding agent" opens the account menu's dialog. Both actions and the line show only when a session is still to do today, not on a day off, not once it is logged and not while the early-finish question is open.
+- Session card, "Today's session": the station (signal for today) on a family-colour line, name, meter, family, session count and dates, then label and value rows (What it covers, Why first, Time with the Estimate chip). The line, in today's family colour, ends at the next stop (owner's pick, 2026-12-08): a small plain station of the next step in its own family colour, then, past a `line` hairline, one row `#next-step` with "Next stop", the next skill's icon and name, its family word in the family colour, its start date and sessions, and "See the whole path" pushed right (on its own line at 390 px). On the last step the line ends at Path's terminus bar and `#session-finish` reads "Then you're done: finish <date>". The line never runs off the card's edge. The continue field holds only "Today: X, session N of M", "Done for today" (go) and the Ctrl Enter hint. The card's head, at least 40 px tall, holds "Connect your coding agent" (outline, `hero-link`, opens the account menu's dialog) and then "Open in VS Code" (default), with one muted help line under them tied to Open in VS Code by `aria-describedby`: "Opens Claude Code with today's prompt typed in. Press Enter to start." "I've finished X" (go, `hero-flag`) sits at the right end of the skill line. These actions and the line show only when a session is still to do today, not on a day off, not once it is logged and not while the early-finish question is open.
 - The VS Code icon is a brand asset: Microsoft's icon, served unmodified from `/images/vscode.svg` as a 20 px `<img>` with an empty alt at the label's left. Never tint, recolour, redraw or inline it (its fixed SVG ids would clash).
 - Done against planned: a server-rendered table with planned and done bars per skill (`planned-bar-<id>`, `done-bar-<id>`), keyed by shape and fill, with interchange rings where a known skill shortened the step.
 
@@ -417,7 +426,7 @@ Gently rounded rectangles: controls 8 px (`md`), cards 12 px (`lg`), open frames
 ## Do's and Don'ts
 
 ### Do:
-- **Do** put exactly one `go` button in a stage's continue field, first in source order.
+- **Do** put exactly one `go` button in a stage's continue field, last in its row.
 - **Do** draw a skill's level as the five-stop line in its family colour, dashed with an Estimate chip when unconfirmed.
 - **Do** open detail one row at a time inside a single 1.5 px `shell` outline with `shadow-lift`.
 - **Do** pass `family_key/1` only the families on screen.
@@ -441,7 +450,7 @@ Gently rounded rectangles: controls 8 px (`md`), cards 12 px (`lg`), open frames
 | Goal | Goal | the goal, its home stack, the counts at level, part-way and new, the distance pill | "Next: see what you can skip", to Gap analysis | The goal skill table, one "Have → need" column | The "Change goal" chooser (open as the hero when there is no goal) |
 | Gap analysis | Gap analysis | skills needed, part-way, new, hours saved; a note naming the estimates behind the numbers | "Next: your learning path", "Open Learning path" | The hours bar, then the route table | Each step's detail; the known skills that shorten nothing, behind "Show them"; "Add a skill"; "Check what I can skip" |
 | Learning path | Learning path | steps, finish date, weeks, minutes a day, hours saved | "Today: <skill>, session N of M", "Go to today's session" | The route line | The schedule card with its budget drawer and history; one open step |
-| Progress check | Progress check | what is next, behind or ahead, the finish | "Today: <skill>, session N of M", "Done for today" | Today's session card, with "I've finished X" and "Open in VS Code" in its head, its line ending at the next stop | The week strip beside the lede, done against planned |
+| Progress check | Progress check | what is next, behind or ahead, the finish | "Today: <skill>, session N of M", "Done for today" | Today's session card, with "Connect your coding agent" and "Open in VS Code" in its head and "I've finished X" on its skill line, its line ending at the next stop | The week strip beside the lede, done against planned |
 
 Once a path exists the continue marker moves to Progress check (the "Today" tag), and the continue field of Skill profile, Goal and Gap analysis follows it. On a day off the field names the next session and offers "Study anyway". The workspace never depends on the coach.
 
