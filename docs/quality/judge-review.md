@@ -24,7 +24,7 @@ The problems are at the seams that unit tests don't cross:
 | S4 | should-fix, fixed in TASK-127 | anthropic.ex:182-194; coach_components.ex:53 | A 400 shows "The request was refused: the API did not accept it", which doesn't name the problem (§5.7 row 3). A spend limit the owner sets is also a 400 (API docs). | Keep a sliced `error.message` (about 200 chars) from 400 bodies and show it as the notice detail. Display only; never branch on it. | Yes. A 400 case at the LiveView layer. |
 | N1 | nit, fixed in TASK-127 | error.ex:21,41; coach_components.ex:47; retry_test.exs:81 | The `:cancelled` kind is never built (Stop uses `:stopped`). | Delete the kind, its clause and its test. | No |
 | N2 | nit, fixed in TASK-127 | tool_specs.ex:15,204 | `specs/0` and `protocol/1` are public with no `@spec`. | Add them. | No |
-| N3 | nit | skip_check_test.exs:94-123 | Five pure tests run under `DataCase, async: false`. | Move them to an async `ExUnit.Case` file. | No |
+| N3 | nit, fixed in TASK-128 | skip_check_test.exs:94-123 | Five pure tests run under `DataCase, async: false`. | Move them to an async `ExUnit.Case` file. | No |
 | N4 | nit | planner_property_test.exs:63; planning_property_test.exs:61-67 | The properties never feed waivers or skip checks. | Widen the existing generators. No new properties. | Widening only |
 | N5 | nit | overview.ex:60 | The coach's `position` counts finished steps, while the pages number open steps only. | Waits on the owner's numbering question (owner-todo). | No |
 | N6 | nit | schedule.ex:119-131 | `validate_weekdays/1` raises but has no `!`. | Rename it. | No |
