@@ -2404,3 +2404,4 @@ The signed plan and the owner's overrides are built. These are the calls they le
   - Live case L8 (`test/live/coach_test.exs`) checks the reported-time rule against the real model.
 - **Opening the exercise folder in the same window.** I tested it on a throwaway VS Code instance under `tmp/`, since deleted. `code --add <folder>` on a single-folder window started a new extension host (new pid), which would end the Claude Code session that ran it. Rule 3 keeps `code -r <file>`.
 - **To reverse.** Make `insist` nullable again only after removing another union elsewhere, keeping the cap test green.
+- **Live evidence (2026-12-08).** The owner ran `mix switchback.live test/live/coach_test.exs:147`, and L8 passed: one `record_progress` call, 20 minutes on today's skill, and a one-line reply naming it.
