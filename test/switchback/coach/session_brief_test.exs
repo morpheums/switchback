@@ -74,6 +74,8 @@ defmodule Switchback.Coach.SessionBriefTest do
       for rule <- [
             "Coach, do not solve",
             "exercise with tests in a scratch folder",
+            "today's skill's own test tooling",
+            "learner's home stack only when the skill has none",
             "Open that folder in their editor for them (VS Code: `code -n <folder>`)",
             "hints before answers",
             "Run the tests",
