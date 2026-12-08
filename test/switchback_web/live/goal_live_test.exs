@@ -586,6 +586,21 @@ defmodule SwitchbackWeb.GoalLiveTest do
       assert Learners.list_goal_skills(scope) == before
     end
 
+    test "a late Change stack or stack role, with no stack chosen, changes nothing", %{
+      view: view,
+      scope: scope
+    } do
+      before = Learners.list_goal_skills(scope)
+
+      assert render_hook(view, "change_stack", %{}) =~ "goal-heading"
+
+      assert render_hook(view, "set_stack_role", %{"role" => "frontend-engineer"}) =~
+               "goal-heading"
+
+      assert render_hook(view, "set_stack_role", %{}) =~ "goal-heading"
+      assert Learners.list_goal_skills(scope) == before
+    end
+
     test "another learner's custom skill is refused calmly", %{view: view, scope: scope} do
       {:ok, other} = Learners.create_learner()
 
