@@ -362,12 +362,23 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       assert has_element?(view, "#progress-table tbody tr", "Phoenix")
     end
 
-    test "names the next step after the current one", %{conn: conn} do
+    test "today's line ends at the next stop, and at the finish once the last step is today's",
+         %{conn: conn, scope: scope} do
       {:ok, view, _html} = live(conn, "/progress")
 
-      assert text(view, "#next-step") =~ "After Elixir:"
-      assert text(view, "#next-step") =~ "Phoenix"
-      assert has_element?(view, "#see-path", "See the whole path")
+      assert text(view, "#session-card #next-step") =~ "Phoenix"
+      assert has_element?(view, "#session-card #see-path", "See the whole path")
+      refute has_element?(view, "#session-finish")
+
+      {:ok, plan} = Paths.current(scope)
+
+      for slot <- plan |> Paths.path_steps() |> Enum.drop(-1),
+          do: {:ok, _} = Paths.complete_step(scope, slot.step.skill_id)
+
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert text(view, "#session-card #session-finish") =~ "finish"
+      refute has_element?(view, "#next-step")
     end
 
     test "a save that cannot happen says nothing changed and offers Try again",

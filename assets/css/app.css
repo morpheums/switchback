@@ -79,6 +79,13 @@
   --color-transfer-2: oklch(0.63 0.08 205);
   --color-transfer-3: oklch(0.82 0.05 205);
   --color-danger: oklch(0.45 0.16 25);
+  /* The distance badge only: near the family green, Estimate amber and Signal red in hue, never shared with them. */
+  --color-distance-close: oklch(0.50 0.12 150);
+  --color-distance-medium: oklch(0.53 0.11 62);
+  --color-distance-far: oklch(0.52 0.18 27);
+  --color-distance-close-on-dark: oklch(0.80 0.15 150);
+  --color-distance-medium-on-dark: oklch(0.85 0.13 82);
+  --color-distance-far-on-dark: oklch(0.73 0.16 27);
   --color-tip-em: oklch(0.92 0.004 258);
   --color-tip-text: oklch(0.96 0.003 258);
   --color-tip-small: oklch(0.82 0.006 258);

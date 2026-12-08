@@ -335,15 +335,20 @@ defmodule SwitchbackWeb.SessionComponents do
   defp key_word(:off), do: "Day off"
 
   attr :card, :map, required: true, doc: "`ProgressView` card"
+  attr :next, :any, default: nil, doc: "`ProgressView.next_line/3`: where the line ends"
 
   def session_card(assigns) do
     ~H"""
     <.card id="session-card" aria-labelledby="session-card-title">
       <.card_head id="session-card-title" title="Today's session" />
-      <div class="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-4 px-5">
-        <div class="relative" style={"--fam: var(--color-family-#{@card.skill.kind})"}>
+      <div
+        class="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-4 px-5"
+        style={"--fam: var(--color-family-#{@card.skill.kind})"}
+      >
+        <div class="relative">
           <LevelLine.station number={@card.number} kind={@card.skill.kind} here />
           <span
+            :if={@next}
             aria-hidden="true"
             class="absolute top-8 bottom-0 left-[calc(50%-3px)] w-1.5 bg-(--fam)"
           ></span>
@@ -394,8 +399,67 @@ defmodule SwitchbackWeb.SessionComponents do
             </dd>
           </dl>
         </div>
+        <%= case @next do %>
+          <% {:stop, stop} -> %>
+            <div class="relative flex justify-center pt-2.5">
+              <span
+                aria-hidden="true"
+                class="absolute top-0 left-[calc(50%-3px)] h-3 w-1.5 bg-(--fam)"
+              ></span>
+              <LevelLine.station number={stop.number} kind={stop.skill.kind} small />
+            </div>
+            <p id="next-step" class={next_row()}>
+              <span class="text-caption font-semibold text-muted">Next stop</span>
+              <span class="inline-flex items-center gap-1.5 font-bold text-ink">
+                <.skill_icon
+                  icon={stop.skill.icon}
+                  kind={stop.skill.kind}
+                  custom={stop.skill.custom?}
+                  size={18}
+                />
+                {stop.name}
+              </span>
+              <span class="text-muted">
+                <span class={["font-label", LevelLine.family_text(stop.skill.kind)]}>{stop.family}</span>
+                · {stop.meta}
+              </span>
+              <.see_path />
+            </p>
+          <% {:finish, finish} -> %>
+            <div class="relative flex justify-center pt-4">
+              <span
+                aria-hidden="true"
+                class="absolute top-0 left-[calc(50%-3px)] h-5 w-1.5 bg-(--fam)"
+              ></span>
+              <span aria-hidden="true" class="relative block h-2 w-6 rounded-full bg-(--fam)"></span>
+            </div>
+            <p id="session-finish" class={next_row()}>
+              <span>
+                Then you're done{if(finish, do: ":", else: ".")}
+                <b :if={finish} class="font-semibold text-ink">{finish}</b>
+              </span>
+              <.see_path />
+            </p>
+          <% nil -> %>
+        <% end %>
       </div>
     </.card>
+    """
+  end
+
+  defp next_row,
+    do:
+      "flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line pt-2 pb-4 text-small text-ink-2"
+
+  defp see_path(assigns) do
+    ~H"""
+    <.link
+      id="see-path"
+      navigate={~p"/path"}
+      class="ml-auto text-ink-2 underline decoration-line-strong underline-offset-3 hover:decoration-muted max-[560px]:ml-0"
+    >
+      See the whole path
+    </.link>
     """
   end
 end

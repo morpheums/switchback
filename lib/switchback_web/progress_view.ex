@@ -64,7 +64,7 @@ defmodule SwitchbackWeb.ProgressView do
       chart?: progress.days != [],
       lede: lede(plan, rows, session, today),
       milestone: milestone(rows, today),
-      next_line: next_line(rows, today),
+      next_line: next_line(rows, plan, today),
       card: card(rows, session, info, plan, minutes, today, routed),
       week_label: week_label,
       sum_label: sum_label,
@@ -166,21 +166,33 @@ defmodule SwitchbackWeb.ProgressView do
 
   defp milestone(_rows, _today), do: nil
 
-  defp next_line([current, next | _], today) do
-    dates =
+  @doc """
+  Where the session card's line ends: `{:stop, next}`, the step after today's, or `{:finish, text}` on
+  the last step; nil with no step left.
+  """
+  @spec next_line([map()], map(), Date.t()) :: {:stop, map()} | {:finish, String.t() | nil} | nil
+  def next_line([_current, next | _], _plan, today) do
+    from =
       case next.slot.start_date do
-        nil -> ""
-        on -> ", from #{Format.weekday_date(on, today)}"
+        nil -> []
+        on -> ["from #{Format.weekday_date(on, today)}"]
       end
 
-    %{
-      current: current.name,
-      next: next.name,
-      dates: "#{dates}, #{Format.plural(next.planned, "session")}."
-    }
+    {:stop,
+     %{
+       number: next.number,
+       name: next.name,
+       skill: next.skill,
+       family: LevelLine.family_name(next.skill.kind),
+       meta: Enum.join(from ++ [Format.plural(next.planned, "session")], " · ")
+     }}
   end
 
-  defp next_line(_rows, _today), do: nil
+  def next_line([_current], %{finish_date: %Date{} = on}, today),
+    do: {:finish, "finish #{Format.weekday_date(on, today)}"}
+
+  def next_line([_current], _plan, _today), do: {:finish, nil}
+  def next_line([], _plan, _today), do: nil
 
   defp card(_rows, nil, _info, _plan, _minutes, _today, _routed), do: nil
   defp card([], _session, _info, _plan, _minutes, _today, _routed), do: nil
