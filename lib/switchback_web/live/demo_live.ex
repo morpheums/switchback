@@ -27,7 +27,7 @@ if Mix.env() == :dev do
          sending?: false,
          clock_off?: not Clock.enabled?()
        )
-       |> sync(), layout: false}
+       |> sync()}
     end
 
     @impl true

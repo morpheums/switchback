@@ -28,7 +28,7 @@ defmodule SwitchbackWeb.StartLive do
     if returning?(socket.assigns.current_scope) do
       {:ok, push_navigate(socket, to: ~p"/progress")}
     else
-      {:ok, start(socket), layout: false}
+      {:ok, start(socket)}
     end
   end
 

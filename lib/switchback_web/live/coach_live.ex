@@ -17,11 +17,11 @@ defmodule SwitchbackWeb.CoachLive do
   alias SwitchbackWeb.CoachPage
   alias SwitchbackWeb.LearnerAuth
 
+  # A sticky child skips the live_session's on_mount but still runs its own module hooks.
+  on_mount {LearnerAuth, :mount_scope}
+
   @impl true
   def mount(_params, session, socket) do
-    # The sticky child mounts outside the page's on_mount, so it reads the scope itself.
-    {:cont, socket} = LearnerAuth.on_mount(:mount_scope, %{}, session, socket)
-
     if connected?(socket) do
       CoachPage.subscribe(transport_pid(socket))
       Walkthrough.subscribe(transport_pid(socket))
@@ -46,8 +46,7 @@ defmodule SwitchbackWeb.CoachLive do
       )
       |> stream(:log, [])
 
-    # A sticky LiveView must not render the layout that renders it.
-    {:ok, socket, layout: false}
+    {:ok, socket}
   end
 
   @impl true

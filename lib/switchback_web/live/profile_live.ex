@@ -83,7 +83,7 @@ defmodule SwitchbackWeb.ProfileLive do
       )
       |> load(reset: true)
 
-    {:ok, socket, layout: false}
+    {:ok, socket}
   end
 
   @impl true

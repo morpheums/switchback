@@ -41,7 +41,7 @@ defmodule SwitchbackWeb.PathLive do
       |> assign_budget_form(%{})
       |> load()
 
-    {:ok, socket, layout: false}
+    {:ok, socket}
   end
 
   @impl true

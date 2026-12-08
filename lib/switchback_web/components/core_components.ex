@@ -834,117 +834,6 @@ defmodule SwitchbackWeb.CoreComponents do
     """
   end
 
-  @doc "Renders a page heading: the rubric name is the `h1` (UX-1)."
-  slot :inner_block, required: true
-  slot :subtitle
-  slot :actions
-
-  def header(assigns) do
-    ~H"""
-    <header class={[@actions != [] && "flex items-center justify-between gap-6", "pb-4"]}>
-      <div>
-        <h1 class="text-(length:--text-page) leading-[1.1] font-heavy tracking-page">
-          {render_slot(@inner_block)}
-        </h1>
-        <p :if={@subtitle != []} class="text-small text-muted">
-          {render_slot(@subtitle)}
-        </p>
-      </div>
-      <div class="flex-none">{render_slot(@actions)}</div>
-    </header>
-    """
-  end
-
-  @doc """
-  Renders a table.
-
-  ## Examples
-
-      <.table id="users" rows={@users}>
-        <:col :let={user} label="id">{user.id}</:col>
-        <:col :let={user} label="username">{user.username}</:col>
-      </.table>
-  """
-  attr :id, :string, required: true
-  attr :rows, :list, required: true
-  attr :row_id, :any, default: nil, doc: "the function for generating the row id"
-  attr :row_click, :any, default: nil, doc: "the function for handling phx-click on each row"
-
-  attr :row_item, :any,
-    default: &Function.identity/1,
-    doc: "the function for mapping each row before calling the :col and :action slots"
-
-  slot :col, required: true do
-    attr :label, :string
-  end
-
-  slot :action, doc: "the slot for showing user actions in the last table column"
-
-  def table(assigns) do
-    assigns =
-      with %{rows: %Phoenix.LiveView.LiveStream{}} <- assigns do
-        assign(assigns, row_id: assigns.row_id || fn {id, _item} -> id end)
-      end
-
-    ~H"""
-    <table class="w-full border-collapse text-left text-small">
-      <thead>
-        <tr class="border-b border-line-strong">
-          <th :for={col <- @col} scope="col" class="px-3 py-2 text-caption font-semibold text-muted">
-            {col[:label]}
-          </th>
-          <th :if={@action != []} scope="col" class="px-3 py-2">
-            <span class="sr-only">Actions</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody id={@id} phx-update={is_struct(@rows, Phoenix.LiveView.LiveStream) && "stream"}>
-        <tr :for={row <- @rows} id={@row_id && @row_id.(row)} class="border-b border-line">
-          <td
-            :for={col <- @col}
-            phx-click={@row_click && @row_click.(row)}
-            class={["px-3 py-2.5", @row_click && "cursor-pointer hover:bg-sunken"]}
-          >
-            {render_slot(col, @row_item.(row))}
-          </td>
-          <td :if={@action != []} class="w-0 px-3 py-2.5 font-semibold">
-            <div class="flex gap-4">
-              <%= for action <- @action do %>
-                {render_slot(action, @row_item.(row))}
-              <% end %>
-            </div>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-    """
-  end
-
-  @doc """
-  Renders a data list.
-
-  ## Examples
-
-      <.list>
-        <:item title="Title">{@post.title}</:item>
-        <:item title="Views">{@post.views}</:item>
-      </.list>
-  """
-  slot :item, required: true do
-    attr :title, :string, required: true
-  end
-
-  def list(assigns) do
-    ~H"""
-    <ul class="divide-y divide-line">
-      <li :for={item <- @item} class="py-2.5">
-        <div class="font-semibold">{item.title}</div>
-        <div class="text-ink-2">{render_slot(item)}</div>
-      </li>
-    </ul>
-    """
-  end
-
   @doc """
   Renders a [Heroicon](https://heroicons.com) from the bundled plugin.
 
@@ -1002,18 +891,6 @@ defmodule SwitchbackWeb.CoreComponents do
       <.icon :if={!@icon || @custom} name={@glyph} class={[@slot, "text-muted"]} />
     </span>
     """
-  end
-
-  @doc false
-  def show(js \\ %JS{}, selector) do
-    JS.show(js,
-      to: selector,
-      time: 300,
-      transition:
-        {"transition-all ease-out duration-300",
-         "opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95",
-         "opacity-100 translate-y-0 sm:scale-100"}
-    )
   end
 
   @doc false
