@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T00:00:00Z",
+  "title": "Design System: Switchback",
+  "extensions": {
+    "colorMeta": {
+      "signal": { "role": "primary", "displayName": "Signal Red", "canonical": "oklch(0.555 0.215 27)", "tonalRamp": ["oklch(0.25 0.09 27)", "oklch(0.35 0.13 27)", "oklch(0.45 0.17 27)", "oklch(0.555 0.215 27)", "oklch(0.65 0.17 27)", "oklch(0.75 0.12 27)", "oklch(0.86 0.06 27)", "oklch(0.95 0.02 27)"] },
+      "family-language": { "role": "secondary", "displayName": "Language Blue", "canonical": "oklch(0.485 0.161 260)", "tonalRamp": ["oklch(0.22 0.07 260)", "oklch(0.32 0.11 260)", "oklch(0.40 0.14 260)", "oklch(0.485 0.161 260)", "oklch(0.60 0.13 260)", "oklch(0.72 0.09 260)", "oklch(0.84 0.05 260)", "oklch(0.95 0.02 260)"] },
+      "family-framework": { "role": "secondary", "displayName": "Framework Green", "canonical": "oklch(0.521 0.106 165)", "tonalRamp": ["oklch(0.22 0.05 165)", "oklch(0.32 0.07 165)", "oklch(0.42 0.09 165)", "oklch(0.521 0.106 165)", "oklch(0.63 0.09 165)", "oklch(0.74 0.06 165)", "oklch(0.85 0.04 165)", "oklch(0.95 0.015 165)"] },
+      "family-tool": { "role": "secondary", "displayName": "Tool Violet", "canonical": "oklch(0.49 0.171 307)", "tonalRamp": ["oklch(0.22 0.07 307)", "oklch(0.32 0.11 307)", "oklch(0.41 0.15 307)", "oklch(0.49 0.171 307)", "oklch(0.61 0.13 307)", "oklch(0.73 0.09 307)", "oklch(0.85 0.05 307)", "oklch(0.95 0.02 307)"] },
+      "family-practice": { "role": "secondary", "displayName": "Practice Olive", "canonical": "oklch(0.50 0.11 118)", "tonalRamp": ["oklch(0.22 0.05 118)", "oklch(0.32 0.07 118)", "oklch(0.41 0.09 118)", "oklch(0.50 0.11 118)", "oklch(0.62 0.09 118)", "oklch(0.74 0.07 118)", "oklch(0.85 0.04 118)", "oklch(0.95 0.015 118)"] },
+      "family-platform": { "role": "secondary", "displayName": "Platform Graphite", "canonical": "oklch(0.42 0.006 256)" },
+      "partial": { "role": "tertiary", "displayName": "Estimate Amber", "canonical": "oklch(0.80 0.13 75)", "tonalRamp": ["oklch(0.494 0.109 67)", "oklch(0.645 0.137 69)", "oklch(0.80 0.13 75)", "oklch(0.973 0.026 82)"] },
+      "transfer": { "role": "tertiary", "displayName": "Transfer Teal", "canonical": "oklch(0.50 0.09 205)", "tonalRamp": ["oklch(0.50 0.09 205)", "oklch(0.63 0.08 205)", "oklch(0.82 0.05 205)", "oklch(0.965 0.02 205)"] },
+      "danger": { "role": "tertiary", "displayName": "Danger", "canonical": "oklch(0.45 0.16 25)" },
+      "shell": { "role": "neutral", "displayName": "Anthracite Shell", "canonical": "oklch(0.238 0.006 256)" },
+      "ground": { "role": "neutral", "displayName": "Grey Ground", "canonical": "oklch(0.961 0.003 265)" },
+      "page": { "role": "neutral", "displayName": "Page White", "canonical": "oklch(1 0 0)" },
+      "sunken": { "role": "neutral", "displayName": "Sunken", "canonical": "oklch(0.975 0.002 258)" },
+      "coach": { "role": "neutral", "displayName": "Coach Grey", "canonical": "oklch(0.930 0.004 258)" },
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "oklch(0.212 0.006 256)", "tonalRamp": ["oklch(0.212 0.006 256)", "oklch(0.377 0.006 256)", "oklch(0.468 0.006 256)", "oklch(0.70 0.006 256)", "oklch(0.878 0.006 254)", "oklch(0.933 0.004 258)", "oklch(0.961 0.003 265)", "oklch(1 0 0)"] },
+      "primary": { "role": "neutral", "displayName": "Anthracite Primary", "canonical": "oklch(0.30 0.006 258)" },
+      "ribbon": { "role": "neutral", "displayName": "Continue Grey", "canonical": "oklch(0.66 0.006 256)" }
+    },
+    "typographyMeta": {
+      "page": { "displayName": "Page", "purpose": "The stage h1, or Start's question." },
+      "lead": { "displayName": "Lead", "purpose": "The lede: the stage's conclusion, ink-2, max 66ch." },
+      "title": { "displayName": "Title", "purpose": "Card heads, step names, Start's card headings and stations." },
+      "base": { "displayName": "Base", "purpose": "Body and table text, tabular lining figures." },
+      "small": { "displayName": "Small", "purpose": "UI text, column heads, meta." },
+      "caption": { "displayName": "Caption", "purpose": "Sub lines, chips, keys." },
+      "tick": { "displayName": "Tick", "purpose": "Station numbers, tab discs, the Today tag, axis ticks." }
+    },
+    "shadows": [
+      { "name": "card", "value": "0 1px 2px oklch(0.2 0.006 256 / 0.06), 0 6px 18px -6px oklch(0.2 0.006 256 / 0.12)", "purpose": "Every white card on the ground." },
+      { "name": "lift", "value": "0 2px 4px oklch(0.2 0.006 256 / 0.06), 0 16px 32px -14px oklch(0.2 0.006 256 / 0.38)", "purpose": "The open row frame on Skill profile and the open step on Path." },
+      { "name": "signal", "value": "0 1px 2px oklch(0.35 0.12 27 / 0.25), 0 6px 14px -8px oklch(0.555 0.215 27 / 0.6)", "purpose": "The red go button only." },
+      { "name": "pop", "value": "0 4px 10px oklch(0.2 0.006 256 / 0.12), 0 18px 36px -12px oklch(0.2 0.006 256 / 0.32)", "purpose": "Popovers, the Start over dialog, the coach drawer." },
+      { "name": "msg", "value": "0 1px 2px oklch(0.2 0.006 256 / 0.07), 0 4px 12px -6px oklch(0.2 0.006 256 / 0.12)", "purpose": "Coach message bubbles." },
+      { "name": "raised", "value": "0 1px 3px oklch(0.2 0.006 256 / 0.14), 0 0 0 1px oklch(0.878 0.006 254)", "purpose": "Small raised controls with a hairline ring." },
+      { "name": "bar", "value": "0 2px 5px -1px oklch(0.2 0.006 256 / 0.3)", "purpose": "Under the shell bar." },
+      { "name": "input-focus", "value": "0 0 0 3px oklch(0.212 0.006 256 / 0.12)", "purpose": "The halo on a focused input." }
+    ],
+    "motion": [
+      { "name": "ease-out", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Every transition and animation." },
+      { "name": "dur-fast", "value": "150ms", "purpose": "Hover, colour and press feedback; error and toast entrances." },
+      { "name": "dur", "value": "200ms", "purpose": "Row enter and exit, the toast tick." },
+      { "name": "tween", "value": "180ms", "purpose": "Numbers count and dates crossfade when the server changes them; the chapter arrival fade." },
+      { "name": "level-track", "value": "320ms", "purpose": "The level control's family line grows to the chosen stop." },
+      { "name": "coach-drawer", "value": "240ms", "purpose": "The coach drawer slides in below 1180 px." },
+      { "name": "schedule-draw", "value": "620ms, 110ms stagger", "purpose": "The one authored moment: schedule spans draw left to right." }
+    ],
+    "breakpoints": [
+      { "name": "coach-narrow", "value": "1366px" },
+      { "name": "coach-drawer", "value": "1180px" },
+      { "name": "tabs-wrap", "value": "1024px" },
+      { "name": "start-stack", "value": "960px" },
+      { "name": "chapter-stack", "value": "900px" },
+      { "name": "narrow", "value": "760px" },
+      { "name": "facts-stack", "value": "560px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Go Button",
+      "kind": "button",
+      "refersTo": "button-go",
+      "description": "The stage's one primary action, in the continue field.",
+      "html": "<button class=\"ds-btn-go\">Continue to Goal &amp; gap</button>",
+      "css": ".ds-btn-go { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 1px solid var(--color-signal); border-radius: 8px; background: var(--color-signal); color: #fff; font: 600 15px/1 'Source Sans 3', sans-serif; box-shadow: var(--shadow-signal); transition: background-color 150ms cubic-bezier(0.16,1,0.3,1), translate 150ms; cursor: pointer; } .ds-btn-go:hover { background: var(--color-signal-press); border-color: var(--color-signal-press); } .ds-btn-go:active { translate: 0 1px; } .ds-btn-go:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }"
+    },
+    {
+      "name": "Solid Button",
+      "kind": "button",
+      "refersTo": "button-solid",
+      "description": "Start's three equal ways in, one per card.",
+      "html": "<button class=\"ds-btn-solid\">Read my GitHub</button>",
+      "css": ".ds-btn-solid { display: inline-flex; align-items: center; justify-content: center; height: 44px; min-width: 172px; padding: 0 20px; border: 0; border-radius: 8px; background: var(--color-shell); color: #fff; font: 600 15px/1 'Source Sans 3', sans-serif; box-shadow: 0 1px 2px oklch(0.2 0.006 256 / 0.2), 0 6px 14px -8px oklch(0.2 0.006 256 / 0.5); transition: background-color 150ms, translate 150ms; cursor: pointer; } .ds-btn-solid:hover { background: var(--color-shell-hover); translate: 0 -1px; } .ds-btn-solid:active { translate: 0 1px; } .ds-btn-solid:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }"
+    },
+    {
+      "name": "Default Button",
+      "kind": "button",
+      "refersTo": "button-default",
+      "description": "Card tools and secondary actions.",
+      "html": "<button class=\"ds-btn\">Add a skill</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 1px solid var(--color-line-strong); border-radius: 8px; background: var(--color-page); color: var(--color-ink); font: 550 15px/1 'Source Sans 3', sans-serif; box-shadow: 0 1px 2px oklch(0.2 0.006 256 / 0.05); transition: background-color 150ms, border-color 150ms; cursor: pointer; } .ds-btn:hover { border-color: var(--color-line-graph); background: var(--color-sunken); } .ds-btn:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }"
+    },
+    {
+      "name": "Stage Tabs",
+      "kind": "nav",
+      "refersTo": "shell-bar",
+      "description": "The anthracite shell with four stage tabs; red disc and underline on the current one.",
+      "html": "<nav class=\"ds-shell\"><a class=\"ds-tab\"><span class=\"ds-disc ds-done\">&#10003;</span>Skill profile</a><a class=\"ds-tab ds-current\" aria-current=\"page\"><span class=\"ds-disc\">2</span>Goal &amp; gap</a><a class=\"ds-tab\"><span class=\"ds-disc ds-ahead\">3</span>Learning path</a></nav>",
+      "css": ".ds-shell { display: flex; height: 56px; background: var(--color-shell); font: 500 15px 'Source Sans 3', sans-serif; } .ds-tab { position: relative; display: flex; align-items: center; gap: 10px; padding: 0 14px; color: var(--color-on-shell-muted); text-decoration: none; transition: background-color 150ms; } .ds-tab:hover { background: oklch(1 0 0 / 0.06); color: var(--color-on-shell); } .ds-tab:focus-visible { outline: 2px solid var(--color-on-shell); outline-offset: -4px; } .ds-current { color: var(--color-on-shell); font-weight: 600; } .ds-current::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; border-radius: 2px 2px 0 0; background: var(--color-signal); } .ds-disc { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 12px; font-weight: 650; background: var(--color-signal); color: #fff; } .ds-done { background: oklch(1 0 0 / 0.14); } .ds-ahead { background: none; box-shadow: inset 0 0 0 1.5px var(--color-line-graph); }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "A white card on the grey ground, with a hairline and soft offset elevation.",
+      "html": "<section class=\"ds-card\"><h2 class=\"ds-card-head\">Your skills <span>10</span></h2></section>",
+      "css": ".ds-card { background: var(--color-page); border: 1px solid var(--color-line-strong); border-radius: 12px; box-shadow: var(--shadow-card); padding: 14px 20px 12px; } .ds-card-head { margin: 0; font: 600 17px 'Source Sans 3', sans-serif; letter-spacing: -0.005em; color: var(--color-ink); } .ds-card-head span { margin-left: 6px; font-weight: 400; color: var(--color-muted); }"
+    },
+    {
+      "name": "Estimate Chip",
+      "kind": "chip",
+      "refersTo": "estimate-chip",
+      "description": "The dashed amber tag on a level the learner has not confirmed.",
+      "html": "<span class=\"ds-estimate\">Estimate</span>",
+      "css": ".ds-estimate { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border: 1px dashed var(--color-partial-edge); border-radius: 5px; background: var(--color-partial-tint); color: var(--color-partial-ink); font: 600 13px 'Source Sans 3', sans-serif; }"
+    },
+    {
+      "name": "Level Line",
+      "kind": "custom",
+      "description": "The signature: a skill's level as five stops on its family line, solid to the level held.",
+      "html": "<span class=\"ds-level\"><svg width=\"96\" height=\"12\" viewBox=\"0 0 96 12\"><line x1=\"4\" y1=\"6\" x2=\"92\" y2=\"6\" stroke=\"var(--color-line-graph)\" stroke-width=\"1.5\"/><line x1=\"4\" y1=\"6\" x2=\"70\" y2=\"6\" stroke=\"var(--color-family-language)\" stroke-width=\"3\"/><circle cx=\"4\" cy=\"6\" r=\"2\" fill=\"var(--color-family-language)\"/><circle cx=\"26\" cy=\"6\" r=\"2\" fill=\"var(--color-family-language)\"/><circle cx=\"48\" cy=\"6\" r=\"2\" fill=\"var(--color-family-language)\"/><circle cx=\"70\" cy=\"6\" r=\"4.5\" fill=\"#fff\" stroke=\"var(--color-family-language)\" stroke-width=\"2\"/><circle cx=\"92\" cy=\"6\" r=\"2.5\" fill=\"#fff\" stroke=\"var(--color-line-graph)\"/></svg> 4 · Strong</span>",
+      "css": ".ds-level { display: inline-flex; align-items: center; gap: 10px; font: 400 15px 'Source Sans 3', sans-serif; font-variant-numeric: tabular-nums; color: var(--color-ink); }"
+    },
+    {
+      "name": "Station",
+      "kind": "custom",
+      "description": "A step's number in a ring of its family colour; today's step is the signal disc, an interchange takes a second ring.",
+      "html": "<span class=\"ds-station\">2</span> <span class=\"ds-station ds-here\">1</span> <span class=\"ds-station ds-interchange\">5</span>",
+      "css": ".ds-station { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2.5px solid var(--color-family-language); background: #fff; font: 650 12px 'Source Sans 3', sans-serif; color: var(--color-ink); } .ds-here { background: var(--color-signal); border-color: var(--color-signal); color: #fff; outline: 1.5px solid var(--color-signal); outline-offset: 2px; } .ds-interchange { border-color: var(--color-ink); box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--color-ink); }"
+    },
+    {
+      "name": "Toast",
+      "kind": "custom",
+      "refersTo": "toast",
+      "description": "Success and Undo only, never an error; 8 s, held while hovered or focused.",
+      "html": "<div class=\"ds-toast\" role=\"status\"><span class=\"ds-toast-check\">&#10003;</span>SQL set to 4 · Strong <button class=\"ds-toast-undo\">Undo</button></div>",
+      "css": ".ds-toast { display: inline-flex; align-items: center; gap: 12px; padding: 6px 8px 6px 14px; border-radius: 10px; background: var(--color-shell); color: var(--color-on-shell); font: 400 15px 'Source Sans 3', sans-serif; box-shadow: 0 2px 6px -2px oklch(0.2 0.006 256 / 0.3); } .ds-toast-check { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: var(--color-shell); font-size: 12px; } .ds-toast-undo { height: 28px; padding: 0 10px; border: 1px solid oklch(1 0 0 / 0.28); border-radius: 6px; background: none; color: var(--color-on-shell); font: 600 14px 'Source Sans 3', sans-serif; cursor: pointer; } .ds-toast-undo:hover { background: oklch(1 0 0 / 0.08); } .ds-toast-undo:focus-visible { outline: 2px solid var(--color-on-shell); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Transit Line",
+    "overview": "The route to a new stack is drawn as a rail line: each skill a station, everything you already know an interchange that saves time, the finish date an arrival. The system refuses the category's one-hue course dashboard with progress rings and tinted cards. The own world: an anthracite shell bar; a true-grey ground; white cards with a soft offset elevation; one line colour per skill family carrying meters, family badges and path lines; signal red only for \"you are here\" and the stage's one primary action; amber for estimate and part-way; teal for time saved; Source Sans 3 with tabular figures.",
+    "keyCharacteristics": [
+      "Four surfaces read apart before any text: anthracite shell, grey ground, white cards, grey coach.",
+      "Colour carries meaning, never decoration; every state also has a shape, fill or word.",
+      "Dense, aligned tables; detail opens one row at a time inside a single outlined frame.",
+      "One red action per stage screen."
+    ],
+    "rules": [
+      { "name": "The One Red Rule", "body": "Signal red appears only on the stage's one primary button, the current tab, and Path's \"you are here\". A second red thing on a screen is a bug.", "section": "colors" },
+      { "name": "The Family Line Rule", "body": "Family colours belong to skill families. A line that is not a skill, such as Start's stages, is neutral grey.", "section": "colors" },
+      { "name": "The Colour-Plus Rule", "body": "No state is colour alone: estimates are dashed and say Estimate, part-way stations are half filled, done is a check, interchanges take a second ring, dimmed rows keep a line-graph ring.", "section": "colors" },
+      { "name": "The No Kicker Rule", "body": "No eyebrow or kicker text above headings; the stage tabs say where you are.", "section": "typography" },
+      { "name": "The Soft Offset Rule", "body": "Shadows are soft and offset downward with a negative spread; no hard offset shadows.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do put exactly one `go` button in a stage's continue field, first in source order.",
+      "Do draw a skill's level as the five-stop line in its family colour, dashed with an Estimate chip when unconfirmed.",
+      "Do open detail one row at a time inside a single 1.5 px `shell` outline with `shadow-lift`.",
+      "Do pass `family_key/1` only the families on screen.",
+      "Do give every state a shape, fill or word as well as a colour.",
+      "Do use tabular figures and write units the same way everywhere (\"14 h\", \"2 → 4\")."
+    ],
+    "donts": [
+      "Don't use signal red for anything but the one primary, the current tab and \"you are here\".",
+      "Don't use a family colour for something that is not a skill family.",
+      "Don't put an error in a toast, or use red fills for errors.",
+      "Don't add eyebrows or kickers above headings.",
+      "Don't draw lines between items outside Path's route and Start's \"How it goes\".",
+      "Don't add a dark theme, daisyUI or `@apply`."
+    ]
+  }
+}

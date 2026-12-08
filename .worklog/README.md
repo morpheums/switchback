@@ -128,12 +128,12 @@ The first command should list the commits for that decision. The second should s
 - **Agent's role:** the agent chose to cache only complete imports and to keep a skipped repo's metadata, and wrote the failure row 13 and 14 tests first. · **Commits:** d51c5d3 · **Looking back:**
 
 ### D12. Look redesigned after owner review
-- **When:** day 1 · **Area:** UX / design
-- **Context:** I rejected the second look: too much data on screen, every section the same colour, no clear next step, and a large empty area beside the text. Options: trim the second look; a dashboard with a fixed sidebar; a "technical book" in which each stage is a chapter.
-- **Choice:** the book (dark plum band, one plum continue field, a bookmark ribbon) until the owner rejected it as built on 7 Dec; now the Transit line: an anthracite top bar with the stage tabs and the goal, a true-grey ground, white cards with soft elevation, one line colour per skill family, signal red only for "you are here" and the one primary action, amber for estimates, levels as five-stop lines, and Source Sans 3 with tabular figures.
-- **Why:** each complaint gets a visible rule: disclosure for the data, a surface per job for the colour, one continue field for the next step, and a two-column chapter head with a full-height coach for the width. The product, screens, graphs and coach states stay as approved. After the owner's review of this look, the skill map was replaced by route rows: one table of steps with what each needs first, what you know that shortens it and the hours saved. The owner called that "clean and readable" and asked for it everywhere, so DESIGN.md now opens with those rules and every screen follows them.
-- **Agent's role:** the agent ran impeccable by hand, built the reference page and a board per screen, checked them in headless Chrome at 1440 and 390, and rewrote DESIGN.md and the UX items. A restyle item (UX-41) carries the look to the shell, Start, Profile and Goal, which were already built.
-- **Commits:** 33c24b0 · **Looking back:**
+- **When:** day 1, and again on day 3 (7 Dec) · **Area:** UX / design
+- **Context:** I rejected the second look: too much data on screen, every section the same colour, no clear next step, and a large empty area beside the text. Options: trim it, a dashboard with a fixed sidebar, or a "technical book". On 7 Dec I rejected the built book too: an impeccable critique scored it 22/40 with 38 findings. Options then: a category-standard dashboard, a "computation pad", or a transit line.
+- **Choice:** the Transit line: an anthracite top bar with the stage tabs and the goal, a true-grey ground, white cards with soft elevation, one line colour per skill family, signal red only for "you are here" and the one primary action, amber for estimates, levels as five-stop lines, Path drawn as a route of stations, and Source Sans 3 with tabular figures.
+- **Why:** it is the product's own picture: each skill a station, what you know an interchange that saves time, the finish date an arrival. It keeps the route rows I called "clean and readable", and it fixes what the book got wrong: plum on everything, one surface for every job, and edits that saved on every click.
+- **Agent's role:** the agent ran the critique, showed three directions side by side, built the screen mockups I approved, carried them out in TASK-110 to TASK-115, fixed all 38 findings, ran impeccable's finish review and verdict (ship), and rewrote DESIGN.md from the built app.
+- **Commits:** 33c24b0 · 5ec9e35 · **Looking back:**
 
 ### D13. Role goals pick a stack
 - **When:** day 2 · **Area:** product / goals
