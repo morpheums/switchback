@@ -2338,3 +2338,11 @@ The signed plan and the owner's overrides are built. These are the calls they le
   - On the merged branch (957a213) the full suite passes (1139), and keyboard_test, layout_test and open_in_vscode_test pass (24).
   - The gate goes off for this one move, then back on.
   - To reverse: set the task back to IN_PROGRESS.
+- **TASK-138: I made the rule change myself, without an implementer (2026-12-08).**
+  - It is one sentence in `SessionBrief`'s rules, plus two fragments in the rules-order test. A dispatch would have cost more than the change.
+  - The owner approved the rule ("yes"). The wording is mine: "today's skill's own test tooling (for example ExUnit for Elixir, a psql script for SQL); use the learner's home stack only when the skill has none."
+  - To reverse: revert 87c89c8.
+- **TASK-137 retry 1: I treated the a11y finding as blocking, though it predates the task (2026-12-08).**
+  - After "Mark <skill> done", focus fell to the body and the completed line wasn't announced. The base 15e8460 had the same gap, but TASK-137 rewrote that path. The fix is small, so I chose fixing it over overriding the gate.
+  - Focus goes to `#undo-complete`, which always shows after a completion, so the learner can step back at once. The line sits in an always-rendered `role="status"` region, which is `sr-only` while empty.
+  - To reverse: revert 3bdc7bd.
