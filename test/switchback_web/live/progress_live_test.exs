@@ -501,7 +501,7 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       :ok
     end
 
-    test "spells out the effect, and Cancel leaves it", %{
+    test "asks inline in Today's session, as a title and three facts, and Cancel leaves it", %{
       conn: conn,
       scope: scope,
       skills: skills
@@ -510,23 +510,36 @@ defmodule SwitchbackWeb.ProgressLiveTest do
 
       view |> element("#done-early") |> render_click()
 
+      assert has_element?(view, "#session-card #confirm-early[role=group]")
+      refute has_element?(view, "#continue-field #confirm-early")
       refute has_element?(view, "#done-early")
-      refute has_element?(view, "#open-in-vscode")
-      assert text(view, "#confirm-early") =~ "Mark Elixir done now? Its"
+      assert has_element?(view, "#session-card #vscode-connect")
+      assert has_element?(view, "#session-card #open-in-vscode")
 
-      assert text(view, "#confirm-early") =~
-               "remaining sessions drop out and Phoenix starts today."
+      assert has_element?(
+               view,
+               ~s(#confirm-early[aria-labelledby="confirm-early-title"])
+             )
 
-      assert text(view, "#confirm-early") =~ "Your profile gets Elixir at level 3."
+      assert text(view, "#confirm-early-title") =~ "Mark Elixir done?"
+      assert text(view, "#confirm-sessions") =~ ~r/\d+ left drop out\.\s+Phoenix starts today\./
+      assert text(view, "#confirm-profile") =~ "Elixir at level 3"
+      assert text(view, "#confirm-undo") =~ "You can undo it."
       assert has_element?(view, "#confirm-done", "Mark Elixir done")
-      assert_push_event(view, "sb:focus", %{to: "#confirm-early"})
-      assert has_element?(view, ~s(#confirm-early[tabindex="-1"]))
 
-      assert order(view, "#continue-field", ~w(cancel-early confirm-done)) ==
-               ~w(cancel-early confirm-done)
+      assert order(
+               view,
+               "#confirm-early",
+               ~w(confirm-early-title confirm-sessions confirm-finish confirm-profile confirm-undo cancel-early confirm-done)
+             ) ==
+               ~w(confirm-early-title confirm-sessions confirm-finish confirm-profile confirm-undo cancel-early confirm-done)
 
       {:ok, now} = Paths.current(scope)
       {:ok, later} = Paths.preview_completion(scope, skills["Elixir"].id)
+      finish = text(view, "#confirm-finish")
+
+      assert finish =~ SwitchbackWeb.Format.weekday_date(now.finish_date, Clock.today())
+      assert finish =~ SwitchbackWeb.Format.weekday_date(later.finish_date, Clock.today())
 
       assert has_element?(
                view,
@@ -541,6 +554,40 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       assert_push_event(view, "sb:focus", %{to: "#done-early"})
       refute has_element?(view, "#confirm-early")
       assert Learners.list_profile(scope) |> Enum.all?(&(&1.level < 3))
+    end
+
+    test "while the question is open the continue field shows only its status line", %{
+      conn: conn
+    } do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      view |> element("#done-early") |> render_click()
+
+      assert has_element?(view, "#continue-field-title", "Today: Elixir, session 1 of")
+      refute has_element?(view, "#done-today")
+      refute has_element?(view, "#done-hint")
+
+      view |> element("#cancel-early") |> render_click()
+
+      assert has_element?(view, "#continue-field #done-today")
+    end
+
+    test "focus goes to the question's title, and Escape cancels it and hands focus back", %{
+      conn: conn
+    } do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      view |> element("#done-early") |> render_click()
+
+      assert_push_event(view, "sb:focus", %{to: "#confirm-early-title"})
+      assert has_element?(view, ~s(#confirm-early-title[tabindex="-1"]))
+      assert has_element?(view, ~s(#confirm-early[phx-keydown="cancel_early"][phx-key="Escape"]))
+
+      view |> element("#confirm-early") |> render_keydown(%{"key" => "Escape"})
+
+      refute has_element?(view, "#confirm-early")
+      assert has_element?(view, "#done-early")
+      assert_push_event(view, "sb:focus", %{to: "#done-early"})
     end
 
     test "asking to finish a step that has left the path says so and opens no confirm", %{
