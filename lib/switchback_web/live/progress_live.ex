@@ -101,7 +101,12 @@ defmodule SwitchbackWeb.ProgressLive do
         %{assigns: %{session: %{step: step} = session}} = socket
       ) do
     scope = socket.assigns.current_scope
-    before = Enum.find(Learners.list_profile(scope), &(&1.skill_id == step.skill_id))
+
+    before =
+      case Learners.fetch_profile_skill(scope, step.skill_id) do
+        {:ok, row} -> row
+        {:error, :not_found} -> nil
+      end
 
     case Paths.complete_step(scope, step.skill_id) do
       {:ok, _skill} ->

@@ -98,6 +98,23 @@ defmodule Switchback.Skills do
 
   def fetch_skill(%Scope{}, _id), do: {:error, :not_found}
 
+  @doc "Whether the scope's learner can see the skill: a shared one or their own custom skill."
+  @spec visible?(Scope.t(), term()) :: boolean()
+  def visible?(%Scope{} = scope, id) when is_integer(id),
+    do: Repo.exists?(from s in visible_skills(scope), where: s.id == ^id)
+
+  def visible?(%Scope{}, _id), do: false
+
+  @doc "The ids among `ids` that `visible?/2` accepts, in one query; anything not an integer is left out."
+  @spec visible_ids(Scope.t(), [term()]) :: MapSet.t(pos_integer())
+  def visible_ids(%Scope{} = scope, ids) when is_list(ids) do
+    ids = Enum.filter(ids, &is_integer/1)
+
+    from(s in visible_skills(scope), where: s.id in ^ids, select: s.id)
+    |> Repo.all()
+    |> MapSet.new()
+  end
+
   @doc """
   Creates a custom skill for the scope's learner; ownership is set here, never cast.
 
@@ -141,7 +158,7 @@ defmodule Switchback.Skills do
   defdelegate level_rubric_note, to: Rubric, as: :note
 
   defp add_prerequisites(scope, skill, required) do
-    visible = scope |> visible_skills() |> select([s], s.id) |> Repo.all() |> MapSet.new()
+    visible = visible_ids(scope, required)
 
     if Enum.all?(required, &MapSet.member?(visible, &1)) do
       Enum.each(required, fn id ->

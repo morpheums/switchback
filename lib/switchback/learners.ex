@@ -8,7 +8,6 @@ defmodule Switchback.Learners do
   alias Switchback.Learners.{Goal, GoalSkill, Learner, ProfileSkill, Scope, SkipCheck}
   alias Switchback.Repo
   alias Switchback.Skills
-  alias Switchback.Skills.Skill
 
   @salt "switchback resume token"
   @max_age 180 * 24 * 60 * 60
@@ -95,6 +94,21 @@ defmodule Switchback.Learners do
   def has_profile?(%Scope{learner: %Learner{id: id}}),
     do: Repo.exists?(from p in ProfileSkill, where: p.learner_id == ^id)
 
+  @doc "The scope's profile row for `skill_id`, with its skill."
+  @spec fetch_profile_skill(Scope.t(), integer()) ::
+          {:ok, ProfileSkill.t()} | {:error, :not_found}
+  def fetch_profile_skill(%Scope{learner: %Learner{id: id}}, skill_id) do
+    query =
+      from p in ProfileSkill,
+        where: p.learner_id == ^id and p.skill_id == ^skill_id,
+        preload: :skill
+
+    case Repo.one(query) do
+      nil -> {:error, :not_found}
+      row -> {:ok, row}
+    end
+  end
+
   @doc """
   Inserts or updates the learner's row for `attrs.skill_id` from what the learner typed.
 
@@ -114,10 +128,10 @@ defmodule Switchback.Learners do
     upsert_profile_skill(scope, attrs, &ProfileSkill.program_changeset/2, opts)
   end
 
-  defp upsert_profile_skill(%Scope{learner: %Learner{id: id}}, attrs, changeset_fun, opts) do
+  defp upsert_profile_skill(%Scope{learner: %Learner{id: id}} = scope, attrs, changeset_fun, opts) do
     skill_id = attrs[:skill_id]
 
-    if skill_visible?(id, skill_id) do
+    if Skills.visible?(scope, skill_id) do
       row =
         Repo.get_by(ProfileSkill, learner_id: id, skill_id: skill_id) ||
           %ProfileSkill{learner_id: id}
@@ -156,7 +170,7 @@ defmodule Switchback.Learners do
           %{saved: non_neg_integer(), kept: non_neg_integer(), failed: non_neg_integer()}
   def import_profile_skills(%Scope{learner: %Learner{id: id}} = scope, rows) when is_list(rows) do
     held = scope |> list_profile() |> Map.new(&{&1.skill_id, &1})
-    visible = visible_skill_ids(id, Enum.map(rows, & &1.skill_id))
+    visible = Skills.visible_ids(scope, Enum.map(rows, & &1.skill_id))
     {kept, open} = Enum.split_with(rows, &kept?(Map.get(held, &1.skill_id)))
 
     {valid, invalid} =
@@ -176,7 +190,7 @@ defmodule Switchback.Learners do
   defp validate_import_row(learner_id, attrs, visible) do
     changeset = ProfileSkill.program_changeset(%ProfileSkill{learner_id: learner_id}, attrs)
 
-    if attrs.skill_id in visible and changeset.valid? do
+    if MapSet.member?(visible, attrs.skill_id) and changeset.valid? do
       now = DateTime.truncate(DateTime.utc_now(), :second)
 
       changeset
@@ -214,14 +228,6 @@ defmodule Switchback.Learners do
       first_line = e |> Exception.message() |> String.split("\n", parts: 2) |> hd()
       Logger.warning("GitHub import: skills not saved: #{first_line}")
       :error
-  end
-
-  defp visible_skill_ids(learner_id, ids) do
-    Repo.all(
-      from s in Skill,
-        where: s.id in ^ids and (is_nil(s.learner_id) or s.learner_id == ^learner_id),
-        select: s.id
-    )
   end
 
   @doc "Deletes the learner's row for `skill_id`."
@@ -316,6 +322,21 @@ defmodule Switchback.Learners do
     end
   end
 
+  @doc "The goal's row for `skill_id`, with its skill. A soft-removed row, or no goal, is not found."
+  @spec fetch_goal_skill(Scope.t(), integer()) :: {:ok, GoalSkill.t()} | {:error, :not_found}
+  def fetch_goal_skill(%Scope{learner: %Learner{id: id}}, skill_id) do
+    query =
+      from g in GoalSkill,
+        join: goal in assoc(g, :goal),
+        where: goal.learner_id == ^id and g.skill_id == ^skill_id and not g.removed,
+        preload: :skill
+
+    case Repo.one(query) do
+      nil -> {:error, :not_found}
+      row -> {:ok, row}
+    end
+  end
+
   @doc """
   Replaces the learner's goal.
 
@@ -324,22 +345,22 @@ defmodule Switchback.Learners do
   `skill_id` and `target_level`) for a manual goal. Nothing changes when any part is rejected.
   """
   @spec set_goal(Scope.t(), map()) :: {:ok, Goal.t()} | {:error, term()}
-  def set_goal(%Scope{learner: %Learner{id: id}}, %{template: role, stack: stack})
+  def set_goal(%Scope{} = scope, %{template: role, stack: stack})
       when is_binary(role) and is_binary(stack),
-      do: template_goal(id, Skills.get_template(role, stack))
+      do: template_goal(scope, Skills.get_template(role, stack))
 
-  def set_goal(%Scope{learner: %Learner{id: id}}, %{template: slug}) when is_binary(slug),
-    do: template_goal(id, Skills.get_template(slug))
+  def set_goal(%Scope{} = scope, %{template: slug}) when is_binary(slug),
+    do: template_goal(scope, Skills.get_template(slug))
 
-  def set_goal(%Scope{learner: %Learner{id: id}}, attrs) when is_map(attrs) do
+  def set_goal(%Scope{} = scope, attrs) when is_map(attrs) do
     {skills, attrs} = Map.pop(attrs, :skills, [])
     rows = for s <- skills, do: {s[:skill_id], s[:target_level]}
-    replace_goal(id, attrs, rows)
+    replace_goal(scope, attrs, rows)
   end
 
-  defp template_goal(_learner_id, nil), do: {:error, :unknown_template}
+  defp template_goal(_scope, nil), do: {:error, :unknown_template}
 
-  defp template_goal(learner_id, template) do
+  defp template_goal(scope, template) do
     attrs = %{
       kind: template.kind,
       title: template.name,
@@ -347,12 +368,14 @@ defmodule Switchback.Learners do
       target_stack: template_stack(template)
     }
 
+    known = template.skills |> Enum.map(& &1.skill) |> Skills.by_names()
+
     rows =
       for %{skill: name, level: level} <- template.skills,
-          %Skill{id: skill_id} <- [Skills.get_by_name(name)],
+          %{id: skill_id} <- [known[name]],
           do: {skill_id, level}
 
-    replace_goal(learner_id, attrs, rows)
+    replace_goal(scope, attrs, rows)
   end
 
   defp template_stack(%{target_stack: stack}), do: stack
@@ -373,7 +396,7 @@ defmodule Switchback.Learners do
   def add_goal_skill(%Scope{learner: %Learner{id: id}} = scope, attrs) when is_map(attrs) do
     with {:ok, goal} <- fetch_goal(scope),
          skill_id = attrs[:skill_id],
-         true <- skill_visible?(id, skill_id) || {:error, :unknown_skill} do
+         true <- Skills.visible?(scope, skill_id) || {:error, :unknown_skill} do
       row = Repo.get_by(GoalSkill, goal_id: goal.id, skill_id: skill_id)
 
       case row do
@@ -431,9 +454,8 @@ defmodule Switchback.Learners do
 
   @doc "Stores the learner's preferred skill order as skill ids. Returns the updated learner."
   @spec set_order_preferences(Scope.t(), [pos_integer()]) :: learner_result()
-  def set_order_preferences(%Scope{learner: %Learner{id: id}} = scope, skill_ids)
-      when is_list(skill_ids) do
-    if valid_order?(id, skill_ids) do
+  def set_order_preferences(%Scope{} = scope, skill_ids) when is_list(skill_ids) do
+    if valid_order?(scope, skill_ids) do
       scope
       |> refresh_learner()
       |> Ecto.Changeset.change(order_preferences: skill_ids)
@@ -449,9 +471,9 @@ defmodule Switchback.Learners do
   The only writer of `order_waivers`; the changeset never casts it.
   """
   @spec set_order(Scope.t(), [pos_integer()], [[pos_integer()]]) :: learner_result()
-  def set_order(%Scope{learner: %Learner{id: id}} = scope, skill_ids, waivers)
+  def set_order(%Scope{} = scope, skill_ids, waivers)
       when is_list(skill_ids) and is_list(waivers) do
-    if valid_order?(id, skill_ids) and Enum.all?(waivers, &waiver_in?(&1, skill_ids)) do
+    if valid_order?(scope, skill_ids) and Enum.all?(waivers, &waiver_in?(&1, skill_ids)) do
       scope
       |> refresh_learner()
       |> Ecto.Changeset.change(order_preferences: skill_ids, order_waivers: waivers)
@@ -467,16 +489,16 @@ defmodule Switchback.Learners do
 
   defp waiver_in?(_waiver, _skill_ids), do: false
 
-  defp valid_order?(id, skill_ids) do
+  defp valid_order?(scope, skill_ids) do
     skill_ids == Enum.uniq(skill_ids) and Enum.all?(skill_ids, &is_integer/1) and
-      visible_count(id, skill_ids) == length(skill_ids)
+      MapSet.size(Skills.visible_ids(scope, skill_ids)) == length(skill_ids)
   end
 
-  defp replace_goal(learner_id, attrs, rows) do
+  defp replace_goal(%Scope{learner: %Learner{id: learner_id}} = scope, attrs, rows) do
     changeset = Goal.changeset(%Goal{learner_id: learner_id}, attrs)
 
     with {:ok, _goal} <- Ecto.Changeset.apply_action(changeset, :insert),
-         {:ok, resolved} <- resolve_rows(learner_id, rows) do
+         {:ok, resolved} <- resolve_rows(scope, rows) do
       Repo.transact(fn -> write_goal(changeset, learner_id, resolved) end)
     end
   end
@@ -494,12 +516,14 @@ defmodule Switchback.Learners do
     end
   end
 
-  defp resolve_rows(learner_id, rows) do
+  defp resolve_rows(scope, rows) do
+    visible = Skills.visible_ids(scope, Enum.map(rows, &elem(&1, 0)))
+
     Enum.reduce_while(rows, {:ok, []}, fn {skill_id, level}, {:ok, acc} ->
       changeset = GoalSkill.changeset(%GoalSkill{}, %{skill_id: skill_id, target_level: level})
 
       cond do
-        not skill_visible?(learner_id, skill_id) ->
+        not MapSet.member?(visible, skill_id) ->
           {:halt, {:error, :unknown_skill}}
 
         not changeset.valid? ->
@@ -555,15 +579,6 @@ defmodule Switchback.Learners do
     |> Map.new()
   end
 
-  defp visible_count(learner_id, skill_ids) do
-    Repo.aggregate(
-      from(s in Skill,
-        where: s.id in ^skill_ids and (is_nil(s.learner_id) or s.learner_id == ^learner_id)
-      ),
-      :count
-    )
-  end
-
   defp held_level(learner_id, skill_id) do
     Repo.one(
       from p in ProfileSkill,
@@ -580,7 +595,7 @@ defmodule Switchback.Learners do
   """
   @spec record_skip_check(Scope.t(), map()) ::
           {:ok, SkipCheck.t()} | {:error, Ecto.Changeset.t() | :unknown_skill | :unknown_source}
-  def record_skip_check(%Scope{learner: %Learner{id: id}}, attrs) when is_map(attrs) do
+  def record_skip_check(%Scope{learner: %Learner{id: id}} = scope, attrs) when is_map(attrs) do
     skill_id = Map.get(attrs, :skill_id)
     source = Map.get(attrs, :source, :coach)
 
@@ -588,7 +603,7 @@ defmodule Switchback.Learners do
       source not in SkipCheck.sources() ->
         {:error, :unknown_source}
 
-      not skill_visible?(id, skill_id) ->
+      not Skills.visible?(scope, skill_id) ->
         {:error, :unknown_skill}
 
       true ->
@@ -624,8 +639,8 @@ defmodule Switchback.Learners do
   @doc "Puts back a check `clear_skip_check/2` returned, with its source; `:unknown_skill` when the skill is gone."
   @spec restore_skip_check(Scope.t(), SkipCheck.t()) ::
           {:ok, SkipCheck.t()} | {:error, Ecto.Changeset.t() | :unknown_skill}
-  def restore_skip_check(%Scope{learner: %Learner{id: id}}, %SkipCheck{} = row) do
-    if skill_visible?(id, row.skill_id) do
+  def restore_skip_check(%Scope{learner: %Learner{id: id}} = scope, %SkipCheck{} = row) do
+    if Skills.visible?(scope, row.skill_id) do
       %SkipCheck{learner_id: id, skill_id: row.skill_id, source: row.source}
       |> SkipCheck.changeset(Map.take(row, [:verdict, :question, :answer, :reason]))
       |> insert_skip_check()
@@ -633,20 +648,4 @@ defmodule Switchback.Learners do
       {:error, :unknown_skill}
     end
   end
-
-  defp fetch_profile_skill(%Scope{learner: %Learner{id: id}}, skill_id) do
-    case Repo.get_by(ProfileSkill, learner_id: id, skill_id: skill_id) do
-      nil -> {:error, :not_found}
-      row -> {:ok, row}
-    end
-  end
-
-  defp skill_visible?(learner_id, skill_id) when is_integer(skill_id) do
-    Repo.exists?(
-      from s in Skill,
-        where: s.id == ^skill_id and (is_nil(s.learner_id) or s.learner_id == ^learner_id)
-    )
-  end
-
-  defp skill_visible?(_learner_id, _skill_id), do: false
 end

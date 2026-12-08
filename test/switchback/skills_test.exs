@@ -195,6 +195,19 @@ defmodule Switchback.SkillsTest do
       assert {:error, :not_found} = Skills.fetch_skill(a, "abc")
     end
 
+    test "visible_ids/2 keeps shared skills and the learner's own custom ones, never another's",
+         %{
+           a: a,
+           b: b,
+           mine: mine
+         } do
+      elixir = Skills.get_by_name("Elixir")
+      ids = [elixir.id, mine.id, 0, nil, "abc"]
+
+      assert Skills.visible_ids(a, ids) == MapSet.new([elixir.id, mine.id])
+      assert Skills.visible_ids(b, ids) == MapSet.new([elixir.id])
+    end
+
     test "search/3 includes the learner's own custom skills and no one else's", %{a: a, b: b} do
       assert [%{name: "Mine"}] = Skills.search(a, "mine")
       assert Skills.search(b, "mine") == []

@@ -245,7 +245,7 @@ defmodule SwitchbackWeb.ProfileLive do
     scope = socket.assigns.current_scope
 
     with {:ok, skill_id} <- Params.parse_id(id),
-         %{skill: skill} <- held_row(scope, skill_id),
+         {:ok, %{skill: skill}} <- Learners.fetch_profile_skill(scope, skill_id),
          {:ok, row} <- Learners.remove_profile_skill(scope, skill_id) do
       target = next_focus(socket.assigns.order, skill_id)
 
@@ -363,9 +363,14 @@ defmodule SwitchbackWeb.ProfileLive do
          do: Skills.fetch_skill(socket.assigns.current_scope, skill_id)
   end
 
-  defp held_row(scope, id), do: Enum.find(Learners.list_profile(scope), &(&1.skill_id == id))
+  defp held_row(scope, id) do
+    case Learners.fetch_profile_skill(scope, id) do
+      {:ok, row} -> row
+      {:error, :not_found} -> nil
+    end
+  end
 
-  defp held?(scope, skill_id), do: skill_id in held_ids(scope)
+  defp held?(scope, skill_id), do: match?({:ok, _}, Learners.fetch_profile_skill(scope, skill_id))
 
   defp held_ids(scope), do: scope |> Learners.list_profile() |> Enum.map(& &1.skill_id)
 
