@@ -68,7 +68,7 @@ defmodule SwitchbackWeb.Charts do
             id={"progress-row-#{row.id}"}
             data-skill={row.id}
             data-lit={@pinned && if(row.id == @pinned, do: "on", else: "off")}
-            class="transition-colors duration-(--dur-fast) ease-out focus-within:bg-sunken hover:bg-sunken data-[lit=off]:opacity-55"
+            class="transition-colors duration-(--dur-fast) ease-out focus-within:bg-sunken hover:bg-sunken"
           >
             <th scope="row" class={[td(), "text-left font-normal"]}>
               <button
@@ -96,7 +96,7 @@ defmodule SwitchbackWeb.Charts do
                   size={16}
                 />
                 <span class="min-w-0">
-                  <span class="block truncate font-medium text-ink">{row.name}</span>
+                  <span data-part="name" class="block truncate font-medium text-ink">{row.name}</span>
                   <span class={[
                     "block text-caption font-label",
                     LevelLine.family_text(row.skill.kind)
@@ -141,6 +141,7 @@ defmodule SwitchbackWeb.Charts do
       <span
         :if={@row.done > 0}
         id={"done-bar-#{@row.id}"}
+        data-part="fill"
         data-pinned={@pinned? && ""}
         class="absolute inset-y-0 left-0 rounded-l-[5px] bg-primary"
         style={"width: #{percent(@row.done, @scale)}"}

@@ -496,6 +496,31 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       assert Learners.list_profile(scope) |> Enum.all?(&(&1.level < 3))
     end
 
+    test "asking to finish a step that has left the path says so and opens no confirm", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      {:ok, _} =
+        Learners.set_goal(scope, %{
+          kind: :role,
+          title: "Docker only",
+          skills: [%{skill_id: skills["Docker"].id, target_level: 3}]
+        })
+
+      view |> element("#done-early") |> render_click()
+
+      assert has_element?(
+               view,
+               "#progress-action-error[role=alert]",
+               "That step has already changed"
+             )
+
+      refute has_element?(view, "#confirm-early")
+    end
+
     test "confirming saves, shows the next step and the path-changed banner", %{conn: conn} do
       {:ok, view, _html} = live(conn, "/progress")
 
