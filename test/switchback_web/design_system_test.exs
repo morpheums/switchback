@@ -17,7 +17,7 @@ defmodule SwitchbackWeb.DesignSystemTest do
     refute File.read!("assets/css/app.css") =~ ~r/oklch\([^)]*\s340\s*[)\/]/
 
     homes =
-      for path <- Path.wildcard("lib/**/*.{ex,heex}"),
+      for path <- Path.wildcard("{lib,dev_support}/**/*.{ex,heex}"),
           File.read!(path) =~ ~r/-signal(-press)?\b/,
           do: Path.basename(path)
 
@@ -39,7 +39,7 @@ defmodule SwitchbackWeb.DesignSystemTest do
     assert contrast(edge, luminance(css, "coach")) >= 3.0
 
     fields =
-      for path <- Path.wildcard("lib/**/*.ex"),
+      for path <- Path.wildcard("{lib,dev_support}/**/*.ex"),
           source = File.read!(path),
           [_, tag, attrs] <- Regex.scan(@field_tag, source),
           text_field?(attrs),
@@ -63,7 +63,7 @@ defmodule SwitchbackWeb.DesignSystemTest do
       ~r/\b(bg-bg|bg-surface|hover:bg-surface|text-(badge|note|meta|prose|button-lg|section|display)|rounded-(hair|tail|tag|bar|inner|btn|btn-lg|seg|panel|card|family)|shadow-primary(-hover)?|primary-on-lvl)\b/
 
     hits =
-      for path <- Path.wildcard("lib/**/*.{ex,heex}"),
+      for path <- Path.wildcard("{lib,dev_support}/**/*.{ex,heex}"),
           line <- path |> File.read!() |> String.split("\n"),
           Regex.match?(old, line),
           do: path

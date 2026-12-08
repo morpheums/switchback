@@ -3,6 +3,7 @@
 @source "../css";
 @source "../js";
 @source "../../lib/switchback_web";
+@source "../../dev_support/switchback_web";
 @source "../../_build/dev/phoenix-colocated/switchback/*/";
 
 @plugin "../vendor/heroicons";

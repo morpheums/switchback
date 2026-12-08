@@ -38,7 +38,8 @@ if config_env() == :dev do
           [
             "priv/static/(?!uploads/).*\\.(js|css|png|jpeg|jpg|gif|svg)$",
             "lib/switchback_web/router\\.ex$",
-            "lib/switchback_web/(controllers|live|components)/.*\\.(ex|heex)$"
+            "lib/switchback_web/(controllers|live|components)/.*\\.(ex|heex)$",
+            "dev_support/switchback_web/.*\\.ex$"
           ],
           &Regex.compile!(root <> &1)
         )
