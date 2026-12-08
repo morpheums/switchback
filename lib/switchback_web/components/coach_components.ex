@@ -51,6 +51,10 @@ defmodule SwitchbackWeb.CoachComponents do
   @spec detail_for(Error.t()) :: String.t() | nil
   def detail_for(%Error{kind: :not_found}), do: "unknown model in COACH_MODEL"
   def detail_for(%Error{kind: :too_large}), do: "the request was too large"
+
+  def detail_for(%Error{kind: :bad_request, detail: reason}) when is_binary(reason),
+    do: String.trim_trailing(reason, ".")
+
   def detail_for(%Error{kind: :bad_request}), do: "the API did not accept it"
 
   def detail_for(%Error{kind: kind}) when kind in [:server, :rate_limited, :connection],

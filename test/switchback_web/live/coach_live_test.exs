@@ -506,6 +506,18 @@ defmodule SwitchbackWeb.CoachLiveTest do
       refute has_element?(coach, "#coach-status")
     end
 
+    test "failure row 3: a 400 names the API's own reason, cut short", %{conn: conn} do
+      reason = "messages.0.content: " <> String.duplicate("x", 180) <> " and the rest of it"
+      stub_json(Fixture.error("invalid_request_error", reason), 400)
+      coach = mount_coach(conn)
+      send_message(coach, "Hi")
+      render_async(coach)
+
+      shown = "The request was refused: " <> String.slice(reason, 0, 200) <> "."
+      assert has_element?(coach, "#coach-notice", shown)
+      refute has_element?(coach, "#coach-notice", "the rest of it")
+    end
+
     test "failure row 4: the spend limit stops at once and says so", %{conn: conn} do
       stub_json(Fixture.spend_limit(), 429)
       coach = mount_coach(conn)

@@ -84,7 +84,7 @@ defmodule Switchback.Coach.RetryTest do
 
   test "the error struct has no field that could carry a request or key" do
     fields = Error.__struct__() |> Map.keys() |> Enum.sort()
-    assert fields == [:__struct__, :kind, :message, :retry_after, :status]
+    assert fields == [:__struct__, :detail, :kind, :message, :retry_after, :status]
   end
 
   test "the budgets the retry label counts against are the ones decide/2 enforces" do

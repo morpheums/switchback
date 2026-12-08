@@ -19,6 +19,7 @@ defmodule Switchback.Coach.Anthropic do
   @default_model "claude-opus-5-5"
   @default_timeout 120_000
   @min_timeout 1_000
+  @max_detail 200
 
   @type result :: {:ok, map()} | {:error, Error.t()}
 
@@ -212,8 +213,22 @@ defmodule Switchback.Coach.Anthropic do
         _ -> {:bad_request, "The request was rejected as invalid."}
       end
 
-    Error.new(kind, status: status, retry_after: retry_after(response), message: message)
+    Error.new(kind,
+      status: status,
+      retry_after: retry_after(response),
+      message: message,
+      detail: if(kind == :bad_request, do: api_reason(response))
+    )
   end
+
+  defp api_reason(%Req.Response{body: %{"error" => %{"message" => text}}}) when is_binary(text) do
+    case text |> String.trim() |> String.slice(0, @max_detail) |> String.trim_trailing() do
+      "" -> nil
+      reason -> reason
+    end
+  end
+
+  defp api_reason(_response), do: nil
 
   # The monthly spend cap is a 429 rate_limit_error told apart only by this code (API errors page).
   defp rate_limit(%Req.Response{
