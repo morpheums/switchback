@@ -4,7 +4,8 @@ defmodule Switchback.Planning.Planner do
 
   Order: hard prerequisites first, then recommended order, then the learner's preferences.
   A waiver `{dependent, prerequisite}` drops that one recommended edge (an insisted move);
-  hard prerequisites are never waived.
+  hard prerequisites are never waived. A step already at its target takes the best rank of the
+  steps that wait for it, so it never holds back a step the learner moved ahead of it.
   Among skills still tied, the lower skill id goes first, so the same input always gives the
   same plan whatever order the items arrive in. A hard cycle in the data is broken at the
   skill with the best preference rank, then lowest id, and that step's reason says so.
@@ -44,9 +45,10 @@ defmodule Switchback.Planning.Planner do
     ranks = ranks(preferences)
     hard = in_path(graph.hard, ids)
     soft = graph.recommended |> waive(waivers) |> in_path(ids)
+    finished = for {id, item} <- by_id, item.held_level >= item.target_level, do: id
 
     ids
-    |> order(hard, soft, ranks, [], MapSet.new())
+    |> order(hard, soft, lift(ranks, finished, hard, soft), [], MapSet.new())
     |> Enum.with_index(1)
     |> Enum.map(fn {{id, cycle?}, position} ->
       item = Map.fetch!(by_id, id)
@@ -70,17 +72,21 @@ defmodule Switchback.Planning.Planner do
   Returns `:allowed`, `{:refused, chain, routes}` against a hard prerequisite, where `chain`
   runs from the dependent skill to its prerequisite and `routes` are the legitimate ways out,
   or `{:pushback, reason, alternative}` against a recommended order. With `insist: true` a
-  recommended-order pushback is complied with; a hard refusal never is.
+  recommended-order pushback is complied with; a hard refusal never is. Only open steps count:
+  a step already at its target never refuses or pushes back a move, though a hard chain may
+  pass through one, as the planner's order does.
   """
   @spec classify_move([Step.t()], pos_integer(), integer(), Graph.t(), keyword()) :: move()
   def classify_move(steps, skill_id, new_position, %Graph{} = graph, opts \\ []) do
     if Enum.any?(steps, &(&1.skill_id == skill_id)) do
       moved = steps |> move(skill_id, new_position) |> Enum.map(& &1.skill_id)
+      open = for s <- steps, Step.open?(s), do: s.skill_id
+      hard = in_path(graph.hard, Enum.map(steps, & &1.skill_id))
       insist? = Keyword.get(opts, :insist, false)
 
-      case hard_violation(moved, skill_id, graph) do
+      case hard_violation(Enum.filter(moved, &(&1 in open)), skill_id, hard) do
         nil when insist? -> :allowed
-        nil -> recommended(moved, skill_id, graph)
+        nil -> recommended(moved, skill_id, in_path(graph.recommended, open), graph)
         chain -> {:refused, chain_data(chain, graph), routes(chain, graph)}
       end
     else
@@ -133,6 +139,32 @@ defmodule Switchback.Planning.Planner do
   end
 
   defp rank(ranks, id), do: Map.get(ranks, id, @unranked)
+
+  defp lift(ranks, finished, hard, soft) do
+    waiting =
+      for {id, prereqs} <- Map.merge(hard, soft, fn _id, a, b -> a ++ b end),
+          pre <- prereqs,
+          reduce: %{} do
+        acc -> Map.update(acc, pre, [id], &[id | &1])
+      end
+
+    Map.merge(ranks, Map.new(finished, &{&1, best_rank(&1, waiting, ranks)}))
+  end
+
+  defp best_rank(id, waiting, ranks) do
+    [id]
+    |> reach(waiting, MapSet.new())
+    |> Enum.map(&rank(ranks, &1))
+    |> Enum.min()
+  end
+
+  defp reach([], _waiting, seen), do: seen
+
+  defp reach([id | rest], waiting, seen) do
+    if MapSet.member?(seen, id),
+      do: reach(rest, waiting, seen),
+      else: reach(Map.get(waiting, id, []) ++ rest, waiting, MapSet.put(seen, id))
+  end
 
   defp in_path(edges, ids) do
     set = MapSet.new(ids)
@@ -210,15 +242,19 @@ defmodule Switchback.Planning.Planner do
     end
   end
 
-  defp hard_violation(order, skill_id, graph) do
-    {before, [_ | after_]} = Enum.split_while(order, &(&1 != skill_id))
+  defp hard_violation(order, skill_id, hard) do
+    case Enum.split_while(order, &(&1 != skill_id)) do
+      {_order, []} ->
+        nil
 
-    Enum.find_value(order -- [skill_id], fn other ->
-      cond do
-        other in after_ -> follow(graph.hard, skill_id, other)
-        other in before -> follow(graph.hard, other, skill_id)
-      end
-    end)
+      {before, [_ | after_]} ->
+        Enum.find_value(order -- [skill_id], fn other ->
+          cond do
+            other in after_ -> follow(hard, skill_id, other)
+            other in before -> follow(hard, other, skill_id)
+          end
+        end)
+    end
   end
 
   defp follow(edges, from, to), do: follow(edges, [[from]], to, MapSet.new([from]))
@@ -249,14 +285,14 @@ defmodule Switchback.Planning.Planner do
     ]
   end
 
-  defp recommended(order, skill_id, graph) do
+  defp recommended(order, skill_id, soft, graph) do
     index = Enum.find_index(order, &(&1 == skill_id))
     rest = List.delete(order, skill_id)
     {before, after_} = Enum.split(order, index)
     after_ = tl(after_)
 
-    late = Enum.filter(graph.recommended |> Map.get(skill_id, []) |> Enum.sort(), &(&1 in after_))
-    early = Enum.filter(before, &(skill_id in Map.get(graph.recommended, &1, [])))
+    late = Enum.filter(Map.get(soft, skill_id, []), &(&1 in after_))
+    early = Enum.filter(before, &(skill_id in Map.get(soft, &1, [])))
 
     cond do
       late != [] ->
