@@ -85,8 +85,11 @@ defmodule SwitchbackWeb.ProgressLive do
         finish = {socket.assigns.plan.finish_date, after_done.finish_date}
         {:noreply, assign(socket, confirm?: true, early_finish: finish)}
 
-      {:error, _reason} ->
+      {:error, :not_a_step} ->
         {:noreply, socket |> assign(confirm?: false) |> ActionError.fail(@stale) |> load()}
+
+      {:error, :no_goal} ->
+        {:noreply, socket |> assign(confirm?: false) |> load()}
     end
   end
 

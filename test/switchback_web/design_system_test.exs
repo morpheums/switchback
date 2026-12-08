@@ -39,7 +39,7 @@ defmodule SwitchbackWeb.DesignSystemTest do
     assert contrast(edge, luminance(css, "coach")) >= 3.0
 
     fields =
-      for path <- Path.wildcard("{lib,dev_support}/**/*.ex"),
+      for path <- Path.wildcard("{lib,dev_support}/**/*.{ex,heex}"),
           source = File.read!(path),
           [_, tag, attrs] <- Regex.scan(@field_tag, source),
           text_field?(attrs),
@@ -71,7 +71,6 @@ defmodule SwitchbackWeb.DesignSystemTest do
     assert hits == []
   end
 
-  # WCAG relative luminance of a theme colour, through OKLab to linear sRGB.
   defp text_field?(attrs) do
     case Regex.run(~r/\btype="([^"]+)"/, attrs) do
       [_, type] -> type not in ~w(hidden checkbox radio file submit range)
@@ -88,15 +87,16 @@ defmodule SwitchbackWeb.DesignSystemTest do
 
   # A field's edge comes from its own classes, a class helper it calls, or the app.css rule for its class name.
   defp edged?(tag, attrs, source, css) do
-    case Regex.run(~r/\bclass=("[^"]*"|\{)/, attrs) do
+    case Regex.run(~r/\bclass=("[^"]*"|(\{(?:[^{}]|(?2))*\}))/, attrs) do
+      # A classless <.input> takes field_class/0, checked here on core_components' own raw <input> tags.
       nil -> tag == ".input"
-      [_, "{"] -> attrs =~ "border-line-control" or helper_edged?(attrs, source)
+      [_, expr, _] -> expr =~ "border-line-control" or helper_edged?(expr, source)
       [_, literal] -> literal =~ "border-line-control" or css_edged?(literal, css)
     end
   end
 
-  defp helper_edged?(attrs, source) do
-    Enum.any?(Regex.scan(~r/\b([a-z_]+)\(\)/, attrs), fn [_, name] ->
+  defp helper_edged?(expr, source) do
+    Enum.any?(Regex.scan(~r/\b([a-z_]+)\(\)/, expr), fn [_, name] ->
       case Regex.run(~r/\n  defp? #{name}\b.*?(?=\n  (?:defp? |attr |slot |@)|\z)/s, source) do
         [body] -> body =~ "border-line-control"
         nil -> false
@@ -113,6 +113,7 @@ defmodule SwitchbackWeb.DesignSystemTest do
     )
   end
 
+  # WCAG relative luminance of a theme colour, through OKLab to linear sRGB.
   defp luminance(css, name) do
     [l, c, h] =
       Regex.run(~r/--color-#{name}:\s*oklch\(([\d.]+)\s+([\d.]+)\s+([\d.]+)\)/, css,

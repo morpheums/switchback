@@ -176,6 +176,7 @@ defmodule Switchback.Paths do
         inputs.graph
       )
 
+  # Best-effort: the plan is already built, so a refused prune is logged and the sync goes on.
   @doc false
   def prune_waivers(scope, inputs, plan) do
     live = live_waivers(inputs, plan)
