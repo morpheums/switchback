@@ -785,6 +785,25 @@ defmodule SwitchbackWeb.CoachLiveTest do
       refute has_element?(coach, "#coach-log [data-role=you]", "Delete my profile")
     end
 
+    test "a starter clicked again after its turn, with no new page, sends nothing and keeps the coach up",
+         %{conn: conn} do
+      script([Fixture.text("Here is your gap.")])
+      coach = mount_coach(conn)
+      navigate(coach, :gap)
+      starter = hd(CoachPage.starters(:gap))
+
+      render_hook(coach, "starter", %{"text" => starter})
+      render_async(coach)
+      assert_receive {:request, _}
+      refute has_element?(coach, "#coach-page-divider")
+
+      render_hook(coach, "starter", %{"text" => starter})
+      render_async(coach)
+
+      refute_receive {:request, _}, 100
+      assert has_element?(coach, "#coach-log [data-role=you]", starter)
+    end
+
     test "with the coach off the page change shows no divider at all", %{conn: conn} do
       Application.put_env(:switchback, :anthropic_api_key, nil)
       coach = mount_coach(conn)

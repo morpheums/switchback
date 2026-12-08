@@ -66,13 +66,18 @@ defmodule SwitchbackWeb.E2E.MotionAndThemeTest do
   """
 
   @watch_animate """
-  (() => {
-    const animate = Element.prototype.animate;
-    window.animated = [];
-    Element.prototype.animate = function (...args) { window.animated.push(this.id); return animate.apply(this, args); };
-    return document.querySelectorAll('#goal-skills tr').length;
-  })()
+  window.animated = [];
+  const animate = Element.prototype.animate;
+  Element.prototype.animate = function (...args) { window.animated.push(this.id); return animate.apply(this, args); };
   """
+
+  # An init script runs before the page's own, so the first render's animate calls are recorded too.
+  defp watch_animate(conn) do
+    unwrap(conn, fn %{context_id: id} ->
+      {:ok, _} =
+        PlaywrightEx.BrowserContext.add_init_script(id, source: @watch_animate, timeout: 5_000)
+    end)
+  end
 
   defp route_with_saves(conn) do
     scope = learner_with_goal([{"Elixir", 5}, {"Docker", 5}, {"Git", 5}])
@@ -97,10 +102,11 @@ defmodule SwitchbackWeb.E2E.MotionAndThemeTest do
     conn =
       conn
       |> sign_in(scope)
+      |> watch_animate()
       |> visit(~p"/goal")
       |> assert_has(".phx-connected #goal-skill-#{id}")
 
-    assert computed(conn, @watch_animate) > 0
+    refute Enum.any?(computed(conn, "window.animated"), &String.starts_with?(&1, "goal-skill-"))
 
     conn
     |> click("#remove-#{id}")
@@ -157,7 +163,8 @@ defmodule SwitchbackWeb.E2E.MotionAndThemeTest do
     })
     """
 
-    assert "goal-skill-#{id}" in computed(conn, settled)
+    rows = conn |> computed(settled) |> Enum.filter(&String.starts_with?(&1, "goal-skill-"))
+    assert rows == ["goal-skill-#{id}"]
   end
 
   @tag browser_context_opts: [reduced_motion: "reduce"]
@@ -181,15 +188,11 @@ defmodule SwitchbackWeb.E2E.MotionAndThemeTest do
     conn =
       conn
       |> sign_in(scope)
+      |> watch_animate()
       |> visit(~p"/gap")
       |> assert_has(".phx-connected #chapter")
 
-    assert computed(
-             conn,
-             "document.getAnimations().filter((a) => a.effect.target.id === 'chapter').length"
-           ) == 0
-
-    assert computed(conn, @watch_animate) >= 0
+    refute "chapter" in computed(conn, "window.animated")
 
     conn |> click("#stage-path") |> assert_has("#path-lede")
 
