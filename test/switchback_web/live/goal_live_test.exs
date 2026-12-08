@@ -37,13 +37,14 @@ defmodule SwitchbackWeb.GoalLiveTest do
     assert {:error, {:redirect, %{to: "/"}}} = live(build_conn(), ~p"/goal")
   end
 
-  test "Goal & gap is the current tab, and the bar names the goal with no link back to Goal", %{
-    conn: conn,
-    scope: scope
-  } do
+  test "Skill profile is the current tab with nothing above the heading, and the bar names the goal with no link back to Goal",
+       %{conn: conn, scope: scope} do
     {:ok, view, _html} = live(conn, ~p"/goal")
 
-    assert has_element?(view, "#stage-gap[aria-current=page]", "Goal & gap")
+    assert has_element?(view, "#stage-profile[aria-current=page]", "Skill profile")
+    refute has_element?(view, "#stage-gap[aria-current]")
+    assert has_element?(view, ~s(#stage-gap[href="/gap"]), "Gap analysis")
+    refute has_element?(view, "#goal-gap-switch")
     assert has_element?(view, "header #no-goal", "No goal yet")
     refute has_element?(view, "#set-goal")
 
@@ -54,19 +55,6 @@ defmodule SwitchbackWeb.GoalLiveTest do
     assert has_element?(view, "header #running-head", "Ship it")
     refute has_element?(view, "#change-goal")
     refute has_element?(view, "[data-trail]")
-  end
-
-  test "the Goal | Gap analysis switch marks Goal current and links to Gap analysis", %{
-    conn: conn
-  } do
-    {:ok, view, _html} = live(conn, ~p"/goal")
-
-    assert has_element?(view, "#goal-gap-switch #switch-goal[aria-current=page]")
-    refute has_element?(view, "#switch-gap[aria-current]")
-    assert has_element?(view, ~s(#switch-gap[href="/gap"]))
-
-    view |> element("#switch-gap") |> render_click()
-    assert_redirect(view, ~p"/gap")
   end
 
   defp pick_role(view, role, stack \\ "any") do

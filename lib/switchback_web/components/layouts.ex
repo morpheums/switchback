@@ -13,16 +13,15 @@ defmodule SwitchbackWeb.Layouts do
 
   @stages [
     profile: {"Skill profile", "Profile"},
-    gap: {"Goal & gap", "Goal & gap"},
+    gap: {"Gap analysis", "Gap"},
     path: {"Learning path", "Path"},
     progress: {"Progress check", "Progress"}
   ]
 
-  defp stage_path(:profile, _goal), do: ~p"/profile"
-  defp stage_path(:gap, nil), do: ~p"/goal"
-  defp stage_path(:gap, _goal), do: ~p"/gap"
-  defp stage_path(:path, _goal), do: ~p"/path"
-  defp stage_path(:progress, _goal), do: ~p"/progress"
+  defp stage_path(:profile), do: ~p"/profile"
+  defp stage_path(:gap), do: ~p"/gap"
+  defp stage_path(:path), do: ~p"/path"
+  defp stage_path(:progress), do: ~p"/progress"
 
   @doc """
   Renders the app shell: skip links, the top bar with the four stage tabs and the goal,
@@ -103,14 +102,14 @@ defmodule SwitchbackWeb.Layouts do
         <nav
           id="stages"
           aria-label="Stages"
-          class="flex overflow-x-auto [scrollbar-width:none] max-[1023px]:order-3 max-[1023px]:w-full max-[1023px]:border-t max-[1023px]:border-shell-hover"
+          class="flex shrink-0 overflow-x-auto [scrollbar-width:none] max-[1023px]:order-3 max-[1023px]:w-full max-[1023px]:border-t max-[1023px]:border-shell-hover"
         >
           <ol class="flex max-[1023px]:grid max-[1023px]:w-full max-[1023px]:grid-cols-4">
             <li :for={{{key, {label, short}}, index} <- @stages} class="flex">
               <.link
                 :if={@stage_links}
                 id={"stage-#{key}"}
-                navigate={stage_path(key, @goal)}
+                navigate={stage_path(key)}
                 aria-current={@active == key && "page"}
                 class={[
                   "relative flex w-full items-center gap-2.5 px-3.5 whitespace-nowrap transition-colors duration-(--dur-fast) ease-out hover:bg-on-shell/6 hover:text-on-shell focus-visible:-outline-offset-4 focus-visible:outline-on-shell",

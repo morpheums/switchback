@@ -446,7 +446,7 @@ defmodule SwitchbackWeb.GoalLive do
       flash={@flash}
       current_scope={@current_scope}
       socket={@socket}
-      active={:gap}
+      active={:profile}
       done={@marks.done}
       ribbon={@marks.ribbon}
       goal={@goal}

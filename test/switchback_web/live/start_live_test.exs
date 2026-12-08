@@ -96,7 +96,7 @@ defmodule SwitchbackWeb.StartLiveTest do
   test "Start names the four stages as plain text, so no tab leads back to Start", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
 
-    for name <- ["Skill profile", "Goal & gap", "Learning path", "Progress check"] do
+    for name <- ["Skill profile", "Gap analysis", "Learning path", "Progress check"] do
       assert has_element?(view, "#stages", name)
     end
 
@@ -108,7 +108,7 @@ defmodule SwitchbackWeb.StartLiveTest do
     {:ok, view, _html} = live(conn, ~p"/")
 
     for {name, n} <-
-          Enum.with_index(["Skill profile", "Goal & gap", "Learning path", "Progress check"], 1) do
+          Enum.with_index(["Skill profile", "Gap analysis", "Learning path", "Progress check"], 1) do
       assert has_element?(view, "#flow li:nth-child(#{n}) h3", name)
       assert has_element?(view, "#flow li:nth-child(#{n}) [data-station]")
     end

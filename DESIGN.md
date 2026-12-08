@@ -151,12 +151,6 @@ components:
     backgroundColor: "{colors.shell}"
     textColor: "{colors.on-shell}"
     rounded: "{rounded.frame}"
-  goal-gap-switch-current:
-    backgroundColor: "{colors.page}"
-    textColor: "{colors.ink}"
-    rounded: "7px"
-    height: "30px"
-    padding: "0 11px"
 ---
 
 # Design System: Switchback
@@ -299,12 +293,15 @@ Weights in use: 400, 500, 550 (`label`), 600, 650 (`heavy`). Headings use `text-
 
 ## Layout
 
-- **Shell.** A 56 px (`--shell-h`) anthracite bar, sticky at the top: wordmark, the four stage tabs (Skill profile, Goal & gap, Learning path, Progress check), the running head ("Your goal: … · Change goal"), the account button. Below 1024 px the tabs move to a second row as a four-column grid.
+- **Shell.** A 56 px (`--shell-h`) anthracite bar, sticky at the top: wordmark, the four stage tabs named after the challenge's capabilities (Skill profile, Gap analysis, Learning path, Progress check), the running head ("Your goal: … · Change goal"), the account button. The tabs never shrink: the goal name truncates first. Below 1024 px the tabs move to a second row as a four-column grid, labelled Profile, Gap, Path and Progress.
 - **Frame.** The work area sits on `ground` with a 32 px pad (18 px at 760 px and below) and a `--gutter` that centres a 1600 px frame on wide screens.
 - **Coach column.** From Skill profile on, a full-height column at right: 360 px, 336 px at 1366 px and below, on `coach` with a `coach-line` left border. Switched off at full width it folds to a 52 px rail. Below 1180 px it becomes a drawer opened from the bar (`shadow-pop`, at most 380 px). Start has no coach.
-- **Chapter head.** Heading and lede at left, the continue field at right (max 460 px), bottom-aligned; below 900 px they stack.
+- **Chapter head.** Heading and lede at left, the continue field at right (max 460 px), both top-aligned; below 900 px they stack.
 - **Breakpoints in use.** 1366 px (coach width), 1180 px (coach becomes a drawer), 1024 px (tabs wrap), 960 px (Start's cards stack), 900 px (chapter head and continue field stack; Gap's route rows stack at a 900 px container width), 760 px (pad, Path's steps stack at a 760 px container, the profile table and level control stack, continue actions go full width at 44 px, Start's line turns vertical), 560 px (Progress's facts stack).
 - **Rhythm.** Card heads 20 px side padding; rows 48 px on Skill profile, 64 px on Path; Start's cards 18/20 px padding with a 20 px gap.
+
+### Named Rules
+**The Title Line Rule.** Nothing sits above the h1, and it starts at the same top on every stage page at a given width. The continue field aligns to the top and holds one status line, one row of buttons and one hint, no taller than the h1 and lede. App-wide bars such as connection lost move every title equally.
 
 ## Elevation & Depth
 
@@ -325,12 +322,13 @@ A hybrid: tonal layering (ground, page, sunken, coach) does most of the work, an
 
 ## Shapes
 
-Gently rounded rectangles: controls 8 px (`md`), cards 12 px (`lg`), open frames 10 px, chips 5 px, the Goal | Gap switch 7 px, tab discs and stations full circles. Hairline borders in `line-strong` on cards and buttons, a `line-control` edge on text fields; `line` between rows. The open row or step is one 1.5 px `shell` outline with `shadow-lift`. Lines are 3 px (Start) to 6 px (Path's route) with rounded caps.
+Gently rounded rectangles: controls 8 px (`md`), cards 12 px (`lg`), open frames 10 px, chips 5 px, tab discs and stations full circles. Hairline borders in `line-strong` on cards and buttons, a `line-control` edge on text fields; `line` between rows. The open row or step is one 1.5 px `shell` outline with `shadow-lift`. Lines are 3 px (Start) to 6 px (Path's route) with rounded caps.
 
 ## Components
 
 ### Shell and stage tabs (`layouts.ex`)
 - Each tab: a 22 px disc and the label. Current: `signal` disc with its number, semibold `on-shell` label, a 3 px `signal` underline, `aria-current="page"`. Done: a check in an `on-shell/14` disc and ", done" in screen-reader text. Ahead: a `line-graph` ring with the number, `on-shell-muted` label. Before any skills exist the tabs are plain text with the reason in screen-reader text.
+- Goal has no tab of its own: Skill profile is current there. Gap analysis always opens Gap analysis, whose empty state offers "Set a goal".
 - Continue marker: the grey notched marker at a tab's top right; on Progress check a white "Today" tag instead.
 - Focus: the ring turns `on-shell`, inset 4 px.
 
@@ -349,9 +347,6 @@ Gently rounded rectangles: controls 8 px (`md`), cards 12 px (`lg`), open frames
 - **default:** 40 px, page fill, `line-strong` border, ink label text. **small:** 26 px, caption text (Confirm, Undo). **quiet:** an underlined `ink-2` text button. **icon:** 32 px square. **danger:** default with danger text.
 - Busy: a spinner shows, the width holds, `aria-busy="true"`, pointer events off. Disabled: `not-allowed`; solid goes to `sunken` with muted text.
 - Focus: a 2 px `ink` ring, offset 2 px.
-
-### Goal | Gap analysis switch (`goal_gap_switch/1`)
-- Two links above the Goal and Gap analysis headings, under the one "Goal & gap" tab. Current: page fill, `line-strong` inset ring, ink text, `aria-current="page"`. Other: `ink-2`, `line` fill on hover.
 
 ### Skill table and open editor (`profile_components.ex`, `skill_editor.ex`)
 - `#skills-table`: family group rows (a filled family badge and "N skills"), then one 48 px row per skill: chevron, icon and name, source (icon plus "By hand" or "GitHub"), level line, Estimate chip and Confirm where unconfirmed, Years and Last used. The Years and Last used columns are hidden until a skill has data (`data-no-years`, `data-no-last-used`).
@@ -386,7 +381,8 @@ Gently rounded rectangles: controls 8 px (`md`), cards 12 px (`lg`), open frames
 
 ### Progress: week strip, session card, done against planned (`session_components.ex`, `charts.ex`)
 - `#week-strip`: seven 26 px day dots with date and weekday: today a solid ink ring, done a check, planned a dashed `line-graph` ring, day off a dash. Its key sits below it in words. Beside it "0 of 5 sessions this week" and when the current skill ends.
-- Session card, "Today's session": the station (signal for today) on a family-colour line, name, meter, family, session count and dates, then label and value rows (What it covers, Why first, Time with the Estimate chip). The line, in today's family colour, ends at the next stop (owner's pick, 2026-12-08): a small plain station of the next step in its own family colour, then, past a `line` hairline, one row `#next-step` with "Next stop", the next skill's icon and name, its family word in the family colour, its start date and sessions, and "See the whole path" pushed right (on its own line at 390 px). On the last step the line ends at Path's terminus bar and `#session-finish` reads "Then you're done: finish <date>". The line never runs off the card's edge. The continue field holds "Done for today" (go), "I've finished X" (quiet) and the Ctrl Enter hint, then "Open in VS Code" (default, with the external-link icon) and two muted lines under it: Claude Code opens with today's prompt typed in and Enter starts it; it needs the Claude Code extension and Switchback connected, with "Connect your coding agent" opening the account menu's dialog. They show only when a session is still to do today, not on a day off and not once it is logged.
+- Session card, "Today's session": the station (signal for today) on a family-colour line, name, meter, family, session count and dates, then label and value rows (What it covers, Why first, Time with the Estimate chip). The line, in today's family colour, ends at the next stop (owner's pick, 2026-12-08): a small plain station of the next step in its own family colour, then, past a `line` hairline, one row `#next-step` with "Next stop", the next skill's icon and name, its family word in the family colour, its start date and sessions, and "See the whole path" pushed right (on its own line at 390 px). On the last step the line ends at Path's terminus bar and `#session-finish` reads "Then you're done: finish <date>". The line never runs off the card's edge. The continue field holds only "Today: X, session N of M", "Done for today" (go) and the Ctrl Enter hint. The card's head, at least 40 px tall, holds "I've finished X" (quiet) and "Open in VS Code" (default), with one muted help line under them tied to the button by `aria-describedby`: Claude Code opens with today's prompt typed in and Enter starts it, and "Connect your coding agent" opens the account menu's dialog. Both actions and the line show only when a session is still to do today, not on a day off, not once it is logged and not while the early-finish question is open.
+- The VS Code icon is a brand asset: Microsoft's icon, served unmodified from `/images/vscode.svg` as a 20 px `<img>` with an empty alt at the label's left. Never tint, recolour, redraw or inline it (its fixed SVG ids would clash).
 - Done against planned: a server-rendered table with planned and done bars per skill (`planned-bar-<id>`, `done-bar-<id>`), keyed by shape and fill, with interchange rings where a known skill shortened the step.
 
 ### Coach panel (`coach_components.ex`)
@@ -433,11 +429,11 @@ Gently rounded rectangles: controls 8 px (`md`), cards 12 px (`lg`), open frames
 | Screen | `h1` | The lede states | Continue field | Hero | Below, on request |
 |---|---|---|---|---|---|
 | Start | "Where are you starting from?" | what Switchback does, and that the next screen fixes mistakes | None: three equal ways in, each with one anthracite button ("Read my GitHub", "Choose a file", "Choose skills"). Stage tabs show but are not links yet. | The three option cards | "How it goes" on the ground: four stations on a neutral line. The privacy line. No coach. |
-| Skill profile | Skill profile | skills, home stack, how many are estimates | "Next: set your goal", "Continue to Goal & gap" | The skill table by family | The open editor, the GitHub import, the add panel, the coach's interview |
+| Skill profile | Skill profile | skills, home stack, how many are estimates | "Next: set your goal", "Continue to Goal" | The skill table by family | The open editor, the GitHub import, the add panel, the coach's interview |
 | Goal | Goal | the goal, its home stack, the counts at level, part-way and new, the distance pill | "Next: see what you can skip", to Gap analysis | The goal skill table, one "Have → need" column | The "Change goal" chooser (open as the hero when there is no goal) |
 | Gap analysis | Gap analysis | skills needed, part-way, new, hours saved; a note naming the estimates behind the numbers | "Next: your learning path", "Open Learning path" | The hours bar, then the route table | Each step's detail; the known skills that shorten nothing, behind "Show them"; "Add a skill"; "Check what I can skip" |
 | Learning path | Learning path | steps, finish date, weeks, minutes a day, hours saved | "Today: <skill>, session N of M", "Go to today's session" | The route line | The schedule card with its budget drawer and history; one open step |
-| Progress check | Progress check | what is next, behind or ahead, the finish | "Today: <skill>, session N of M", "Done for today", "I've finished X", "Open in VS Code" | Today's session card, its line ending at the next stop | The week strip beside the lede, done against planned |
+| Progress check | Progress check | what is next, behind or ahead, the finish | "Today: <skill>, session N of M", "Done for today" | Today's session card, with "I've finished X" and "Open in VS Code" in its head, its line ending at the next stop | The week strip beside the lede, done against planned |
 
 Once a path exists the continue marker moves to Progress check (the "Today" tag), and the continue field of Skill profile, Goal and Gap analysis follows it. On a day off the field names the next session and offers "Study anyway". The workspace never depends on the coach.
 

@@ -1,5 +1,5 @@
 defmodule SwitchbackWeb.SessionComponents do
-  @moduledoc "Today's session as the continue field: the full field on Progress check, a link to it on Learning path."
+  @moduledoc "Today's session: its continue field and card on Progress check, a link to it on Learning path."
   use SwitchbackWeb, :html
 
   alias SwitchbackWeb.{Format, LevelLine, McpController}
@@ -31,17 +31,12 @@ defmodule SwitchbackWeb.SessionComponents do
 
   attr :today, :map, required: true, doc: "`Paths.today/3`, with a session"
   attr :date, Date, required: true
-  attr :minutes, :integer, required: true
   attr :error?, :boolean, default: false
   attr :confirm, :string, default: nil, doc: "the early-completion question, when it is open"
   attr :finish, :any, default: nil, doc: "`{from, to}` finish dates behind the early question"
   attr :completed, :string, default: nil
   attr :undo_complete?, :boolean, default: false, doc: "offer Undo on the completed line"
   attr :note, :string, default: nil, doc: "what the logged session leaves unchanged"
-
-  attr :early?, :boolean,
-    default: true,
-    doc: "offer Done early; the handlers live on Progress check"
 
   def session_field(assigns) do
     session = assigns.today.session
@@ -55,18 +50,12 @@ defmodule SwitchbackWeb.SessionComponents do
 
     meta =
       if day_off?,
-        do:
-          "Up next: #{session.step.skill_name}, session #{session.number} of #{session.planned}",
-        else: Format.weekday_date(assigns.date, assigns.date)
+        do: "Up next: #{session.step.skill_name}, session #{session.number} of #{session.planned}"
 
     assigns = assign(assigns, session: session, day_off?: day_off?, title: title, meta: meta)
 
     ~H"""
-    <.continue_field title={@title}>
-      <p id="session-meta" class="basis-full text-small text-muted">
-        {@meta} · {@minutes}&nbsp;minutes{if @today.step_number,
-          do: " · step #{@today.step_number} of #{@today.steps}"}
-      </p>
+    <.continue_field title={@title} meta={@meta}>
       <%= cond do %>
         <% @error? -> %>
           <p
@@ -141,51 +130,20 @@ defmodule SwitchbackWeb.SessionComponents do
             id="done-today"
             type="button"
             variant="go"
-            class="min-[901px]:order-2"
             aria-keyshortcuts="Control+Enter"
             phx-click="log_session"
             phx-disable-with="Saving…"
           >
             <.icon name="hero-check-circle" class="size-4" /> Done for today
           </.button>
-          <.link_button
-            :if={@early?}
-            id="done-early"
-            click="ask_early"
-            class="min-[901px]:order-1"
-          >
-            I've finished {@session.step.skill_name}
-          </.link_button>
           <p
             id="done-hint"
-            class="order-3 basis-full text-right text-caption text-muted max-[900px]:hidden"
+            class="basis-full text-right text-caption text-muted max-[900px]:hidden"
           >
             or press
             <.kbd>Ctrl</.kbd>
 
             <.kbd>Enter</.kbd>
-          </p>
-          <.button
-            id="open-in-vscode"
-            href={vscode_href()}
-            class="min-[901px]:order-4 min-[901px]:mt-2"
-          >
-            Open in VS Code <.icon name="hero-arrow-top-right-on-square" class="size-3.5" />
-          </.button>
-          <p
-            id="vscode-help"
-            class="order-5 basis-full text-small text-muted max-[760px]:!h-auto"
-          >
-            Claude Code opens with today's prompt typed in. Press Enter to start.
-            <span class="block">
-              Needs the Claude Code extension and Switchback connected.
-              <.link_button
-                id="vscode-connect"
-                click={JS.dispatch("click", to: "#agent-connect-open")}
-              >
-                Connect your coding agent
-              </.link_button>
-            </span>
           </p>
           <span id="done-key" hidden phx-hook=".DoneKey"></span>
       <% end %>
@@ -365,10 +323,36 @@ defmodule SwitchbackWeb.SessionComponents do
   attr :card, :map, required: true, doc: "`ProgressView` card"
   attr :next, :any, default: nil, doc: "`ProgressView.next_line/3`: where the line ends"
 
+  attr :todo, :string,
+    default: nil,
+    doc: "the skill of a session still to do today, which offers finishing early and the editor"
+
   def session_card(assigns) do
     ~H"""
     <.card id="session-card" aria-labelledby="session-card-title">
-      <.card_head id="session-card-title" title="Today's session" />
+      <.card_head id="session-card-title" title="Today's session">
+        <:tools>
+          <div class="flex min-h-10 flex-wrap items-center justify-end gap-x-4 gap-y-2">
+            <.link_button :if={@todo} id="done-early" click="ask_early">
+              I've finished {@todo}
+            </.link_button>
+            <.button
+              :if={@todo}
+              id="open-in-vscode"
+              href={vscode_href()}
+              aria-describedby="vscode-help"
+            >
+              <img src={~p"/images/vscode.svg"} alt="" class="size-5" /> Open in VS Code
+            </.button>
+          </div>
+        </:tools>
+      </.card_head>
+      <p :if={@todo} id="vscode-help" class="-mt-1 px-5 pb-3 text-right text-small text-muted">
+        Opens Claude Code with today's prompt typed in. Press Enter to start. Not connected yet?
+        <.link_button id="vscode-connect" click={JS.dispatch("click", to: "#agent-connect-open")}>
+          Connect your coding agent
+        </.link_button>
+      </p>
       <div
         class="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-4 px-5"
         style={"--fam: var(--color-family-#{@card.skill.kind})"}

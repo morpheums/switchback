@@ -17,6 +17,8 @@ Approved comp (code-led critique reference): .impeccable/mocks/decision/transit-
 
 Build reference (owner-approved 2026-12-07, with every recommendation that came with them): the revised screen mockups .impeccable/mocks/screens/{goal,gap,path,progress}.html, the revised comp transit-line.html with its captures .impeccable/mocks/screens/shots/transit-line-profile-{1440,390}.png, and every state shot in .impeccable/mocks/screens/shots/. Where the build and the decision comp differ, these win.
 
+Header plan approved 2026-12-08: .impeccable/mocks/headers/joint-recommendation.md (p2r.png for Progress)
+
 ## Direction contract
 
 THESIS: The route to a new stack drawn as a rail line: each skill a station, everything you already know an interchange that saves time, the finish date an arrival. It refuses the category's one-hue course dashboard with progress rings and tinted cards.

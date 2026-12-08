@@ -55,7 +55,7 @@ defmodule SwitchbackWeb.ProfileComponents do
           meta="Search for one below, then pick its level."
         >
           <.button id="to-goal" navigate={~p"/goal"}>
-            Skip to Goal &amp; gap
+            Skip to Goal
           </.button>
         </.continue_field>
         <.continue_field
@@ -80,7 +80,7 @@ defmodule SwitchbackWeb.ProfileComponents do
             <.icon name="hero-sparkles" class="size-4 text-muted" /> Check my levels with the coach
           </.button>
           <.button id="to-goal" navigate={~p"/goal"} variant="go">
-            Continue to Goal &amp; gap <.icon name="hero-arrow-right" class="size-4" />
+            Continue to Goal <.icon name="hero-arrow-right" class="size-4" />
           </.button>
         </.continue_field>
       </:field>
