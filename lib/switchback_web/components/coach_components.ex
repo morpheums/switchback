@@ -3,6 +3,7 @@ defmodule SwitchbackWeb.CoachComponents do
   use SwitchbackWeb, :html
 
   alias Switchback.Coach.Error
+  alias Switchback.Coach.Retry
   alias Switchback.Coach.SkipCheck
   alias Switchback.Skills.Rubric
   alias SwitchbackWeb.CoachPage
@@ -50,9 +51,10 @@ defmodule SwitchbackWeb.CoachComponents do
   def detail_for(%Error{kind: :not_found}), do: "unknown model in COACH_MODEL"
   def detail_for(%Error{kind: :too_large}), do: "the request was too large"
   def detail_for(%Error{kind: :bad_request}), do: "the API did not accept it"
-  def detail_for(%Error{kind: :server}), do: "3 tries"
-  def detail_for(%Error{kind: :rate_limited}), do: "4 tries"
-  def detail_for(%Error{kind: :connection}), do: "2 tries"
+
+  def detail_for(%Error{kind: kind}) when kind in [:server, :rate_limited, :connection],
+    do: "#{Retry.max_retries(kind) + 1} tries"
+
   def detail_for(%Error{}), do: nil
 
   @doc "The status word beside the title, for the states the switch does not show."
@@ -213,7 +215,7 @@ defmodule SwitchbackWeb.CoachComponents do
     %{
       icon: "hero-arrow-path",
       danger: false,
-      bold: "The API did not answer after #{detail || "3 tries"}.",
+      bold: "The API did not answer after #{detail || detail_for(%Error{kind: :server})}.",
       plain: unchanged(done),
       action: {"retry", "Try again"}
     }
