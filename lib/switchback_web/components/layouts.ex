@@ -293,15 +293,7 @@ defmodule SwitchbackWeb.Layouts do
   attr :scope, :map, required: true
 
   defp account(assigns) do
-    assigns =
-      assign(
-        assigns,
-        resume_url:
-          url(
-            ~p"/resume?token=#{Switchback.Learners.sign_resume_token(assigns.scope, SwitchbackWeb.Endpoint)}"
-          ),
-        start_over_form: to_form(%{})
-      )
+    assigns = assign(assigns, start_over_form: to_form(%{}))
 
     ~H"""
     <div id="account-wrap" phx-hook=".Account" phx-update="ignore">
@@ -326,7 +318,7 @@ defmodule SwitchbackWeb.Layouts do
         popover
         class="fixed inset-auto top-14 right-(--gutter) m-0 w-70 rounded-[10px] border border-line-strong bg-page p-1.5 text-ink shadow-pop"
       >
-        <button id="copy-resume-link" type="button" data-url={@resume_url} class={menu_item()}>
+        <button id="copy-resume-link" type="button" class={menu_item()}>
           Copy resume link
           <small class="block text-caption font-normal text-muted">
             Opens this path in another browser. Valid 180 days.
@@ -335,13 +327,12 @@ defmodule SwitchbackWeb.Layouts do
         <div id="copy-failed" role="alert" hidden class="px-2.5 pb-2">
           <p class="flex items-start gap-2 text-small font-medium text-danger">
             <.icon name="hero-exclamation-circle" class="mt-0.5 size-4 shrink-0" />
-            <span>Could not copy. Select the link below and copy it yourself.</span>
+            <span id="copy-failed-text"></span>
           </p>
           <input
             id="resume-url-field"
             type="text"
             readonly
-            value={@resume_url}
             aria-label="Resume link"
             class="mt-1.5 h-9 w-full rounded-sm border border-line-control bg-page px-2 text-small text-ink focus-visible:outline-2 focus-visible:outline-ink"
           />
@@ -428,17 +419,62 @@ defmodule SwitchbackWeb.Layouts do
             toast.addEventListener("focusout", armToast)
             q("toast-close").addEventListener("click", hideToast)
 
-            q("copy-resume-link").addEventListener("click", async (e) => {
+            const copyReply = async (button, event, key) => {
+              let fetched = null
+              const text = new Promise((resolve, reject) => {
+                const limit = setTimeout(reject, 10000)
+                this.pushEvent(event, {}, (reply) => {
+                  clearTimeout(limit)
+                  reply[key] ? resolve(reply[key]) : reject()
+                })
+              })
+              text.then((t) => { fetched = t }, () => {})
+              button.disabled = true
+              button.setAttribute("aria-busy", "true")
               try {
-                await navigator.clipboard.writeText(e.currentTarget.dataset.url)
+                // Safari refuses a clipboard write once the click's gesture has passed, and the reply comes later.
+                if (window.ClipboardItem) {
+                  const blob = text.then((t) => new Blob([t], {type: "text/plain"}))
+                  await navigator.clipboard.write([new ClipboardItem({"text/plain": blob})])
+                } else {
+                  await navigator.clipboard.writeText(await text)
+                }
+                return {copied: true}
+              } catch {
+                await text.catch(() => {})
+                return {copied: false, fetched}
+              } finally {
+                button.disabled = false
+                button.removeAttribute("aria-busy")
+              }
+            }
+
+            const resume = q("copy-resume-link")
+            const resumeField = q("resume-url-field")
+            const hideFailed = () => { failed.hidden = true; resumeField.value = "" }
+            resume.addEventListener("click", async () => {
+              hideFailed()
+              const {copied, fetched} = await copyReply(resume, "resume_link", "url")
+              if (copied) {
                 showToast()
                 menu.hidePopover()
-              } catch {
-                failed.hidden = false
-                q("resume-url-field").select()
+                q("account").focus()
+                return
+              }
+              q("copy-failed-text").textContent = fetched
+                ? "Could not copy. Select the link below and copy it yourself."
+                : "Could not copy the resume link. Try again."
+              resumeField.hidden = !fetched
+              resumeField.value = fetched || ""
+              failed.hidden = false
+              if (fetched) {
+                resumeField.focus()
+                resumeField.select()
+              } else {
+                resume.focus()
               }
             })
-            menu.addEventListener("toggle", (e) => { if (e.newState === "closed") failed.hidden = true })
+            menu.addEventListener("beforetoggle", (e) => { if (e.newState === "closed") hideFailed() })
 
             q("start-over-open").addEventListener("click", () => {
               menu.hidePopover()
@@ -467,41 +503,19 @@ defmodule SwitchbackWeb.Layouts do
             const hideManual = () => { manual.hidden = true; field.value = "" }
             connect.addEventListener("close", hideManual)
             copy.addEventListener("click", async () => {
-              let fetched = null
-              const command = new Promise((resolve, reject) => {
-                const timer = setTimeout(reject, 10000)
-                this.pushEvent("agent_token", {}, (reply) => {
-                  clearTimeout(timer)
-                  reply.command ? resolve(reply.command) : reject()
-                })
-              })
-              command.then((c) => { fetched = c }, () => {})
-              copy.disabled = true
-              copy.setAttribute("aria-busy", "true")
               hideManual()
-              try {
-                if (window.ClipboardItem) {
-                  const blob = command.then((c) => new Blob([c], {type: "text/plain"}))
-                  await navigator.clipboard.write([new ClipboardItem({"text/plain": blob})])
-                } else {
-                  await navigator.clipboard.writeText(await command)
-                }
+              const {copied, fetched} = await copyReply(copy, "agent_token", "command")
+              if (copied) {
                 say("Command copied. Paste it into a terminal and run it.", false)
-              } catch {
-                await command.catch(() => {})
-                if (fetched) {
-                  field.value = fetched
-                  manual.hidden = false
-                  field.select()
-                  say("Could not copy. Select the command below and copy it yourself.", true)
-                } else {
-                  say("Could not copy the command. Try again.", true)
-                }
-              } finally {
-                copy.disabled = false
-                copy.removeAttribute("aria-busy")
-                if (manual.hidden) copy.focus()
+              } else if (fetched) {
+                field.value = fetched
+                manual.hidden = false
+                field.select()
+                say("Could not copy. Select the command below and copy it yourself.", true)
+              } else {
+                say("Could not copy the command. Try again.", true)
               }
+              if (manual.hidden) copy.focus()
             })
           }
         }

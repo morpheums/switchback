@@ -70,17 +70,13 @@ defmodule SwitchbackWeb.ComingBackTest do
   end
 
   describe "the account popover" do
-    test "the copy control carries a resume link that opens the same learner in a fresh browser",
+    test "Copy resume link gets a link from the server that opens the same learner in a fresh browser",
          %{conn: conn, learner: learner, scope: scope, skill: skill} do
       set_goal(scope, skill)
       {:ok, view, _html} = live(conn, ~p"/progress")
 
-      [url] =
-        view
-        |> element("#copy-resume-link")
-        |> render()
-        |> LazyHTML.from_fragment()
-        |> LazyHTML.attribute("data-url")
+      render_hook(view, "resume_link", %{})
+      assert_reply(view, %{url: url})
 
       %URI{path: path, query: query} = URI.parse(url)
       assert path == "/resume"
@@ -93,29 +89,19 @@ defmodule SwitchbackWeb.ComingBackTest do
       assert has_element?(landed, "#progress-heading")
     end
 
-    test "the popover's fallback field holds the copy control's resume link, with an alert for a failed copy",
+    test "the popover's fallback field is empty and read-only, in a hidden alert, until the hook fills it",
          %{conn: conn, scope: scope, skill: skill} do
       set_goal(scope, skill)
       {:ok, view, _html} = live(conn, ~p"/progress")
 
       assert has_element?(view, "#account-wrap[phx-update=ignore]")
-      assert has_element?(view, "#account-menu #copy-failed[role=alert][hidden]")
 
-      [url] =
-        view
-        |> element("#copy-resume-link")
-        |> render()
-        |> LazyHTML.from_fragment()
-        |> LazyHTML.attribute("data-url")
+      assert has_element?(
+               view,
+               "#account-menu #copy-failed[role=alert][hidden] #resume-url-field[readonly]"
+             )
 
-      [field] =
-        view
-        |> element("#resume-url-field")
-        |> render()
-        |> LazyHTML.from_fragment()
-        |> LazyHTML.attribute("value")
-
-      assert field == url
+      refute has_element?(view, "#resume-url-field[value]")
     end
   end
 

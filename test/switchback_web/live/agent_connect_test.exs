@@ -24,6 +24,14 @@ defmodule SwitchbackWeb.AgentConnectTest do
     command |> String.replace_prefix(head, "") |> String.trim_trailing(~s("))
   end
 
+  # "SFMyNTY" heads every Phoenix.Token; of those, only a resume token verifies, whenever it was signed.
+  defp resume_tokens(html) do
+    ~r/SFMyNTY\.[\w-]+\.[\w-]+/
+    |> Regex.scan(html)
+    |> List.flatten()
+    |> Enum.filter(&match?({:ok, _}, Learners.verify_resume_token(SwitchbackWeb.Endpoint, &1)))
+  end
+
   test "the account menu offers the one-line command, with the token masked", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/profile")
 
@@ -46,18 +54,20 @@ defmodule SwitchbackWeb.AgentConnectTest do
     assert id == learner.id
   end
 
-  test "the dialog holds no token, before or after the reply that carries one", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/profile")
-    before = view |> element("#agent-connect-dialog") |> render()
-    token = replied_token(view)
-    after_reply = view |> element("#agent-connect-dialog") |> render()
+  test "no page holds a resume token before a click, nor after the replies that carry one", %{
+    conn: conn
+  } do
+    for path <- [~p"/", ~p"/profile", ~p"/goal", ~p"/gap", ~p"/path", ~p"/progress"] do
+      page = conn |> get(path) |> html_response(200)
+      assert resume_tokens(page) == [], "#{path} renders a resume token"
 
-    # Each signing differs, so the signed-token prefix catches any token, not only this one.
-    [prefix | _] = String.split(token, ".")
+      {:ok, view, _html} = live(conn, path)
+      replied_token(view)
+      render_hook(view, "resume_link", %{})
+      assert_reply(view, %{url: url})
+      assert [_token] = resume_tokens(url)
 
-    for dialog <- [before, after_reply] do
-      refute dialog =~ token
-      refute dialog =~ prefix
+      assert resume_tokens(render(view)) == [], "#{path} holds a resume token after the replies"
     end
   end
 
