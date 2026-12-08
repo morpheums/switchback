@@ -64,7 +64,7 @@ ever seeing an error.
 - Async pattern: `start_async(:name, fun, supervisor: Switchback.TaskSupervisor)` with both `handle_async(:name, {:ok, _}, socket)` and `handle_async(:name, {:exit, _}, socket)` clauses (design 6.2 and 12; proven by the spike in work log D2; not in the code yet).
 - CSS: design tokens in `assets/css/app.css` with Tailwind 4 `@theme`; never `@apply`; no colocated CSS; daisyUI is being removed, so no daisyUI class (`btn`, `alert`, `toast`, `card`, `navbar`, `bg-base-*`) in new code (design 6.4).
 - JS: only colocated hooks with names starting with a dot, and `Phoenix.LiveView.JS` for transitions (design 6.4; `assets/js/app.js:25,32`). No new inline `<script>`.
-- Look: `docs/design/learning-path.html` and design 5.10 are approved. Port tokens and markup; do not redesign. One hero graphic per stage; never two heroes side by side; one reading column; the coach in a column on the right.
+- Look: the Transit line direction contract (`.impeccable/surfaces/lib-switchback-web.md`), the 2026-12-07 critique (`.impeccable/critique/2026-12-07T12-54-43Z__lib-switchback-web.md`) and `DESIGN.md` once TASK-115 refreshes it are the target. Check fidelity to those. One hero graphic per stage; never two heroes side by side; one reading column; the coach in a column on the right.
 - Verified LiveView 1.2 facts (design 12): `assign_async`, `start_async`, `stream_async` are macros; `cancel_async/3`; `render_async` in tests; a form with `phx-change` and no id warns in tests.
 
 ## What You Review
@@ -80,10 +80,12 @@ ever seeing an error.
 - [ ] Navigation and routes: `<.link navigate|patch>`, `push_navigate`, `push_patch`, `~p` verified routes; no `live_redirect`, `live_patch` or hand-built paths
 - [ ] Components: function components with declared `attr` and `slot`; no LiveComponent without a stated need; `{...}` interpolation and `:if`/`:for` attributes, `<%= %>` only for block constructs; class lists as lists
 - [ ] Graphics are SVG function components fed by data computed in `Switchback.Planning.Layout`; the template does no layout maths; list and graphic are rendered from the same data (design 5.1)
-- [ ] Look fidelity (design 5.10): tokens come from `@theme` in `assets/css/app.css`, not hard-coded colours in templates; the OKLCH palette and Geist with tabular numerals for dates and hours are used; one hero graphic per stage; the connected views share one active step across step card, schedule bar and graph node, on hover and on focus; no daisyUI class, no `@apply`, no stock-theme look
+- [ ] Look fidelity (the direction contract): tokens come from `@theme` in `assets/css/app.css`, not hard-coded colours in templates; neutral surfaces, family line colours, signal red only for you-are-here and the one primary action, and Source Sans 3 with tabular numerals for dates and hours are used; one hero graphic per stage; the connected views share one active step across step card, schedule bar and graph node, on hover and on focus; no daisyUI class, no `@apply`, no stock-theme look
 - [ ] JavaScript only as colocated hooks (dot-prefixed names) or `Phoenix.LiveView.JS`; a hook that owns its DOM sets `phx-update="ignore"`; no inline `<script>`, no external script
 - [ ] PubSub: a LiveView subscribes only when `connected?(socket)`, to a topic scoped to its learner, and handles the message by reloading through the context
 - [ ] Dev-only demo controls (fault switch, clock offset) do not render outside dev (design 5.7)
+
+- [ ] Clean and readable (owner's rule, DESIGN.md "Clean and readable" section; benchmark `docs/design/gap-route-rows.png`): fixed grids with equal row heights and aligned columns, right-aligned tabular figures, no drawn lines connecting items, inline legends, one primary action per screen, detail on request, numbers that agree across the screen. Any free-form layout, connector line, floating legend or ragged column is a finding
 
 ## How to Review
 1. Read `<main_worktree_path>/nazgul/reviews/[UNIT-ID]/diff.patch` FIRST — focus on what specifically changed
@@ -94,7 +96,7 @@ ever seeing an error.
 6. For coach panel changes, lay the rendered states next to the design 5.7 table and name any row with no state
 7. Check each form for `to_form/2`, an id, field-level errors and double-submit protection
 8. Check each collection for stream use and each interactive element for an id
-9. Compare new markup and classes with `docs/design/learning-path.html` and design 5.10; name any departure from the approved look
+9. Compare new markup and classes with the direction contract and the critique's findings; name any departure from the approved look
 10. Judge test coverage from the diff's `Phoenix.LiveViewTest` files (ids, `render_async`, `find_live_child/2`); do not re-run the suite
 
 ## Output Format

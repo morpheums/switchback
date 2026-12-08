@@ -1,0 +1,633 @@
+{
+  "roles": [
+    {
+      "slug": "backend-engineer",
+      "name": "Backend engineer",
+      "stacks": [
+        "stack-typescript",
+        "stack-python",
+        "stack-java",
+        "stack-go",
+        "stack-csharp",
+        "stack-elixir",
+        "stack-ruby",
+        "stack-php",
+        "stack-kotlin",
+        "stack-javascript",
+        "stack-scala",
+        "stack-rust",
+        "stack-clojure"
+      ],
+      "skills": [
+        {
+          "skill": "SQL",
+          "level": 4
+        },
+        {
+          "skill": "PostgreSQL",
+          "level": 3
+        },
+        {
+          "skill": "REST API",
+          "level": 4
+        },
+        {
+          "skill": "Docker",
+          "level": 3
+        },
+        {
+          "skill": "Git",
+          "level": 4
+        },
+        {
+          "skill": "Microservices",
+          "level": 3
+        }
+      ]
+    },
+    {
+      "slug": "frontend-engineer",
+      "name": "Frontend engineer",
+      "stacks": [
+        "stack-react",
+        "stack-vue",
+        "stack-angular",
+        "stack-svelte"
+      ],
+      "skills": [
+        {
+          "skill": "HTML",
+          "level": 4
+        },
+        {
+          "skill": "CSS",
+          "level": 4
+        },
+        {
+          "skill": "JavaScript",
+          "level": 4
+        },
+        {
+          "skill": "TypeScript",
+          "level": 4
+        },
+        {
+          "skill": "Jest",
+          "level": 3
+        }
+      ]
+    },
+    {
+      "slug": "fullstack-engineer",
+      "name": "Full-stack engineer",
+      "stacks": [
+        "stack-react",
+        "stack-vue",
+        "stack-angular",
+        "stack-svelte",
+        "stack-elixir"
+      ],
+      "skills": [
+        {
+          "skill": "JavaScript",
+          "level": 4
+        },
+        {
+          "skill": "TypeScript",
+          "level": 4
+        },
+        {
+          "skill": "Node.js",
+          "level": 4
+        },
+        {
+          "skill": "PostgreSQL",
+          "level": 3
+        },
+        {
+          "skill": "REST API",
+          "level": 3
+        },
+        {
+          "skill": "Git",
+          "level": 4
+        }
+      ],
+      "skills_by_stack": {
+        "stack-elixir": [
+          {
+            "skill": "HTML",
+            "level": 3
+          },
+          {
+            "skill": "CSS",
+            "level": 3
+          },
+          {
+            "skill": "JavaScript",
+            "level": 2
+          },
+          {
+            "skill": "PostgreSQL",
+            "level": 3
+          },
+          {
+            "skill": "REST API",
+            "level": 3
+          },
+          {
+            "skill": "Git",
+            "level": 4
+          }
+        ]
+      }
+    },
+    {
+      "slug": "devops-engineer",
+      "name": "DevOps engineer",
+      "stacks": [
+        "stack-go",
+        "stack-python"
+      ],
+      "skills": [
+        {
+          "skill": "Linux",
+          "level": 4
+        },
+        {
+          "skill": "Bash",
+          "level": 4
+        },
+        {
+          "skill": "Docker",
+          "level": 4
+        },
+        {
+          "skill": "Kubernetes",
+          "level": 3
+        },
+        {
+          "skill": "Terraform",
+          "level": 3
+        },
+        {
+          "skill": "GitHub Actions",
+          "level": 3
+        },
+        {
+          "skill": "AWS",
+          "level": 3
+        }
+      ]
+    },
+    {
+      "slug": "data-engineer",
+      "name": "Data engineer",
+      "stacks": [
+        "stack-python",
+        "stack-scala",
+        "stack-java"
+      ],
+      "skills": [
+        {
+          "skill": "Python",
+          "level": 4
+        },
+        {
+          "skill": "SQL",
+          "level": 4
+        },
+        {
+          "skill": "Pandas",
+          "level": 3
+        },
+        {
+          "skill": "Data Engineering",
+          "level": 4
+        },
+        {
+          "skill": "PostgreSQL",
+          "level": 3
+        },
+        {
+          "skill": "RabbitMQ",
+          "level": 2
+        }
+      ]
+    },
+    {
+      "slug": "ml-engineer",
+      "name": "Machine learning engineer",
+      "stacks": [
+        "stack-python"
+      ],
+      "skills": [
+        {
+          "skill": "Python",
+          "level": 4
+        },
+        {
+          "skill": "NumPy",
+          "level": 3
+        },
+        {
+          "skill": "Pandas",
+          "level": 3
+        },
+        {
+          "skill": "Machine Learning",
+          "level": 4
+        },
+        {
+          "skill": "AI Engineering",
+          "level": 3
+        }
+      ]
+    },
+    {
+      "slug": "qa-automation-engineer",
+      "name": "QA automation engineer",
+      "stacks": [
+        "stack-typescript",
+        "stack-python",
+        "stack-java",
+        "stack-javascript"
+      ],
+      "skills": [
+        {
+          "skill": "QA",
+          "level": 4
+        },
+        {
+          "skill": "Automation Testing",
+          "level": 4
+        },
+        {
+          "skill": "Playwright",
+          "level": 3
+        },
+        {
+          "skill": "Cypress",
+          "level": 3
+        },
+        {
+          "skill": "JavaScript",
+          "level": 3
+        },
+        {
+          "skill": "Git",
+          "level": 3
+        }
+      ]
+    },
+    {
+      "slug": "mobile-developer",
+      "name": "Mobile developer",
+      "stacks": [
+        "stack-dart",
+        "stack-kotlin",
+        "stack-swift"
+      ],
+      "skills": [
+        {
+          "skill": "Mobile",
+          "level": 4
+        },
+        {
+          "skill": "Dart",
+          "level": 3
+        },
+        {
+          "skill": "Flutter",
+          "level": 4
+        },
+        {
+          "skill": "Kotlin",
+          "level": 3
+        },
+        {
+          "skill": "Android",
+          "level": 3
+        },
+        {
+          "skill": "Git",
+          "level": 3
+        }
+      ]
+    }
+  ],
+  "stacks": [
+    {
+      "slug": "stack-typescript",
+      "name": "Learn TypeScript (Node.js)",
+      "skills": [
+        {
+          "skill": "TypeScript",
+          "level": 4
+        },
+        {
+          "skill": "Node.js",
+          "level": 4
+        },
+        {
+          "skill": "Jest",
+          "level": 3
+        }
+      ]
+    },
+    {
+      "slug": "stack-javascript",
+      "name": "Learn JavaScript (Node.js)",
+      "skills": [
+        {
+          "skill": "JavaScript",
+          "level": 4
+        },
+        {
+          "skill": "Node.js",
+          "level": 4
+        },
+        {
+          "skill": "Jest",
+          "level": 3
+        }
+      ]
+    },
+    {
+      "slug": "stack-python",
+      "name": "Learn Python",
+      "skills": [
+        {
+          "skill": "Python",
+          "level": 4
+        },
+        {
+          "skill": "Flask",
+          "level": 3
+        },
+        {
+          "skill": "Pandas",
+          "level": 2
+        }
+      ]
+    },
+    {
+      "slug": "stack-php",
+      "name": "Learn PHP",
+      "skills": [
+        {
+          "skill": "PHP",
+          "level": 4
+        },
+        {
+          "skill": "Laravel",
+          "level": 3
+        },
+        {
+          "skill": "MySQL",
+          "level": 3
+        }
+      ]
+    },
+    {
+      "slug": "stack-ruby",
+      "name": "Learn Ruby",
+      "skills": [
+        {
+          "skill": "Ruby",
+          "level": 4
+        }
+      ]
+    },
+    {
+      "slug": "stack-java",
+      "name": "Learn Java",
+      "skills": [
+        {
+          "skill": "Java",
+          "level": 4
+        },
+        {
+          "skill": "Spring Boot",
+          "level": 3
+        },
+        {
+          "skill": "SQL",
+          "level": 3
+        }
+      ]
+    },
+    {
+      "slug": "stack-csharp",
+      "name": "Learn C# (.NET)",
+      "skills": [
+        {
+          "skill": "C#",
+          "level": 4
+        },
+        {
+          "skill": ".NET",
+          "level": 3
+        },
+        {
+          "skill": "SQL",
+          "level": 3
+        }
+      ]
+    },
+    {
+      "slug": "stack-kotlin",
+      "name": "Learn Kotlin",
+      "skills": [
+        {
+          "skill": "Kotlin",
+          "level": 4
+        },
+        {
+          "skill": "Android",
+          "level": 3
+        }
+      ]
+    },
+    {
+      "slug": "stack-scala",
+      "name": "Learn Scala",
+      "skills": [
+        {
+          "skill": "Scala",
+          "level": 4
+        },
+        {
+          "skill": "Java",
+          "level": 3
+        }
+      ]
+    },
+    {
+      "slug": "stack-swift",
+      "name": "Learn Swift",
+      "skills": [
+        {
+          "skill": "Swift",
+          "level": 4
+        },
+        {
+          "skill": "iOS",
+          "level": 3
+        }
+      ]
+    },
+    {
+      "slug": "stack-dart",
+      "name": "Learn Dart",
+      "skills": [
+        {
+          "skill": "Dart",
+          "level": 4
+        },
+        {
+          "skill": "Flutter",
+          "level": 3
+        }
+      ]
+    },
+    {
+      "slug": "stack-go",
+      "name": "Learn Go",
+      "skills": [
+        {
+          "skill": "Golang",
+          "level": 4
+        },
+        {
+          "skill": "REST API",
+          "level": 3
+        },
+        {
+          "skill": "Docker",
+          "level": 2
+        }
+      ]
+    },
+    {
+      "slug": "stack-rust",
+      "name": "Learn Rust",
+      "skills": [
+        {
+          "skill": "Rust",
+          "level": 4
+        }
+      ]
+    },
+    {
+      "slug": "stack-cpp",
+      "name": "Learn C / C++",
+      "skills": [
+        {
+          "skill": "C++",
+          "level": 4
+        },
+        {
+          "skill": "Linux",
+          "level": 3
+        }
+      ]
+    },
+    {
+      "slug": "stack-elixir",
+      "name": "Learn Elixir",
+      "skills": [
+        {
+          "skill": "Elixir",
+          "level": 4
+        },
+        {
+          "skill": "OTP",
+          "level": 3
+        },
+        {
+          "skill": "Phoenix",
+          "level": 3
+        },
+        {
+          "skill": "LiveView",
+          "level": 3
+        },
+        {
+          "skill": "Ecto",
+          "level": 3
+        }
+      ]
+    },
+    {
+      "slug": "stack-clojure",
+      "name": "Learn Clojure",
+      "skills": [
+        {
+          "skill": "Clojure",
+          "level": 4
+        },
+        {
+          "skill": "Java",
+          "level": 2
+        }
+      ]
+    },
+    {
+      "slug": "stack-react",
+      "name": "Learn React",
+      "skills": [
+        {
+          "skill": "React.js",
+          "level": 4
+        },
+        {
+          "skill": "Next.js",
+          "level": 3
+        }
+      ]
+    },
+    {
+      "slug": "stack-vue",
+      "name": "Learn Vue",
+      "skills": [
+        {
+          "skill": "Vue.js",
+          "level": 4
+        },
+        {
+          "skill": "Vite",
+          "level": 3
+        }
+      ]
+    },
+    {
+      "slug": "stack-angular",
+      "name": "Learn Angular",
+      "skills": [
+        {
+          "skill": "Angular",
+          "level": 4
+        },
+        {
+          "skill": "TypeScript",
+          "level": 4
+        }
+      ]
+    },
+    {
+      "slug": "stack-svelte",
+      "name": "Learn Svelte",
+      "skills": [
+        {
+          "skill": "Svelte",
+          "level": 4
+        },
+        {
+          "skill": "Vite",
+          "level": 3
+        }
+      ]
+    }
+  ]
+}

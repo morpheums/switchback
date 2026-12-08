@@ -48,3 +48,11 @@ nazgul/
 
 # Agent session transcripts. Scrubbed copies are force-added only after the owner has read them.
 /.session-logs/
+
+# Nazgul task worktrees, kept inside the project folder
+/.worktrees/
+
+# Local secrets. Only the empty template is tracked.
+/.env
+/.env.*
+!/.env.example

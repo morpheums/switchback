@@ -61,7 +61,7 @@ ever seeing an error.
 - UI: Phoenix LiveView 1.2.15. Each LiveView is one process; a slow callback freezes that page. The coach is a sticky nested LiveView, a separate process.
 - Slow work by design (design 6.2): the coach tool loop and the GitHub import run as `start_async` tasks under `Switchback.TaskSupervisor`. About 12 GitHub API calls per import against a limit of 60 an hour, cached per username for an hour (design 5.2).
 - Hot paths: `Switchback.Planning.plan/5` and `Switchback.Planning.Layout` (pure, recomputed on every change of profile, goal, order or budget, and when the minutes-a-day control rescales the schedule live: design 5.10); SVG rendering of the graph map and charts; PubSub fan-out from `Switchback.Paths`.
-- Assets: Tailwind 4 and esbuild, one `app.css` and one `app.js`. No bundler budget to police; Geist font files are self-hosted (design 5.10).
+- Assets: Tailwind 4 and esbuild, one `app.css` and one `app.js`. No bundler budget to police; Source Sans 3 is self-hosted as two woff2 files, latin and latin-ext, in `priv/static/fonts/` (DESIGN.md).
 
 ## What You Review
 - [ ] No blocking work in a LiveView callback: no HTTP call, no `Process.sleep`, no retry wait and no multi-query import inside `mount`, `handle_event`, `handle_info` or `handle_params`. Slow loads use `assign_async` or `start_async` with `supervisor: Switchback.TaskSupervisor` (design 6.2, 7)

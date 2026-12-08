@@ -76,7 +76,7 @@ ever seeing an error.
 - [ ] Version requirements follow the existing style in `mix.exs` (`~>` ranges) and resolve to the versions design 12 verified; a different major or minor from the verified one is flagged because library calls were verified against those versions
 - [ ] `mix.lock` is updated in the same diff as `mix.exs` and holds no entry for a removed dependency (`deps.unlock --unused` must pass); a lock change with no `mix.exs` change is explained
 - [ ] Removing `daisyui` is complete: the `mix.exs` entry, the lock entry, and the `@plugin "daisyui/..."` blocks in `assets/css/app.css` go together, and no daisyUI class is left in the files the same diff touches
-- [ ] Licences are permissive (MIT, Apache-2.0, BSD) for a repo that becomes public on submission day; font files added for Geist carry their licence file
+- [ ] Licences are permissive (MIT, Apache-2.0, BSD) for a repo that becomes public on submission day; font files carry their licence file, as the self-hosted Source Sans 3 does with `priv/static/fonts/OFL.txt` (SIL Open Font License)
 - [ ] Git dependencies are pinned to a tag or ref (as `heroicons` is at `mix.exs:54-60`), never a moving branch
 - [ ] A new dependency is not used to avoid a few lines the standard library covers (`Date`, `DateTime`, `Calendar`, `Enum`, `Task`, `:telemetry`); the `.ics` export and the JSON API extensions need no library beyond what is installed
 

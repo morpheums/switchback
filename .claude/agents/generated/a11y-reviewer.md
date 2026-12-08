@@ -58,10 +58,18 @@ ever seeing an error.
 **Your domain.** Target from `PRODUCT.md` ("Accessibility & Inclusion"): WCAG 2.2 AA; colour is never the only signal; everything works from the keyboard; motion respects reduced-motion settings.
 
 - UI technology: server-rendered HEEx in Phoenix LiveView; function components in `lib/switchback_web/components/`; graphics are inline SVG rendered by the server (design 5.1). No a11y tooling is installed (no axe); you judge from markup.
-- Approved look: `docs/design/learning-path.html` and design 5.10. It is not open for redesign; an accessibility fix keeps the look.
+- Approved look: the Transit line, as written in `DESIGN.md` (rewritten from the built app on 2026-12-08) and the direction contract `.impeccable/surfaces/lib-switchback-web.md`. It is not open for redesign; an accessibility fix keeps the look.
 - Existing patterns: `<.flash>` uses `role="alert"` (`lib/switchback_web/components/core_components.ex:64`); the flash group is `aria-live="polite"` (`lib/switchback_web/components/layouts.ex:91`); decorative arrows carry `aria-hidden="true"` (`layouts.ex:60`); form fields go through `<.input>` which renders the label (`core_components.ex:190-312`); reduced motion is respected with `motion-safe:` (`layouts.ex:107`); the coach panel is a named landmark, `<aside id="coach-panel" aria-label="Coach">` (`lib/switchback_web/live/coach_live.ex:17`); the root has `lang="en"` (`layouts/root.html.heex:2`).
 - Known gaps in generator code, not findings unless touched: the logo `<img>` has no `alt` (`layouts.ex:43`); the theme toggle buttons have no accessible name (`layouts.ex:138-160`).
-- Colour tokens (OKLCH, design 5.10): surface white; primary plum `0.36 0.147 340`; known graphite `0.38 0.02 340`; at-target green `0.47 0.11 165`; partial amber `0.72 0.15 78`; transfer blue `0.50 0.15 258`; ink `0.21 0.02 340`; muted `0.45 0.02 340`; hairlines `0.915 0.006 340`. Amber is the lightest state colour: check it wherever it carries text or a thin line on white.
+- Colour tokens are in `assets/css/app.css` and DESIGN.md, in OKLCH, by role:
+  - white cards (`page`) on a cool grey `ground`;
+  - anthracite `ink` `0.212 0.006 256` and `muted` `0.468 0.006 256`;
+  - signal red `signal` `0.555 0.215 27`, used only for the one primary action, the current tab and Path's you-are-here;
+  - the five skill family colours, `family-*`;
+  - partial amber `partial` `0.80 0.13 75`, with `partial-ink` `0.494 0.109 67` for its text;
+  - transfer teal `transfer` `0.50 0.09 205` for hours saved.
+
+  Amber is the lightest state colour. Check it wherever it carries text or a thin line on white, and check the family colours as thin lines on white.
 - Design rules that are accessibility rules: states differ by shape and fill as well as colour (design 5.10 "Graph grammar"); the connected views respond to pointing **or focusing** (design 5.10 "Connected views"); page headings use the rubric's capability names (design 11); graphics are drawn from the same data as the lists (design 5.1).
 
 ## What You Review

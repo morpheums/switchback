@@ -1,0 +1,99 @@
+{
+  "languages": {
+    "Elixir": "Elixir", "Rust": "Rust", "Ruby": "Ruby", "Swift": "Swift", "Scala": "Scala",
+    "Clojure": "Clojure", "Python": "Python", "JavaScript": "JavaScript", "TypeScript": "TypeScript",
+    "Go": "Golang", "Java": "Java", "Kotlin": "Kotlin", "C#": "C#", "C++": "C++", "PHP": "PHP",
+    "Dart": "Dart", "Shell": "Bash", "HTML": "HTML", "CSS": "CSS", "Vue": "Vue.js",
+    "Dockerfile": "Docker", "HCL": "Terraform", "TSQL": "MSSQL", "PLpgSQL": "PostgreSQL"
+  },
+  "extensions": {
+    ".ex": "Elixir", ".exs": "Elixir", ".heex": "Phoenix", ".rs": "Rust", ".rb": "Ruby",
+    ".swift": "Swift", ".scala": "Scala", ".clj": "Clojure", ".cljs": "Clojure", ".py": "Python",
+    ".js": "JavaScript", ".mjs": "JavaScript", ".jsx": "React.js", ".ts": "TypeScript",
+    ".tsx": "TypeScript", ".go": "Golang", ".java": "Java", ".kt": "Kotlin", ".cs": "C#",
+    ".cpp": "C++", ".cc": "C++", ".hpp": "C++", ".php": "PHP", ".dart": "Dart", ".sql": "SQL",
+    ".sh": "Bash", ".tf": "Terraform", ".html": "HTML", ".css": "CSS", ".vue": "Vue.js"
+  },
+  "files": {
+    "package.json": "Node.js", "mix.exs": "Elixir", "go.mod": "Golang", "requirements.txt": "Python",
+    "pyproject.toml": "Python", "pom.xml": "Java", "composer.json": "PHP",
+    "dockerfile": "Docker", "docker-compose.yml": "Docker", "docker-compose.yaml": "Docker",
+    "compose.yml": "Docker", "compose.yaml": "Docker", "jenkinsfile": "Jenkins",
+    ".gitlab-ci.yml": "GitLab", "chart.yaml": "Kubernetes", "next.config.js": "Next.js",
+    "next.config.mjs": "Next.js", "next.config.ts": "Next.js", "vite.config.js": "Vite",
+    "vite.config.ts": "Vite", "tailwind.config.js": "Tailwind", "angular.json": "Angular",
+    "playwright.config.js": "Playwright", "playwright.config.ts": "Playwright",
+    "cypress.config.js": "Cypress", "cypress.config.ts": "Cypress", "jest.config.js": "Jest",
+    "jest.config.ts": "Jest", "manage.py": "Django", "artisan": "Laravel",
+    "wp-config.php": "WordPress", "firebase.json": "Firebase"
+  },
+  "path_prefixes": {
+    ".github/workflows/": "GitHub Actions", "test/": "QA", "tests/": "QA", "__tests__/": "QA",
+    "spec/": "QA", "k8s/": "Kubernetes", "kubernetes/": "Kubernetes", "helm/": "Kubernetes",
+    "terraform/": "Terraform"
+  },
+  "topics": {
+    "react": "React.js", "reactjs": "React.js", "vue": "Vue.js", "vuejs": "Vue.js",
+    "angular": "Angular", "nextjs": "Next.js", "nodejs": "Node.js", "express": "Express.js",
+    "nestjs": "Nest.js", "typescript": "TypeScript", "javascript": "JavaScript",
+    "python": "Python", "django": "Django", "flask": "Flask", "fastapi": "FastAPI",
+    "golang": "Golang", "go": "Golang", "java": "Java", "spring-boot": "Spring Boot",
+    "kotlin": "Kotlin", "android": "Android", "ios": "iOS", "swift": "Swift",
+    "flutter": "Flutter", "dart": "Dart", "react-native": "React Native", "docker": "Docker",
+    "kubernetes": "Kubernetes", "terraform": "Terraform", "aws": "AWS", "azure": "Azure",
+    "google-cloud": "Google Cloud", "gcp": "Google Cloud", "devops": "DevOps",
+    "graphql": "GraphQL", "postgresql": "PostgreSQL", "postgres": "PostgreSQL", "mysql": "MySQL",
+    "mongodb": "MongoDB", "redis": "Redis", "sqlite": "SQLite", "elixir": "Elixir",
+    "phoenix": "Phoenix", "liveview": "LiveView", "ecto": "Ecto", "rust": "Rust", "ruby": "Ruby",
+    "scala": "Scala", "clojure": "Clojure", "tailwindcss": "Tailwind", "tailwind": "Tailwind",
+    "machine-learning": "Machine Learning", "rag": "RAG", "langchain": "LangChain",
+    "openai": "OpenAI API", "microservices": "Microservices", "rest-api": "REST API",
+    "github-actions": "GitHub Actions", "jenkins": "Jenkins", "selenium": "Selenium",
+    "cypress": "Cypress", "playwright": "Playwright", "jest": "Jest", "pandas": "Pandas",
+    "numpy": "NumPy", "laravel": "Laravel", "php": "PHP", "wordpress": "WordPress", "bash": "Bash"
+  },
+  "dependencies": {
+    "npm": {
+      "react": "React.js", "react-dom": "React.js", "next": "Next.js", "vue": "Vue.js",
+      "express": "Express.js", "@nestjs/core": "Nest.js", "@angular/core": "Angular",
+      "jest": "Jest", "cypress": "Cypress", "playwright": "Playwright",
+      "@playwright/test": "Playwright", "selenium-webdriver": "Selenium", "tailwindcss": "Tailwind",
+      "vite": "Vite", "graphql": "GraphQL", "@apollo/server": "GraphQL", "mongodb": "MongoDB",
+      "mongoose": "MongoDB", "pg": "PostgreSQL", "mysql2": "MySQL", "redis": "Redis",
+      "ioredis": "Redis", "sqlite3": "SQLite", "better-sqlite3": "SQLite",
+      "react-native": "React Native", "jquery": "jQuery", "bootstrap": "Bootstrap",
+      "typescript": "TypeScript", "firebase": "Firebase", "aws-sdk": "AWS",
+      "@aws-sdk/client-s3": "AWS S3", "jsonwebtoken": "JWT", "langchain": "LangChain",
+      "openai": "OpenAI API", "amqplib": "RabbitMQ"
+    },
+    "hex": {
+      "phoenix": "Phoenix", "phoenix_live_view": "LiveView", "ecto": "Ecto", "ecto_sql": "Ecto",
+      "postgrex": "PostgreSQL", "myxql": "MySQL", "exqlite": "SQLite", "ecto_sqlite3": "SQLite",
+      "redix": "Redis", "amqp": "RabbitMQ", "absinthe": "GraphQL", "joken": "JWT"
+    },
+    "pypi": {
+      "django": "Django", "flask": "Flask", "fastapi": "FastAPI", "numpy": "NumPy",
+      "pandas": "Pandas", "pytest": "QA", "selenium": "Selenium", "playwright": "Playwright",
+      "psycopg2": "PostgreSQL", "psycopg": "PostgreSQL", "asyncpg": "PostgreSQL",
+      "pymysql": "MySQL", "mysqlclient": "MySQL", "redis": "Redis", "pymongo": "MongoDB",
+      "langchain": "LangChain", "openai": "OpenAI API", "boto3": "AWS", "pika": "RabbitMQ",
+      "pyjwt": "JWT", "tensorflow": "Machine Learning", "scikit-learn": "Machine Learning",
+      "torch": "Machine Learning", "graphene": "GraphQL"
+    },
+    "go": {
+      "github.com/gin-gonic/gin": "Golang", "github.com/gorilla/mux": "Golang",
+      "github.com/lib/pq": "PostgreSQL", "github.com/go-redis/redis": "Redis",
+      "go.mongodb.org/mongo-driver": "MongoDB", "github.com/graphql-go/graphql": "GraphQL"
+    },
+    "maven": {
+      "spring-boot-starter": "Spring Boot", "spring-boot-starter-web": "Spring Boot",
+      "spring-boot-starter-data-jpa": "Spring Boot", "junit": "QA", "selenium-java": "Selenium",
+      "postgresql": "PostgreSQL", "mysql-connector-java": "MySQL",
+      "mongodb-driver-sync": "MongoDB", "kotlin-stdlib": "Kotlin"
+    },
+    "composer": {
+      "laravel/framework": "Laravel", "phpunit/phpunit": "QA", "predis/predis": "Redis",
+      "johnpbloch/wordpress": "WordPress", "firebase/php-jwt": "JWT"
+    }
+  }
+}

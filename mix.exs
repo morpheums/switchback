@@ -15,9 +15,6 @@ defmodule Switchback.MixProject do
     ]
   end
 
-  # Configuration for the OTP application.
-  #
-  # Type `mix help compile.app` for more information.
   def application do
     [
       mod: {Switchback.Application, []},
@@ -27,17 +24,15 @@ defmodule Switchback.MixProject do
 
   def cli do
     [
-      preferred_envs: [precommit: :test]
+      preferred_envs: [precommit: :test, "switchback.live": :test]
     ]
   end
 
-  # Specifies which paths to compile per environment.
-  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  # The demo controls never compile into prod; the Coach.Demo stand-in also backs its tests.
+  defp elixirc_paths(:dev), do: ["lib", "dev_support"]
+  defp elixirc_paths(:test), do: ["lib", "dev_support/switchback", "test/support"]
   defp elixirc_paths(_), do: ["lib"]
 
-  # Specifies your project dependencies.
-  #
-  # Type `mix help deps` for examples and options.
   defp deps do
     [
       {:phoenix, "~> 1.8.17"},
@@ -59,30 +54,34 @@ defmodule Switchback.MixProject do
        app: false,
        compile: false,
        depth: 1},
-      {:daisyui,
-       github: "saadeghi/daisyui",
-       tag: "v5.5.20",
-       sparse: "packages/bundle",
-       app: false,
-       compile: false,
-       depth: 1},
       {:telemetry_metrics, "~> 1.0"},
       {:telemetry_poller, "~> 1.0"},
       {:jason, "~> 1.2"},
       {:dns_cluster, "~> 0.2.0"},
-      {:bandit, "~> 1.5"}
+      {:bandit, "~> 1.5"},
+      {:req, "~> 0.7.5"},
+      {:credo, "~> 1.7.19", only: [:dev, :test], runtime: false},
+      {:stream_data, "~> 1.4", only: [:dev, :test]},
+      {:phoenix_test, "~> 0.14.0", only: :test, runtime: false},
+      {:phoenix_test_playwright, "~> 0.19.0", only: :test, runtime: false}
     ]
   end
 
-  # Aliases are shortcuts or tasks specific to the current project.
-  # For example, to install project dependencies and perform other setup tasks, run:
-  #
-  #     $ mix setup
-  #
-  # See the documentation for `Mix` for more info on aliases.
   defp aliases do
     [
-      setup: ["deps.get", "ecto.setup", "assets.setup", "assets.build"],
+      setup: ["deps.get", "ecto.setup", "assets.setup", "assets.build", "hooks.install"],
+      # Seeds ride on phx.server: a separate `mix run` would boot the app without its endpoint.
+      dev: [
+        "deps.get",
+        "ecto.create",
+        "ecto.migrate",
+        "assets.setup",
+        "assets.build",
+        "hooks.install",
+        "phx.server --open priv/repo/seeds.exs"
+      ],
+      "hooks.install": ["switchback.commit_gate install"],
+      "e2e.setup": &e2e_setup/1,
       "ecto.setup": ["ecto.create", "ecto.migrate", "run priv/repo/seeds.exs"],
       "ecto.reset": ["ecto.drop", "ecto.setup"],
       test: ["ecto.create --quiet", "ecto.migrate --quiet", "test"],
@@ -93,7 +92,44 @@ defmodule Switchback.MixProject do
         "esbuild switchback --minify",
         "phx.digest"
       ],
-      precommit: ["compile --warnings-as-errors", "deps.unlock --unused", "format", "test"]
+      precommit: [
+        "compile --warnings-as-errors",
+        "deps.unlock --unused",
+        "format",
+        "credo --strict",
+        "test --warnings-as-errors"
+      ]
     ]
+  end
+
+  # Playwright's driver and Chromium stay inside the project: npm's cache too, never the user's.
+  defp e2e_setup(_args) do
+    dir = Path.expand("_build/playwright")
+
+    env = [
+      {"PLAYWRIGHT_BROWSERS_PATH", Path.join(dir, "browsers")},
+      {"npm_config_cache", Path.join(dir, "npm-cache")}
+    ]
+
+    npm_args =
+      ~w(install --no-save --no-audit --no-fund --no-update-notifier --prefix) ++
+        [dir, "playwright@1.64.1"]
+
+    npm =
+      System.find_executable("npm") ||
+        Mix.raise("e2e.setup needs Node.js and npm on PATH. Install Node.js, then run it again.")
+
+    run_e2e_step!(npm, npm_args, env)
+
+    run_e2e_step!(
+      Path.join(dir, "node_modules/.bin/playwright"),
+      ~w(install --only-shell chromium),
+      env
+    )
+  end
+
+  defp run_e2e_step!(command, args, env) do
+    {_, status} = System.cmd(command, args, env: env, into: IO.stream(), stderr_to_stdout: true)
+    if status != 0, do: Mix.raise("e2e.setup: #{command} exited with #{status}")
   end
 end
