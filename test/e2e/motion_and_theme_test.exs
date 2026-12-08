@@ -117,6 +117,7 @@ defmodule SwitchbackWeb.E2E.MotionAndThemeTest do
     assert computed(conn, @watch_saves)
 
     conn
+    |> click("#open-#{id}")
     |> click("#remove-#{id}")
     |> assert_has("#route-saves-hours:not([data-tweening])", text: "8")
 
@@ -134,6 +135,7 @@ defmodule SwitchbackWeb.E2E.MotionAndThemeTest do
     assert computed(conn, @watch_saves)
 
     conn
+    |> click("#open-#{id}")
     |> click("#remove-#{id}")
     |> assert_has("#route-saves-hours:not([data-tweening])", text: "8")
 

@@ -251,12 +251,14 @@ defmodule SwitchbackWeb.GapComponents do
     "block h-9 w-full rounded-md border border-line-strong bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-2 aria-[invalid=true]:border-danger"
   end
 
-  attr :goal_noun, :string, required: true
+  attr :title, :string, required: true
   attr :counts, :map, required: true
   attr :saved, :integer, required: true
-  attr :estimates, :integer, required: true
+  attr :estimates, :list, required: true, doc: "`Layout.estimates/1`"
 
   def page_head(assigns) do
+    assigns = assign(assigns, :estimate_count, length(assigns.estimates))
+
     ~H"""
     <h1
       id="gap-heading"
@@ -265,7 +267,8 @@ defmodule SwitchbackWeb.GapComponents do
       Gap analysis
     </h1>
     <p id="gap-lede" class="mt-2.5 max-w-[54ch] text-lead text-ink-2">
-      The {@goal_noun} needs <b class="font-semibold text-ink">{Format.plural(@counts.total, "skill")}</b>.
+      <b class="font-semibold text-ink">{@title}</b>
+      needs <b class="font-semibold text-ink">{Format.plural(@counts.total, "skill")}</b>.
       <.standing counts={@counts} />
       <span :if={@saved > 0}>
         What you know trims
@@ -275,13 +278,44 @@ defmodule SwitchbackWeb.GapComponents do
         from the path.
       </span>
     </p>
-    <p :if={@estimates > 0} id="gap-estimates-note" class="mt-1.5 max-w-[54ch] text-small text-muted">
-      {@estimates} of your levels {if @estimates == 1, do: "is an estimate", else: "are estimates"}.
-      <.link navigate={~p"/profile"} class="underline underline-offset-3 hover:text-ink">
-        Check them on Skill profile
-      </.link>
+    <p
+      :if={@estimates != []}
+      id="gap-estimates-note"
+      data-count={@estimate_count}
+      data-named={min(@estimate_count, 3)}
+      data-more={max(@estimate_count - 3, 0)}
+      data-source={estimate_source(@estimates)}
+      class="mt-1.5 max-w-[54ch] text-lead text-ink-2"
+    >
+      {estimate_lead(@estimates)}, {estimate_names(@estimates)}: <.link
+        navigate={~p"/profile"}
+        class="underline underline-offset-3 hover:text-ink"
+      >
+        confirm {if @estimate_count == 1, do: "it", else: "them"} on Skill profile
+      </.link>.
     </p>
     """
+  end
+
+  defp estimate_lead(estimates) do
+    n = length(estimates)
+    github = if estimate_source(estimates) == "github", do: "GitHub ", else: ""
+    {verb, noun} = if n == 1, do: {"is a", "estimate"}, else: {"are", "estimates"}
+    "#{Format.plural(n, "level")} behind these numbers #{verb} #{github}#{noun}"
+  end
+
+  defp estimate_source(estimates),
+    do: if(Enum.all?(estimates, &(&1.source == :github)), do: "github", else: "other")
+
+  defp estimate_names(estimates) do
+    {named, rest} = Enum.split(estimates, 3)
+    labels = Enum.map(named, &"#{&1.name} #{&1.level}")
+    labels = if rest == [], do: labels, else: labels ++ ["#{length(rest)} more"]
+
+    case Enum.split(labels, -1) do
+      {[], [one]} -> one
+      {init, [last]} -> Enum.join(init, ", ") <> " and " <> last
+    end
   end
 
   attr :counts, :map, required: true

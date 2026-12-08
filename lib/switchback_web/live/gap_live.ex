@@ -27,7 +27,6 @@ defmodule SwitchbackWeb.GapLive do
     {"Practice", "practice"},
     {"Platform", "platform"}
   ]
-  @goal_nouns %{role: "role", project: "project", stack: "stack"}
   @field_messages %{
     name: "Give the skill a name",
     kind: "Choose what kind of skill it is",
@@ -235,7 +234,7 @@ defmodule SwitchbackWeb.GapLive do
 
     case Enum.at(remaining, index) || Enum.at(remaining, index - 1) do
       nil -> "#add-goal-skill-toggle"
-      id -> "#remove-#{id}"
+      id -> "#pin-#{id}"
     end
   end
 
@@ -300,7 +299,8 @@ defmodule SwitchbackWeb.GapLive do
       coach?: Coach.status() == :ready,
       order: order,
       profile_total: length(profile),
-      estimates: Enum.count(profile, &(not &1.confirmed)),
+      estimates: Layout.estimates(layout),
+      kinds: Enum.uniq(for row <- layout.rows, do: row.skill.kind),
       counts: Gap.counts(items),
       split: Layout.known_split(layout),
       was: was(socket.assigns, plan),
@@ -335,11 +335,7 @@ defmodule SwitchbackWeb.GapLive do
 
   @impl true
   def render(assigns) do
-    assigns =
-      assign(assigns,
-        kind_options: @kind_options,
-        goal_noun: assigns.goal && Map.get(@goal_nouns, assigns.goal.kind, "goal")
-      )
+    assigns = assign(assigns, kind_options: @kind_options)
 
     ~H"""
     <Layouts.app
@@ -357,7 +353,7 @@ defmodule SwitchbackWeb.GapLive do
       <.chapter>
         <.page_head
           :if={@goal}
-          goal_noun={@goal_noun}
+          title={@goal.title}
           counts={@counts}
           saved={@saved_hours}
           estimates={@estimates}
@@ -421,8 +417,8 @@ defmodule SwitchbackWeb.GapLive do
       <div :if={@goal} id="route-rows-slot" class="mt-5">
         <.card aria-labelledby="route-title">
           <.action_error id="gap-action-error" message={@action_error} />
-          <.card_head id="route-title" title="Your route">
-            <LevelLine.family_key id="gap-key" learn />
+          <.card_head id="route-title" title="Steps to learn" count={length(@route.rows)}>
+            <LevelLine.family_key id="gap-key" kinds={@kinds} partway interchange saved />
             <:tools>
               <.button
                 id="add-goal-skill-toggle"

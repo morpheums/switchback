@@ -2,9 +2,12 @@ defmodule SwitchbackWeb.RouteRows do
   @moduledoc "The route rows: the Gap analysis hero as one fixed table."
   use Phoenix.Component
 
-  import SwitchbackWeb.CoreComponents, only: [icon: 1, skill_icon: 1, th_class: 0, tween: 1]
+  import SwitchbackWeb.CoreComponents,
+    only: [button: 1, icon: 1, skill_icon: 1, th_class: 0, tween: 1]
+
   import SwitchbackWeb.GapComponents, only: [check_detail: 1, credit_source: 1]
 
+  alias Phoenix.LiveView.JS
   alias Switchback.Planning.Layout
   alias SwitchbackWeb.LevelLine
 
@@ -13,6 +16,7 @@ defmodule SwitchbackWeb.RouteRows do
 
   The host LiveView handles `"pin"` (`id`), `"clear_pin"`, `"toggle_unused"` and, for removable
   rows, `"remove"` (`id`). Skill names are interpolated, never rendered raw.
+  A chevron opens each row's detail; a pinned step with a check opens on its own.
   """
   attr :layout, Layout, required: true
   attr :pinned, :integer, default: nil, doc: "the pinned step's skill id"
@@ -43,26 +47,22 @@ defmodule SwitchbackWeb.RouteRows do
     >
       <table id="gap-table" class="w-full table-fixed border-collapse text-small">
         <caption class="sr-only">
-          Each step to learn in route order: the level you have against the level you need, what it needs first, the known skill that shortens it, the hours that saves and the hours left.
+          Each step to learn in route order: the level you have against the level you need, the known skill that shortens it, and the hours left. Open a step for what it needs first, any check, and to remove it.
         </caption>
         <colgroup>
-          <col style="width: 21%" />
+          <col style="width: 26%" />
           <col style="width: 176px" />
-          <col style="width: 16%" />
           <col />
-          <col style="width: 72px" />
-          <col style="width: 64px" />
-          <col style="width: 44px" />
+          <col style="width: 84px" />
+          <col style="width: 52px" />
         </colgroup>
         <thead>
           <tr class="text-caption font-label text-muted">
             <th scope="col" class={[th_class(), "text-left"]}>Step</th>
             <th scope="col" class={[th_class(), "text-left"]}>Have → need</th>
-            <th scope="col" class={[th_class(), "text-left"]}>Needs first</th>
             <th scope="col" class={[th_class(), "text-left"]}>Helped by what you know</th>
-            <th scope="col" class={[th_class(), "text-right"]}>Saves</th>
             <th scope="col" class={[th_class(), "text-right"]}>Time</th>
-            <th scope="col" class={th_class()}><span class="sr-only">Remove</span></th>
+            <th scope="col" class={th_class()}><span class="sr-only">Details</span></th>
           </tr>
         </thead>
         <tbody id="gap-rows">
@@ -81,7 +81,7 @@ defmodule SwitchbackWeb.RouteRows do
         </tbody>
         <tfoot>
           <tr :if={@layout.skipped != []} id="held-skills">
-            <td colspan="4" class={[td(), "text-ink-2"]}>
+            <td colspan="3" class={[td(), "text-ink-2"]}>
               <span class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                 <span
                   aria-hidden="true"
@@ -100,31 +100,28 @@ defmodule SwitchbackWeb.RouteRows do
                 </span>
               </span>
             </td>
-            <td class={[td(), "text-right font-semibold text-transfer"]}>
-              <.hours_saved hours={Enum.sum_by(@layout.skipped, & &1.saves)} />
+            <td class={[td(), "text-right text-caption font-semibold text-transfer"]}>
+              <.saved hours={Enum.sum_by(@layout.skipped, & &1.saves)} />
             </td>
-            <td class={[td(), "text-right text-muted"]}><.dash label="No time" /></td>
             <td class={td()}></td>
           </tr>
           <tr :if={@layout.rows != []} id="route-total">
             <th
               scope="row"
-              colspan="4"
+              colspan="3"
               class="h-13 border-t border-line-strong px-3 text-left font-semibold"
             >
               In all
             </th>
-            <td
-              id="route-saves"
-              class="h-13 border-t border-line-strong px-3 text-right font-semibold text-transfer"
-            >
-              <.hours_saved hours={@layout.saves} tween="route-saves-hours" />
-            </td>
-            <td
-              id="route-hours"
-              class="h-13 border-t border-line-strong px-3 text-right font-semibold"
-            >
-              {@layout.hours} h
+            <td id="route-hours" class="h-13 border-t border-line-strong px-3 text-right">
+              <b class="font-semibold">{@layout.hours} h</b>
+              <span
+                id="route-saves"
+                class="block text-caption leading-tight font-semibold text-transfer"
+              >
+                saved
+                <.tween id="route-saves-hours" unit=" h">{@layout.saves}</.tween>
+              </span>
             </td>
             <td class="h-13 border-t border-line-strong"></td>
           </tr>
@@ -213,6 +210,8 @@ defmodule SwitchbackWeb.RouteRows do
   attr :today, Date, required: true
 
   defp step_row(assigns) do
+    assigns = assign(assigns, :open?, assigns.pinned? and assigns.check != nil)
+
     ~H"""
     <tr
       id={"gap-row-#{@row.skill.skill_id}"}
@@ -262,8 +261,12 @@ defmodule SwitchbackWeb.RouteRows do
               <span class={["font-label", LevelLine.family_text(@row.skill.kind)]}>
                 {LevelLine.family_name(@row.skill.kind)}
               </span>
-              <span :if={@row.status == :partial}> · part-way</span>
-              <span :if={@row.needs_first != []}> · after {hd(@row.needs_first).name}</span>
+              <span :if={@row.status == :partial} data-sub="part-way"> · part-way</span>
+              <span
+                :if={@row.needs_first != []}
+                data-sub="after"
+                data-after={hd(@row.needs_first).name}
+              > · after {hd(@row.needs_first).name}</span>
             </span>
             <span
               :if={@prerequisite?}
@@ -282,41 +285,19 @@ defmodule SwitchbackWeb.RouteRows do
           </span>
         </button>
       </th>
-      <td data-cell="have" class={td()}>
-        <span class="inline-flex items-center gap-2.5 whitespace-nowrap">
-          <LevelLine.level_meter held={@row.held} target={@row.target} kind={@row.skill.kind} />
-          <span aria-hidden="true" class="text-ink-2 tabular-nums">{@row.held} → {@row.target}</span>
-          <span class="sr-only">level {@row.held} of target {@row.target}</span>
-        </span>
-      </td>
-      <td
-        id={"needs-first-#{@row.skill.skill_id}"}
-        data-cell="needs"
-        data-label="Needs first"
-        data-empty={@row.needs_first == [] && ""}
-        class={td()}
-      >
-        <span :if={@row.needs_first == []} class="text-muted"><.dash label="Nothing" /></span>
-        <span :if={@row.needs_first != []} class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span
-            :for={need <- @row.needs_first}
-            class="inline-flex min-w-0 items-center gap-1.5 font-label text-ink-2"
-          >
-            <LevelLine.station
-              number={need.number}
-              kind={need.kind}
-              partial={Map.fetch!(@statuses, need.number) == :partial}
-              small
-            />
-            <.skill_icon icon={need.icon} kind={need.kind} custom={need.custom?} size={18} />
-            <span><span class="sr-only">Step {need.number}, </span>{need.name}</span>
+      <td id={"have-#{@row.skill.skill_id}"} data-cell="have" class={td()}>
+        <span class="inline-flex flex-col items-start gap-1">
+          <span class="inline-flex items-center gap-2.5 whitespace-nowrap">
+            <LevelLine.level_meter held={@row.held} target={@row.target} kind={@row.skill.kind} />
+            <span aria-hidden="true" class="text-ink-2 tabular-nums">{@row.held} → {@row.target}</span>
+            <span class="sr-only">level {@row.held} of target {@row.target}</span>
           </span>
+          <.estimate_chip :if={@row.estimate?} />
         </span>
       </td>
       <td
         id={"helped-by-#{@row.skill.skill_id}"}
         data-cell="helped"
-        data-label="Helped by"
         data-empty={(!@row.helper and @row.status == :missing) && ""}
         class={td()}
       >
@@ -332,6 +313,7 @@ defmodule SwitchbackWeb.RouteRows do
               <span class="flex min-w-0 items-baseline gap-1.5">
                 <b class="min-w-0 font-label break-words text-ink">{@row.helper.name}</b>
                 <b class="shrink-0 font-semibold text-muted"><span class="sr-only">level </span>{@row.helper.level}</b>
+                <.estimate_chip :if={@row.helper[:estimate?]} />
               </span>
             </span>
             <%!-- The bar repeats the percent, so it drops out rather than shrink to a sliver. --%>
@@ -360,40 +342,103 @@ defmodule SwitchbackWeb.RouteRows do
           <.dash label="Nothing you know" />
         </span>
       </td>
-      <td
-        id={"saves-#{@row.skill.skill_id}"}
-        data-part="saving"
-        data-cell="saves"
-        data-label="Saves"
-        data-empty={@row.saves == 0 && ""}
-        class={[td(), "text-right font-semibold text-transfer"]}
-      >
-        <.hours_saved hours={@row.saves} />
+      <td id={"time-#{@row.skill.skill_id}"} data-cell="time" class={[td(), "text-right"]}>
+        <b class="font-semibold">{@row.hours} h</b>
+        <span
+          :if={@row.saves > 0}
+          data-part="saving"
+          data-hours={@row.saves}
+          class="block text-caption leading-tight font-semibold text-transfer"
+        >
+          saved {@row.saves} h
+        </span>
       </td>
-      <td data-cell="time" data-label="Time" class={[td(), "text-right font-semibold"]}>
-        {@row.hours} h
-      </td>
-      <td data-cell="remove" class={[td(), "pr-1 pl-2 text-right"]}>
-        <SwitchbackWeb.CoreComponents.button
-          :if={!@row.auto?}
-          id={"remove-#{@row.skill.skill_id}"}
+      <td data-cell="open" class={[td(), "pr-2 pl-0 text-right"]}>
+        <.button
+          id={"open-#{@row.skill.skill_id}"}
           type="button"
           variant="icon"
-          phx-click="remove"
-          phx-value-id={@row.skill.skill_id}
-          aria-label={"Remove #{@row.skill.name} from the goal"}
+          class="group/open"
+          aria-controls={"gap-detail-#{@row.skill.skill_id}"}
+          aria-expanded={to_string(@open?)}
+          aria-label={"Details of #{@row.skill.name}"}
+          phx-click={
+            JS.toggle_attribute({"hidden", "hidden"}, to: "#gap-detail-#{@row.skill.skill_id}")
+            |> JS.toggle_attribute({"aria-expanded", "true", "false"})
+          }
         >
-          <.icon name="hero-x-mark-micro" class="size-4" />
-        </SwitchbackWeb.CoreComponents.button>
+          <.icon
+            name="hero-chevron-down-micro"
+            class="size-4.5 transition-transform group-aria-expanded/open:rotate-180"
+          />
+        </.button>
       </td>
     </tr>
-    <tr :if={@pinned? and @check}>
-      <td colspan="7" class="border-b border-line bg-primary-tint px-3 py-2.5">
-        <.check_detail check={@check} today={@today} />
+    <tr id={"gap-detail-#{@row.skill.skill_id}"} data-detail hidden={!@open?}>
+      <td
+        colspan="5"
+        class={["border-b border-line px-3 pt-1 pb-3 pl-14", @pinned? && "bg-primary-tint"]}
+      >
+        <dl class="grid grid-cols-[6.5rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-2 text-small">
+          <dt class="text-caption font-label text-muted">Needs first</dt>
+          <dd id={"needs-first-#{@row.skill.skill_id}"} class="m-0">
+            <span :if={@row.needs_first == []} class="text-muted"><.dash label="Nothing" /></span>
+            <span
+              :if={@row.needs_first != []}
+              class="flex flex-wrap items-center gap-x-2.5 gap-y-1"
+            >
+              <span
+                :for={need <- @row.needs_first}
+                class="inline-flex min-w-0 items-center gap-1.5 font-label text-ink-2"
+              >
+                <LevelLine.station
+                  number={need.number}
+                  kind={need.kind}
+                  partial={Map.fetch!(@statuses, need.number) == :partial}
+                  small
+                />
+                <.skill_icon icon={need.icon} kind={need.kind} custom={need.custom?} size={18} />
+                <span><span class="sr-only">Step {need.number}, </span>{need.name}</span>
+              </span>
+            </span>
+          </dd>
+        </dl>
+        <div :if={@pinned? and @check} class="mt-2 -ml-11">
+          <.check_detail check={@check} today={@today} />
+        </div>
+        <div :if={!@row.auto?} class="mt-2.5">
+          <.button
+            id={"remove-#{@row.skill.skill_id}"}
+            type="button"
+            variant="small"
+            phx-click="remove"
+            phx-value-id={@row.skill.skill_id}
+          >
+            <.icon name="hero-x-mark-micro" class="size-3.5" /> Remove {@row.skill.name} from the goal
+          </.button>
+        </div>
       </td>
     </tr>
     """
   end
+
+  defp estimate_chip(assigns) do
+    ~H"""
+    <span
+      data-estimate
+      class="inline-flex h-5.5 shrink-0 items-center rounded-[5px] border border-dashed border-partial-edge bg-partial-tint px-2 text-caption font-semibold text-partial-ink"
+    >
+      Estimate
+    </span>
+    """
+  end
+
+  attr :hours, :integer, required: true
+
+  defp saved(%{hours: 0} = assigns),
+    do: ~H|<span class="text-muted"><.dash label="No saving" /></span>|
+
+  defp saved(assigns), do: ~H|saved {@hours} h|
 
   defp status_words(%{status: :partial, helper: nil}), do: ", part-way"
   defp status_words(%{status: :partial, helper: h}), do: ", part-way, shortened by #{h.name}"
@@ -405,18 +450,6 @@ defmodule SwitchbackWeb.RouteRows do
   defp dash(assigns) do
     ~H|<span aria-hidden="true">—</span><span class="sr-only">{@label}</span>|
   end
-
-  attr :hours, :integer, required: true
-  attr :tween, :string, default: nil, doc: "the id of the span that counts to a changed total"
-
-  defp hours_saved(%{hours: 0} = assigns),
-    do: ~H|<span class="text-muted"><.dash label="No saving" /></span>|
-
-  defp hours_saved(%{tween: nil} = assigns),
-    do: ~H|<span class="sr-only">Saves </span>−{@hours} h|
-
-  defp hours_saved(assigns),
-    do: ~H|<span class="sr-only">Saves </span>−<.tween id={@tween} unit=" h">{@hours}</.tween>|
 
   defp lit(true, _prerequisite?), do: "on"
   defp lit(false, true), do: "need"
