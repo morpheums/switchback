@@ -1,8 +1,10 @@
 defmodule SwitchbackWeb.AgentToken do
   @moduledoc """
-  Answers the account menu's "agent_token" event with the `claude mcp add` command carrying the
-  learner's resume token, so the token is sent on click and never rendered in the dialog.
+  Answers the account menu's click-time requests for the learner's resume token, so no page renders it:
+  "agent_token" replies with the `claude mcp add` command and "resume_link" with the resume link.
   """
+
+  use SwitchbackWeb, :verified_routes
 
   import Phoenix.LiveView, only: [attach_hook: 4]
 
@@ -10,17 +12,16 @@ defmodule SwitchbackWeb.AgentToken do
   alias Switchback.Learners.Scope
   alias SwitchbackWeb.AgentConnect
 
-  @doc "on_mount hook: replies to \"agent_token\" and passes every other event on."
+  @doc ~s(on_mount hook: replies to "agent_token" and "resume_link" and passes every other event on.)
   def on_mount(:default, _params, _session, socket) do
     {:cont, attach_hook(socket, :agent_token, :handle_event, &handle_event/3)}
   end
 
-  defp handle_event("agent_token", _params, socket) do
+  defp handle_event(event, _params, socket) when event in ["agent_token", "resume_link"] do
     reply =
       case socket.assigns[:current_scope] do
         %Scope{} = scope ->
-          token = Learners.sign_resume_token(scope, SwitchbackWeb.Endpoint)
-          %{command: AgentConnect.command(token)}
+          reply(event, Learners.sign_resume_token(scope, SwitchbackWeb.Endpoint))
 
         _ ->
           %{}
@@ -30,4 +31,7 @@ defmodule SwitchbackWeb.AgentToken do
   end
 
   defp handle_event(_event, _params, socket), do: {:cont, socket}
+
+  defp reply("agent_token", token), do: %{command: AgentConnect.command(token)}
+  defp reply("resume_link", token), do: %{url: url(~p"/resume?token=#{token}")}
 end
