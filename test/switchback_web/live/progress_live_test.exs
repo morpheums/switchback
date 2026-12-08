@@ -71,7 +71,7 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       )
 
     meta = html |> LazyHTML.from_fragment() |> LazyHTML.query("#session-meta") |> LazyHTML.text()
-    assert meta =~ "20 minutes"
+    assert meta =~ "20\u00A0minutes"
     refute meta =~ "step"
   end
 
@@ -189,7 +189,7 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       {:ok, view, _html} = live(conn, "/progress")
 
       assert has_element?(view, "#continue-field-title", "Today: Elixir, session 1 of")
-      assert text(view, "#session-meta") =~ "20 minutes · step 1 of"
+      assert text(view, "#session-meta") =~ "20\u00A0minutes · step 1 of"
       assert has_element?(view, "#done-today", "Done for today")
       assert has_element?(view, "#done-early", "I've finished Elixir")
     end

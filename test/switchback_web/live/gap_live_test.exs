@@ -217,9 +217,9 @@ defmodule SwitchbackWeb.GapLiveTest do
 
     # Git is skipped: 25% of its 10 h would have taken it to level 2, which rounds to 3 h.
     saved = plan.estimates[skills["Phoenix"].id].credit.hours + 3
-    assert has_element?(view, "#route-saves", "#{saved} h")
+    assert has_element?(view, "#route-saves", "#{saved}\u00A0h")
     assert has_element?(view, "#gap-lede #gap-saved-hours", "#{saved}")
-    assert has_element?(view, "#gap-lede", "#{saved} h")
+    assert has_element?(view, "#gap-lede", "#{saved}\u00A0h")
   end
 
   test "the hours bar draws only the segments that have hours", %{

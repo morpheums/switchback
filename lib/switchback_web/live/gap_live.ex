@@ -326,8 +326,8 @@ defmodule SwitchbackWeb.GapLive do
     steps = length(plan.steps)
 
     [
-      "#{Format.plural(steps, "step")}, #{plan.total_hours} h.",
-      finish && "Finish #{finish} at #{minutes} minutes a day."
+      "#{Format.plural(steps, "step")}, #{plan.total_hours}\u00A0h.",
+      finish && "Finish #{finish} at #{minutes}\u00A0minutes a day."
     ]
     |> Enum.filter(& &1)
     |> Enum.join(" ")

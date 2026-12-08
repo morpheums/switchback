@@ -234,7 +234,7 @@ defmodule SwitchbackWeb.SessionComponents do
   defp link_view(%{session: %{} = session}, date, minutes),
     do: %{
       title: "Today: #{session.step.skill_name}, session #{session.number} of #{session.planned}",
-      meta: "#{short_date(date)} · #{minutes} minutes"
+      meta: "#{short_date(date)} · #{minutes}\u00A0minutes"
     }
 
   defp link_view(_today, _date, _minutes),

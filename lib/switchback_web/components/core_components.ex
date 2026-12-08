@@ -202,6 +202,8 @@ defmodule SwitchbackWeb.CoreComponents do
   attr :value, :any, required: true, doc: "the number or date text, with no surrounding space"
 
   def tween(assigns) do
+    assigns = update(assigns, :unit, &String.replace(&1, " ", " "))
+
     ~H"""
     <script :type={Phoenix.LiveView.ColocatedHook} name=".Tween">
       export default {
@@ -252,11 +254,7 @@ defmodule SwitchbackWeb.CoreComponents do
         }
       }
     </script>
-    <span id={@id} phx-hook=".Tween">{@value}</span>{String.replace(
-      @unit,
-      " ",
-      " "
-    )}
+    <span id={@id} phx-hook=".Tween">{@value}</span>{@unit}
     """
   end
 

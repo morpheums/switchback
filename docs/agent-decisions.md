@@ -2006,3 +2006,7 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - The coach's On state could not be captured, because the agent's server has no API key. It stays on the owner's list.
 
   To reverse: revert the batch commits.
+- **Correction batch, coordinator follow-ups (2026-12-08).** The batch agent reached its turn limit before it reported and logged. The coordinator committed its last change, the profile editor frame drawn from the detail cell, after the layout e2e passed 17 of 17. It then made three calls:
+  - **Escapes for the no-break spaces.** Literal no-break spaces in Elixir strings and tests became ` ` escapes, so they can be seen in the source; `tween/1` swaps the unit's space once, in its function body. To reverse: nothing to reverse, the rendered text is the same.
+  - **A neutral line on Start.** Start's "How it goes" line and stations use the platform grey, not the language blue. Every other family colour means a skill family, and the four stages are not skills. To reverse: `kind={:language}` in start_live.ex and `--color-family-language` on `.flow li::before`.
+  - **A known break.** Gap's "Next:" line wraps "a day." onto a second line at 1440. It is left as it is; the verdict pass judges it.

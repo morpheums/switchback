@@ -732,7 +732,7 @@ defmodule SwitchbackWeb.StartLive do
           </div>
           <ol id="flow" class="flow">
             <li :for={{n, name, line} <- flow_stages()}>
-              <LevelLine.station number={n} kind={:language} />
+              <LevelLine.station number={n} kind={:platform} />
               <h3><span class="sr-only">Stage {n}: </span>{name}</h3>
               <p>{line}</p>
               <span
