@@ -1975,3 +1975,16 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - Gap's Estimate chips need the have-level and helper estimate flags on its rows, and `Planning.Gap` builds those rows.
 
   To reverse: drop the paths.
+- **Fix chunk 3 (Gap and Goal leftovers) calls.**
+  - The estimate flags are built in `Layout.build/3`, which already receives the profile, not in `Planning.Gap`. Rows, helpers and skipped skills carry `estimate?` and a source; `Layout.estimates/1` lists the levels the plan uses.
+  - Gap's lede note replaces the old "N of your levels" note: it counts only levels the plan uses, names at most three and then "N more", and says "GitHub" only when all of them came from GitHub.
+  - Goal's lede and Gap's note do not share counting code: Goal's counts are skills by standing, Gap's are levels by source, so there is nothing common to share.
+  - The row's detail opens with JS (`hidden` and `aria-expanded` toggled client-side), like the add-a-skill panel, so `gap_live.ex` gained no state. A pinned step with a check opens on its own. Removing a step now focuses the next step's pin button, because the remove button is hidden until a row opens.
+  - "Check this skill when the AI is on" is not in the detail: there is no per-skill check event, and the card head's Check what I can skip already starts the check. Adding a button that ran the same whole-plan check from every row would mislead.
+  - The mock's "far stack" sub line is not drawn: a row carries no distance signal and the goal's distance is already in the lede and the bar.
+  - `DistanceBadge.badge/1` is now the one distance pill, with `variant` light, dark or tile; `distance_pill/1` is gone. The multiplier is `sr-only` text in every placement.
+  - Goal's "This goal has no skills yet" line moved into the skills card to keep `goal_live.ex` under its cap; its id is unchanged.
+  - `card_head` gained a `data-count` attribute so tests can read the step count without prose.
+  - One edit slip: a one-token rename in `route_rows_test.exs` was run with `sed` instead of the Edit tool. The result is the same as an Edit would have produced.
+
+  To reverse: revert the fix chunk 3 commits.
