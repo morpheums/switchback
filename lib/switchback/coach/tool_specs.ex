@@ -11,7 +11,17 @@ defmodule Switchback.Coach.ToolSpecs do
   def limit(key), do: Map.fetch!(@limits, key)
 
   @doc "Tool specs for the Messages API, all `strict: true`."
-  def specs do
+  def specs, do: Enum.map(tools(), &Map.delete(&1, :changes_plan))
+
+  @doc "Tool names the coach may call."
+  @spec names() :: [String.t()]
+  def names, do: Enum.map(tools(), & &1.name)
+
+  @doc "Whether a call to the tool can change the plan, so it stores a new plan version after its commit."
+  @spec changes_plan?(String.t()) :: boolean()
+  def changes_plan?(name), do: Enum.any?(tools(), &(&1.name == name and &1.changes_plan))
+
+  defp tools do
     [
       spec(
         "read_overview",
@@ -37,7 +47,8 @@ defmodule Switchback.Coach.ToolSpecs do
               "string",
               "answer if the learner told you or confirmed this in their reply, which also confirms the row; coach if you inferred it."
             )
-        }
+        },
+        changes_plan: true
       ),
       spec(
         "set_goal",
@@ -63,19 +74,30 @@ defmodule Switchback.Coach.ToolSpecs do
             type: ["array", "null"],
             items: object(%{skill_id: %{type: "integer"}, target_level: %{type: "integer"}})
           }
-        }
+        },
+        changes_plan: true
       ),
-      spec("adjust_goal", "Add a skill to the goal or remove one from it.", %{
-        action: enum(["add", "remove"]),
-        skill_id: %{type: "integer"},
-        target_level: nullable("integer", "Target level 1 to 5; needed to add.")
-      }),
-      spec("add_custom_skill", "Add a skill that only this learner sees.", %{
-        name: string("Skill name.", 120),
-        kind: enum(["language", "framework", "tool", "practice", "platform"]),
-        base_hours: %{type: "number", description: "Hours to learn it from scratch."},
-        category: nullable("string", "Optional group name.")
-      }),
+      spec(
+        "adjust_goal",
+        "Add a skill to the goal or remove one from it.",
+        %{
+          action: enum(["add", "remove"]),
+          skill_id: %{type: "integer"},
+          target_level: nullable("integer", "Target level 1 to 5; needed to add.")
+        },
+        changes_plan: true
+      ),
+      spec(
+        "add_custom_skill",
+        "Add a skill that only this learner sees.",
+        %{
+          name: string("Skill name.", 120),
+          kind: enum(["language", "framework", "tool", "practice", "platform"]),
+          base_hours: %{type: "number", description: "Hours to learn it from scratch."},
+          category: nullable("string", "Optional group name.")
+        },
+        changes_plan: true
+      ),
       spec(
         "reorder",
         "Move a step of the learning path. A hard prerequisite refuses with the chain; " <>
@@ -84,12 +106,19 @@ defmodule Switchback.Coach.ToolSpecs do
           skill_id: %{type: "integer"},
           position: %{type: "integer", description: "New 1-based position."},
           insist: nullable("boolean", "True only when the learner repeats the request.")
-        }
+        },
+        # Paths.reorder stores no plan version itself.
+        changes_plan: true
       ),
-      spec("set_time_budget", "Set minutes a day (10 to 240) and weekdays (1 is Monday).", %{
-        minutes_per_day: %{type: "integer"},
-        weekdays: %{type: "array", items: %{type: "integer"}}
-      }),
+      spec(
+        "set_time_budget",
+        "Set minutes a day (10 to 240) and weekdays (1 is Monday).",
+        %{
+          minutes_per_day: %{type: "integer"},
+          weekdays: %{type: "array", items: %{type: "integer"}}
+        },
+        changes_plan: true
+      ),
       spec("record_progress", "Record minutes spent on a skill.", %{
         skill_id: %{type: "integer"},
         minutes: %{type: "integer"},
@@ -144,7 +173,8 @@ defmodule Switchback.Coach.ToolSpecs do
           question: string("What you asked about the code.", limit(:note)),
           answer_quote: string("Words copied from the learner's reply.", limit(:note)),
           reason: string("Why this verdict, in a short sentence.", limit(:reason))
-        }
+        },
+        changes_plan: true
       )
     ]
   end
@@ -214,12 +244,13 @@ defmodule Switchback.Coach.ToolSpecs do
     end)
   end
 
-  defp spec(name, description, properties) do
+  defp spec(name, description, properties, opts \\ []) do
     %{
       name: name,
       description: description,
       strict: true,
-      input_schema: object(properties)
+      input_schema: object(properties),
+      changes_plan: Keyword.get(opts, :changes_plan, false)
     }
   end
 

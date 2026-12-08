@@ -76,9 +76,11 @@ defmodule Switchback.Planning.Planner do
   def classify_move(steps, skill_id, new_position, %Graph{} = graph, opts \\ []) do
     if Enum.any?(steps, &(&1.skill_id == skill_id)) do
       moved = steps |> move(skill_id, new_position) |> Enum.map(& &1.skill_id)
+      insist? = Keyword.get(opts, :insist, false)
 
       case hard_violation(moved, skill_id, graph) do
-        nil -> recommended(moved, skill_id, graph, Keyword.get(opts, :insist, false))
+        nil when insist? -> :allowed
+        nil -> recommended(moved, skill_id, graph)
         chain -> {:refused, chain_data(chain, graph), routes(chain, graph)}
       end
     else
@@ -247,9 +249,7 @@ defmodule Switchback.Planning.Planner do
     ]
   end
 
-  defp recommended(_order, _skill_id, _graph, true), do: :allowed
-
-  defp recommended(order, skill_id, graph, false) do
+  defp recommended(order, skill_id, graph) do
     index = Enum.find_index(order, &(&1 == skill_id))
     rest = List.delete(order, skill_id)
     {before, after_} = Enum.split(order, index)

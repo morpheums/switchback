@@ -36,11 +36,9 @@ defmodule Switchback.Coach.ToolsTest do
     {:ok, _} = Learners.set_goal(scope, %{kind: :project, title: "Ship", skills: rows})
   end
 
-  test "specs are strict objects with every property required" do
-    specs = ToolSpecs.specs()
-    assert Enum.map(specs, & &1.name) |> Enum.sort() == Enum.sort(Tools.names())
-
-    for spec <- specs do
+  test "specs are strict objects with every property required, and carry no other key" do
+    for spec <- ToolSpecs.specs() do
+      assert Map.keys(spec) |> Enum.sort() == [:description, :input_schema, :name, :strict]
       assert spec.strict == true
       schema = spec.input_schema
       assert schema.additionalProperties == false

@@ -195,7 +195,7 @@ defmodule SwitchbackWeb.McpControllerTest do
     end
 
     test "todays_session is the endpoint's own and not in the coach's tool list" do
-      refute "todays_session" in Switchback.Coach.Tools.names()
+      refute "todays_session" in Switchback.Coach.ToolSpecs.names()
       refute "todays_session" in Enum.map(Switchback.Coach.ToolSpecs.specs(), & &1.name)
     end
 

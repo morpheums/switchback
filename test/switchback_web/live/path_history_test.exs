@@ -134,7 +134,7 @@ defmodule SwitchbackWeb.PathHistoryTest do
 
       {:ok, %{plan: plan}} = Paths.current_with_version(scope)
       position = Enum.find_index(plan.steps, &(&1.skill_id == otp.id)) + 1
-      {:ok, _} = Paths.reorder(scope, rabbit.id, position, true)
+      {:ok, _} = Paths.reorder(scope, rabbit.id, position, insist: true)
       {:ok, _} = Paths.current_with_version(scope)
       {:ok, _} = Paths.reorder(scope, docker.id, 3)
       {:ok, _} = Paths.current_with_version(scope)

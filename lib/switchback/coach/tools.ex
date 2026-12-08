@@ -13,13 +13,8 @@ defmodule Switchback.Coach.Tools do
 
   require Logger
 
-  @names ~w(read_overview search_skills update_profile set_goal adjust_goal add_custom_skill
-            reorder set_time_budget record_progress offer_replies import_from_github show_code record_skip_check)
-
-  # After the commit a changed plan is stored and broadcast; Paths.reorder itself stores no version.
-  @plan_inputs ~w(update_profile set_goal adjust_goal add_custom_skill reorder set_time_budget
-                  record_skip_check)
-
+  @names ToolSpecs.names()
+  @plan_changing Enum.filter(@names, &ToolSpecs.changes_plan?/1)
   @endpoint_names ~w(todays_session)
 
   @max_title 160
@@ -28,9 +23,6 @@ defmodule Switchback.Coach.Tools do
   @max_reply 60
   @coach_confidence 80
   @sources [:coach, :cv, :answer]
-
-  @doc "Tool names the coach may call."
-  def names, do: @names
 
   @doc """
   Runs one tool call for the scope's learner in one transaction. After it commits, a tool that
@@ -67,7 +59,7 @@ defmodule Switchback.Coach.Tools do
   defp transact(scope, name, input, opts) do
     case Learners.transaction(scope, fn -> run(name, scope, input, opts) end) do
       {:ok, value} ->
-        if name in @plan_inputs, do: store_plan_version(scope, name, opts[:source])
+        if name in @plan_changing, do: store_plan_version(scope, name, opts[:source])
         {:ok, value}
 
       {:error, reason} ->
@@ -143,7 +135,7 @@ defmodule Switchback.Coach.Tools do
          {:ok, skill} <- Skills.fetch_skill(scope, id),
          {:ok, position} <- position(input["position"]) do
       scope
-      |> Paths.reorder(skill.id, position, input["insist"] == true)
+      |> Paths.reorder(skill.id, position, insist: input["insist"] == true)
       |> reorder_result(skill, position)
     end
   end
