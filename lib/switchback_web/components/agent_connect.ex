@@ -1,17 +1,23 @@
 defmodule SwitchbackWeb.AgentConnect do
-  @moduledoc "The account menu's Connect your coding agent dialog: the setup command and a Copy token button."
+  @moduledoc "The account menu's Connect your coding agent dialog and the `claude mcp add` command it copies."
   use Phoenix.Component
+  use SwitchbackWeb, :verified_routes
 
   import SwitchbackWeb.CoreComponents, only: [button: 1]
 
-  attr :mcp_url, :string, required: true, doc: "this server's `/mcp` URL"
+  @doc "The ready-to-run `claude mcp add` command for this server's `/mcp`, sending `token` as its bearer."
+  def command(token) do
+    {head, tail} = template()
+    head <> token <> tail
+  end
 
   @doc """
-  The dialog. It holds no token: Copy token asks the server for it on click (`SwitchbackWeb.AgentToken`),
-  through the account menu's `.Account` hook.
+  The dialog. It shows the command with the token masked and holds no token: Copy command asks the
+  server for the whole command on click (`SwitchbackWeb.AgentToken`), through the account menu's `.Account` hook.
   """
   def dialog(assigns) do
-    assigns = assign(assigns, :commands, commands(assigns.mcp_url))
+    {head, tail} = template()
+    assigns = assign(assigns, head: head, tail: tail)
 
     ~H"""
     <dialog
@@ -27,13 +33,13 @@ defmodule SwitchbackWeb.AgentConnect do
         Your coding agent can read today's session and log your work. No source code is sent.
       </p>
       <ol class="mt-4 list-decimal space-y-1 pl-5 text-small text-ink-2">
-        <li>Copy your token and paste it into the first line, in a terminal.</li>
-        <li>Run the second line from the folder you will practise in.</li>
+        <li>Copy the command.</li>
+        <li>Run it in a terminal, from the folder you will practise in.</li>
       </ol>
       <pre
         id="agent-connect-command"
-        class="mt-2 overflow-x-auto rounded-sm border border-line-strong bg-sunken px-3 py-2.5 font-mono text-[12.5px] leading-normal whitespace-pre"
-      >{@commands}</pre>
+        class="mt-2 rounded-sm border border-line-strong bg-sunken px-3 py-2.5 font-mono text-[12.5px] leading-normal whitespace-pre-wrap wrap-break-word"
+      >{@head}<span aria-hidden="true">••••••••</span><span class="sr-only">your token</span>{@tail}</pre>
       <p id="agent-connect-prompt" class="mt-3 text-small text-ink-2">
         In Claude Code the session prompt shows as <code class="font-mono">/switchback:today</code>.
       </p>
@@ -43,22 +49,20 @@ defmodule SwitchbackWeb.AgentConnect do
           id="agent-token-field"
           type="text"
           readonly
-          aria-label="Your token"
+          aria-label="The command, with your token"
           class="h-9 w-full rounded-sm border border-line-control bg-page px-2 font-mono text-small text-ink focus-visible:outline-2 focus-visible:outline-ink"
         />
       </div>
       <div class="mt-4 flex flex-wrap justify-end gap-2">
         <.button id="agent-connect-close" type="button" variant="quiet">Close</.button>
-        <.button id="agent-token-copy" type="button" variant="solid" autofocus>Copy token</.button>
+        <.button id="agent-token-copy" type="button" variant="solid" autofocus>Copy command</.button>
       </div>
     </dialog>
     """
   end
 
-  defp commands(url) do
-    """
-    export SWITCHBACK_TOKEN="<paste the token>"
-    claude mcp add --transport http switchback #{url} --header "Authorization: Bearer $SWITCHBACK_TOKEN"\
-    """
+  defp template do
+    {~s(claude mcp add --transport http switchback #{url(~p"/mcp")} --header "Authorization: Bearer ),
+     ~s(")}
   end
 end
