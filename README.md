@@ -11,6 +11,7 @@
   <img alt="Phoenix LiveView 1.2" src="https://img.shields.io/badge/Phoenix_LiveView-1.2-F0532D?logo=phoenixframework&logoColor=white">
   <img alt="Claude" src="https://img.shields.io/badge/Claude-coach-D97757?logo=anthropic&logoColor=white">
   <img alt="1147 tests passing" src="https://img.shields.io/badge/tests-1147%20passing-2EA043">
+  <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-6E7681">
 </p>
 
 ![Gap analysis: what you know trims the path](docs/images/gap.png)
@@ -77,3 +78,7 @@ Elixir 1.20 on Erlang/OTP 29, Phoenix 1.8 with LiveView, SQLite through Ecto, Cl
 **Tests:** 1147 tests (ExUnit, including doctests and properties) run with `mix test`, with no network and no key. Browser (e2e) and live suites run separately. See [docs/testing.md](docs/testing.md).
 
 Built for the Proxify hackathon "Go beyond your stack".
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Third-party icons and the font keep their own licences: see [docs/credits.md](docs/credits.md).
