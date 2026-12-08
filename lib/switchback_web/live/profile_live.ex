@@ -451,12 +451,7 @@ defmodule SwitchbackWeb.ProfileLive do
       goal={@goal}
       hero="your skills"
     >
-      <.profile_chapter
-        total={@total}
-        unconfirmed={@unconfirmed}
-        check_levels?={@check_levels?}
-        current_scope={@current_scope}
-      />
+      <.profile_chapter total={@total} check_levels?={@check_levels?} />
 
       <.toast
         :if={@toast}
@@ -476,6 +471,7 @@ defmodule SwitchbackWeb.ProfileLive do
           unconfirmed={@unconfirmed}
           add_open?={@add_open?}
           github_open?={@github_open?}
+          home_stack={@current_scope.learner.home_stack}
         />
 
         <.github_import

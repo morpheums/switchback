@@ -2,7 +2,7 @@ defmodule SwitchbackWeb.GapComponents do
   @moduledoc "Gap analysis pieces: where a skip credit comes from, the check action and detail, and the add-a-skill panel."
   use SwitchbackWeb, :html
 
-  alias SwitchbackWeb.{Format, SkillSearch}
+  alias SwitchbackWeb.{Format, LevelLine, SkillSearch}
 
   @doc "The label saying where a skip credit comes from: words and an icon, never colour alone, never a tooltip."
   attr :helper, :map, required: true
@@ -36,6 +36,7 @@ defmodule SwitchbackWeb.GapComponents do
     <.button
       id="check-skips"
       type="button"
+      variant="small-filled"
       phx-click="check_skips"
       disabled={!@coach?}
       aria-describedby={!@coach? && "check-skips-reason"}
@@ -44,11 +45,7 @@ defmodule SwitchbackWeb.GapComponents do
     >
       <.icon name="hero-sparkles-micro" class="size-3" /> Check what I can skip
     </.button>
-    <span
-      :if={!@coach?}
-      id="check-skips-reason"
-      class="w-0 min-w-full text-right text-caption text-muted"
-    >
+    <span :if={!@coach?} id="check-skips-reason" class="sr-only">
       The AI coach is off: ANTHROPIC_API_KEY is not set.
     </span>
     """
@@ -255,50 +252,8 @@ defmodule SwitchbackWeb.GapComponents do
     "block h-9 w-full rounded-md border border-line-control bg-page px-3 text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none aria-[invalid=true]:border-2 aria-[invalid=true]:border-danger"
   end
 
-  attr :title, :string, required: true
-  attr :counts, :map, required: true
-  attr :saved, :integer, required: true
-  attr :estimates, :list, required: true, doc: "`Layout.estimates/1`"
-
-  def page_head(assigns) do
-    assigns = assign(assigns, :estimate_count, length(assigns.estimates))
-
-    ~H"""
-    <h1
-      id="gap-heading"
-      class="scroll-mt-20 text-(length:--text-page) leading-[1.1] font-heavy tracking-page"
-    >
-      Gap analysis
-    </h1>
-    <p id="gap-lede" class="mt-2.5 max-w-[66ch] text-lead text-ink-2">
-      <b class="font-semibold text-ink">{@title}</b>
-      needs <b class="font-semibold text-ink">{Format.plural(@counts.total, "skill")}</b>.
-      <.standing counts={@counts} />
-      <span :if={@saved > 0}>
-        What you know trims
-        <b class="font-semibold text-transfer"><.tween id="gap-saved-hours" value={@saved} unit=" h" /></b>
-        from the path.
-      </span>
-    </p>
-    <p
-      :if={@estimates != []}
-      id="gap-estimates-note"
-      data-count={@estimate_count}
-      data-named={min(@estimate_count, 3)}
-      data-more={max(@estimate_count - 3, 0)}
-      data-source={estimate_source(@estimates)}
-      class="mt-1.5 max-w-[66ch] text-lead text-ink-2"
-    >
-      {estimate_lead(@estimates)}, {estimate_names(@estimates)}: <.link
-        navigate={~p"/profile"}
-        class="underline underline-offset-3 hover:text-ink"
-      >{confirm_label(@estimate_count)}</.link>.
-    </p>
-    """
-  end
-
-  defp confirm_label(1), do: "confirm it on Skill profile"
-  defp confirm_label(_many), do: "confirm them on Skill profile"
+  defp confirm_label(1), do: "Confirm it on Skill profile"
+  defp confirm_label(_many), do: "Confirm on Skill profile"
 
   defp estimate_lead(estimates) do
     n = length(estimates)
@@ -321,60 +276,13 @@ defmodule SwitchbackWeb.GapComponents do
     end
   end
 
-  attr :counts, :map, required: true
-
-  def standing(%{counts: %{total: total, new: total}} = assigns) when total > 0 do
-    ~H"""
-    {if @counts.total == 1, do: "It is", else: "All #{@counts.total} are"} new to you.
-    """
-  end
-
-  def standing(%{counts: %{total: total, partial: total}} = assigns) when total > 0 do
-    ~H"""
-    {if @counts.total == 1, do: "It is", else: "All #{@counts.total} are"} part-way.
-    """
-  end
-
-  def standing(%{counts: %{total: total, held: total}} = assigns) when total > 0 do
-    ~H"""
-    You already have all of them.
-    """
-  end
-
-  def standing(assigns) do
-    c = assigns.counts
-
-    clauses =
-      [{"You already have", c.held, nil}, {nil, c.partial, "part-way"}, {nil, c.new, "new"}]
-      |> Enum.reject(fn {_, n, _} -> n == 0 end)
-
-    last = length(clauses) - 1
-
-    clauses =
-      for {{lead, n, state}, i} <- Enum.with_index(clauses) do
-        %{
-          lead: if(i > 0 and i == last, do: "and #{lead}", else: lead),
-          n: n,
-          state: state && " #{if n == 1, do: "is", else: "are"} #{state}",
-          stop: if(i == last, do: ".", else: ",")
-        }
-      end
-
-    assigns = assign(assigns, clauses: clauses)
-
-    ~H"""
-    <%= for c <- @clauses do %>
-      {c.lead} <b class="font-semibold text-ink">{c.n}</b>{c.state}{c.stop}
-    <% end %>
-    """
-  end
-
   attr :split, :map, required: true, doc: "`Layout.known_split/1`"
   attr :hours, :integer, required: true
   attr :sessions, :integer, required: true
   attr :finish, Date, default: nil
   attr :today, Date, required: true
   attr :was, :map, default: nil, doc: "`%{hours, finish, known}` from before the last change"
+  attr :estimates, :list, default: [], doc: "`Layout.estimates/1`"
 
   def summary(assigns) do
     known = assigns.split.at + assigns.split.part + assigns.split.carry
@@ -382,6 +290,7 @@ defmodule SwitchbackWeb.GapComponents do
     assigns =
       assign(assigns,
         known: known,
+        estimate_count: length(assigns.estimates),
         moved?: assigns.was != nil and assigns.was.hours != assigns.hours,
         sources: sources(assigns.split)
       )
@@ -501,6 +410,23 @@ defmodule SwitchbackWeb.GapComponents do
           </span>
         </li>
       </ul>
+      <div
+        :if={@estimates != []}
+        id="gap-estimates-note"
+        data-count={@estimate_count}
+        data-named={min(@estimate_count, 3)}
+        data-more={max(@estimate_count - 3, 0)}
+        data-source={estimate_source(@estimates)}
+        class="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-3 text-small text-ink-2"
+      >
+        <LevelLine.estimate_chip />
+        <p class="min-w-0 flex-[1_1_18rem]">
+          {estimate_lead(@estimates)}: {estimate_names(@estimates)}.
+        </p>
+        <.button id="confirm-estimates" navigate={~p"/profile"} variant="small">
+          {confirm_label(@estimate_count)}
+        </.button>
+      </div>
     </section>
     """
   end

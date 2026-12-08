@@ -37,12 +37,15 @@ defmodule SwitchbackWeb.GoalLiveTest do
     assert {:error, {:redirect, %{to: "/"}}} = live(build_conn(), ~p"/goal")
   end
 
-  test "Skill profile is the current tab with nothing above the heading, and the bar names the goal with no link back to Goal",
+  test "Goal is its own current tab with nothing above or under the heading, and the bar names the goal with no link back to Goal",
        %{conn: conn, scope: scope} do
     {:ok, view, _html} = live(conn, ~p"/goal")
 
-    assert has_element?(view, "#stage-profile[aria-current=page]", "Skill profile")
+    assert has_element?(view, "#stage-goal[aria-current=page]", "Goal")
+    assert has_element?(view, "#stages li:nth-child(2) #stage-goal")
+    refute has_element?(view, "#stage-profile[aria-current]")
     refute has_element?(view, "#stage-gap[aria-current]")
+    refute has_element?(view, "#chapter h1 ~ *")
     assert has_element?(view, ~s(#stage-gap[href="/gap"]), "Gap analysis")
     refute has_element?(view, "#goal-gap-switch")
     assert has_element?(view, "header #no-goal", "No goal yet")
@@ -51,9 +54,11 @@ defmodule SwitchbackWeb.GoalLiveTest do
     {:ok, _} = Learners.set_goal(scope, %{kind: :project, title: "Ship it", skills: []})
     {:ok, view, _html} = live(conn, ~p"/goal")
 
-    assert has_element?(view, "header #running-head", "Your goal:")
     assert has_element?(view, "header #running-head", "Ship it")
     refute has_element?(view, "#change-goal")
+    refute has_element?(view, "#running-head [aria-current]")
+    assert has_element?(view, "#stage-goal[aria-current=page]")
+    refute has_element?(view, "#chapter h1 ~ *")
     refute has_element?(view, "[data-trail]")
   end
 
@@ -109,16 +114,19 @@ defmodule SwitchbackWeb.GoalLiveTest do
     assert length(Learners.list_goal_skills(scope)) == 7
     assert has_element?(view, "#goal-skill-#{skills["SQL"].id}")
     assert has_element?(view, "#goal-skill-#{skills["Elixir"].id}")
-    assert has_element?(view, "#distance-slot [data-distance=far]")
+    assert has_element?(view, "header #running-head [data-distance=far]")
   end
 
-  test "the lede names the home stack the goal is far from, and drops the phrase without one", %{
-    conn: conn,
-    learner: learner
-  } do
+  test "the goal row names the home stack the goal is far from, and drops the phrase without one",
+       %{
+         conn: conn,
+         learner: learner
+       } do
     {:ok, view, _html} = live(conn, ~p"/goal")
     pick_role(view, "backend-engineer", "stack-elixir")
-    assert has_element?(view, "#goal-home[data-home='TypeScript (Node.js)']")
+    assert has_element?(view, "#goal-chooser #goal-title", "Backend engineer · Elixir")
+    assert has_element?(view, "#goal-title #goal-home[data-home='TypeScript (Node.js)']")
+    assert has_element?(view, "#goal-title ~ #change-goal-toggle")
 
     learner |> Ecto.Changeset.change(home_stack: nil) |> Repo.update!()
     {:ok, view, _html} = live(conn, ~p"/goal")
@@ -276,7 +284,12 @@ defmodule SwitchbackWeb.GoalLiveTest do
     test "step 1 names the home stack and groups the language stacks by distance", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/goal")
 
-      assert has_element?(view, "#home-stack-line a[href='/profile']")
+      assert has_element?(
+               view,
+               "#home-stack-line #open-profile[href='/profile']",
+               "Open Skill profile"
+             )
+
       assert has_element?(view, "#stack-group-close #stack-tile-stack-python[data-match='0']")
       assert has_element?(view, "#stack-group-close #stack-tile-stack-php")
       assert has_element?(view, "#stack-group-medium #stack-tile-stack-go")
@@ -390,7 +403,12 @@ defmodule SwitchbackWeb.GoalLiveTest do
       learner |> Ecto.Changeset.change(home_stack: nil) |> Repo.update!()
       {:ok, view, _html} = live(conn, ~p"/goal")
 
-      assert has_element?(view, "#stack-fallback")
+      assert has_element?(
+               view,
+               "#stack-fallback #add-your-skills[href='/profile']",
+               "Add your skills"
+             )
+
       refute has_element?(view, "#home-stack-line")
       assert length(ids(view, "#stack-group-all button")) == 16
       refute has_element?(view, "#stack-tiles [data-distance]")
@@ -517,7 +535,7 @@ defmodule SwitchbackWeb.GoalLiveTest do
 
     assert has_element?(
              view,
-             "#distance-slot [data-distance=far] [data-effect]",
+             "header #running-head [data-distance=far] [data-effect]",
              "x#{Tiers.factor(:far)} hours"
            )
   end
@@ -757,41 +775,6 @@ defmodule SwitchbackWeb.GoalLiveTest do
 
       view |> element("#cancel-target-#{id}") |> render_click()
       refute has_element?(view, "#target-was-#{id}")
-    end
-
-    test "the lede counts the skills held at the level, part-way and new", %{
-      conn: conn,
-      scope: scope,
-      skills: skills
-    } do
-      {:ok, view, _html} = live(conn, ~p"/goal")
-      pick_role(view, "backend-engineer")
-      assert has_element?(view, "#goal-title[data-at='0'][data-part='0'][data-new='6']")
-
-      for name <- ["SQL", "Git"] do
-        id = skills[name].id
-
-        {:ok, _} =
-          Learners.put_profile_skill(scope, %{skill_id: id, level: stored_target(scope, id)})
-      end
-
-      docker = skills["Docker"].id
-      {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: docker, level: 1})
-      set_target(view, docker, 3)
-      view |> form("#level-form-#{docker}") |> render_submit()
-      {:ok, view, _html} = live(conn, ~p"/goal")
-
-      assert has_element?(view, "#goal-title[data-at='2'][data-part='1'][data-new='3']")
-      assert has_element?(view, "#goal-title [data-clause=part]", "Docker")
-
-      for name <- ["REST API", "Microservices"] do
-        {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: skills[name].id, level: 1})
-      end
-
-      {:ok, view, _html} = live(conn, ~p"/goal")
-
-      assert has_element?(view, "#goal-title[data-at='2'][data-part='3'][data-new='1']")
-      assert has_element?(view, "#goal-title [data-clause=part]", "3 are part-way")
     end
 
     test "a goal skill already held is refused, so a stale event cannot reset its level", %{

@@ -93,10 +93,10 @@ defmodule SwitchbackWeb.StartLiveTest do
     end
   end
 
-  test "Start names the four stages as plain text, so no tab leads back to Start", %{conn: conn} do
+  test "Start names the five stages as plain text, so no tab leads back to Start", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
 
-    for name <- ["Skill profile", "Gap analysis", "Learning path", "Progress check"] do
+    for name <- ["Skill profile", "Goal", "Gap analysis", "Learning path", "Progress check"] do
       assert has_element?(view, "#stages", name)
     end
 
@@ -108,14 +108,22 @@ defmodule SwitchbackWeb.StartLiveTest do
     {:ok, view, _html} = live(conn, ~p"/")
 
     for {name, n} <-
-          Enum.with_index(["Skill profile", "Gap analysis", "Learning path", "Progress check"], 1) do
+          Enum.with_index(
+            ["Skill profile", "Goal", "Gap analysis", "Learning path", "Progress check"],
+            1
+          ) do
       assert has_element?(view, "#flow li:nth-child(#{n}) h3", name)
       assert has_element?(view, "#flow li:nth-child(#{n}) [data-station]")
+      assert has_element?(view, "#stages li:nth-child(#{n}) #stage-#{stage_key(n)}")
     end
+
+    refute has_element?(view, "#flow li:nth-child(6)")
 
     # The stages are not skills, so no family colour may mark them.
     refute has_element?(view, ~s(#flow [data-station][style*="--color-family-"]))
   end
+
+  defp stage_key(n), do: Enum.at(~w(profile goal gap path progress), n - 1)
 
   test "Read my GitHub with no username says so under the labelled field", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")

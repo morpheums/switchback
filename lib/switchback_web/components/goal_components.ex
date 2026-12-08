@@ -8,25 +8,18 @@ defmodule SwitchbackWeb.GoalComponents do
   """
   use SwitchbackWeb, :html
 
-  alias Switchback.Learners.{Goal, Scope}
+  alias Switchback.Learners.Goal
   alias Switchback.Skills
-  alias SwitchbackWeb.DistanceBadge
-  alias SwitchbackWeb.Format
   alias SwitchbackWeb.LevelLine
   alias SwitchbackWeb.SkillSearch
 
   @level_names Skills.level_names()
 
   attr :goal, Goal, default: nil
-  attr :total, :integer, required: true
-  attr :counts, :map, default: %{at: 0, part: [], new: 0, kinds: []}
-  attr :distance, :atom, default: nil, values: [nil, :close, :medium, :far]
 
   attr :picking, :boolean,
     default: false,
     doc: "a stack is picked, so its own button is the one action"
-
-  attr :current_scope, Scope, required: true
 
   def goal_chapter(assigns) do
     ~H"""
@@ -37,46 +30,13 @@ defmodule SwitchbackWeb.GoalComponents do
       >
         Goal
       </h1>
-      <p
-        :if={@goal}
-        id="goal-title"
-        data-at={@counts.at}
-        data-part={length(@counts.part)}
-        data-new={@counts.new}
-        class="mt-2.5 max-w-[66ch] text-lead text-ink-2"
-      >
-        <b class="font-semibold text-ink">{@goal.title}</b>
-        <span :if={@distance} id="distance-slot" class="ml-1.5">
-          <DistanceBadge.badge distance={@distance} />
-        </span>
-        <span
-          :if={@current_scope.learner.home_stack}
-          id="goal-home"
-          data-home={@current_scope.learner.home_stack}
-        >
-          from {@current_scope.learner.home_stack}</span>. It needs
-        <b class="font-semibold text-ink">{Format.plural(@total, "skill")}</b><.lede_counts counts={
-          @counts
-        } />
-      </p>
-      <p :if={!@goal} class="mt-2.5 max-w-[66ch] text-lead text-ink-2">
-        Pick the stack you are switching to, then a role for it. You can tune each skill's target after.
-      </p>
       <:field>
-        <.continue_field
-          :if={@goal}
-          title="Next: see what you can skip"
-          meta={"Gap analysis compares these #{@total} skills with your profile."}
-        >
+        <.continue_field :if={@goal} title="Next: see what you can skip">
           <.button id="to-gap" navigate={gap_path()} variant="go">
             See the gap <.icon name="hero-arrow-right" class="size-3.5" />
           </.button>
         </.continue_field>
-        <.continue_field
-          :if={!@goal && !@picking}
-          title="First: choose a goal"
-          meta="Pick a stack and a role to set it. Or describe it yourself."
-        >
+        <.continue_field :if={!@goal && !@picking} title="First: choose a goal">
           <.button
             id="choose-goal"
             type="button"
@@ -90,40 +50,6 @@ defmodule SwitchbackWeb.GoalComponents do
     </.chapter>
     """
   end
-
-  attr :counts, :map, required: true
-
-  defp lede_counts(assigns) do
-    %{at: at, part: part, new: new} = assigns.counts
-
-    clauses =
-      Enum.reject(
-        [
-          {:at, at > 0 && "you have #{at} at the level"},
-          {:part, part_clause(part)},
-          {:new, new > 0 && "#{new} #{if new == 1, do: "is", else: "are"} new"}
-        ],
-        fn {_key, text} -> text == false end
-      )
-
-    assigns = assign(assigns, clauses: Enum.with_index(clauses), last: length(clauses) - 1)
-
-    ~H"""
-    <span :if={@clauses != []}>:
-    <%= for {{key, text}, i} <- @clauses do %>
-      <span data-clause={key}>{text}</span>{cond do
-        i == @last -> "."
-        i == @last - 1 -> " and "
-        true -> ", "
-      end}
-    <% end %></span>
-    <span :if={@clauses == []}>.</span>
-    """
-  end
-
-  defp part_clause([]), do: false
-  defp part_clause([name]), do: "#{name} is part-way"
-  defp part_clause(names), do: "#{length(names)} are part-way"
 
   attr :goal, Goal, default: nil
   attr :total, :integer, required: true
@@ -148,6 +74,7 @@ defmodule SwitchbackWeb.GoalComponents do
             :if={@goal}
             id="add-goal-skill-toggle"
             type="button"
+            variant="small-filled"
             aria-controls="add-goal-skill-panel"
             aria-expanded="false"
             phx-click={

@@ -136,6 +136,12 @@ components:
     rounded: "{rounded.md}"
     height: "26px"
     padding: "0 9px"
+  button-small-filled:
+    backgroundColor: "{colors.ink-2}"
+    textColor: "{colors.page}"
+    rounded: "{rounded.md}"
+    height: "26px"
+    padding: "0 9px"
   card:
     backgroundColor: "{colors.page}"
     rounded: "{rounded.lg}"
@@ -175,7 +181,7 @@ The route to a new stack is drawn as a rail line: each skill a station, everythi
 
 The own world: an anthracite shell bar; a true-grey ground; white cards with a soft offset elevation; one line colour per skill family (blue, green, violet, olive, graphite) carrying meters, family badges and path lines; signal red only for "you are here" and the stage's one primary action; amber for estimate and part-way; teal for time saved; Source Sans 3 with tabular figures.
 
-The first viewport, on every stage: the anthracite top bar with the wordmark, four stage tabs (a red disc and a red underline on the current one) and the goal at right; the work area on grey with the stage heading, one red primary action and a white card holding the table; the coach column at right on its own grey.
+The first viewport, on every stage: the anthracite top bar with the wordmark, five stage tabs (a red disc and a red underline on the current one) and the goal chip at right; the work area on grey with the stage heading, one red primary action and a white card holding the table; the coach column at right on its own grey.
 
 The signature: levels are five-stop lines in the family colour; on Learning path the route is one vertical line with a station per step and interchanges where a known skill shortens the step, ending in an arrival terminus.
 
@@ -191,7 +197,7 @@ The owner, on the route rows: "This design is the way, love it, this is what I m
 
 1. **Fixed grids.** Lists are tables or one shared grid: equal row heights, columns aligned. Test: a ruler down any column edge touches the same edge in every row.
 2. **Figures right-aligned,** Source Sans 3 tabular figures (`tabular-nums lining-nums` on body, tables and inputs), with the unit in the cell or the column head, written the same way everywhere ("14 h", "2 → 4"). Test: the ones digits line up.
-3. **No drawn lines between items.** Relationships are inline badges, chips or small bars inside a row. Two owner-approved exceptions: Path's route line, stations on one line in the family colours, and Start's "How it goes", a short neutral grey line of four stations. Charts keep their axes. Test: outside those two, no line or arrow starts on one item and ends on another.
+3. **No drawn lines between items.** Relationships are inline badges, chips or small bars inside a row. Two owner-approved exceptions: Path's route line, stations on one line in the family colours, and Start's "How it goes", a short neutral grey line of five stations. Charts keep their axes. Test: outside those two, no line or arrow starts on one item and ends on another.
 4. **One primary action:** one signal-red `go` button, in each stage's continue field. Start has nothing to continue yet and offers three equal ways in, so it has no single primary: each option card holds one anthracite `solid` button. Test: one red button on a stage screen; on Start, three identical anthracite buttons, one per card, and no red.
 5. **Detail on request:** folded rows, counts with "Show them", hover, focus or pin. Test: no row is taller than its neighbours until someone asks.
 6. **Legends inline above** what they explain, never floating beside it. Test: the key sits in the card head, or in the column head.
@@ -231,7 +237,7 @@ A neutral, slightly cool grey world in which every hue has one job.
 
 **The Family Line Rule.** Family colours belong to skill families. A line that is not a skill, such as Start's stages, is neutral grey.
 
-**The Action Rule.** Underlined text only navigates; every action is a button. The default is anthracite, a step lighter and smaller than the solid (`ink-2` fill, white label, 40 px); a lesser answer beside a filled button takes `outline` (page fill, 1.5 px `ink` edge), so two filled buttons never sit side by side; `small` is the outline at 26 px, only inside a line of text or a table row. Red keeps the only hue. Buttons in one row share one 40 px height; the 44 px solid is Start's alone. In a row the lesser button sits on the left and the leader on the right, and source order matches. These stay links: See the whole path, Change goal, Gap's confirm-estimates link, the .ics export and the error-summary anchors. core_components_test guards it.
+**The Action Rule.** Anything you click is a button, whether it acts or goes somewhere. The default is anthracite, a step lighter and smaller than the solid (`ink-2` fill, white label, 40 px); a lesser answer beside a filled button takes `outline` (page fill, 1.5 px `ink` edge). Three sizes: 40 px for a page's actions (the continue field, in-body forms, questions that open in place), 26 px for tools inside a card (`small`, the outline, and `small-filled`, the anthracite), 44 px for Start's solid alone. Red keeps the only hue. In a row the lesser button sits on the left and the leader on the right, and source order matches. There is no underlined text. Only the skip links and the error-summary anchors stay links; the brand, the stage tabs and the goal chip are the shell's chrome. core_components_test guards it.
 
 **The Colour-Plus Rule.** No state is colour alone: estimates are dashed and say Estimate, part-way stations are half filled, done is a check, interchanges take a second ring, dimmed rows keep a line-graph ring.
 
@@ -305,15 +311,19 @@ Weights in use: 400, 500, 550 (`label`), 600, 650 (`heavy`). Headings use `text-
 
 ## Layout
 
-- **Shell.** A 56 px (`--shell-h`) anthracite bar, sticky at the top: wordmark, the four stage tabs named after the challenge's capabilities (Skill profile, Gap analysis, Learning path, Progress check), the running head ("Your goal: … · Change goal"), the account button. The tabs never shrink: the goal name truncates first. Below 1024 px the tabs move to a second row as a four-column grid, labelled Profile, Gap, Path and Progress.
+- **Shell.** A 56 px (`--shell-h`) anthracite bar, sticky at the top: wordmark, the five stage tabs (Skill profile, Goal, Gap analysis, Learning path, Progress check, numbered 1 to 5), the goal chip, the account button. The tabs never shrink: the goal name in the chip truncates first. Below 1024 px the tabs move to a second row as a five-column grid, labelled Profile, Goal, Gap, Path and Progress.
 - **Frame.** The work area sits on `ground` with a 32 px pad (18 px at 760 px and below) and a `--gutter` that centres a 1600 px frame on wide screens.
 - **Coach column.** From Skill profile on, a full-height column at right: 360 px, 336 px at 1366 px and below, on `coach` with a `coach-line` left border. Switched off at full width it folds to a 52 px rail. Below 1180 px it becomes a drawer opened from the bar (`shadow-pop`, at most 380 px). Start has no coach.
-- **Chapter head.** Heading and lede at left, the continue field at right (max 460 px), both top-aligned; below 900 px they stack.
+- **Chapter head.** The bare h1 at left, the continue field at right (max 460 px), both top-aligned; below 900 px they stack.
 - **Breakpoints in use.** 1366 px (coach width), 1180 px (coach becomes a drawer), 1024 px (tabs wrap), 960 px (Start's cards stack), 900 px (chapter head and continue field stack; Gap's route rows stack at a 900 px container width), 760 px (pad, Path's steps stack at a 760 px container, the profile table and level control stack, continue actions go full width at 44 px, Start's line turns vertical), 560 px (Progress's facts stack).
 - **Rhythm.** Card heads 20 px side padding; rows 48 px on Skill profile, 64 px on Path; Start's cards 18/20 px padding with a 20 px gap.
 
 ### Named Rules
-**The Title Line Rule.** Nothing sits above the h1, and it starts at the same top on every stage page at a given width. The continue field aligns to the top and holds one status line, one row of buttons and one hint, no taller than the h1 and lede. App-wide bars such as connection lost move every title equally.
+**The Title Line Rule.** Nothing sits above the h1, and it starts at the same top on every stage page at a given width. The continue field aligns to the top. App-wide bars such as connection lost move every title equally.
+
+**The Bare Head Rule.** A stage page's head holds the h1 on the left and the continue field on the right, nothing else: no lede, no second paragraph, no inline link, and no meta or hint line. The continue field holds one status line and one row of buttons. Empty states follow the rule, since the status line says what to do. Every fact a head used to carry lives in the first card that shows it: the home stack in Your skills' head, the finish line in Your route's head, the estimates row at the foot of Gap's hero, and the week in Progress's This week card. Done for today keeps `aria-keyshortcuts="Control+Enter"`. With the Title Line Rule: nothing above the h1 and nothing under it. Start is not a stage page and keeps its one sentence. design_system_test guards it on all five pages.
+
+**The Card-Head Rule.** A card head is one line, about 54 px: the h2, its count and key, and its tools. Card-head tools are 26 px: `small` where the tool was outline and `small-filled` where it was anthracite. Shrinking never changes a colour. Nothing hangs under a card head's tools: a help line is `sr-only` and stays the button's `aria-describedby`.
 
 ## Elevation & Depth
 
@@ -340,25 +350,26 @@ Gently rounded rectangles: controls 8 px (`md`), cards 12 px (`lg`), open frames
 
 ### Shell and stage tabs (`layouts.ex`)
 - Each tab: a 22 px disc and the label. Current: `signal` disc with its number, semibold `on-shell` label, a 3 px `signal` underline, `aria-current="page"`. Done: a check in an `on-shell/14` disc and ", done" in screen-reader text. Ahead: a `line-graph` ring with the number, `on-shell-muted` label. Before any skills exist the tabs are plain text with the reason in screen-reader text.
-- Goal has no tab of its own: Skill profile is current there. Gap analysis always opens Gap analysis, whose empty state offers "Set a goal".
+- Goal is the second tab, between Skill profile and Gap analysis, and is current on /goal. It is ticked once a goal is set. Before a path exists the continue marker is on Goal without a goal, else on Gap analysis (Learning path while on Gap); once a path exists it is on Progress check.
+- Goal chip: one 34 px button at the bar's right, radius `md`, a 1.5 px `on-shell/38` edge and a transparent fill (hover `on-shell/8`, focus ring `on-shell`). It holds a muted "Goal", the name in semibold (it truncates first), the distance badge and `hero-chevron-right-micro`, and opens /goal (`#change-goal`). With no goal it reads "No goal yet · Set a goal" (`#set-goal`). On /goal it shows the same goal without the link or the chevron; it is never the current marker, which is the Goal tab's.
 - Continue marker: the grey notched marker at a tab's top right; on Progress check a white "Today" tag instead.
 - Focus: the ring turns `on-shell`, inset 4 px.
 
-### Chapter head and lede (`core_components.ex` `chapter/1`)
-- `#chapter` holds the `h1`, the lede (`max-w-[66ch]`, `text-lead text-ink-2`) and the continue field. Its `.Chapter` hook fades the head and the hero from 0.6 to 1 in 180 ms on arrival from another stage, never on the first page load and never under reduced motion.
+### Chapter head (`core_components.ex` `chapter/1`)
+- `#chapter` holds the bare `h1` and the continue field (the Bare Head Rule). Its `.Chapter` hook fades the head and the hero from 0.6 to 1 in 180 ms on arrival from another stage, never on the first page load and never under reduced motion.
 
 ### Continue field (`continue_field/1`)
-- A quiet line ("Next: set your goal" in semibold `ink-2`, then " · " and meta in `muted`) above the actions, right-aligned. The primary `go` button goes last in its row, after any lesser button. Below 900 px it left-aligns; below 760 px the actions stack full width at 44 px. Titles in use: "Next: set your goal", "Next: see what you can skip", "Next: your learning path", "Next: choose a goal", and once a path exists "Today: <skill>, session N of M".
+- One status line ("Next: set your goal", semibold `ink-2`) above one row of buttons, right-aligned; it has no meta and no hint. The primary `go` button goes last in its row, after any lesser button. Below 900 px it left-aligns; below 760 px the actions stack full width at 44 px. Titles in use: "Next: set your goal", "Next: see what you can skip", "Next: your learning path", "Next: choose a goal", and once a path exists "Today: <skill>, session N of M". The question once a step's sessions are used reads "Done with <skill>, or need more?".
 
 ### Cards and card head (`card/1`, `card_head/1`)
-- White `page`, 1 px `line-strong`, radius `lg`, `shadow-card`. The head: the `h2` at title size with an optional muted count ("Your skills 10"), an inline key, then tools pushed right.
+- White `page`, 1 px `line-strong`, radius `lg`, `shadow-card`. The head (the Card-Head Rule): the `h2` at title size with an optional muted count ("Your skills 10"), an inline fact or key, then 26 px tools pushed right.
 
 ### Buttons (`button/1`)
 - **go:** 40 px, signal fill, white semibold text, `shadow-signal`; hover `signal-press`; press moves 1 px down. One per stage screen.
 - **solid:** 44 px, min 172 px, `shell` fill, white text; hover `shell-hover` and 1 px up. Start's three cards. The profile editor's Apply is the same anthracite fill in the editor's own 40 px style.
-- **default:** 40 px, `ink-2` fill and edge, white label at 600 (10.1:1); hover `primary`; expanded `shell`. Open in VS Code, Add a skill, Read GitHub, the Schedule card's toggles, Copy command, Start over's Cancel. **outline:** 40 px, page fill, 1.5 px `ink` edge, ink label at 600; hover and expanded `primary-tint`. The lesser answer beside a filled leader: Need more time, Cancel, Keep my goal, Close, Remove, Connect your coding agent (with `hero-link`), Check my levels with the coach. **small:** the outline at 26 px with caption text, only inside a line of text or a table row (the logged line's Undo, Show them, Restore, Change stack, Dismiss, What the levels mean). **quiet:** the same as outline; it is kept as a name only. **icon:** 32 px square. **danger:** page fill with a danger edge and danger text.
+- **default:** 40 px, `ink-2` fill and edge, white label at 600 (10.1:1); hover `primary`; expanded `shell`. Change goal, Copy command, Start over's Cancel. **outline:** 40 px, page fill, 1.5 px `ink` edge, ink label at 600; hover and expanded `primary-tint`. The lesser answer beside a filled leader: Need more time, Cancel, Keep my goal, Close, Remove, Check my levels with the coach, and Add to calendar (.ics) in the budget drawer. **small:** the outline at 26 px with caption text, a tool inside a card: Connect your coding agent, See the whole path, Confirm on Skill profile, Open Skill profile, Add your skills, the logged line's Undo, Show them, Restore, Dismiss, What the levels mean. **small-filled:** the default at 26 px, for card-head tools that were anthracite: Open in VS Code, Add a skill, Read GitHub, Confirm all N estimates, Check what I can skip, the Schedule card's toggle and History. **quiet:** the same as outline; it is kept as a name only. **icon:** 32 px square. **danger:** page fill with a danger edge and danger text.
 - On Progress, I've finished <skill> is a `go` with `hero-flag`, at the right end of the skill line in Today's session; its question opens in its place in Today's session (see the session card) and takes focus on its title, and Cancel or Escape hands focus back to I've finished.
-- `link_button/1` is an outline `button/1` with a `phx-click`; pass `variant="small"` inside a line of text. Underlined text is a link and never an action (the Action Rule).
+- `link_button/1` is an outline `button/1` with a `phx-click`; pass `variant="small"` inside a card. There is no underlined text (the Action Rule).
 - Busy: a spinner shows, the width holds, `aria-busy="true"`, pointer events off. A busy button takes `aria-disabled="true"`, never native `disabled`, so it keeps focus. Busy solid: `ink-2` fill, white label and spinner (10.1:1), no shadow and no lift; the spinner and the word ("Reading…") carry the state, not the colour. Copy command is a default button, so it keeps the same `ink-2` fill while busy. Disabled: `not-allowed`; default, outline and small go to `sunken` with a `line-strong` edge, muted text and no shadow; solid goes to `sunken` with muted text.
 - Focus: a 2 px `ink` ring, offset 2 px.
 
@@ -394,8 +405,8 @@ Gently rounded rectangles: controls 8 px (`md`), cards 12 px (`lg`), open frames
 - Opened from the schedule card's "20 min a day · Mon to Fri" button (`aria-expanded`, chevron turns): a `sunken` well inside the card, with minutes per day as a segmented control on page, study days, and the calendar export.
 
 ### Progress: week strip, session card, done against planned (`session_components.ex`, `charts.ex`)
-- `#week-strip`: seven 26 px day dots with date and weekday: today a solid ink ring, done a check, planned a dashed `line-graph` ring, day off a dash. Its key sits below it in words. Beside it "0 of 5 sessions this week" and when the current skill ends.
-- Session card, "Today's session": the station (signal for today) on a family-colour line, name, meter, family, session count and dates, then label and value rows (What it covers, Why first, Time with the Estimate chip). The line, in today's family colour, ends at the next stop (owner's pick, 2026-12-08): a small plain station of the next step in its own family colour, then, past a `line` hairline, one row `#next-step` with "Next stop", the next skill's icon and name, its family word in the family colour, its start date and sessions, and "See the whole path" pushed right (on its own line at 390 px). On the last step the line ends at Path's terminus bar and `#session-finish` reads "Then you're done: finish <date>". The line never runs off the card's edge. The continue field holds only "Today: X, session N of M", "Done for today" (go) and the Ctrl Enter hint. The card's head, at least 40 px tall, holds "Connect your coding agent" (outline, `hero-link`, opens the account menu's dialog) and then "Open in VS Code" (default), with one muted help line under them tied to Open in VS Code by `aria-describedby`: "Opens Claude Code with today's prompt typed in. Press Enter to start." "I've finished X" (go, `hero-flag`) sits at the right end of the skill line. These actions show only when a session is still to do today, not on a day off and not once it is logged. I've finished X opens its question in its own place under the skill line (placement A, signed by impeccable and the designer, owner's pick 2026-12-08): `#confirm-early`, a `role="group"` labelled by its title, in the open-row frame (1.5 px `shell` outline, radius 10, `shadow-lift`). It reads, in order: the title "Mark X done?" (`tabindex="-1"`, focused on open); three facts as caption-label-over-value columns, stacked below a 760 px container: Sessions ("N left drop out. Y starts today."), Finish (the old date muted, an arrow, the new date semibold; or "Stays <date>") and Profile ("X at level N"); then "You can undo it." muted on the left, Cancel (outline) and Mark X done (go) at the right edge, all 40 px, stacked full width below a 480 px container. Escape on the title or either button cancels, and focus goes back to I've finished. While it is open I've finished hides, the skill line keeps its 40 px height, the head's two buttons stay, and the continue field shows only its status line, without Done for today and its hint.
+- This week card (`#week-card`), directly below Today's session: its head is "This week" (or "Last 7 days") with one line, "0 of 5 sessions · SQL ends Mon 28 Dec · On plan, finish Fri 3 Sep 2027". Under it `#week-strip`: seven 26 px day dots with date and weekday: today a solid ink ring, done a check, planned a dashed `line-graph` ring, day off a dash. Its key sits below it in words.
+- Session card, "Today's session": the station (signal for today) on a family-colour line, name, meter, family, session count and dates, then label and value rows (What it covers, Why first, Time with the Estimate chip). The line, in today's family colour, ends at the next stop (owner's pick, 2026-12-08): a small plain station of the next step in its own family colour, then, past a `line` hairline, one row `#next-step` with "Next stop", the next skill's icon and name, its family word in the family colour, its start date and sessions, and "See the whole path" pushed right (on its own line at 390 px). On the last step the line ends at Path's terminus bar and `#session-finish` reads "Then you're done: finish <date>". The line never runs off the card's edge. The continue field holds only "Today: X, session N of M" and "Done for today" (go, `aria-keyshortcuts="Control+Enter"`). The card's head is one line, about 54 px: "Connect your coding agent" (`small`, `hero-link`, opens the account menu's dialog) and then "Open in VS Code" (`small-filled`, the VS Code icon at 16 px). Its help, "Opens Claude Code with today's prompt typed in. Press Enter to start.", is `sr-only` and stays Open in VS Code's `aria-describedby`. "I've finished X" (go, `hero-flag`) sits at the right end of the skill line. These actions show only when a session is still to do today, not on a day off and not once it is logged. I've finished X opens its question in its own place under the skill line (placement A, signed by impeccable and the designer, owner's pick 2026-12-08): `#confirm-early`, a `role="group"` labelled by its title, in the open-row frame (1.5 px `shell` outline, radius 10, `shadow-lift`). It reads, in order: the title "Mark X done?" (`tabindex="-1"`, focused on open); three facts as caption-label-over-value columns, stacked below a 760 px container: Sessions ("N left drop out. Y starts today."), Finish (the old date muted, an arrow, the new date semibold; or "Stays <date>") and Profile ("X at level N"); then "You can undo it." muted on the left, Cancel (outline) and Mark X done (go) at the right edge, all 40 px, stacked full width below a 480 px container. Escape on the title or either button cancels, and focus goes back to I've finished. While it is open I've finished hides, the skill line keeps its 40 px height, the head's two buttons stay, and the continue field shows only its status line, without Done for today.
 - The VS Code icon is a brand asset: Microsoft's icon, served unmodified from `/images/vscode.svg` as a 20 px `<img>` with an empty alt at the label's left. Never tint, recolour, redraw or inline it (its fixed SVG ids would clash).
 - Done against planned: a server-rendered table with planned and done bars per skill (`planned-bar-<id>`, `done-bar-<id>`), keyed by shape and fill, with interchange rings where a known skill shortened the step.
 
@@ -443,14 +454,14 @@ Gently rounded rectangles: controls 8 px (`md`), cards 12 px (`lg`), open frames
 
 ## Screens: one hero, one continue action
 
-| Screen | `h1` | The lede states | Continue field | Hero | Below, on request |
+| Screen | `h1` | Facts the head once held, now in | Continue field | Hero | Below, on request |
 |---|---|---|---|---|---|
-| Start | "Where are you starting from?" | what Switchback does, and that the next screen fixes mistakes | None: three equal ways in, each with one anthracite button ("Read my GitHub", "Choose a file", "Choose skills"). Stage tabs show but are not links yet. | The three option cards | "How it goes" on the ground: four stations on a neutral line. The privacy line. No coach. |
-| Skill profile | Skill profile | skills, home stack, how many are estimates | "Next: set your goal", "Continue to Goal" | The skill table by family | The open editor, the GitHub import, the add panel, the coach's interview |
-| Goal | Goal | the goal, its home stack, the counts at level, part-way and new, the distance pill | "Next: see what you can skip", to Gap analysis | The goal skill table, one "Have → need" column | The "Change goal" chooser (open as the hero when there is no goal) |
-| Gap analysis | Gap analysis | skills needed, part-way, new, hours saved; a note naming the estimates behind the numbers | "Next: your learning path", "Open Learning path" | The hours bar, then the route table | Each step's detail; the known skills that shorten nothing, behind "Show them"; "Add a skill"; "Check what I can skip" |
-| Learning path | Learning path | steps, finish date, weeks, minutes a day, hours saved | "Today: <skill>, session N of M", "Go to today's session" | The route line | The schedule card with its budget drawer and history; one open step |
-| Progress check | Progress check | what is next, behind or ahead, the finish | "Today: <skill>, session N of M", "Done for today" | Today's session card, with "Connect your coding agent" and "Open in VS Code" in its head and "I've finished X" on its skill line, its line ending at the next stop | The week strip beside the lede, done against planned |
+| Start | "Where are you starting from?" | Not a stage page: it keeps its one sentence, what Switchback does and that the next screen fixes mistakes | None: three equal ways in, each with one anthracite button ("Read my GitHub", "Choose a file", "Choose skills"). Stage tabs show but are not links yet. | The three option cards | "How it goes" on the ground: five stations on a neutral line, named as the tabs are. The privacy line. No coach. |
+| Skill profile | Skill profile | the home stack in Your skills' head; the count and the estimates in that card | "Next: set your goal", "Continue to Goal" | The skill table by family | The open editor, the GitHub import, the add panel, the coach's interview |
+| Goal | Goal | the goal and its distance in the bar's chip; "<goal> from <home stack>" beside Change goal; the count in Goal skills | "Next: see what you can skip", to Gap analysis | The goal skill table, one "Have → need" column | The "Change goal" chooser (open as the hero when there is no goal) |
+| Gap analysis | Gap analysis | the hours in the hero; the estimates row at the hero's foot, with "Confirm on Skill profile" | "Next: your learning path", "Open Learning path" | The hours bar, then the route table | Each step's detail; the known skills that shorten nothing, behind "Show them"; "Add a skill"; "Check what I can skip" |
+| Learning path | Learning path | "Finish <date> at N minutes a day, <days>" in Your route's head; weeks in the route's last row | "Today: <skill>, session N of M", "Go to today's session" | The route line | The schedule card with its budget drawer and history; one open step |
+| Progress check | Progress check | the week and the finish in the This week card | "Today: <skill>, session N of M", "Done for today" | Today's session card, with "Connect your coding agent" and "Open in VS Code" in its head and "I've finished X" on its skill line, its line ending at the next stop | The This week card, then done against planned |
 
 Once a path exists the continue marker moves to Progress check (the "Today" tag), and the continue field of Skill profile, Goal and Gap analysis follows it. On a day off the field names the next session and offers "Study anyway". The workspace never depends on the coach.
 
@@ -515,11 +526,11 @@ A bad request reads "The request was refused: unknown model in COACH_MODEL." The
 
 ## Empty, loading and errors
 
-**Empty.** One sentence names what is missing, and the one action that fills it sits in place. When that action moves the person forward, it goes in the continue field.
+**Empty.** The continue field's status line names what is missing, and the one action that fills it sits beside it. A stage page adds no sentence under its h1 (the Bare Head Rule).
 
-- Gap analysis without a goal: "No goal yet. Set one to see what you need.", with "Next: choose a goal" in the continue field.
-- Learning path with nothing to learn: "Nothing to learn yet: you already meet the goal."
-- Progress check before a path exists: "Your first session appears here once you have a path.", then "Open Learning path" under "Next: your learning path".
+- Gap analysis and Learning path without a goal: "Next: choose a goal", with "Set a goal".
+- Gap analysis and Learning path with nothing to learn: "First: raise a target", with "Back to Goal".
+- Progress check before a path exists: "Next: your learning path", with "Open Learning path".
 - Skill profile with no skills: "No skills yet. Add the ones you know, or go back to Start to read GitHub or a CV."
 - Goal with no goal: the chooser, with its `go` button as the primary.
 

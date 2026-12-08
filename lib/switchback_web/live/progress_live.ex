@@ -227,7 +227,7 @@ defmodule SwitchbackWeb.ProgressLive do
       socket={@socket}
       active={:progress}
       done={@marks.done}
-      ribbon={if(@plan == nil, do: :path, else: if(@finished, do: nil, else: @marks.ribbon))}
+      ribbon={progress_ribbon(@plan, @goal, @finished, @marks.ribbon)}
       goal={@goal}
       hero="your progress"
     >
@@ -240,35 +240,8 @@ defmodule SwitchbackWeb.ProgressLive do
         >
           Progress check
         </h1>
-        <p
-          :if={!@plan && !@load_error?}
-          id="progress-no-path"
-          class="mt-2.5 max-w-[66ch] text-lead text-ink-2"
-        >
-          Your first session appears here once you have a path.
-        </p>
-        <p
-          :if={@plan && !@finished}
-          id="progress-lede"
-          class="mt-2.5 max-w-[66ch] text-lead text-ink-2"
-        >
-          {@lede}
-        </p>
-        <.week_strip
-          :if={@plan && !@finished}
-          strip={@strip}
-          label={@week_label}
-          sum={@week_sum}
-          sum_label={@sum_label}
-          milestone={@milestone}
-          key={@key}
-        />
         <:field>
-          <.continue_field
-            :if={!@plan}
-            title="Next: your learning path"
-            meta="Steps and hours come from your gap analysis."
-          >
+          <.continue_field :if={!@plan} title="Next: your learning path">
             <.button id="to-path" navigate={~p"/path"} variant="go">
               Open Learning path <.icon name="hero-arrow-right" class="size-3.5" />
             </.button>
@@ -277,13 +250,11 @@ defmodule SwitchbackWeb.ProgressLive do
             :if={@finished}
             id="finished"
             title={ProgressView.finished_title(@finished, @today)}
-            meta={ProgressView.finished_line(@finished, @today)}
           />
           <.continue_field
             :if={@session && @session.prompt? && !@more_dismissed?}
             id="done-or-more"
-            title="Done, or need more?"
-            meta={"You have done the #{@session.planned} sessions planned for #{@session.step.skill_name}."}
+            title={done_or_more(@session.step.skill_name)}
           >
             <.link_button id="need-more" click="need_more">Need more time</.link_button>
             <.link_button :if={@session.logged_today?} id="undo-session" click="undo_session">
@@ -366,8 +337,25 @@ defmodule SwitchbackWeb.ProgressLive do
         }
       />
 
+      <.week_card
+        :if={@plan && !@finished}
+        strip={@strip}
+        label={@week_label}
+        sum={@week_sum}
+        milestone={@milestone}
+        finish={@week_finish}
+        key={@key}
+      />
+
       <.card :if={@chart?} id="progress-card" aria-labelledby="progress-title">
         <.card_head id="progress-title" title="Done against planned">
+          <p
+            :if={@finished && ProgressView.finished_line(@finished, @today)}
+            id="finished-line"
+            class="text-small text-muted"
+          >
+            {ProgressView.finished_line(@finished, @today)}
+          </p>
           <.progress_key interchange={Enum.any?(@rows, & &1.interchange?)} />
         </.card_head>
         <.progress_chart rows={@rows} scale={@scale} pinned={@pinned} />
@@ -375,6 +363,11 @@ defmodule SwitchbackWeb.ProgressLive do
     </Layouts.app>
     """
   end
+
+  defp progress_ribbon(nil, nil, _finished, ribbon), do: ribbon
+  defp progress_ribbon(nil, _goal, _finished, _ribbon), do: :path
+  defp progress_ribbon(_plan, _goal, nil, ribbon), do: ribbon
+  defp progress_ribbon(_plan, _goal, _finished, _ribbon), do: nil
 
   # The card's actions show when the session field offers Done for today or holds it for the open question.
   defp todo_skill(%{logged_today?: false} = session, today, more_dismissed?, error?) do

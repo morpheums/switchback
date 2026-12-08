@@ -13,18 +13,20 @@ defmodule SwitchbackWeb.Layouts do
 
   @stages [
     profile: {"Skill profile", "Profile"},
+    goal: {"Goal", "Goal"},
     gap: {"Gap analysis", "Gap"},
     path: {"Learning path", "Path"},
     progress: {"Progress check", "Progress"}
   ]
 
   defp stage_path(:profile), do: ~p"/profile"
+  defp stage_path(:goal), do: ~p"/goal"
   defp stage_path(:gap), do: ~p"/gap"
   defp stage_path(:path), do: ~p"/path"
   defp stage_path(:progress), do: ~p"/progress"
 
   @doc """
-  Renders the app shell: skip links, the top bar with the four stage tabs and the goal,
+  Renders the app shell: skip links, the top bar with the five stage tabs and the goal chip,
   the work column and the coach column.
 
   ## Examples
@@ -53,9 +55,9 @@ defmodule SwitchbackWeb.Layouts do
     default: nil,
     doc: "the one stage tab that holds the place to continue (UX-47); nil on Start"
 
-  attr :goal, :any, default: nil, doc: "the learner's `%Goal{}` for the running head, or nil"
-  attr :goal_link, :boolean, default: true, doc: "false on Goal, where Change goal would lead"
-  attr :head, :boolean, default: true, doc: "false leaves out the running head (Start)"
+  attr :goal, :any, default: nil, doc: "the learner's `%Goal{}` for the goal chip, or nil"
+  attr :goal_link, :boolean, default: true, doc: "false on Goal, where the chip would lead"
+  attr :head, :boolean, default: true, doc: "false leaves out the goal chip (Start)"
 
   attr :stage_links, :boolean,
     default: true,
@@ -104,7 +106,7 @@ defmodule SwitchbackWeb.Layouts do
           aria-label="Stages"
           class="flex shrink-0 overflow-x-auto [scrollbar-width:none] max-[1023px]:order-3 max-[1023px]:w-full max-[1023px]:border-t max-[1023px]:border-shell-hover"
         >
-          <ol class="flex max-[1023px]:grid max-[1023px]:w-full max-[1023px]:grid-cols-4">
+          <ol class="flex max-[1023px]:grid max-[1023px]:w-full max-[1023px]:grid-cols-5">
             <li :for={{{key, {label, short}}, index} <- @stages} class="flex">
               <.link
                 :if={@stage_links}
@@ -557,7 +559,7 @@ defmodule SwitchbackWeb.Layouts do
   end
 
   defp tab_layout do
-    "h-(--shell-h) max-[1023px]:h-12 max-[1023px]:justify-center max-[760px]:h-15 max-[760px]:flex-col max-[760px]:gap-1 max-[760px]:px-1 max-[760px]:text-small"
+    "h-(--shell-h) max-[1023px]:h-12 max-[1023px]:justify-center max-[760px]:h-17 max-[760px]:flex-col max-[760px]:gap-1 max-[760px]:px-1 max-[760px]:pt-4.5 max-[760px]:text-small"
   end
 
   attr :goal, :any, default: nil
@@ -568,27 +570,45 @@ defmodule SwitchbackWeb.Layouts do
     assigns = assign(assigns, distance: goal_distance(assigns.home_stack, assigns.goal))
 
     ~H"""
-    <p
-      :if={@goal}
-      id="running-head"
-      class={head_class()}
-    >
-      <span class="min-w-0 truncate">
-        <span class="text-on-shell-muted">Your goal:</span>
-        <strong class="font-semibold text-on-shell">{Switchback.Tiers.target_name(@goal.title)}</strong>
-      </span>
-      <SwitchbackWeb.DistanceBadge.badge
-        :if={@distance}
-        distance={@distance}
-        variant={:dark}
-        class="shrink-0"
-      />
-      <.link :if={@link} id="change-goal" navigate={~p"/goal"} class={bar_link()}>Change goal</.link>
-    </p>
-    <p :if={!@goal} id="no-goal" class={head_class()}>
-      <span class="text-on-shell-muted">No goal yet</span>
-      <.link :if={@link} id="set-goal" navigate={~p"/goal"} class={bar_link()}>Set a goal</.link>
-    </p>
+    <div :if={@goal} id="running-head" class={head_class()}>
+      <.link :if={@link} id="change-goal" navigate={~p"/goal"} class={[chip(), chip_hover()]}>
+        <.chip_goal goal={@goal} distance={@distance} />
+        <span class="sr-only">, open Goal</span>
+        <.icon name="hero-chevron-right-micro" class="size-4 shrink-0 text-on-shell-muted" />
+      </.link>
+      <p :if={!@link} class={chip()}>
+        <.chip_goal goal={@goal} distance={@distance} />
+      </p>
+    </div>
+    <div :if={!@goal} id="no-goal" class={head_class()}>
+      <.link :if={@link} id="set-goal" navigate={~p"/goal"} class={[chip(), chip_hover()]}>
+        <span class="text-on-shell-muted">No goal yet</span>
+        <span aria-hidden="true" class="text-on-shell-muted">·</span>
+        <span class="font-semibold text-on-shell">Set a goal</span>
+        <.icon name="hero-chevron-right-micro" class="size-4 shrink-0 text-on-shell-muted" />
+      </.link>
+      <p :if={!@link} class={chip()}>
+        <span class="text-on-shell-muted">No goal yet</span>
+      </p>
+    </div>
+    """
+  end
+
+  attr :goal, :any, required: true
+  attr :distance, :atom, default: nil
+
+  defp chip_goal(assigns) do
+    ~H"""
+    <span class="shrink-0 text-on-shell-muted">Goal</span>
+    <strong class="min-w-0 truncate font-semibold text-on-shell">
+      {Switchback.Tiers.target_name(@goal.title)}
+    </strong>
+    <SwitchbackWeb.DistanceBadge.badge
+      :if={@distance}
+      distance={@distance}
+      variant={:dark}
+      class="shrink-0"
+    />
     """
   end
 
@@ -601,8 +621,12 @@ defmodule SwitchbackWeb.Layouts do
     "ml-auto flex min-w-0 items-center gap-x-3.5 text-small whitespace-nowrap max-[1179px]:order-4 max-[1179px]:w-full max-[1179px]:border-t max-[1179px]:border-shell-hover max-[1179px]:py-2.5 max-[1023px]:px-(--pad)"
   end
 
-  defp bar_link do
-    "shrink-0 rounded-xs text-on-shell-muted underline decoration-on-shell-muted/60 underline-offset-3 transition-colors duration-(--dur-fast) hover:text-on-shell hover:decoration-on-shell focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-shell"
+  defp chip do
+    "flex h-8.5 max-w-full min-w-0 items-center gap-2.5 rounded-md border-[1.5px] border-on-shell/38 px-3 text-small"
+  end
+
+  defp chip_hover do
+    "transition-colors duration-(--dur-fast) hover:bg-on-shell/8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-shell"
   end
 
   defp skip_class do

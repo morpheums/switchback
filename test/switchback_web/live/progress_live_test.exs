@@ -152,12 +152,10 @@ defmodule SwitchbackWeb.ProgressLiveTest do
   end
 
   describe "before a path exists" do
-    test "says so and points at the Learning path", %{conn: conn} do
+    test "the bare head points at the Learning path", %{conn: conn} do
       {:ok, view, _html} = live(conn, "/progress")
 
-      assert text(view, "#progress-no-path") =~
-               "Your first session appears here once you have a path."
-
+      refute has_element?(view, "#chapter h1 ~ *")
       assert has_element?(view, "#continue-field-title", "Next: your learning path")
       assert has_element?(view, "#to-path", "Open Learning path")
     end
@@ -167,7 +165,7 @@ defmodule SwitchbackWeb.ProgressLiveTest do
 
       {:ok, view, _html} = live(conn, "/progress")
 
-      assert has_element?(view, "#progress-no-path")
+      assert has_element?(view, "#continue-field #to-path")
       refute has_element?(view, "#done-today")
       refute has_element?(view, "#done-early")
     end
@@ -291,6 +289,20 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       refute has_element?(view, "#week-key li[data-state=missed]")
       assert has_element?(view, "#week-key li[data-state=today]")
       assert has_element?(view, "#last-week")
+    end
+
+    test "the week strip, its count, the milestone and the finish sit in their own This week card below Today's session",
+         %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      refute has_element?(view, "#chapter #week-strip")
+      assert has_element?(view, "#week-card #week-title", "This week")
+
+      for id <- ~w(week-strip week-key last-week milestone week-finish),
+          do: assert(has_element?(view, "#week-card ##{id}"), id)
+
+      assert has_element?(view, "#week-finish", "On plan, finish")
+      assert has_element?(view, "#session-card + #week-card")
     end
 
     test "Ctrl+Enter logs the session, through the hook on the page", %{conn: conn, scope: scope} do
@@ -459,9 +471,7 @@ defmodule SwitchbackWeb.ProgressLiveTest do
     test "asks once the planned sessions are used", %{conn: conn} do
       {:ok, view, _html} = live(conn, "/progress")
 
-      assert has_element?(view, "#done-or-more-title", "Done, or need more?")
-      assert text(view, "#done-or-more") =~ "You have done the"
-      assert text(view, "#done-or-more") =~ "sessions planned for Elixir."
+      assert has_element?(view, "#done-or-more-title", "Done with Elixir, or need more?")
       assert has_element?(view, "#done-with-step", "Done with Elixir")
       assert has_element?(view, "#need-more", "Need more time")
 
@@ -712,7 +722,7 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       {:ok, view, _html} = live(conn, "/progress")
 
       assert text(view, "#finished-title") =~ "All steps done. Finished"
-      assert text(view, "#finished") =~ "4 steps"
+      assert text(view, "#progress-card #finished-line") =~ "4 steps"
       refute has_element?(view, "#done-today")
       refute has_element?(view, "#done-early")
     end
@@ -767,7 +777,7 @@ defmodule SwitchbackWeb.ProgressLiveTest do
     skills: skills
   } do
     {:ok, view, _html} = live(conn, ~p"/progress")
-    assert has_element?(view, "#progress-no-path")
+    assert has_element?(view, "#continue-field #to-path")
 
     {:ok, _} =
       Switchback.Coach.Tools.dispatch(scope, "set_goal", %{
@@ -776,7 +786,7 @@ defmodule SwitchbackWeb.ProgressLiveTest do
         "skills" => [%{"skill_id" => skills["Phoenix"].id, "target_level" => 3}]
       })
 
-    refute has_element?(view, "#progress-no-path")
+    refute has_element?(view, "#continue-field #to-path")
     assert has_element?(view, "#session-card")
   end
 end

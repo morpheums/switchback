@@ -44,15 +44,11 @@ defmodule SwitchbackWeb.SessionComponents do
           "Day off today. Next session #{Format.weekday_date(assigns.today.next_session, assigns.date)}",
         else: "Today: #{session.step.skill_name}, session #{session.number} of #{session.planned}"
 
-    meta =
-      if day_off?,
-        do: "Up next: #{session.step.skill_name}, session #{session.number} of #{session.planned}"
-
-    assigns = assign(assigns, session: session, day_off?: day_off?, title: title, meta: meta)
+    assigns = assign(assigns, session: session, day_off?: day_off?, title: title)
 
     ~H"""
-    <.continue_field :if={@confirm?} title={@title} meta={@meta} />
-    <.continue_field :if={!@confirm?} title={@title} meta={@meta}>
+    <.continue_field :if={@confirm?} title={@title} />
+    <.continue_field :if={!@confirm?} title={@title}>
       <%= cond do %>
         <% @error? -> %>
           <p
@@ -132,15 +128,6 @@ defmodule SwitchbackWeb.SessionComponents do
           >
             <.icon name="hero-check-circle" class="size-4" /> Done for today
           </.button>
-          <p
-            id="done-hint"
-            class="basis-full text-right text-caption text-muted max-[900px]:hidden"
-          >
-            or press
-            <.kbd>Ctrl</.kbd>
-
-            <.kbd>Enter</.kbd>
-          </p>
           <span id="done-key" hidden phx-hook=".DoneKey"></span>
       <% end %>
     </.continue_field>
@@ -163,16 +150,6 @@ defmodule SwitchbackWeb.SessionComponents do
     """
   end
 
-  slot :inner_block, required: true
-
-  defp kbd(assigns) do
-    ~H"""
-    <kbd class="rounded-[3px] border border-line-strong bg-page px-1.5 font-sans text-tick font-semibold text-ink-2">
-      {render_slot(@inner_block)}
-    </kbd>
-    """
-  end
-
   # `<.link>` raises on a scheme outside its allow-list unless it is given as `{scheme, rest}`.
   defp vscode_href do
     query = URI.encode_query(%{prompt: McpController.today_command()}, :rfc3986)
@@ -184,14 +161,12 @@ defmodule SwitchbackWeb.SessionComponents do
   defp logged_by(:editor), do: "by your coding agent"
 
   attr :today, :map, default: nil, doc: "`Paths.today/2`, or nil"
-  attr :date, Date, required: true
-  attr :minutes, :integer, required: true
 
   def session_link(assigns) do
-    assigns = assign(assigns, :view, link_view(assigns.today, assigns.date, assigns.minutes))
+    assigns = assign(assigns, :view, link_view(assigns.today))
 
     ~H"""
-    <.continue_field title={@view.title} meta={@view.meta}>
+    <.continue_field title={@view.title}>
       <.button id="to-progress" navigate={~p"/progress"} variant="go">
         Go to today's session <.icon name="hero-arrow-right" class="size-3.5" />
       </.button>
@@ -199,79 +174,87 @@ defmodule SwitchbackWeb.SessionComponents do
     """
   end
 
-  defp link_view(%{session: %{prompt?: true} = session}, _date, _minutes),
+  defp link_view(%{session: %{prompt?: true} = session}),
+    do: %{title: done_or_more(session.step.skill_name)}
+
+  defp link_view(%{session: %{logged_today?: false}, day_off?: true} = today),
+    do: %{title: "Day off today. Next session #{short_date(today.next_session)}"}
+
+  defp link_view(%{session: %{} = session}),
     do: %{
-      title: "Done, or need more?",
-      meta:
-        "You have done the #{session.planned} sessions planned for #{session.step.skill_name}."
+      title: "Today: #{session.step.skill_name}, session #{session.number} of #{session.planned}"
     }
 
-  defp link_view(%{session: %{logged_today?: false}, day_off?: true} = today, _date, _minutes),
-    do: %{
-      title: "Day off today. Next session #{short_date(today.next_session)}",
-      meta:
-        "Up next: #{today.session.step.skill_name}, session #{today.session.number} of #{today.session.planned}."
-    }
+  defp link_view(_today), do: %{title: "Next: your progress check"}
 
-  defp link_view(%{session: %{} = session}, date, minutes),
-    do: %{
-      title: "Today: #{session.step.skill_name}, session #{session.number} of #{session.planned}",
-      meta: "#{short_date(date)} · #{minutes}\u00A0minutes"
-    }
-
-  defp link_view(_today, _date, _minutes),
-    do: %{
-      title: "Next: your progress check",
-      meta: "Your sessions and your finish date are there."
-    }
+  @doc "The title of the question asked once a step's planned sessions are done."
+  @spec done_or_more(String.t()) :: String.t()
+  def done_or_more(skill), do: "Done with #{skill}, or need more?"
 
   attr :strip, :list, required: true, doc: "`StudyDays.strip/4` days"
   attr :label, :string, required: true
   attr :sum, :any, required: true, doc: "`{done, planned}`"
-  attr :sum_label, :string, required: true
   attr :milestone, :string, default: nil
+  attr :finish, :map, default: nil, doc: "`%{on_plan?, date}`, or nil"
   attr :key, :list, required: true, doc: "the day states the strip shows"
 
-  def week_strip(assigns) do
+  def week_card(assigns) do
     ~H"""
-    <div class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
-      <ol id="week-strip" aria-label={@label} class="flex gap-1">
-        <li
-          :for={day <- @strip}
-          data-state={day.state}
-          class="grid w-7.5 justify-items-center gap-0.5 text-tick text-muted"
-        >
-          <.day_dot state={day.state} class="size-6.5 text-tick">
-            <.icon :if={day.state == :done} name="hero-check-micro" class="size-3" />
-            <span :if={day.state == :off} aria-hidden="true">–</span>
-            <%= if day.state not in [:done, :off] do %>
-              {day.date.day}
-            <% end %>
-          </.day_dot>
-          <span aria-hidden="true" class={day.state == :today && "font-bold text-ink"}>
-            {day.letter}
+    <.card id="week-card" aria-labelledby="week-title">
+      <.card_head id="week-title" title={@label}>
+        <p id="week-line" class="text-small text-muted">
+          <b :if={elem(@sum, 1) > 0} id="last-week" class="font-semibold text-ink">
+            {elem(@sum, 0)} of {elem(@sum, 1)} sessions
+          </b>
+          <span :if={@milestone && elem(@sum, 1) > 0} aria-hidden="true">·</span>
+          <span :if={@milestone} id="milestone">{@milestone}</span>
+          <span :if={@finish && (@milestone || elem(@sum, 1) > 0)} aria-hidden="true">·</span>
+          <span :if={@finish} id="week-finish">
+            {if @finish.on_plan?, do: "On plan, finish", else: "Finish"}
+            <b class="font-semibold text-ink">{@finish.date}</b>
           </span>
-          <span class="sr-only">
-            {Calendar.strftime(day.date, "%-d %b")}: {day_word(day.state)}
-          </span>
-        </li>
-      </ol>
-      <div class="text-small leading-snug text-muted">
-        <p :if={elem(@sum, 1) > 0} id="last-week">
-          <b class="font-semibold text-ink">{elem(@sum, 0)} of {elem(@sum, 1)} sessions {@sum_label}</b>
         </p>
-        <p :if={@milestone} id="milestone">{@milestone}</p>
+      </.card_head>
+      <div class="flex flex-col gap-3 px-5 pb-4.5">
+        <.week_strip strip={@strip} label={@label} key={@key} />
       </div>
-      <ul
-        id="week-key"
-        class="flex basis-full flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted"
+    </.card>
+    """
+  end
+
+  attr :strip, :list, required: true
+  attr :label, :string, required: true
+  attr :key, :list, required: true
+
+  defp week_strip(assigns) do
+    ~H"""
+    <ol id="week-strip" aria-label={@label} class="flex gap-1">
+      <li
+        :for={day <- @strip}
+        data-state={day.state}
+        class="grid w-7.5 justify-items-center gap-0.5 text-tick text-muted"
       >
-        <li :for={state <- @key} data-state={state} class="flex items-center gap-1.5">
-          <span :if={state == :off} aria-hidden="true" class="w-2.5 text-center">–</span>
-          <.day_dot :if={state != :off} state={state} class="size-2.5" />{key_word(state)}
-        </li>
-      </ul>
-    </div>
+        <.day_dot state={day.state} class="size-6.5 text-tick">
+          <.icon :if={day.state == :done} name="hero-check-micro" class="size-3" />
+          <span :if={day.state == :off} aria-hidden="true">–</span>
+          <%= if day.state not in [:done, :off] do %>
+            {day.date.day}
+          <% end %>
+        </.day_dot>
+        <span aria-hidden="true" class={day.state == :today && "font-bold text-ink"}>
+          {day.letter}
+        </span>
+        <span class="sr-only">
+          {Calendar.strftime(day.date, "%-d %b")}: {day_word(day.state)}
+        </span>
+      </li>
+    </ol>
+    <ul id="week-key" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted">
+      <li :for={state <- @key} data-state={state} class="flex items-center gap-1.5">
+        <span :if={state == :off} aria-hidden="true" class="w-2.5 text-center">–</span>
+        <.day_dot :if={state != :off} state={state} class="size-2.5" />{key_word(state)}
+      </li>
+    </ul>
     """
   end
 
@@ -332,28 +315,28 @@ defmodule SwitchbackWeb.SessionComponents do
     <.card id="session-card" aria-labelledby="session-card-title">
       <.card_head id="session-card-title" title="Today's session">
         <:tools>
-          <div class="flex min-h-10 flex-wrap items-center justify-end gap-x-2.5 gap-y-2">
-            <.link_button
-              :if={@todo}
-              id="vscode-connect"
-              click={JS.dispatch("click", to: "#agent-connect-open")}
-            >
-              <.icon name="hero-link" class="size-4" /> Connect your coding agent
-            </.link_button>
-            <.button
-              :if={@todo}
-              id="open-in-vscode"
-              href={vscode_href()}
-              aria-describedby="vscode-help"
-            >
-              <img src={~p"/images/vscode.svg"} alt="" class="size-5" /> Open in VS Code
-            </.button>
-          </div>
+          <.link_button
+            :if={@todo}
+            id="vscode-connect"
+            variant="small"
+            click={JS.dispatch("click", to: "#agent-connect-open")}
+          >
+            <.icon name="hero-link" class="size-3.5" /> Connect your coding agent
+          </.link_button>
+          <.button
+            :if={@todo}
+            id="open-in-vscode"
+            variant="small-filled"
+            href={vscode_href()}
+            aria-describedby="vscode-help"
+          >
+            <img src={~p"/images/vscode.svg"} alt="" class="size-4" /> Open in VS Code
+          </.button>
+          <span :if={@todo} id="vscode-help" class="sr-only">
+            Opens Claude Code with today's prompt typed in. Press Enter to start.
+          </span>
         </:tools>
       </.card_head>
-      <p :if={@todo} id="vscode-help" class="-mt-1 px-5 pb-3 text-right text-small text-muted">
-        Opens Claude Code with today's prompt typed in. Press Enter to start.
-      </p>
       <div
         class="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-4 px-5"
         style={"--fam: var(--color-family-#{@card.skill.kind})"}
@@ -566,13 +549,9 @@ defmodule SwitchbackWeb.SessionComponents do
 
   defp see_path(assigns) do
     ~H"""
-    <.link
-      id="see-path"
-      navigate={~p"/path"}
-      class="ml-auto text-ink-2 underline decoration-line-strong underline-offset-3 hover:decoration-muted max-[560px]:ml-0"
-    >
+    <.button id="see-path" navigate={~p"/path"} variant="small" class="ml-auto max-[560px]:ml-0">
       See the whole path
-    </.link>
+    </.button>
     """
   end
 end

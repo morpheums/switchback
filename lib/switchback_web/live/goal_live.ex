@@ -6,7 +6,6 @@ defmodule SwitchbackWeb.GoalLive do
   alias Switchback.Paths
   alias Switchback.Skills
   alias Switchback.Skills.TemplateRank
-  alias Switchback.Tiers
   alias SwitchbackWeb.ActionError
   alias SwitchbackWeb.PageContext
   alias SwitchbackWeb.Params
@@ -360,32 +359,16 @@ defmodule SwitchbackWeb.GoalLive do
       |> Enum.sort_by(&{&1.group.index, &1.position})
 
     socket
-    |> PageContext.assign()
+    |> PageContext.assign(:goal)
     |> assign(
       goal: goal,
       held: Map.new(profile, &{&1.skill.name, &1.level}),
       saved_levels: Map.new(goal_skills, &{&1.skill_id, &1.target_level}),
-      distance: goal && Tiers.distance_to_stack(scope.learner.home_stack, goal.target_stack),
       total: length(rows),
-      counts: counts(goal_skills, held),
+      kinds: goal_skills |> Enum.map(& &1.skill.kind) |> Enum.uniq(),
       order: Enum.map(rows, & &1.skill_id)
     )
     |> stream(:goal_skills, items(rows, impacts), reset: true)
-  end
-
-  defp counts(goal_skills, held) do
-    {at, part, new} =
-      Enum.reduce(goal_skills, {0, [], 0}, fn %{skill: skill, target_level: target},
-                                              {at, part, new} ->
-        case Map.get(held, skill.id) do
-          nil -> {at, part, new + 1}
-          level when level >= target -> {at + 1, part, new}
-          _ -> {at, [skill.name | part], new}
-        end
-      end)
-
-    kinds = goal_skills |> Enum.map(& &1.skill.kind) |> Enum.uniq()
-    %{at: at, part: Enum.reverse(part), new: new, kinds: kinds}
   end
 
   # Group headers and draft impact lines are stream items too, so the table body stays one stream.
@@ -446,21 +429,14 @@ defmodule SwitchbackWeb.GoalLive do
       flash={@flash}
       current_scope={@current_scope}
       socket={@socket}
-      active={:profile}
+      active={:goal}
       done={@marks.done}
       ribbon={@marks.ribbon}
       goal={@goal}
       goal_link={false}
       hero="your goal"
     >
-      <.goal_chapter
-        goal={@goal}
-        total={@total}
-        counts={@counts}
-        distance={@distance}
-        picking={@stack != nil}
-        current_scope={@current_scope}
-      />
+      <.goal_chapter goal={@goal} picking={@stack != nil} />
       <.focus_listener />
 
       <.toast :if={@toast} id="goal-toast" on_undo="undo" on_close="close_toast">
@@ -488,7 +464,7 @@ defmodule SwitchbackWeb.GoalLive do
       <.skills_card
         goal={@goal}
         total={@total}
-        kinds={@counts.kinds}
+        kinds={@kinds}
         action_error={@action_error}
         add_form={@add_form}
         results?={@results?}

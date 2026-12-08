@@ -43,12 +43,20 @@ defmodule SwitchbackWeb.GoalChooser do
     ~H"""
     <section id="goal-chooser" aria-labelledby="chooser-title" class="flex flex-col gap-3.5">
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h2
-          id="chooser-title"
-          class={["text-title font-semibold tracking-title", !@goal && "sr-only"]}
-        >
+        <h2 id="chooser-title" class="sr-only">
           {if @goal, do: "Switch to another goal", else: "Set your goal"}
         </h2>
+        <p :if={@goal} id="goal-title" class="min-w-0 text-title font-semibold tracking-title">
+          {@goal.title}
+          <span
+            :if={@home_stack}
+            id="goal-home"
+            data-home={@home_stack}
+            class="ml-1.5 text-small font-normal tracking-normal text-muted"
+          >
+            from {@home_stack}
+          </span>
+        </p>
         <.button
           :if={@goal}
           id="change-goal-toggle"
@@ -260,20 +268,27 @@ defmodule SwitchbackWeb.GoalChooser do
         <h3 id="step-stack-title" class="text-lg font-bold tracking-title">
           Where are you switching to?
         </h3>
-        <p :if={@home_stack} id="home-stack-line" class="mt-0.5 text-small text-muted">
-          From <b class="font-semibold text-ink-2">{@home_stack}</b>, your home stack on Skill profile.
-          <.link
-            navigate={~p"/profile"}
-            class="text-ink underline underline-offset-3"
-          >Change</.link>
+        <p
+          :if={@home_stack}
+          id="home-stack-line"
+          class="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-small text-muted"
+        >
+          <span>
+            From <b class="font-semibold text-ink-2">{@home_stack}</b>, your home stack on Skill profile.
+          </span>
+          <.button id="open-profile" navigate={~p"/profile"} variant="small">
+            Open Skill profile
+          </.button>
         </p>
-        <p :if={!@home_stack} id="stack-fallback" class="mt-0.5 text-small text-muted">
-          No home stack yet, so these are not sorted by distance. Add your skills on
-          <.link
-            navigate={~p"/profile"}
-            class="text-ink underline underline-offset-3"
-          >Skill profile</.link>
-          to see how far each is.
+        <p
+          :if={!@home_stack}
+          id="stack-fallback"
+          class="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-small text-muted"
+        >
+          <span>No home stack yet, so these are not sorted by distance.</span>
+          <.button id="add-your-skills" navigate={~p"/profile"} variant="small">
+            Add your skills
+          </.button>
         </p>
         <div
           id="stack-tiles"
