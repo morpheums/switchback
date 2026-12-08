@@ -44,7 +44,7 @@ defmodule SwitchbackWeb.AgentConnect do
           type="text"
           readonly
           aria-label="Your token"
-          class="h-9 w-full rounded-sm border border-line-strong bg-page px-2 font-mono text-small text-ink focus-visible:outline-2 focus-visible:outline-ink"
+          class="h-9 w-full rounded-sm border border-line-control bg-page px-2 font-mono text-small text-ink focus-visible:outline-2 focus-visible:outline-ink"
         />
       </div>
       <div class="mt-4 flex flex-wrap justify-end gap-2">
