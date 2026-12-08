@@ -74,7 +74,7 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
 
 ## Editor path (addition section 10)
 
-- **Connect Claude Code to `/mcp`.** From a scratch folder, with `mix dev` running, use the command in the account menu (Connect your coding agent): export the copied token, then run the `claude mcp add` line. Run `/mcp` in Claude Code to see it connected, then run the `today` prompt. It is listed as `/switchback:today (MCP)` and typed as `/mcp__switchback__today`; this form comes from a docs summary and is unverified. Report which handshake it used and any tool it refused.
+- **Connect Claude Code to `/mcp` (done 2026-12-08).** You connected it and typed `/mcp__switchback__today`, which works; read_overview, todays_session, search_skills and record_progress all answered. Since TASK-129 the account menu's Copy command copies the whole `claude mcp add` line with your token, so there is nothing to export first. The test logged 5 minutes on SQL (session_logs id 6): undo it on Progress if you do not want it counted.
 
 ## Recording (addition section 10)
 
