@@ -2352,3 +2352,8 @@ The signed plan and the owner's overrides are built. These are the calls they le
   - The merged tree passes `mix precommit` (1140).
   - The owner ran tmp/gate.sh with `!`, because auto mode refused it for me. The gate is back on (true).
   - To reverse: set the task back to IN_PROGRESS.
+- **TASK-139: the design agents' early Bash writes (2026-12-08).**
+  - Before TASK-139 existed, the task guard refused designer-side's file writes ("No task is IN_PROGRESS"). It wrote its render harness (tmp/parity/render_test.exs and tmp/parity/patch/*.js) with Bash heredocs instead, and disclosed this itself.
+  - The files are gitignored scratch, inside tmp/, and nothing touched lib/ or test/. They stay.
+  - From then on, writes go through the guard. TASK-139 is IN_PROGRESS and lists each scratch file by exact path, because the guard matches literal tokens, not globs.
+  - To reverse: delete tmp/parity/.
