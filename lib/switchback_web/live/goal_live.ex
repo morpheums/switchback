@@ -195,8 +195,7 @@ defmodule SwitchbackWeb.GoalLive do
     scope = socket.assigns.current_scope
 
     with {:ok, skill_id} <- Params.parse_id(params["skill_id"]),
-         %{skill: skill, target_level: was} <-
-           Enum.find(Learners.list_goal_skills(scope), &(&1.skill_id == skill_id)),
+         {:ok, %{skill: skill, target_level: was}} <- Learners.fetch_goal_skill(scope, skill_id),
          {:ok, row} <-
            Learners.add_goal_skill(scope, %{skill_id: skill_id, target_level: params["level"]}) do
       drafts = Map.delete(socket.assigns.drafts, skill_id)
@@ -229,8 +228,7 @@ defmodule SwitchbackWeb.GoalLive do
     scope = socket.assigns.current_scope
 
     with {:ok, skill_id} <- Params.parse_id(id),
-         %{target_level: level, skill: skill} <-
-           Enum.find(Learners.list_goal_skills(scope), &(&1.skill_id == skill_id)),
+         {:ok, %{target_level: level, skill: skill}} <- Learners.fetch_goal_skill(scope, skill_id),
          {:ok, _row} <- Learners.remove_goal_skill(scope, skill_id) do
       target = next_focus(socket.assigns.order, skill_id)
 

@@ -95,6 +95,89 @@ defmodule Switchback.Learners.GoalTest do
     end
   end
 
+  def forward_query(_event, _measurements, %{source: source}, test) do
+    if self() == test, do: send(test, {:query, source})
+  end
+
+  defp skill_reads(fun) do
+    id = {__MODULE__, make_ref()}
+    :ok = :telemetry.attach(id, [:switchback, :repo, :query], &__MODULE__.forward_query/4, self())
+    result = fun.()
+    :telemetry.detach(id)
+    {result, count_skill_reads(0)}
+  end
+
+  defp count_skill_reads(n) do
+    receive do
+      {:query, "skills"} -> count_skill_reads(n + 1)
+      {:query, _other} -> count_skill_reads(n)
+    after
+      0 -> n
+    end
+  end
+
+  describe "set_goal reads the skills table a fixed number of times" do
+    test "a manual goal checks all its skills' visibility in one query", %{a: a} do
+      rows =
+        for n <- 1..5 do
+          extra =
+            Repo.insert!(%Skill{
+              name: "Extra #{n}",
+              slug: "extra-#{n}",
+              kind: :tool,
+              base_hours: 1.0
+            })
+
+          %{skill_id: extra.id, target_level: 2}
+        end
+
+      {result, reads} =
+        skill_reads(fn -> Learners.set_goal(a, %{kind: :project, title: "X", skills: rows}) end)
+
+      assert {:ok, _} = result
+      assert length(Learners.list_goal_skills(a)) == 5
+      assert reads == 1
+    end
+
+    test "a template goal finds its skills by name in one query and checks them in one", %{a: a} do
+      {result, reads} =
+        skill_reads(fn -> Learners.set_goal(a, %{template: "backend-engineer"}) end)
+
+      assert {:ok, _} = result
+      assert length(Learners.list_goal_skills(a)) == 3
+      assert reads == 2
+    end
+  end
+
+  describe "fetch_goal_skill/2" do
+    test "finds the scope's own live row with its skill, and nothing else", %{
+      a: a,
+      b: b,
+      skills: skills
+    } do
+      git = skill(skills, "Git")
+      assert {:error, :not_found} = Learners.fetch_goal_skill(a, git.id)
+
+      {:ok, _} = set_manual(a, git)
+
+      {:ok, _} =
+        Learners.set_goal(b, %{
+          kind: :project,
+          title: "B",
+          skills: [%{skill_id: git.id, target_level: 5}]
+        })
+
+      assert {:ok, %GoalSkill{target_level: 3, skill: %Skill{name: "Git"}}} =
+               Learners.fetch_goal_skill(a, git.id)
+
+      assert {:ok, %GoalSkill{target_level: 5}} = Learners.fetch_goal_skill(b, git.id)
+      assert {:error, :not_found} = Learners.fetch_goal_skill(a, skill(skills, "SQL").id)
+
+      {:ok, _} = Learners.remove_goal_skill(a, git.id)
+      assert {:error, :not_found} = Learners.fetch_goal_skill(a, git.id)
+    end
+  end
+
   describe "goal skills" do
     test "add needs a goal, a visible skill and a valid level", %{a: a, skills: skills} do
       git = skill(skills, "Git")

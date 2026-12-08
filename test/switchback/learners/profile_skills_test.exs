@@ -160,6 +160,19 @@ defmodule Switchback.Learners.ProfileSkillsTest do
     assert Repo.get!(ProfileSkill, row.id).level == 3
   end
 
+  test "fetch_profile_skill/2 returns the scope's own row with its skill, not another's", %{
+    a: a,
+    b: b,
+    skill: skill
+  } do
+    {:ok, _} = Learners.put_profile_skill(b, %{skill_id: skill.id, level: 3})
+
+    assert {:ok, %ProfileSkill{level: 3, skill: %Skill{name: "Elixir"}}} =
+             Learners.fetch_profile_skill(b, skill.id)
+
+    assert {:error, :not_found} = Learners.fetch_profile_skill(a, skill.id)
+  end
+
   test "confirm one and confirm all clear the inferred mark", %{a: a, skill: skill} do
     other = Repo.insert!(%Skill{name: "Rust", slug: "rust", kind: :language, base_hours: 10.0})
     {:ok, _} = Learners.put_profile_skill(a, %{skill_id: skill.id, level: 2})

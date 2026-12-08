@@ -149,8 +149,7 @@ defmodule SwitchbackWeb.GapLive do
     scope = socket.assigns.current_scope
 
     with {:ok, skill_id} <- Params.parse_id(id),
-         %{target_level: level, skill: skill} <-
-           Enum.find(Learners.list_goal_skills(scope), &(&1.skill_id == skill_id)),
+         {:ok, %{target_level: level, skill: skill}} <- Learners.fetch_goal_skill(scope, skill_id),
          {:ok, _row} <- Learners.remove_goal_skill(scope, skill_id) do
       focus = next_focus(socket.assigns.order, skill_id)
       socket = load(socket)
