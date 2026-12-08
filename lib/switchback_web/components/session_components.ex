@@ -97,24 +97,31 @@ defmodule SwitchbackWeb.SessionComponents do
         <% @day_off? -> %>
           <.link_button id="study-anyway" click="log_session">Study anyway</.link_button>
         <% true -> %>
-          <p
-            :if={@completed}
-            id="step-completed"
-            class="flex basis-full flex-wrap items-center justify-end gap-x-3 gap-y-1 text-small text-ink-2 max-[900px]:justify-start"
+          <%!-- Always rendered, so screen readers announce the completed line when it appears --%>
+          <div
+            id="step-completed-status"
+            role="status"
+            class={if(@completed, do: "basis-full", else: "sr-only")}
           >
-            <span class="inline-flex items-center gap-2">
-              <.icon name="hero-check-circle" class="size-4 shrink-0" />
-              {@completed}
-            </span>
-            <.link_button
-              :if={@undo_complete?}
-              id="undo-complete"
-              variant="small"
-              click="undo_complete"
+            <p
+              :if={@completed}
+              id="step-completed"
+              class="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-small text-ink-2 max-[900px]:justify-start"
             >
-              Undo
-            </.link_button>
-          </p>
+              <span class="inline-flex items-center gap-2">
+                <.icon name="hero-check-circle" class="size-4 shrink-0" />
+                {@completed}
+              </span>
+              <.link_button
+                :if={@undo_complete?}
+                id="undo-complete"
+                variant="small"
+                click="undo_complete"
+              >
+                Undo
+              </.link_button>
+            </p>
+          </div>
           <.button
             id="done-today"
             type="button"

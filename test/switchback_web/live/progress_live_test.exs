@@ -593,6 +593,21 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       assert_push_event(view, "sb:focus", %{to: "#done-early"})
     end
 
+    test "after Mark done, the completed line is announced and focus lands on its Undo", %{
+      conn: conn
+    } do
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert has_element?(view, ~s(#step-completed-status[role="status"]))
+
+      view |> element("#done-early") |> render_click()
+      view |> element("#confirm-done") |> render_click()
+
+      assert has_element?(view, ~s(#step-completed-status[role="status"] #step-completed))
+      assert has_element?(view, "#step-completed #undo-complete")
+      assert_push_event(view, "sb:focus", %{to: "#undo-complete"})
+    end
+
     test "asking to finish a step that has left the path says so and opens no confirm", %{
       conn: conn,
       scope: scope,
