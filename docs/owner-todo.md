@@ -67,6 +67,10 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
 - **Have-against-need chart (TASK-032):** it was folded into Gap analysis's "Have → need" column (DESIGN 3.19, UX-56). Say if you want it back as its own card; `docs/agent-decisions.md` says how.
 - **Strike any UX item you do not want** in `docs/design/improvements.md` (37 items).
 - **The resume token on the page (TASK-099).** The new "Connect your coding agent" dialog holds no token: "Copy token" asks the server for it on click. But "Copy resume link" already renders the same token in its `data-url` attribute, so the account menu as a whole does not keep the token off the page. The dialog adds no exposure. Say if you want the resume link fetched on click too.
+- **Your two look picks (TASK-126).** Built and checked in the agent's own captures at 1440 and 390 px. Hard-reload `mix dev` and look at:
+  - Progress, today's session: the line ends at the next stop's small station, with "Next stop" and the skill on one row; on the last step it ends at a terminus bar with "Then you're done: finish <date>".
+  - The distance badge on Goal, in the top bar and on the chooser's tiles: Close green, Medium amber, Far red.
+  - The next stop's station is numbered too, so the TASK-059 numbering question above now shows twice on the card: past step 1, the stations read 1 and 2 beside "step 2 of 4". Your answer there covers both.
 
 ## Editor path (addition section 10)
 

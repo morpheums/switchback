@@ -40,6 +40,12 @@ colors:
   transfer-2: "oklch(0.63 0.08 205)"
   transfer-3: "oklch(0.82 0.05 205)"
   danger: "oklch(0.45 0.16 25)"
+  distance-close: "oklch(0.50 0.12 150)"
+  distance-medium: "oklch(0.53 0.11 62)"
+  distance-far: "oklch(0.52 0.18 27)"
+  distance-close-on-dark: "oklch(0.80 0.15 150)"
+  distance-medium-on-dark: "oklch(0.85 0.13 82)"
+  distance-far-on-dark: "oklch(0.73 0.16 27)"
 typography:
   page:
     fontFamily: "Source Sans 3, ui-sans-serif, system-ui, sans-serif"
@@ -208,6 +214,7 @@ A neutral, slightly cool grey world in which every hue has one job.
 - **Estimate Amber** (`partial`, `partial-tint`, `partial-edge`, `partial-ink`): an unconfirmed estimate and a part-way skill. The dashed Estimate chip is tint fill, edge border and ink text. Amber fill never carries text itself; `partial-edge` carries the 3:1 for amber shapes.
 - **Transfer Teal** (`transfer`, `transfer-tint`, `transfer-2`, `transfer-3`): hours saved by what you know. The three steps fill Gap's hours bar (at level, part-way, carries over); `transfer` is the "saved N h" text and the lit helper ring.
 - **Danger** (`danger`): the outline of the one destructive button (Start over), a field error and its 2 px border, an action failure, the error summary's border, the folded rail's failure dot, and the icon of a rejected key or a crash. Never a fill, never a toast.
+- **Distance** (`distance-close`, `distance-medium`, `distance-far`; on the shell `distance-close-on-dark`, `distance-medium-on-dark`, `distance-far-on-dark`): the distance badge only, as a traffic light: green Close, amber Medium, red Far. They sit near Framework Green, Estimate Amber and Signal red in hue, an overlap the owner accepted on 2026-12-08, but they are their own tokens: the badge never borrows `family-framework`, `partial` or `signal`, so each of those keeps one meaning. The word and the bars carry the distance too.
 
 ### Neutral
 - **Anthracite Shell** (`shell`, `shell-hover`, `on-shell`, `on-shell-muted`): the top bar, the toast, the open-row frame outline, Start's `solid` buttons.
@@ -251,6 +258,12 @@ WCAG 2.x ratios, computed on 2026-12-08 from the `@theme` oklch values through O
 | `family-practice` on `page` | 5.9:1 | family names |
 | `family-platform` on `page` | 8.5:1 | family names |
 | `danger` on `page` | 8.1:1 | error text and outlines |
+| `distance-close` on `page` | 5.67:1 | Close badge word, edge and bars |
+| `distance-medium` on `page` | 5.45:1 | Medium badge word, edge and bars |
+| `distance-far` on `page` | 6.04:1 | Far badge word, edge and bars |
+| `distance-close-on-dark` on `shell` | 9.36:1 | Close badge in the running head |
+| `distance-medium-on-dark` on `shell` | 10.36:1 | Medium badge in the running head |
+| `distance-far-on-dark` on `shell` | 6.46:1 | Far badge in the running head |
 | `partial-edge` on `page` | 3.4:1 | the estimate outline, as a graphic |
 | `line-control` on `page`, `sunken`, `coach` | 3.95, 3.67, 3.21:1 | text field edges |
 | `line-graph` on `page` | **2.7:1** | unreached level stops and quiet rings |
@@ -358,6 +371,7 @@ Gently rounded rectangles: controls 8 px (`md`), cards 12 px (`lg`), open frames
 
 ### Distance badge (`distance_badge.ex`)
 - How far the goal stack is from the home stack: one outlined pill with bars and a word ("Far"); the hours multiplier is screen-reader text. Light and dark (in the shell's running head) and tile variants; the chooser tiles use it too.
+- Traffic-light colour (owner's pick, 2026-12-08): the edge, the word and the lit bars take `distance-close` (green), `distance-medium` (amber) or `distance-far` (red) on page, and the `-on-dark` versions in the running head. The background stays page on light and tile, and clear on dark; unlit bars stay `line-strong` (light) and white at 30% (dark). Each word is 4.5:1 or more on its ground, so the edge and bars clear 3:1 (see Contrast); design_system_test checks the six pairs.
 
 ### Gap's hours bar and route table (`gap_components.ex` `summary/1`, `route_rows.ex`)
 - `#gap-summary`: the sum as a heading ("149 h from zero − 36 h you already know = 113 h to learn", with spoken minus and equals), then a 34 px bar: the three teal steps (at level, part-way, carries over) and the hours still to learn as a dashed `ink-2` box with "113 h to learn · N sessions of 20 min", the finish date tagged at its end. A segment with zero hours is not drawn. When a change moves the total, a ghost mark and "was N h" show the old figure.
@@ -372,7 +386,7 @@ Gently rounded rectangles: controls 8 px (`md`), cards 12 px (`lg`), open frames
 
 ### Progress: week strip, session card, done against planned (`session_components.ex`, `charts.ex`)
 - `#week-strip`: seven 26 px day dots with date and weekday: today a solid ink ring, done a check, planned a dashed `line-graph` ring, day off a dash. Its key sits below it in words. Beside it "0 of 5 sessions this week" and when the current skill ends.
-- Session card, "Today's session": the station (signal for today) on a family-colour line, name, meter, family, session count and dates, then label and value rows (What it covers, Why first, Time with the Estimate chip). The continue field holds "Done for today" (go), "I've finished X" (quiet) and the Ctrl Enter hint.
+- Session card, "Today's session": the station (signal for today) on a family-colour line, name, meter, family, session count and dates, then label and value rows (What it covers, Why first, Time with the Estimate chip). The line, in today's family colour, ends at the next stop (owner's pick, 2026-12-08): a small plain station of the next step in its own family colour, then, past a `line` hairline, one row `#next-step` with "Next stop", the next skill's icon and name, its family word in the family colour, its start date and sessions, and "See the whole path" pushed right (on its own line at 390 px). On the last step the line ends at Path's terminus bar and `#session-finish` reads "Then you're done: finish <date>". The line never runs off the card's edge. The continue field holds "Done for today" (go), "I've finished X" (quiet) and the Ctrl Enter hint.
 - Done against planned: a server-rendered table with planned and done bars per skill (`planned-bar-<id>`, `done-bar-<id>`), keyed by shape and fill, with interchange rings where a known skill shortened the step.
 
 ### Coach panel (`coach_components.ex`)
@@ -423,7 +437,7 @@ Gently rounded rectangles: controls 8 px (`md`), cards 12 px (`lg`), open frames
 | Goal | Goal | the goal, its home stack, the counts at level, part-way and new, the distance pill | "Next: see what you can skip", to Gap analysis | The goal skill table, one "Have → need" column | The "Change goal" chooser (open as the hero when there is no goal) |
 | Gap analysis | Gap analysis | skills needed, part-way, new, hours saved; a note naming the estimates behind the numbers | "Next: your learning path", "Open Learning path" | The hours bar, then the route table | Each step's detail; the known skills that shorten nothing, behind "Show them"; "Add a skill"; "Check what I can skip" |
 | Learning path | Learning path | steps, finish date, weeks, minutes a day, hours saved | "Today: <skill>, session N of M", "Go to today's session" | The route line | The schedule card with its budget drawer and history; one open step |
-| Progress check | Progress check | what is next, behind or ahead, the finish | "Today: <skill>, session N of M", "Done for today", "I've finished X" | Today's session card | The week strip beside the lede, done against planned, the next-step line |
+| Progress check | Progress check | what is next, behind or ahead, the finish | "Today: <skill>, session N of M", "Done for today", "I've finished X" | Today's session card, its line ending at the next stop | The week strip beside the lede, done against planned |
 
 Once a path exists the continue marker moves to Progress check (the "Today" tag), and the continue field of Skill profile, Goal and Gap analysis follows it. On a day off the field names the next session and offers "Study anyway". The workspace never depends on the coach.
 
