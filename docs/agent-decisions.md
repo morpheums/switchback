@@ -2460,3 +2460,25 @@ The signed plan and the owner's overrides are built. These are the calls they le
 - **Why.** The owner turned down a robotic voice, then stop-start narration, then narration that described the demo. They approved the product-level script with the male voice "Eric" and a pause after the name.
 - **Evidence.** The owner approved the final cut, `tmp/video/out/switchback-demo-final.mp4`, 2:59.9.
 - **To reverse.** Edit `tmp/video/narration.json` or `captions3.json`, then run `node vo.cjs render Eric`, `build3.py` and `mix.py`.
+
+## 2026-12-08: Session logs and the loop's records, ready to go public (TASK-140)
+
+- **The calls.**
+  - **Logs committed.** The 12 main session logs go in, without the subagent runs; the owner chose this. Ten logs were copied at 00:39; I added this session and the one before it from today.
+  - **Screenshots.** The scrub script let about 430 screenshots through: images inside tool results list the media type after the data, and the file reader stores them as `base64`. It still reported nothing left. I added a pattern for both and made the leak report check for them.
+  - **Slimmer logs.** The script now drops:
+    - diagnostics (API request copies, data-flow and queue records);
+    - repeated static text (skill lists, CLAUDE.md copies);
+    - the structured duplicate of each tool result;
+    - thinking signatures.
+  - **What stays.** Every message, tool call, tool result, hook output and queued user message stays. The main logs went from 283 MB to about 70 MB, so no file reaches GitHub's 50 MB warning.
+  - **Email pattern fix.** The pattern began its match on the `n` of a JSON `\n`, which broke 3 lines. It no longer starts right after a backslash.
+  - **CV terms.** Seven words that appear only in the demo CV were found in the logs. They were added to the private, uncommitted term list without being printed, so they are redacted.
+  - **Nazgul records.** The plan, the task manifests, every reviewer's verdict and the generated docs are copied into `docs/nazgul-records/`. Home paths, emails, listed terms and personal folder names are redacted. Diffs, run logs, checkpoints and `config.json` stay out.
+- **Why.** The brief reviews agentic practice from the logs and asks that paths, emails and account IDs be removed. A commit cannot be taken back.
+- **Evidence.**
+  - The scrub reports nothing left.
+  - Every scrubbed line parses as JSON.
+  - No embedded file is left.
+  - A count-only check of CV terms found no hits after redaction.
+- **To reverse.** Delete `.session-logs/scrubbed/` and `docs/nazgul-records/` in a new commit. The pre-change scrub is in `git log -- scripts/scrub_session_logs.exs`.
