@@ -81,7 +81,12 @@ defmodule SwitchbackWeb.GoalLive do
         {:noreply, ActionError.fail(socket, "That stack could not be used.")}
 
       stack ->
-        roles = socket.assigns.roles |> Enum.filter(&(slug in &1.stacks)) |> rank(socket)
+        roles =
+          socket.assigns.roles
+          |> Enum.filter(&(slug in &1.stacks))
+          |> Enum.map(&Skills.role_in_stack(&1, slug))
+          |> rank(socket)
+
         focus = if roles == [], do: "#stack-own", else: "#set-stack-role"
 
         {:noreply,

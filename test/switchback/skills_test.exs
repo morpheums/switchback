@@ -47,7 +47,7 @@ defmodule Switchback.SkillsTest do
     templates = Skills.list_templates()
     assert length(Enum.filter(templates, &(&1.kind == :role))) >= 8
 
-    for t <- templates, s <- t.skills do
+    for t <- templates, s <- Enum.concat([t.skills | Map.values(t.skills_by_stack)]) do
       assert Skills.get_by_name(s.skill), "#{t.slug}: #{s.skill}"
       assert s.level in 1..5
     end
@@ -70,6 +70,7 @@ defmodule Switchback.SkillsTest do
       assert stacks != [], role.slug
       assert Enum.map(stacks, & &1.slug) == role.stacks
       assert Enum.all?(stacks, &(&1.kind == :stack))
+      assert Map.keys(role.skills_by_stack) -- role.stacks == [], role.slug
     end
 
     react = Skills.get_template("frontend-engineer", "stack-react")
@@ -93,6 +94,24 @@ defmodule Switchback.SkillsTest do
     for foundation <- ["HTML", "CSS"] do
       assert Enum.find_index(names, &(&1 == foundation)) < react, foundation
     end
+  end
+
+  test "Full-stack engineer · Elixir sets the Elixir stack and a web layer, with no Node.js or TypeScript" do
+    {:ok, learner} = Learners.create_learner()
+    scope = Scope.for_learner(learner)
+
+    assert {:ok, %{title: "Full-stack engineer · Elixir"}} =
+             Learners.set_goal(scope, %{template: "fullstack-engineer", stack: "stack-elixir"})
+
+    names = Enum.map(Learners.list_goal_skills(scope), & &1.skill.name)
+    assert ~w(Phoenix LiveView HTML CSS) -- names == []
+    refute "Node.js" in names or "TypeScript" in names
+
+    parts = Skills.goal_parts("fullstack-engineer+stack-elixir")
+    for name <- names, do: assert(Enum.any?(parts, &(name in &1.names)), name)
+
+    react = Skills.get_template("fullstack-engineer", "stack-react")
+    assert "Node.js" in Enum.map(react.skills, & &1.skill)
   end
 
   test "goal_parts/1 names the stack then the role a goal was built from, and nothing for no template" do

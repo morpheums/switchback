@@ -367,6 +367,27 @@ defmodule SwitchbackWeb.GoalLiveTest do
       assert %{title: "Learn Go", kind: :stack} = Learners.get_goal(scope)
     end
 
+    test "Elixir offers Full-stack engineer with its Elixir base, and Set my goal sets it", %{
+      conn: conn,
+      scope: scope
+    } do
+      {:ok, view, _html} = live(conn, ~p"/goal")
+      view |> element("#stack-tile-stack-elixir") |> render_click()
+      view |> element("#stack-role-fullstack-engineer") |> render_click()
+
+      assert has_element?(
+               view,
+               "#role-card[data-role=fullstack-engineer] #role-card-skills",
+               "HTML"
+             )
+
+      refute has_element?(view, "#role-card-skills", "Node.js")
+
+      view |> element("#set-stack-role") |> render_click()
+
+      assert %{title: "Full-stack engineer · Elixir"} = Learners.get_goal(scope)
+    end
+
     test "a stack no role template uses still has its own option as the way on", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/goal")
 

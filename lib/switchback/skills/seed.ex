@@ -22,7 +22,8 @@ defmodule Switchback.Skills.Seed do
 
   @doc """
   Reads the goal templates from `priv/data/goal_templates.json`, roles then stacks. A role's
-  `:stacks` lists the stack slugs that fit it, recommended first; a stack's is empty.
+  `:stacks` lists the stack slugs that fit it, recommended first; a stack's is empty. A role's
+  `:skills_by_stack` maps a stack slug to the base skills that replace `:skills` in that stack.
   """
   def goal_templates! do
     %{"roles" => roles, "stacks" => stacks} = @templates
@@ -36,7 +37,10 @@ defmodule Switchback.Skills.Seed do
         Enum.map(kit_skills!(), & &1["name"]) ++ Enum.map(overlay!()["added"], & &1["name"])
       )
 
-    for t <- goal_templates!(), s <- t.skills, s.skill not in known, do: s.skill
+    for t <- goal_templates!(),
+        s <- Enum.concat([t.skills | Map.values(t.skills_by_stack)]),
+        s.skill not in known,
+        do: s.skill
   end
 
   defp templates(rows, kind) do
@@ -46,10 +50,16 @@ defmodule Switchback.Skills.Seed do
         name: name,
         kind: kind,
         stacks: Map.get(row, "stacks", []),
-        skills: Enum.map(skills, &%{skill: &1["skill"], level: &1["level"]})
+        skills: template_skills(skills),
+        skills_by_stack:
+          Map.new(Map.get(row, "skills_by_stack", %{}), fn {stack, rows} ->
+            {stack, template_skills(rows)}
+          end)
       }
     end
   end
+
+  defp template_skills(rows), do: Enum.map(rows, &%{skill: &1["skill"], level: &1["level"]})
 
   @doc "Reads the authored overlay from `priv/data/skill_overlay.json`."
   def overlay!, do: Jason.decode!(@overlay_json)
