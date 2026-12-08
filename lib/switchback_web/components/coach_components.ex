@@ -315,7 +315,11 @@ defmodule SwitchbackWeb.CoachComponents do
   defp unchanged(false), do: "Nothing was changed."
 
   attr :id, :string, required: true
-  attr :lines, :list, required: true, doc: "%{state: :done | :failed, tool: name}"
+
+  attr :lines, :list,
+    required: true,
+    doc: "%{state: :done | :failed | :refused | :pushback, tool: name}"
+
   attr :working, :boolean, default: false
   attr :failed, :boolean, default: false, doc: "adds a not-done line for the rest of the request"
 
@@ -334,7 +338,7 @@ defmodule SwitchbackWeb.CoachComponents do
         data-line={line.state}
         class={[
           "flex items-center gap-2.5 border-line px-3 py-2 text-small not-first:border-t",
-          line.state == :failed && "text-muted"
+          line.state != :done && "text-muted"
         ]}
       >
         <.icon
@@ -372,6 +376,12 @@ defmodule SwitchbackWeb.CoachComponents do
     {_done, failed} = tool_words(tool)
     "Not done: " <> failed
   end
+
+  defp tool_text(%{state: :refused}),
+    do: "Did not move the step: that would break a hard prerequisite"
+
+  defp tool_text(%{state: :pushback}),
+    do: "Did not move the step yet: that would break the recommended order"
 
   defp tool_words(tool), do: Map.get(@tools, tool, {"Ran #{tool}", "run #{tool}"})
 
@@ -481,8 +491,12 @@ defmodule SwitchbackWeb.CoachComponents do
     ~r/\*\*(.+?)\*\*/
     |> Regex.split(text, include_captures: true)
     |> Enum.map(&part/1)
+    |> Enum.map(fn {bold, part} -> {bold, line_breaks(part)} end)
     |> Enum.reject(fn {_bold, part} -> part == "" end)
   end
+
+  # After the bold split, whose pattern stops at a newline; the p's pre-line shows "\n" as a break.
+  defp line_breaks(part), do: Regex.replace(~r/<br\s*\/?>[ \t]*\r?\n?/i, part, "\n")
 
   defp part("**" <> rest = whole) do
     if String.ends_with?(rest, "**") and byte_size(rest) > 2,

@@ -317,8 +317,7 @@ defmodule SwitchbackWeb.CoachLive do
     turn = socket.assigns.turn
 
     if CoachComponents.listed_tool?(name) do
-      state = if tick == :ok, do: :done, else: :failed
-      line = %{state: state, tool: name}
+      line = %{state: line_state(tick), tool: name}
       turn = %{turn | error: nil, lines: turn.lines ++ [line]}
       socket |> assign(status: :busy) |> put_turn(turn)
     else
@@ -336,6 +335,10 @@ defmodule SwitchbackWeb.CoachLive do
   end
 
   defp progress(socket, _unknown), do: socket
+
+  defp line_state(:ok), do: :done
+  defp line_state(held) when held in [:refused, :pushback], do: held
+  defp line_state(_error), do: :failed
 
   defp finish_failed(socket, %Error{} = error) do
     row = CoachComponents.row_for(error)
