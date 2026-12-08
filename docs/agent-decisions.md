@@ -2028,3 +2028,8 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - **Why fix it unattended.** The reviewer offered deferring it to the owner. PRODUCT.md and the contract both require WCAG 2.2 AA, and buttons and cards keep the hairline, so the look moves only where the rule demands.
   - **The guard.** design_system_test computes the token's contrast and checks every field uses it.
   - **To reverse:** swap `border-line-control` back to `border-line-strong` (and `border-coach-line` for the coach), and drop the token.
+- **TASK-114 rework: gate switch for the hand-captured motion e2e file (GROUP-18 fixes 5 and 6, 2026-12-08).**
+  - **What changed.** test/e2e/motion_and_theme_test.exs now installs its `animate` watcher as a Playwright init script, so it records from the first load.
+  - **The hand captures.** Each tightened check was run against a reverted mutant: the chapter's first-load guard removed, and a hook that fades every first-render row. Both checks failed under their mutant and pass on the real code.
+  - **Why the switch.** red-run.sh cannot capture e2e files, so the one-move gate switch moved TASK-114 to IMPLEMENTED (off, transition, back on). The same switch was used before, at b042b0a.
+  - **To reverse:** set the task back to IN_PROGRESS and capture e2e red runs by another means.
