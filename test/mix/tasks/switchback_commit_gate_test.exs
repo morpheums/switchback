@@ -42,6 +42,12 @@ defmodule Mix.Tasks.Switchback.CommitGateTest do
       assert [] = CommitGate.scan_diff(diff("noreply" <> "@" <> "anthropic.com"))
     end
 
+    test "reads an address after a JSON-escaped newline without the escape's n" do
+      assert [] = CommitGate.scan_diff(diff(~S(log\n) <> "noreply" <> "@" <> "anthropic.com"))
+      assert [] = CommitGate.scan_diff(diff(~S(pattern\n) <> "@" <> "gmail.com"))
+      assert [%{kind: :email}] = CommitGate.scan_diff(diff(~S(log\n) <> @fake_email))
+    end
+
     test "ignores removed and context lines and the gate's own source" do
       removed = "+++ b/lib/a.ex\n-" <> @fake_key <> "\n " <> @fake_key <> "\n"
       assert [] = CommitGate.scan_diff(removed)

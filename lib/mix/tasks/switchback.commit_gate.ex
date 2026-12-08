@@ -28,7 +28,8 @@ defmodule Mix.Tasks.Switchback.CommitGate do
   ]
   @home ~r{/(?:Users|home)/([A-Za-z0-9._-]+)/}
   @home_placeholders ~w(user username you yourname name example runner)
-  @email ~r/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.([A-Za-z]{2,})/
+  # Never starts right after a backslash, so the "n" of a JSON "\n" is not read as part of an address.
+  @email ~r/(?<!\\)[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.([A-Za-z]{2,})/
   @allowed_email ~r/^(noreply@.+|[^@]+@users\.noreply\.github\.com|[^@]+@example\.(com|org))$/
   @file_endings ~w(md ex exs heex json html js css png svg lock)
 
