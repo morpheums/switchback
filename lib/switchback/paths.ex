@@ -317,6 +317,10 @@ defmodule Switchback.Paths do
   @spec subscribe(Scope.t()) :: :ok | {:error, term()}
   defdelegate subscribe(scope), to: Versions
 
+  @doc "Subscribes the caller to `{:session_logged, row}`, sent when the coach or the editor logs time."
+  @spec subscribe_sessions(Scope.t()) :: :ok | {:error, term()}
+  defdelegate subscribe_sessions(scope), to: Sessions
+
   @doc """
   Logs one session of the learner's daily minutes against the current step.
 

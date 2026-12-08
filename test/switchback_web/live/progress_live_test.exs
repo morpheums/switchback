@@ -195,6 +195,17 @@ defmodule SwitchbackWeb.ProgressLiveTest do
                ~w(vscode-connect open-in-vscode done-early)
     end
 
+    test "time logged by the coding agent updates the open page without a reload",
+         %{conn: conn, scope: scope, skills: skills} do
+      {:ok, view, _html} = live(conn, "/progress")
+      assert has_element?(view, "#done-today")
+
+      {:ok, _} =
+        Paths.record_minutes(scope, skills["Elixir"].id, 20, Clock.today(), source: :editor)
+
+      refute has_element?(view, "#done-today")
+    end
+
     test "Open in VS Code shows the unmodified VS Code icon as a static image, and no external-link icon",
          %{conn: conn} do
       {:ok, view, _html} = live(conn, "/progress")

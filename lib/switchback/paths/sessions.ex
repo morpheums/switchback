@@ -56,9 +56,16 @@ defmodule Switchback.Paths.Sessions do
              on_conflict: [set: [minutes: minutes, source: source, evidence: evidence]],
              conflict_target: [:learner_id, :skill_id, :on]
            ) do
-      {:ok, Repo.get_by!(SessionLog, learner_id: learner.id, skill_id: skill.id, on: day)}
+      row = Repo.get_by!(SessionLog, learner_id: learner.id, skill_id: skill.id, on: day)
+      Phoenix.PubSub.broadcast(Switchback.PubSub, sessions_topic(scope), {:session_logged, row})
+      {:ok, row}
     end
   end
+
+  def subscribe_sessions(%Scope{} = scope),
+    do: Phoenix.PubSub.subscribe(Switchback.PubSub, sessions_topic(scope))
+
+  defp sessions_topic(%Scope{learner: %{id: id}}), do: "learner:#{id}:sessions"
 
   defp source(opts), do: Keyword.get(opts, :source, :you)
 

@@ -16,7 +16,10 @@ defmodule SwitchbackWeb.ProgressLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    if connected?(socket), do: Paths.subscribe(socket.assigns.current_scope)
+    if connected?(socket) do
+      Paths.subscribe(socket.assigns.current_scope)
+      Paths.subscribe_sessions(socket.assigns.current_scope)
+    end
 
     socket =
       socket
@@ -180,6 +183,7 @@ defmodule SwitchbackWeb.ProgressLive do
 
   @impl true
   def handle_info({:plan_changed, _version}, socket), do: {:noreply, load(socket)}
+  def handle_info({:session_logged, _row}, socket), do: {:noreply, load(socket)}
 
   defp load(socket) do
     socket = PageContext.assign(socket, :progress)

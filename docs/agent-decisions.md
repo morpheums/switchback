@@ -2405,3 +2405,11 @@ The signed plan and the owner's overrides are built. These are the calls they le
 - **Opening the exercise folder in the same window.** I tested it on a throwaway VS Code instance under `tmp/`, since deleted. `code --add <folder>` on a single-folder window started a new extension host (new pid), which would end the Claude Code session that ran it. Rule 3 keeps `code -r <file>`.
 - **To reverse.** Make `insist` nullable again only after removing another union elsewhere, keeping the cap test green.
 - **Live evidence (2026-12-08).** The owner ran `mix switchback.live test/live/coach_test.exs:147`, and L8 passed: one `record_progress` call, 20 minutes on today's skill, and a one-line reply naming it.
+
+## 2026-12-08: Progress updates live when the coach or the editor logs time (TASK-140)
+
+- **The call.** `Paths.record_minutes/5` now broadcasts `{:session_logged, row}` on a per-learner sessions topic. Progress subscribes to that topic and reloads when the message arrives.
+- **Why.** The evidence-and-editor design (§7.1) says Progress "updates live" after `record_progress`. In the editor take, 20 minutes were logged and the open page still showed "0 of 5 sessions".
+- **Why a separate topic.** Five pages subscribe to the plan topic and none has a catch-all `handle_info`, so a new message there would crash four of them.
+- **The Done for today button.** It goes through `record_session/3`, which the page already handles itself, so it does not broadcast.
+- **To reverse.** Drop the broadcast in `record_minutes/5`, `subscribe_sessions/1`, and Progress's subscription and `handle_info` clause.
