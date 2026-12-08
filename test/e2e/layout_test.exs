@@ -296,8 +296,9 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
         const row = document.querySelector('#toggle-#{id}').closest('tr');
         const editor = document.querySelector('#editor-#{id}').closest('td');
         const detail = editor.closest('tr');
-        const frame = (tr, side) => getComputedStyle(tr, '::after')[side];
-        return {table: right(document.querySelector('#skills-table')), row: right(row), detail: right(detail), row_left: left(row), detail_left: left(detail), head_right: frame(row, 'borderRightWidth'), head_top: frame(row, 'borderTopWidth'), foot_right: frame(detail, 'borderRightWidth'), foot_bottom: frame(detail, 'borderBottomWidth'), head_cell_right: getComputedStyle(row.lastElementChild).borderRightWidth};
+        const frame = getComputedStyle(editor, '::after');
+        const columns = Array.from(document.querySelectorAll('#skills-table thead th')).reduce((sum, th) => sum + th.getBoundingClientRect().width, 0);
+        return {table: right(document.querySelector('#skills-table')), row: right(row), detail: right(detail), row_left: left(row), detail_left: left(detail), edges: [frame.borderTopWidth, frame.borderRightWidth, frame.borderBottomWidth, frame.borderLeftWidth], columns: columns, table_width: document.querySelector('#skills-table').getBoundingClientRect().width};
       })()
       """,
       &send(test, {:spans, &1})
@@ -307,11 +308,8 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
     assert_near(spans["row"], spans["table"])
     assert_near(spans["detail"], spans["table"])
     assert_near(spans["row_left"], spans["detail_left"])
-    refute spans["head_right"] == "0px"
-    refute spans["head_top"] == "0px"
-    refute spans["foot_right"] == "0px"
-    refute spans["foot_bottom"] == "0px"
-    assert spans["head_cell_right"] == "0px"
+    assert_near(spans["columns"], spans["table_width"])
+    refute "0px" in spans["edges"]
   end
 
   defp toggle_ring(conn, id) do
