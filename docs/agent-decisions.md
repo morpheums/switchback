@@ -2043,3 +2043,4 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - **The fix.** `#progress-table tr[data-lit="off"]` joins the shared connected-views rule. The row name is `data-part="name"` and the done bar is `data-part="fill"`, so names go to `ink-2`, the fill goes to `primary-soft`, and stations keep their family colour.
   - **The guard.** A layout e2e test checks the result. It was hand-captured red on the base code (opacity 0.55) and passes with the fix.
   - **To reverse:** restore the `data-[lit=off]:opacity-55` class and drop the selector.
+- **TASK-115 rework: gate switch for its hand-captured layout e2e file (2026-12-08).** The new Progress dimming check in test/e2e/layout_test.exs was captured red by hand on the base code. red-run.sh cannot run e2e files, so the one-move gate switch moved TASK-115 to IMPLEMENTED, as at ee2fd6e. To reverse: set the task back to IN_PROGRESS.
