@@ -317,17 +317,6 @@ defmodule Switchback.Learners.GoalTest do
   end
 
   describe "order preferences" do
-    test "stores skill ids in order and rejects unknown or repeated ones", %{a: a, skills: skills} do
-      [x, y | _] = skills
-
-      assert {:ok, %Learner{order_preferences: ids}} =
-               Learners.set_order_preferences(a, [y.id, x.id])
-
-      assert ids == [y.id, x.id]
-      assert {:error, :unknown_skill} = Learners.set_order_preferences(a, [x.id, 0])
-      assert {:error, :unknown_skill} = Learners.set_order_preferences(a, [x.id, x.id])
-    end
-
     test "set_order stores order and waivers together, and refuses a bad pair", %{
       a: a,
       skills: skills
@@ -342,6 +331,7 @@ defmodule Switchback.Learners.GoalTest do
       end
 
       assert {:error, :unknown_skill} = Learners.set_order(a, [x.id, x.id], [])
+      assert {:error, :unknown_skill} = Learners.set_order(a, [x.id, 0], [])
       assert Repo.get!(Learner, a.learner.id).order_waivers == [[x.id, y.id]]
     end
 

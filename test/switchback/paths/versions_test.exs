@@ -5,7 +5,7 @@ defmodule Switchback.Paths.VersionsTest do
   alias Switchback.Learners.Scope
   alias Switchback.Paths.PlanVersion
   alias Switchback.Planning.Diff
-  alias Switchback.Skills.Skill
+  alias Switchback.Skills.{Skill, Transfer}
 
   setup do
     {:ok, learner} = Learners.create_learner()
@@ -28,6 +28,12 @@ defmodule Switchback.Paths.VersionsTest do
   end
 
   defp version_count(scope), do: length(Paths.versions(scope))
+
+  defp know_ruby(scope, elixir) do
+    ruby = Repo.insert!(%Skill{name: "Ruby", slug: "ruby", kind: :language, base_hours: 40.0})
+    Repo.insert!(%Transfer{from_id: ruby.id, to_id: elixir.id, percent: 30})
+    {:ok, _} = Learners.put_profile_skill(scope, %{skill_id: ruby.id, level: 2})
+  end
 
   test "no goal gives {:error, :no_goal}" do
     {:ok, learner} = Learners.create_learner()
@@ -79,19 +85,6 @@ defmodule Switchback.Paths.VersionsTest do
     assert_receive {:plan_changed, %PlanVersion{id: id}}
     assert id == second.id
     assert second.id != first.id
-  end
-
-  test "store_version broadcasts by default and stays quiet with broadcast: false", %{
-    scope: scope
-  } do
-    {:ok, %{plan: plan}} = Paths.current_with_version(scope)
-    :ok = Paths.subscribe(scope)
-
-    assert {:ok, %{number: 2}} = Paths.store_version(scope, plan, "quiet", broadcast: false)
-    refute_receive {:plan_changed, _}
-
-    assert {:ok, %{number: 3} = loud} = Paths.store_version(scope, plan, "loud")
-    assert_receive {:plan_changed, ^loud}
   end
 
   test "a version needs a positive number and a cause", %{scope: scope} do
@@ -174,56 +167,44 @@ defmodule Switchback.Paths.VersionsTest do
   end
 
   test "a snapshot with a skip credit keeps its atom keys", %{scope: scope, elixir: elixir} do
-    gap = %Switchback.Planning.GapItem{
-      skill_id: elixir.id,
-      skill_name: "Elixir",
-      held_level: 0,
-      target_level: 3,
-      status: :missing,
-      skip_credit: %{skill_name: "Ruby", level: 2, percent: 30}
-    }
-
-    plan = %Switchback.Planning.Plan{gap_items: [gap], finish_date: ~D[2027-01-10]}
-    {:ok, version} = Paths.store_version(scope, plan, "test")
+    know_ruby(scope, elixir)
+    {:ok, %{plan: plan, version: version}} = Paths.current_with_version(scope)
     [stored] = Paths.versions(scope)
     assert stored.id == version.id
-    assert stored.snapshot == plan
+    assert [%{skip_credit: %{skill_name: "Ruby", basis: "generic"}}] = stored.snapshot.gap_items
+    assert stored.snapshot == PlanVersion.content(plan)
   end
 
   test "a checked credit is restored with its keys and values intact", %{
     scope: scope,
     elixir: elixir
   } do
-    credit = %{
-      skill_id: 9,
-      skill_name: "Ruby",
-      level: 2,
-      percent: 45,
-      source: "transfer",
-      reason: "r",
-      basis: "checked",
-      verdict: "shown",
-      check_source: "coach",
-      generic_percent: 30
-    }
+    know_ruby(scope, elixir)
 
-    gap = %Switchback.Planning.GapItem{
-      skill_id: elixir.id,
-      skill_name: "Elixir",
-      held_level: 0,
-      target_level: 3,
-      status: :missing,
-      skip_credit: credit
-    }
+    {:ok, _} =
+      Learners.record_skip_check(scope, %{
+        skill_id: elixir.id,
+        verdict: :shown,
+        question: "q",
+        answer: "a",
+        reason: "r"
+      })
 
-    plan = %Switchback.Planning.Plan{gap_items: [gap], finish_date: ~D[2027-01-10]}
-    {:ok, _} = Paths.store_version(scope, plan, "test")
+    {:ok, %{plan: plan}} = Paths.current_with_version(scope)
     [stored] = Paths.versions(scope)
 
-    assert [%{skip_credit: %{basis: "checked", verdict: "shown", generic_percent: 30}}] =
-             stored.snapshot.gap_items
+    assert [
+             %{
+               skip_credit: %{
+                 basis: "checked",
+                 verdict: "shown",
+                 check_source: "coach",
+                 generic_percent: _
+               }
+             }
+           ] = stored.snapshot.gap_items
 
-    assert stored.snapshot == plan
+    assert stored.snapshot == PlanVersion.content(plan)
   end
 
   test "a version stored before checks existed compares equal to the same generic credit", %{
@@ -281,13 +262,6 @@ defmodule Switchback.Paths.VersionsTest do
     assert notes[coach.number] =~ "By the coach."
     assert notes[editor.number] =~ "By your coding agent."
     assert notes[you.number] =~ "By you."
-  end
-
-  test "store_version takes the author and defaults to you", %{scope: scope} do
-    {:ok, %{plan: plan}} = Paths.current_with_version(scope)
-    {:ok, one} = Paths.store_version(scope, plan, "test")
-    {:ok, two} = Paths.store_version(scope, plan, "test", author: :coach)
-    assert {one.author, two.author} == {:you, :coach}
   end
 
   test "author is never cast by the version changeset", %{scope: scope} do

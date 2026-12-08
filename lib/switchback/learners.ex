@@ -452,19 +452,6 @@ defmodule Switchback.Learners do
     end
   end
 
-  @doc "Stores the learner's preferred skill order as skill ids. Returns the updated learner."
-  @spec set_order_preferences(Scope.t(), [pos_integer()]) :: learner_result()
-  def set_order_preferences(%Scope{} = scope, skill_ids) when is_list(skill_ids) do
-    if valid_order?(scope, skill_ids) do
-      scope
-      |> refresh_learner()
-      |> Ecto.Changeset.change(order_preferences: skill_ids)
-      |> Repo.update()
-    else
-      {:error, :unknown_skill}
-    end
-  end
-
   @doc """
   Stores the preferred order and the insisted waivers (`[[dependent, prerequisite]]`) together.
 

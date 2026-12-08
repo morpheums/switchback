@@ -196,18 +196,6 @@ defmodule Switchback.Paths do
     Logger.warning("stale waivers not pruned: #{inspect(kind)}")
   end
 
-  @doc "The plan as it would be with `attrs` (`:minutes_per_day`, `:weekdays`) in place of the saved budget."
-  @spec preview(Scope.t(), map()) :: {:ok, Plan.t()} | {:error, :no_goal}
-  def preview(%Scope{} = scope, attrs) when is_map(attrs) do
-    with {:ok, inputs} <- inputs(scope) do
-      changes =
-        attrs |> Map.take([:minutes_per_day, :weekdays]) |> Map.reject(&(&1 == {:weekdays, []}))
-
-      prefs = Map.merge(inputs.prefs, changes)
-      {:ok, build(%{inputs | prefs: prefs}, Sessions.logged_minutes(scope))}
-    end
-  end
-
   @doc "The plan as it would be with one goal skill at `level`; the saved target is untouched."
   @spec preview_target(Scope.t(), pos_integer(), 1..5) ::
           {:ok, Plan.t()} | {:error, :no_goal | :not_in_goal}
@@ -265,15 +253,6 @@ defmodule Switchback.Paths do
     end
   end
 
-  @doc """
-  Stores `plan` as the learner's next version and broadcasts it.
-
-  Pass `broadcast: false` when the caller is inside its own transaction and broadcasts after it commits.
-  """
-  @spec store_version(Scope.t(), Plan.t(), String.t(), keyword()) ::
-          {:ok, PlanVersion.t()} | {:error, Ecto.Changeset.t()}
-  defdelegate store_version(scope, plan, cause, opts \\ []), to: Versions
-
   @doc "The learner's newest stored versions, newest first; `:limit` defaults to 100."
   @spec versions(Scope.t(), keyword()) :: [PlanVersion.t()]
   defdelegate versions(scope, opts \\ []), to: Versions
@@ -307,9 +286,16 @@ defmodule Switchback.Paths do
   def alternative_budget(%Scope{} = scope) do
     minutes = if Learners.refresh_learner(scope).minutes_per_day == 40, do: 20, else: 40
 
-    case preview(scope, %{minutes_per_day: minutes}) do
+    case preview(scope, minutes) do
       {:ok, plan} -> %{minutes: minutes, finish: plan.finish_date}
       _ -> nil
+    end
+  end
+
+  defp preview(scope, minutes) do
+    with {:ok, inputs} <- inputs(scope) do
+      prefs = Map.put(inputs.prefs, :minutes_per_day, minutes)
+      {:ok, build(%{inputs | prefs: prefs}, Sessions.logged_minutes(scope))}
     end
   end
 
