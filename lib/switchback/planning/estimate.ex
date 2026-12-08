@@ -4,7 +4,8 @@ defmodule Switchback.Planning.Estimate do
 
   Base hours are the authored hours for level 0 to 5. The level curve gives the share of them
   needed to reach each level, so held-to-target costs the difference. A far stack adds a share
-  of that, then skip credit takes a percentage of the result. Pure: no Repo and no HTTP.
+  of that, then skip credit takes a percentage of the result. A credit that rounds to no hours
+  is left out of `credit`, and the reason still names it. Pure: no Repo and no HTTP.
   """
 
   alias Switchback.Tiers
@@ -60,18 +61,22 @@ defmodule Switchback.Planning.Estimate do
       raw = base_hours * (Map.fetch!(@curve, target) - Map.fetch!(@curve, held))
       base = max(round(raw), @minimum_hours)
       adjusted = max(round(raw * Tiers.factor(distance)), base)
-      credit = credit(Keyword.get(opts, :credit), adjusted)
+      source = Keyword.get(opts, :credit)
+      credit = credit(source, adjusted)
       credit_hours = if credit, do: credit.hours, else: 0
       net = max(adjusted - credit_hours, @minimum_hours)
 
-      build(%{
-        base: base,
-        distance: distance,
-        distance_addition: adjusted - base,
-        credit: credit,
-        logged: logged,
-        total: max(net - logged, 0)
-      })
+      build(
+        %{
+          base: base,
+          distance: distance,
+          distance_addition: adjusted - base,
+          credit: credit,
+          logged: logged,
+          total: max(net - logged, 0)
+        },
+        source
+      )
     end
   end
 
@@ -90,17 +95,26 @@ defmodule Switchback.Planning.Estimate do
     if hours > 0, do: Map.put(source, :hours, hours)
   end
 
-  defp build(fields), do: struct!(__MODULE__, Map.put(fields, :reason, reason(fields)))
+  defp build(fields, source \\ nil),
+    do: struct!(__MODULE__, Map.put(fields, :reason, reason(fields, source)))
 
-  defp reason(%{total: 0, base: 0}), do: "Already at the target level."
+  defp reason(%{total: 0, base: 0}, _source), do: "Already at the target level."
 
-  defp reason(e) do
+  defp reason(e, source) do
     far = if e.distance_addition > 0, do: " + #{e.distance_addition} h for a #{e.distance} stack"
 
-    case e.credit do
-      nil when is_nil(far) -> "#{e.base} h base. Nothing you know shortens it."
-      nil -> "#{e.base} h base#{far}"
-      c -> "#{e.base} h base#{far} - #{c.hours} h, you know #{c.skill_name} at level #{c.level}"
+    case {e.credit, source} do
+      {nil, %{skill_name: name, level: level}} ->
+        "#{e.base} h base#{far}. You know #{name} at level #{level}, which saves less than an hour."
+
+      {nil, nil} when is_nil(far) ->
+        "#{e.base} h base. Nothing you know shortens it."
+
+      {nil, nil} ->
+        "#{e.base} h base#{far}"
+
+      {c, _source} ->
+        "#{e.base} h base#{far} - #{c.hours} h, you know #{c.skill_name} at level #{c.level}"
     end
   end
 end

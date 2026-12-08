@@ -37,6 +37,15 @@ defmodule Switchback.Planning.EstimateTest do
       assert e.reason == "6 h base. Nothing you know shortens it."
     end
 
+    test "a credit that rounds to no hours is named, not denied" do
+      e = Estimate.estimate(20, 0, 1, credit: credit("TypeScript", 4, 10))
+
+      assert {e.base, e.credit, e.total} == {2, nil, 2}
+
+      assert e.reason ==
+               "2 h base. You know TypeScript at level 4, which saves less than an hour."
+    end
+
     test "small credit: 6 h base - 2 h = 4 h" do
       e = Estimate.estimate(24, 0, 2, credit: credit("REST API", 4, 30))
 

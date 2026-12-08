@@ -19,12 +19,14 @@ defmodule Switchback.Planning.PlannerTest do
   end
 
   defp item(id, opts \\ []) do
+    held = Keyword.get(opts, :held, 0)
+
     %GapItem{
       skill_id: id,
       skill_name: @names[id],
-      held_level: 0,
+      held_level: held,
       target_level: 3,
-      status: :missing,
+      status: GapItem.status(held, 3),
       auto_added: Keyword.get(opts, :auto, false),
       reason: Keyword.get(opts, :reason)
     }
@@ -181,6 +183,46 @@ defmodule Switchback.Planning.PlannerTest do
       assert {:error, :not_in_path} = Planner.classify_move(steps, 99, 1, chain_graph())
       assert :allowed = Planner.classify_move(steps, 1, 0, chain_graph())
       assert {:refused, _, _} = Planner.classify_move(steps, 5, 99, chain_graph())
+    end
+
+    test "a prerequisite already at its target never refuses or pushes back a move" do
+      g = graph(%{3 => [1, 4]}, %{3 => [5]})
+      steps = Planner.plan([item(1, held: 3), item(3), item(4), item(5, held: 3)], g, [])
+      assert ids(steps) == [1, 4, 5, 3]
+
+      assert :allowed = Planner.classify_move(steps, 3, 3, g)
+      assert :allowed = Planner.classify_move(steps, 1, 4, g)
+      assert :allowed = Planner.classify_move(steps, 5, 4, g)
+
+      assert {:refused, [%{skill_id: 3}, %{skill_id: 4}],
+              [%{action: :mark_known, skill_id: 4} | _]} =
+               Planner.classify_move(steps, 3, 1, g)
+    end
+
+    test "a step the learner moves past a finished prerequisite lands where they put it" do
+      items = [item(1), item(2, held: 3), item(3)]
+
+      for g <- [graph(%{3 => [2]}), graph(%{}, %{3 => [2]})] do
+        steps = Planner.plan(items, g, [])
+        assert ids(steps) == [1, 2, 3]
+        assert :allowed = Planner.classify_move(steps, 3, 1, g)
+
+        preferences = steps |> Planner.move(3, 1) |> ids()
+
+        assert [3, 1] ==
+                 for(s <- Planner.plan(items, g, preferences), Step.open?(s), do: s.skill_id)
+      end
+    end
+
+    test "a hard chain through a finished step still counts, and its route is the open end" do
+      g = graph(%{3 => [2], 2 => [4]})
+      steps = Planner.plan([item(2, held: 3), item(3), item(4)], g, [])
+      assert ids(steps) == [4, 2, 3]
+
+      assert {:refused, chain, [%{action: :mark_known, skill_id: 4} | _]} =
+               Planner.classify_move(steps, 3, 1, g)
+
+      assert Enum.map(chain, & &1.skill_id) == [3, 2, 4]
     end
 
     test "a hard cycle in the data does not loop", %{steps: steps} do

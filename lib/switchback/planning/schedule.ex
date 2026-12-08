@@ -50,7 +50,7 @@ defmodule Switchback.Planning.Schedule do
   @spec build([{Step.t(), number()}], Date.t(), keyword()) :: t()
   def build(entries, %Date{} = today, opts \\ []) do
     minutes = Keyword.get(opts, :minutes_per_day, @default_minutes)
-    weekdays = opts |> Keyword.get(:weekdays, @default_weekdays) |> validate_weekdays()
+    weekdays = opts |> Keyword.get(:weekdays, @default_weekdays) |> validate_weekdays!()
     validate_minutes!(minutes)
 
     counts = Enum.map(entries, fn {_step, hours} -> sessions(hours, minutes) end)
@@ -116,13 +116,13 @@ defmodule Switchback.Planning.Schedule do
     end
   end
 
-  defp validate_weekdays([_ | _] = days) do
+  defp validate_weekdays!([_ | _] = days) do
     if Enum.all?(days, &(&1 in 1..7)),
       do: days,
       else: raise(ArgumentError, "weekdays must be ISO days 1 to 7, got: #{inspect(days)}")
   end
 
-  defp validate_weekdays(other),
+  defp validate_weekdays!(other),
     do: raise(ArgumentError, "weekdays must be a non-empty list, got: #{inspect(other)}")
 
   defp validate_minutes!(minutes) when is_integer(minutes) and minutes in 10..240, do: :ok
