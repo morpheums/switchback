@@ -2357,3 +2357,8 @@ The signed plan and the owner's overrides are built. These are the calls they le
   - The files are gitignored scratch, inside tmp/, and nothing touched lib/ or test/. They stay.
   - From then on, writes go through the guard. TASK-139 is IN_PROGRESS and lists each scratch file by exact path, because the guard matches literal tokens, not globs.
   - To reverse: delete tmp/parity/.
+- **TASK-140: no review gate and no red-run evidence, on the owner's word (2026-12-08).**
+  - The owner said: "skip the reviews!, lets just build and ship it". This is the last product change before the code freeze and the demo video.
+  - The implementer skips red-run.sh and the by-hand base captures. Its new tests cover only the Goal tab and the goal chip. `mix precommit` and the layout, title_line and two_tabs e2e files must pass.
+  - The GROUP-24 review does not run. The task's manifest stays short of DONE.
+  - To reverse: run the GROUP-24 review gate on TASK-140 after the deadline.
