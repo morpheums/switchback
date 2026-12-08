@@ -66,7 +66,7 @@ defmodule Switchback.Coach.SessionBriefTest do
     refute brief =~ "generic estimate"
   end
 
-  test "carries the six agent rules, in order" do
+  test "carries the seven agent rules, in order" do
     {:ok, learner} = Learners.create_learner()
     brief = SessionBrief.build(Scope.for_learner(learner))
 
@@ -74,6 +74,7 @@ defmodule Switchback.Coach.SessionBriefTest do
       for rule <- [
             "Coach, do not solve",
             "exercise with tests in a scratch folder",
+            "Open that folder in their editor for them (VS Code: `code -n <folder>`)",
             "hints before answers",
             "Run the tests",
             "call record_progress with a one-line note",

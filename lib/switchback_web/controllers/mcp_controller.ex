@@ -8,6 +8,8 @@ defmodule SwitchbackWeb.McpController do
 
   @tools ~w(read_overview search_skills record_progress record_skip_check todays_session)
 
+  @server_name "switchback"
+
   @today_prompt %{
     name: "today",
     title: "Today's study session",
@@ -28,6 +30,12 @@ defmodule SwitchbackWeb.McpController do
 
   Send short notes only, never source code.\
   """
+
+  @doc "The name this server reports and the Connect command registers it under; Claude Code's slash command uses it."
+  def server_name, do: @server_name
+
+  @doc "What the learner types in Claude Code to run the today prompt."
+  def today_command, do: "/mcp__#{@server_name}__#{@today_prompt.name}"
 
   def message(conn, _params) do
     message = conn.body_params
@@ -161,7 +169,7 @@ defmodule SwitchbackWeb.McpController do
   defp complete(:current, result), do: Map.put(result, :resultType, "complete")
   defp complete(:legacy, result), do: result
 
-  defp server_info, do: %{name: "switchback", version: "1.0.0"}
+  defp server_info, do: %{name: @server_name, version: "1.0.0"}
 
   defp unknown(value) when is_binary(value), do: String.slice(value, 0, 40)
   defp unknown(_value), do: "?"

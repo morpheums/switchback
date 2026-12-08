@@ -11,10 +11,11 @@ defmodule Switchback.Coach.SessionBrief do
   Rules for this session:
   1. Coach, do not solve: the learner writes the code.
   2. Set one small exercise with tests in a scratch folder, not in their project.
-  3. Give hints before answers.
-  4. Run the tests with them.
-  5. Then call record_progress with a one-line note.
-  6. Send short notes only, never source code.\
+  3. Open that folder in their editor for them (VS Code: `code -n <folder>`), then give them its path and the test command.
+  4. Give hints before answers.
+  5. Run the tests with them.
+  6. Then call record_progress with a one-line note.
+  7. Send short notes only, never source code.\
   """
 
   @doc "The brief for the scope's learner."

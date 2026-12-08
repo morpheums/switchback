@@ -2,13 +2,13 @@ defmodule SwitchbackWeb.SessionComponents do
   @moduledoc "Today's session as the continue field: the full field on Progress check, a link to it on Learning path."
   use SwitchbackWeb, :html
 
-  alias SwitchbackWeb.{Format, LevelLine}
+  alias SwitchbackWeb.{Format, LevelLine, McpController}
 
   @doc "A date as `Sat 5 Dec`."
   @spec short_date(Date.t()) :: String.t()
   def short_date(date), do: Calendar.strftime(date, "%a %-d %b")
 
-  attr :click, :string, required: true
+  attr :click, :any, required: true, doc: "an event name or a `JS` command"
   attr :id, :string, required: true
   attr :class, :any, default: nil
   slot :inner_block, required: true
@@ -165,6 +165,28 @@ defmodule SwitchbackWeb.SessionComponents do
 
             <.kbd>Enter</.kbd>
           </p>
+          <.button
+            id="open-in-vscode"
+            href={vscode_href()}
+            class="min-[901px]:order-4 min-[901px]:mt-2"
+          >
+            Open in VS Code <.icon name="hero-arrow-top-right-on-square" class="size-3.5" />
+          </.button>
+          <p
+            id="vscode-help"
+            class="order-5 basis-full text-small text-muted max-[760px]:!h-auto"
+          >
+            Claude Code opens with today's prompt typed in. Press Enter to start.
+            <span class="block">
+              Needs the Claude Code extension and Switchback connected.
+              <.link_button
+                id="vscode-connect"
+                click={JS.dispatch("click", to: "#agent-connect-open")}
+              >
+                Connect your coding agent
+              </.link_button>
+            </span>
+          </p>
           <span id="done-key" hidden phx-hook=".DoneKey"></span>
       <% end %>
     </.continue_field>
@@ -195,6 +217,12 @@ defmodule SwitchbackWeb.SessionComponents do
       {render_slot(@inner_block)}
     </kbd>
     """
+  end
+
+  # `<.link>` raises on a scheme outside its allow-list unless it is given as `{scheme, rest}`.
+  defp vscode_href do
+    query = URI.encode_query(%{prompt: McpController.today_command()}, :rfc3986)
+    {:vscode, "//anthropic.claude-code/open?" <> query}
   end
 
   defp logged_by(:you), do: "by you"
