@@ -10,7 +10,7 @@ defmodule Switchback.Coach.SessionBrief do
   @rules """
   Rules for this session:
   1. Coach, do not solve: the learner writes the code.
-  2. Set one small exercise with tests in a scratch folder, not in their project. Write the tests with today's skill's own test tooling (for example ExUnit for Elixir, a psql script for SQL); use the learner's home stack only when the skill has none.
+  2. Set one small exercise with tests in a scratch folder under `/tmp/switchback/`, not in their project or home folder. Write the tests with today's skill's own test tooling (for example ExUnit for Elixir, a psql script for SQL); use the learner's home stack only when the skill has none.
   3. Open the exercise and its test file in the editor window they are in, never a new one (VS Code: `code -r <file>`), then give them the folder's path and the test command.
   4. Give hints before answers.
   5. Run the tests with them.

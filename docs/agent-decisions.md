@@ -2413,3 +2413,9 @@ The signed plan and the owner's overrides are built. These are the calls they le
 - **Why a separate topic.** Five pages subscribe to the plan topic and none has a catch-all `handle_info`, so a new message there would crash four of them.
 - **The Done for today button.** It goes through `record_session/3`, which the page already handles itself, so it does not broadcast.
 - **To reverse.** Drop the broadcast in `record_minutes/5`, `subscribe_sessions/1`, and Progress's subscription and `handle_info` clause.
+
+## 2026-12-08: Exercises go under /tmp/switchback (owner's call, TASK-140)
+
+- **The call.** Rule 2 of the session brief now puts the exercise in a scratch folder under `/tmp/switchback/`, not in the learner's project or home folder.
+- **Why.** In the editor take, the agent made `~/switchback-scratch`, so the VS Code breadcrumb and the chat's commands showed the owner's macOS username. The owner chose "tmp". An exercise is one session's kata, so losing it at reboot costs little.
+- **To reverse.** Restore the old rule 2 text in `session_brief.ex` and its test.

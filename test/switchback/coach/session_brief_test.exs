@@ -73,7 +73,7 @@ defmodule Switchback.Coach.SessionBriefTest do
     positions =
       for rule <- [
             "Coach, do not solve",
-            "exercise with tests in a scratch folder",
+            "exercise with tests in a scratch folder under `/tmp/switchback/`, not in their project or home folder",
             "today's skill's own test tooling",
             "learner's home stack only when the skill has none",
             "Open the exercise and its test file in the editor window they are in, never a new one (VS Code: `code -r <file>`)",
