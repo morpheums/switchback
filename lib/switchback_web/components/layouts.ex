@@ -149,7 +149,7 @@ defmodule SwitchbackWeb.Layouts do
                 <span
                   :if={@ribbon == :progress and key == :progress}
                   id="today-marker"
-                  class="rounded-[4px] bg-on-shell px-1.5 py-0.5 text-tick leading-none font-heavy text-shell"
+                  class="rounded-[4px] bg-on-shell px-1.5 py-0.5 text-tick leading-none font-heavy text-shell max-[760px]:absolute max-[760px]:top-0.5 max-[760px]:right-1 max-[760px]:px-1"
                 >
                   Today
                 </span>

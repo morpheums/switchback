@@ -27,6 +27,7 @@ defmodule SwitchbackWeb.ProgressLive do
         since_hidden?: false,
         more_dismissed?: false,
         confirm?: false,
+        early_finish: nil,
         error?: false,
         completed: nil,
         undo_step: nil,
@@ -78,7 +79,19 @@ defmodule SwitchbackWeb.ProgressLive do
   def handle_event("need_more", _params, socket),
     do: {:noreply, assign(socket, more_dismissed?: true)}
 
-  def handle_event("ask_early", _params, socket), do: {:noreply, assign(socket, confirm?: true)}
+  def handle_event("ask_early", _params, %{assigns: %{session: %{step: step}}} = socket) do
+    scope = socket.assigns.current_scope
+
+    finish =
+      case Paths.preview_completion(scope, step.skill_id) do
+        {:ok, after_done} -> {socket.assigns.plan.finish_date, after_done.finish_date}
+        {:error, _reason} -> nil
+      end
+
+    {:noreply, assign(socket, confirm?: true, early_finish: finish)}
+  end
+
+  def handle_event("ask_early", _params, socket), do: {:noreply, socket}
 
   def handle_event("cancel_early", _params, socket),
     do: {:noreply, assign(socket, confirm?: false)}
@@ -161,7 +174,14 @@ defmodule SwitchbackWeb.ProgressLive do
     view =
       case result do
         {:ok, snapshot} ->
-          ProgressView.build(snapshot, socket.assigns.today, scope.learner.minutes_per_day)
+          layout = Paths.route(scope, snapshot.plan)
+
+          ProgressView.build(
+            snapshot,
+            socket.assigns.today,
+            scope.learner.minutes_per_day,
+            layout
+          )
 
         _ ->
           ProgressView.empty()
@@ -269,7 +289,12 @@ defmodule SwitchbackWeb.ProgressLive do
             date={@today}
             minutes={@current_scope.learner.minutes_per_day}
             error?={@error?}
-            confirm={if(@confirm?, do: ProgressView.confirm_text(@session, @rows))}
+            confirm={
+              if(@confirm? && @early_finish,
+                do: ProgressView.confirm_text(@session, @rows, @early_finish, @today)
+              )
+            }
+            finish={@early_finish}
             completed={@completed}
             undo_complete?={@undo_step != nil}
             note={if(@session.logged_today?, do: logged_note(@session, @plan, @today))}
@@ -323,7 +348,7 @@ defmodule SwitchbackWeb.ProgressLive do
 
       <.card :if={@chart?} id="progress-card" aria-labelledby="progress-title">
         <.card_head id="progress-title" title="Done against planned">
-          <.progress_key />
+          <.progress_key interchange={Enum.any?(@rows, & &1.interchange?)} />
         </.card_head>
         <.progress_chart rows={@rows} scale={@scale} pinned={@pinned} />
       </.card>

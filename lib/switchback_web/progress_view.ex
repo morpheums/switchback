@@ -1,6 +1,7 @@
 defmodule SwitchbackWeb.ProgressView do
   @moduledoc "Progress check's view model, worked out from a `Paths.load/2` snapshot. Pure: today is always passed in."
 
+  alias Switchback.Skills.Rubric
   alias SwitchbackWeb.{Format, LevelLine}
   alias SwitchbackWeb.PlanComponents
 
@@ -31,11 +32,21 @@ defmodule SwitchbackWeb.ProgressView do
     }
   end
 
-  @doc "The assigns for a loaded snapshot; `minutes` is the learner's minutes a day."
-  @spec build(map(), Date.t(), pos_integer()) :: map()
-  def build(snapshot, %Date{} = today, minutes) do
+  @doc """
+  The assigns for a loaded snapshot; `minutes` is the learner's minutes a day and `layout` the
+  route rows, which say which steps a known skill shortens and which levels are estimates.
+  """
+  @spec build(map(), Date.t(), pos_integer(), Switchback.Planning.Layout.t()) :: map()
+  def build(snapshot, %Date{} = today, minutes, layout) do
     %{plan: plan, version: version, diff: diff, progress: progress, since: since} = snapshot
-    %{rows: rows, session: session, strip: strip, today_info: info} = progress
+    %{session: session, strip: strip, today_info: info} = progress
+    routed = Map.new(layout.rows, &{&1.skill.skill_id, &1})
+
+    rows =
+      Enum.map(progress.rows, fn row ->
+        Map.put(row, :interchange?, match?(%{helper: %{}}, routed[row.id]))
+      end)
+
     numbers = Map.new(rows, &{&1.id, &1.number})
     {week_label, sum_label} = week_labels(strip, today)
 
@@ -54,7 +65,7 @@ defmodule SwitchbackWeb.ProgressView do
       lede: lede(plan, rows, session, today),
       milestone: milestone(rows, today),
       next_line: next_line(rows, today),
-      card: card(rows, session, info, plan, minutes, today),
+      card: card(rows, session, info, plan, minutes, today, routed),
       week_label: week_label,
       sum_label: sum_label,
       key: key_states(strip)
@@ -79,8 +90,8 @@ defmodule SwitchbackWeb.ProgressView do
   def show_banner?(_banner, _dismissed), do: false
 
   @doc "The question that spells out what marking a step done now changes."
-  @spec confirm_text(map(), [map()]) :: String.t()
-  def confirm_text(session, rows) do
+  @spec confirm_text(map(), [map()], {Date.t() | nil, Date.t() | nil}, Date.t()) :: String.t()
+  def confirm_text(session, rows, {from, to}, today) do
     name = session.step.skill_name
 
     after_step =
@@ -90,8 +101,18 @@ defmodule SwitchbackWeb.ProgressView do
       end
 
     "Mark #{name} done now? Its #{session.remaining} remaining sessions drop out and #{after_step}. " <>
+      "#{finish_move(from, to, today)} " <>
       "Your profile gets #{name} at level #{session.level_after}. You can undo it."
   end
+
+  defp finish_move(_from, nil, _today), do: "You would be finished."
+
+  defp finish_move(from, to, today) when from == to,
+    do: "Your finish stays #{Format.weekday_date(to, today)}."
+
+  defp finish_move(from, to, today),
+    do:
+      "Your finish moves from #{Format.weekday_date(from, today)} to #{Format.weekday_date(to, today)}."
 
   @doc "What marking a step done changed, read from the reloaded page."
   @spec completed_text(String.t(), pos_integer(), [map()], map(), Date.t()) :: String.t()
@@ -161,10 +182,10 @@ defmodule SwitchbackWeb.ProgressView do
 
   defp next_line(_rows, _today), do: nil
 
-  defp card(_rows, nil, _info, _plan, _minutes, _today), do: nil
-  defp card([], _session, _info, _plan, _minutes, _today), do: nil
+  defp card(_rows, nil, _info, _plan, _minutes, _today, _routed), do: nil
+  defp card([], _session, _info, _plan, _minutes, _today, _routed), do: nil
 
-  defp card([row | _], session, info, plan, minutes, today) do
+  defp card([row | _], session, info, plan, minutes, today, routed) do
     estimate = plan.estimates[row.id]
 
     dates =
@@ -190,10 +211,23 @@ defmodule SwitchbackWeb.ProgressView do
       family: LevelLine.family_name(row.skill.kind),
       meta: Enum.join(["session #{session.number} of #{session.planned}" | dates ++ next], " · "),
       logged_today?: session.logged_today?,
-      covers: "From level #{row.step.held_level || 0} to #{row.step.target_level}.",
+      covers: covers(row.step.held_level || 0, row.step.target_level),
+      covers_from: row.step.held_level || 0,
+      covers_to: row.step.target_level,
       why: row.step.reason,
-      time: time_text(estimate, session, minutes)
+      time: time_text(estimate, session, minutes),
+      estimate?: match?(%{estimate?: true}, routed[row.id])
     }
+  end
+
+  defp covers(held, target) do
+    case Enum.find(Rubric.levels(), &(&1.level == target)) do
+      nil ->
+        "From level #{held} to #{target}."
+
+      %{name: name, depth: depth} ->
+        "From level #{held} to #{target}. Level #{target}, #{name}: #{depth}."
+    end
   end
 
   defp time_text(nil, session, minutes),

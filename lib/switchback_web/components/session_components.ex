@@ -34,6 +34,7 @@ defmodule SwitchbackWeb.SessionComponents do
   attr :minutes, :integer, required: true
   attr :error?, :boolean, default: false
   attr :confirm, :string, default: nil, doc: "the early-completion question, when it is open"
+  attr :finish, :any, default: nil, doc: "`{from, to}` finish dates behind the early question"
   attr :completed, :string, default: nil
   attr :undo_complete?, :boolean, default: false, doc: "offer Undo on the completed line"
   attr :note, :string, default: nil, doc: "what the logged session leaves unchanged"
@@ -86,7 +87,14 @@ defmodule SwitchbackWeb.SessionComponents do
             Try again
           </.button>
         <% @confirm -> %>
-          <p id="confirm-early" class="basis-full text-small text-ink-2">{@confirm}</p>
+          <p
+            id="confirm-early"
+            data-from={@finish && elem(@finish, 0)}
+            data-to={@finish && elem(@finish, 1)}
+            class="basis-full text-small text-ink-2"
+          >
+            {@confirm}
+          </p>
           <.button id="confirm-done" type="button" variant="go" phx-click="complete_step">
             Mark {@session.step.skill_name} done
           </.button>
@@ -368,13 +376,22 @@ defmodule SwitchbackWeb.SessionComponents do
               <.icon name="hero-check-micro" class="size-3.5" /> Done for today
             </span>
           </div>
-          <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-small">
+          <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-small max-[560px]:grid-cols-1 max-[560px]:gap-y-0 max-[560px]:[&>dd]:mb-2">
             <dt class="text-caption font-label text-muted">What it covers</dt>
-            <dd id="session-covers" class="text-ink-2">{@card.covers}</dd>
+            <dd
+              id="session-covers"
+              data-from={@card.covers_from}
+              data-to={@card.covers_to}
+              class="text-ink-2"
+            >
+              {@card.covers}
+            </dd>
             <dt class="text-caption font-label text-muted">Why first</dt>
             <dd id="session-why" class="max-w-[62ch] text-ink-2">{@card.why}</dd>
             <dt class="text-caption font-label text-muted">Time</dt>
-            <dd id="session-time" class="text-ink-2">{@card.time}</dd>
+            <dd id="session-time" class="text-ink-2">
+              {@card.time} <LevelLine.estimate_chip :if={@card.estimate?} />
+            </dd>
           </dl>
         </div>
       </div>

@@ -213,6 +213,49 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       assert has_element?(view, "#progress-card #progress-table")
     end
 
+    test "what it covers names the level being reached from the rubric", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/progress")
+      depth = Enum.find(Switchback.Skills.Rubric.levels(), &(&1.level == 3)).depth
+
+      assert has_element?(view, "#session-covers[data-from='0'][data-to='3']")
+      assert text(view, "#session-covers") =~ depth
+    end
+
+    test "the Time row carries the Estimate chip only for an estimated level", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      {:ok, view, _html} = live(conn, "/progress")
+      refute has_element?(view, "#session-time [data-estimate]")
+
+      Learners.put_profile_skill(scope, %{skill_id: skills["Elixir"].id, level: 1})
+      {:ok, view, _html} = live(conn, "/progress")
+      assert has_element?(view, "#session-time [data-estimate]")
+
+      Learners.put_profile_skill(scope, %{skill_id: skills["Elixir"].id, level: 1}, confirm: true)
+      {:ok, view, _html} = live(conn, "/progress")
+      refute has_element?(view, "#session-time [data-estimate]")
+    end
+
+    test "a row whose step a known skill shortens carries the interchange ring, and the key says so",
+         %{conn: conn, scope: scope, skills: skills} do
+      Learners.put_profile_skill(scope, %{skill_id: skills["Docker"].id, level: 3}, confirm: true)
+
+      Repo.insert!(%Switchback.Skills.Transfer{
+        from_id: skills["Docker"].id,
+        to_id: skills["Phoenix"].id,
+        percent: 40
+      })
+
+      {:ok, _} = Paths.record_session(scope, Clock.today())
+      {:ok, view, _html} = live(conn, "/progress")
+
+      assert has_element?(view, "#progress-row-#{skills["Phoenix"].id} [data-interchange]")
+      refute has_element?(view, "#progress-row-#{skills["OTP"].id} [data-interchange]")
+      assert has_element?(view, "#progress-key [data-interchange]")
+    end
+
     test "day one's week strip starts today and shows planned and off days, none missed",
          %{conn: conn} do
       {:ok, view, _html} = live(conn, "/progress")
@@ -419,7 +462,11 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       :ok
     end
 
-    test "spells out the effect, and Cancel leaves it", %{conn: conn, scope: scope} do
+    test "spells out the effect, and Cancel leaves it", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
       {:ok, view, _html} = live(conn, "/progress")
 
       view |> element("#done-early") |> render_click()
@@ -431,6 +478,16 @@ defmodule SwitchbackWeb.ProgressLiveTest do
 
       assert text(view, "#confirm-early") =~ "Your profile gets Elixir at level 3."
       assert has_element?(view, "#confirm-done", "Mark Elixir done")
+
+      {:ok, now} = Paths.current(scope)
+      {:ok, later} = Paths.preview_completion(scope, skills["Elixir"].id)
+
+      assert has_element?(
+               view,
+               "#confirm-early[data-from='#{now.finish_date}'][data-to='#{later.finish_date}']"
+             )
+
+      assert Date.compare(later.finish_date, now.finish_date) == :lt
 
       view |> element("#cancel-early") |> render_click()
 
