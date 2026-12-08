@@ -559,7 +559,7 @@ defmodule SwitchbackWeb.Layouts do
   end
 
   defp tab_layout do
-    "h-(--shell-h) max-[1023px]:h-12 max-[1023px]:justify-center max-[760px]:h-15 max-[760px]:flex-col max-[760px]:gap-1 max-[760px]:px-1 max-[760px]:text-small"
+    "h-(--shell-h) max-[1023px]:h-12 max-[1023px]:justify-center max-[760px]:h-17 max-[760px]:flex-col max-[760px]:gap-1 max-[760px]:px-1 max-[760px]:pt-4.5 max-[760px]:text-small"
   end
 
   attr :goal, :any, default: nil

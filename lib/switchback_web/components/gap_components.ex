@@ -420,7 +420,9 @@ defmodule SwitchbackWeb.GapComponents do
         class="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-3 text-small text-ink-2"
       >
         <LevelLine.estimate_chip />
-        <p class="min-w-0 flex-1">{estimate_lead(@estimates)}: {estimate_names(@estimates)}.</p>
+        <p class="min-w-0 flex-[1_1_18rem]">
+          {estimate_lead(@estimates)}: {estimate_names(@estimates)}.
+        </p>
         <.button id="confirm-estimates" navigate={~p"/profile"} variant="small">
           {confirm_label(@estimate_count)}
         </.button>

@@ -384,7 +384,9 @@ defmodule SwitchbackWeb.CoreComponents do
         {@title}<span :if={@count} class="ml-1.5 font-normal text-muted">{@count}</span>
       </h2>
       {render_slot(@inner_block)}
-      <div class="ml-auto flex flex-wrap items-center justify-end gap-2">{render_slot(@tools)}</div>
+      <div class="ml-auto flex flex-wrap items-center justify-end gap-2 max-[560px]:ml-0 max-[560px]:justify-start">
+        {render_slot(@tools)}
+      </div>
     </div>
     """
   end
