@@ -1,7 +1,7 @@
 defmodule SwitchbackWeb.E2E.LayoutTest do
   use SwitchbackWeb.E2ECase
 
-  alias Switchback.{Learners, Repo}
+  alias Switchback.{Learners, Paths, Repo}
   alias Switchback.Skills.{Skill, Transfer}
 
   @moduletag :capture_log
@@ -239,6 +239,50 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
 
     assert_receive {:colours,
                     %{"station_grey" => false, "meter_grey" => false, "seg_grey" => false}}
+  end
+
+  test "pinning a Progress row dims the others by colour, never opacity", %{conn: conn} do
+    test = self()
+    scope = learner_with_goal([{"Elixir", 3}, {"Phoenix", 3}])
+    {:ok, _} = Paths.record_session(scope, Date.utc_today())
+
+    conn
+    |> sign_in(scope)
+    |> visit(~p"/progress")
+    |> assert_has(".phx-connected #progress-table [id^=done-bar-]")
+    |> click("#progress-table tbody tr:nth-child(2) button[id^=pin-]")
+    |> assert_has("#progress-table tbody tr:first-child[data-lit=off]")
+    |> evaluate(
+      """
+      (async () => {
+        const colour = (value) => {
+          const probe = document.createElement('i');
+          probe.style.color = value;
+          document.body.append(probe);
+          const computed = getComputedStyle(probe).color;
+          probe.remove();
+          return computed;
+        };
+        const off = document.querySelector('#progress-table tbody tr[data-lit=off]');
+        await Promise.all(off.getAnimations({subtree: true}).map((a) => a.finished));
+        return {
+          opacity: getComputedStyle(off).opacity,
+          name_ink_2: getComputedStyle(off.querySelector('th button .truncate')).color === colour('var(--color-ink-2)'),
+          done_soft: getComputedStyle(off.querySelector('[id^=done-bar-]')).backgroundColor === colour('var(--color-primary-soft)'),
+          station_grey: getComputedStyle(off.querySelector('[data-station]')).borderTopColor === colour('var(--color-line-graph)')
+        };
+      })()
+      """,
+      &send(test, {:dimmed, &1})
+    )
+
+    assert_receive {:dimmed,
+                    %{
+                      "opacity" => "1",
+                      "name_ink_2" => true,
+                      "done_soft" => true,
+                      "station_grey" => false
+                    }}
   end
 
   @tag browser_context_opts: [viewport: %{width: 390, height: 844}]

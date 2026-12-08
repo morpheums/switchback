@@ -202,6 +202,7 @@
 /* Connected views: dimmed rows lower text contrast only; lines, stations and meters keep their family colours. */
 :is(
   [data-step][data-lit="off"],
+  #progress-table tr[data-lit="off"],
   #gap-rows:not(:has([data-lit])):has(> tr:is(:hover, :focus-within)) > tr:not(:hover, :focus-within)
 ) {
   [data-part="name"] { color: var(--color-ink-2); }

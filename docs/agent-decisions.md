@@ -2033,3 +2033,13 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - **The hand captures.** Each tightened check was run against a reverted mutant: the chapter's first-load guard removed, and a hook that fades every first-render row. Both checks failed under their mutant and pass on the real code.
   - **Why the switch.** red-run.sh cannot capture e2e files, so the one-move gate switch moved TASK-114 to IMPLEMENTED (off, transition, back on). The same switch was used before, at b042b0a.
   - **To reverse:** set the task back to IN_PROGRESS and capture e2e red runs by another means.
+- **A failed "I've finished" preview shows the stale-step error, not the session error (GROUP-18 fix 3, TASK-115 rework, 2026-12-08).**
+  - **The finding.** The reviewer found `ask_early` swallowed a `preview_completion` error: the confirm opened with no dates. They suggested the session error (`error?: true`).
+  - **Why not that.** The session error's Try again calls `log_session`, so a failed preview would offer to log a session, which the learner did not ask for. The preview fails only when the step has left the plan, for example after the goal changed in another tab.
+  - **What it does now.** It shows Progress's own stale-step message ("That step has already changed. Nothing changed here.") in `#progress-action-error` and reloads the page to the current plan, as `undo` and the no-session `complete_step` already do.
+  - **To reverse:** in `ask_early`'s error branch, assign `error?: true, confirm?: false` instead.
+- **Progress rows dim by colour (GROUP-18 fix 4, TASK-115 rework).**
+  - **The finding.** The Progress chart faded unpinned rows to `opacity-55`, against DESIGN.md's rule "by colour, never opacity".
+  - **The fix.** `#progress-table tr[data-lit="off"]` joins the shared connected-views rule. The row name is `data-part="name"` and the done bar is `data-part="fill"`, so names go to `ink-2`, the fill goes to `primary-soft`, and stations keep their family colour.
+  - **The guard.** A layout e2e test checks the result. It was hand-captured red on the base code (opacity 0.55) and passes with the fix.
+  - **To reverse:** restore the `data-[lit=off]:opacity-55` class and drop the selector.

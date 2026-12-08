@@ -80,15 +80,14 @@ defmodule SwitchbackWeb.ProgressLive do
     do: {:noreply, assign(socket, more_dismissed?: true)}
 
   def handle_event("ask_early", _params, %{assigns: %{session: %{step: step}}} = socket) do
-    scope = socket.assigns.current_scope
+    case Paths.preview_completion(socket.assigns.current_scope, step.skill_id) do
+      {:ok, after_done} ->
+        finish = {socket.assigns.plan.finish_date, after_done.finish_date}
+        {:noreply, assign(socket, confirm?: true, early_finish: finish)}
 
-    finish =
-      case Paths.preview_completion(scope, step.skill_id) do
-        {:ok, after_done} -> {socket.assigns.plan.finish_date, after_done.finish_date}
-        {:error, _reason} -> nil
-      end
-
-    {:noreply, assign(socket, confirm?: true, early_finish: finish)}
+      {:error, _reason} ->
+        {:noreply, socket |> assign(confirm?: false) |> ActionError.fail(@stale) |> load()}
+    end
   end
 
   def handle_event("ask_early", _params, socket), do: {:noreply, socket}
