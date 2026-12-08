@@ -2450,3 +2450,13 @@ The signed plan and the owner's overrides are built. These are the calls they le
 - **Why.** These keep the video true to the app and to the owner, and fit the tour into the 2:23 before the editor clip.
 - **Evidence.** v4 is 2:59.9, with the editor clip at 2:23 for 25 s. Every scene was checked frame by frame against its caption.
 - **To reverse.** Edit `tmp/video/mkedl3.py` and `tmp/video/captions3.json`, then rebuild with `build3.py`. Drop the `.env` fallback from `tmp/video/vo.cjs`.
+
+## 2026-12-08: The demo video's voice-over (TASK-140)
+
+- **The calls.**
+  - The narration speaks about the product, not the demo run: there are no counts, hours or percentages from the take.
+  - The captions were made product-level too, so the two match.
+  - Each line is voiced with the lines around it, through ElevenLabs' `previous_text` and `next_text`. Lines follow each other after about 0.35 s and play at natural speed, at most 5% faster.
+- **Why.** The owner turned down a robotic voice, then stop-start narration, then narration that described the demo. They approved the product-level script with the male voice "Eric" and a pause after the name.
+- **Evidence.** The owner approved the final cut, `tmp/video/out/switchback-demo-final.mp4`, 2:59.9.
+- **To reverse.** Edit `tmp/video/narration.json` or `captions3.json`, then run `node vo.cjs render Eric`, `build3.py` and `mix.py`.
