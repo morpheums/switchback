@@ -299,6 +299,27 @@ defmodule SwitchbackWeb.PathLiveTest do
       end
     end
 
+    test "a known skill whose credit rounds to no hours saves less than an hour, never 0 h", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
+      set_goal(scope, skills, [{"Elixir", 1}])
+      Learners.put_profile_skill(scope, %{skill_id: skills["Docker"].id, level: 3})
+
+      Repo.insert!(%Transfer{
+        from_id: skills["Docker"].id,
+        to_id: skills["Elixir"].id,
+        percent: 40
+      })
+
+      {:ok, view, _html} = live(conn, ~p"/path")
+      sub = view |> element("#step-#{skills["Elixir"].id} [data-part=sub]") |> render() |> text()
+
+      assert sub =~ "Docker saves less than an hour"
+      refute sub =~ "0 h"
+    end
+
     test "today's step counts its session out of the planned ones", %{
       conn: conn,
       scope: scope,

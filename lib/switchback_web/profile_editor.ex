@@ -5,6 +5,7 @@ defmodule SwitchbackWeb.ProfileEditor do
   """
   import Phoenix.Component, only: [to_form: 2]
 
+  alias Switchback.Clock
   alias Switchback.Learners.ProfileSkill
   alias Switchback.Skills.Rubric
 
@@ -175,7 +176,7 @@ defmodule SwitchbackWeb.ProfileEditor do
   defp pick_last_used(_current, %{"last_month" => m, "last_year" => y}) do
     case {String.trim(m), String.trim(y)} do
       {"", ""} -> ""
-      {m, ""} -> "#{Date.utc_today().year}-#{String.pad_leading(m, 2, "0")}"
+      {m, ""} -> "#{Clock.today().year}-#{String.pad_leading(m, 2, "0")}"
       {"", y} -> "#{y}-01"
       {m, y} -> "#{y}-#{String.pad_leading(m, 2, "0")}"
     end

@@ -345,7 +345,7 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
   .btn-go--solid:active { translate: 0 1px; }
   .btn-go--solid:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
   .btn-go--solid[aria-busy="true"] { pointer-events: none; }
-  .btn-go--solid:disabled, .btn-go--solid:disabled:hover { background: var(--color-sunken); color: var(--color-muted); box-shadow: inset 0 0 0 1px var(--color-line-strong); translate: none; }
+  .btn-go--solid:disabled, .btn-go--solid:disabled:hover, .btn-go--solid[aria-disabled="true"] { background: var(--color-sunken); color: var(--color-muted); box-shadow: inset 0 0 0 1px var(--color-line-strong); translate: none; }
 
   .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 24px; padding: 4px 0 0; margin: 0; list-style: none; }
   .flow li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 0; align-content: start; }

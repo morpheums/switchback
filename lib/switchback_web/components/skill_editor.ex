@@ -7,6 +7,7 @@ defmodule SwitchbackWeb.SkillEditor do
   """
   use SwitchbackWeb, :html
 
+  alias Switchback.Clock
   alias Switchback.Skills.Rubric
   alias SwitchbackWeb.ProfileEditor
 
@@ -288,7 +289,7 @@ defmodule SwitchbackWeb.SkillEditor do
       |> Enum.filter(&is_integer/1)
       |> Enum.min()
 
-    Date.utc_today().year..floor//-1
+    Clock.today().year..floor//-1
   end
 
   defp stop_state(n, level) when is_integer(level) and n < level, do: "passed"

@@ -599,7 +599,8 @@ defmodule SwitchbackWeb.PathComponents do
                   · today<span :if={@session}>, session {@session.number} of {@session.planned}</span><span class="sr-only">, continue here</span>
                 </span>
                 <span :if={@row.helper}>
-                  · {@row.helper.name} saves <b class="font-semibold text-transfer">{@row.saves} h</b>
+                  · {@row.helper.name} saves
+                  <b class="font-semibold text-transfer">{saved_text(@row.saves)}</b>
                 </span>
               </span>
             </span>
@@ -675,6 +676,10 @@ defmodule SwitchbackWeb.PathComponents do
     |> Enum.reject(&is_nil/1)
     |> Enum.join(", ")
   end
+
+  # Estimate's own words for a credit that rounds to no hours.
+  defp saved_text(0), do: "less than an hour"
+  defp saved_text(hours), do: "#{hours} h"
 
   defp sessions_text(%{current?: true}, %{planned: planned, done: done, remaining: left}),
     do: "#{Format.plural(planned, "session")} · #{done} done, #{left} left"
