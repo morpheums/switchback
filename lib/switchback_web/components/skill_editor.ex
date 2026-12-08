@@ -27,6 +27,9 @@ defmodule SwitchbackWeb.SkillEditor do
           ProfileEditor.years_changed?(draft) &&
             (ProfileEditor.format_years(draft.before.years) || "blank"),
         suggestion: ProfileEditor.suggestion(draft),
+        live_line: Enum.find(Rubric.levels(), &(&1.level == draft.level)),
+        months: ~w(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec),
+        years_range: year_range(form[:last_year].value, draft.before.last_used_on),
         years_error: first_error(form, :years),
         last_used_error: first_error(form, :last_used_on),
         level_error: first_error(form, :level)
@@ -67,6 +70,9 @@ defmodule SwitchbackWeb.SkillEditor do
               chosen?={level.level == @draft.level}
             />
             <.field_error id={"levels-#{@id}-error"} message={@level_error} />
+            <p id={"rubric-live-#{@id}"} class="sr-only" aria-live="polite">
+              {@live_line.name} · {@live_line.years} · {@live_line.depth} · {@live_line.recency}
+            </p>
           </div>
         </div>
         <div class="flex flex-wrap items-end gap-3.5">
@@ -99,16 +105,41 @@ defmodule SwitchbackWeb.SkillEditor do
             <label for={"last-used-#{@id}"} class="text-caption font-semibold text-muted">
               Last used
             </label>
-            <input
-              id={"last-used-#{@id}"}
-              type="month"
-              name={@form[:last_used].name}
-              value={@form[:last_used].value}
-              placeholder="2026-04"
-              aria-invalid={@last_used_error && "true"}
-              aria-describedby={@last_used_error && "last-used-#{@id}-error"}
-              class={[field(), "w-44", @last_used_error && "!border-2 !border-danger"]}
-            />
+            <div class="flex gap-1.5">
+              <select
+                id={"last-used-#{@id}"}
+                name={@form[:last_month].name}
+                aria-label="Last used month"
+                aria-invalid={@last_used_error && "true"}
+                aria-describedby={@last_used_error && "last-used-#{@id}-error"}
+                class={[field(), "w-24", @last_used_error && "!border-2 !border-danger"]}
+              >
+                <option value="" selected={@form[:last_month].value == ""}>Month</option>
+                <option
+                  :for={{name, n} <- Enum.with_index(@months, 1)}
+                  value={n}
+                  selected={@form[:last_month].value == Integer.to_string(n)}
+                >
+                  {name}
+                </option>
+              </select>
+              <select
+                id={"last-used-year-#{@id}"}
+                name={@form[:last_year].name}
+                aria-label="Last used year"
+                aria-invalid={@last_used_error && "true"}
+                class={[field(), "w-24", @last_used_error && "!border-2 !border-danger"]}
+              >
+                <option value="" selected={@form[:last_year].value == ""}>Year</option>
+                <option
+                  :for={year <- @years_range}
+                  value={year}
+                  selected={@form[:last_year].value == Integer.to_string(year)}
+                >
+                  {year}
+                </option>
+              </select>
+            </div>
           </div>
           <div id={"suggest-#{@id}"} role="status" class="contents">
             <div
@@ -140,7 +171,7 @@ defmodule SwitchbackWeb.SkillEditor do
               phx-click="remove"
               phx-value-id={@id}
               aria-label={"Remove #{@entry.name}"}
-              class="mr-2 max-[760px]:order-last max-[760px]:mr-0"
+              class="mr-2 max-[760px]:order-last max-[760px]:mr-0 max-[760px]:h-11 max-[760px]:w-full"
             >
               Remove
             </.button>
@@ -156,7 +187,10 @@ defmodule SwitchbackWeb.SkillEditor do
               id={"cancel-#{@id}"}
               type="button"
               phx-click="cancel"
-              class={[action(), "border-line-strong bg-page text-ink hover:border-line-graph"]}
+              class={[
+                action(),
+                "border-line-strong bg-page text-ink hover:border-line-graph max-[760px]:h-11 max-[760px]:flex-1"
+              ]}
             >
               Cancel
             </button>
@@ -165,7 +199,7 @@ defmodule SwitchbackWeb.SkillEditor do
               type="submit"
               class={[
                 action(),
-                "border-shell bg-shell text-white hover:border-shell-hover hover:bg-shell-hover"
+                "border-shell bg-shell text-white hover:border-shell-hover hover:bg-shell-hover max-[760px]:h-11 max-[760px]:flex-1"
               ]}
             >
               Apply
@@ -246,6 +280,15 @@ defmodule SwitchbackWeb.SkillEditor do
       · {@level.years} · {@level.depth} · {@level.recency}
     </p>
     """
+  end
+
+  defp year_range(chosen, saved) do
+    floor =
+      [1990, saved && saved.year, chosen not in ["", nil] && String.to_integer(chosen)]
+      |> Enum.filter(&is_integer/1)
+      |> Enum.min()
+
+    Date.utc_today().year..floor//-1
   end
 
   defp stop_state(n, level) when is_integer(level) and n < level, do: "passed"

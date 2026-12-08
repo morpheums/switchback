@@ -104,6 +104,15 @@ defmodule SwitchbackWeb.StartLiveTest do
     assert has_element?(view, "#stages", "available after you add your skills")
   end
 
+  test "How it goes names each step as its stage tab does", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+
+    for {name, n} <-
+          Enum.with_index(["Skill profile", "Goal & gap", "Learning path", "Progress check"], 1) do
+      assert has_element?(view, "#flow li:nth-child(#{n}) h3", name)
+    end
+  end
+
   test "Read my GitHub with no username says so under the labelled field", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
 

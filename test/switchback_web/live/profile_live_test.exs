@@ -240,7 +240,13 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       {:ok, view, _html} = live(conn, ~p"/profile")
 
       open_row(view, elixir)
-      draft(view, elixir, %{"level" => "4", "years" => "6", "last_used" => "2026-04"})
+
+      draft(view, elixir, %{
+        "level" => "4",
+        "years" => "6",
+        "last_month" => "4",
+        "last_year" => "2026"
+      })
 
       assert has_element?(view, "#unsaved-#{elixir.id}", "Unsaved changes")
       assert has_element?(view, "#years-was-#{elixir.id}", "was 1")
@@ -348,6 +354,105 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       assert has_element?(view, "#level-#{elixir.id}-1[checked]")
       refute has_element?(view, "#use-level-#{elixir.id}")
       assert [%{level: 4}] = Learners.list_profile(scope)
+    end
+
+    test "0 years at level 2 suggests Novice, while 1 year at level 2 suggests nothing", %{
+      conn: conn,
+      scope: scope,
+      elixir: elixir
+    } do
+      put!(scope, elixir, %{level: 2, years: 1.0})
+      {:ok, view, _html} = live(conn, ~p"/profile")
+      open_row(view, elixir)
+
+      refute has_element?(view, "#use-level-#{elixir.id}")
+
+      draft(view, elixir, %{"years" => "0"})
+      assert has_element?(view, "#suggest-#{elixir.id}", "0 years usually reads as 1 · Novice.")
+      assert has_element?(view, "#use-level-#{elixir.id}", "Use 1 · Novice")
+
+      draft(view, elixir, %{"level" => "1"})
+      refute has_element?(view, "#use-level-#{elixir.id}")
+    end
+
+    test "last used is a month and a year select that save as the first of the month", %{
+      conn: conn,
+      scope: scope,
+      elixir: elixir
+    } do
+      put!(scope, elixir, %{level: 3, last_used_on: ~D[2024-05-01]})
+      {:ok, view, _html} = live(conn, ~p"/profile")
+      open_row(view, elixir)
+
+      assert has_element?(
+               view,
+               "select#last-used-#{elixir.id} option[selected][value='5']",
+               "May"
+             )
+
+      assert has_element?(
+               view,
+               "select#last-used-year-#{elixir.id} option[selected][value='2024']"
+             )
+
+      refute has_element?(view, "input[type=month]")
+
+      draft(view, elixir, %{"last_month" => "11", "last_year" => "2025"})
+      view |> form("#editor-form-#{elixir.id}") |> render_submit()
+      assert [%{last_used_on: ~D[2025-11-01]}] = Learners.list_profile(scope)
+
+      open_row(view, elixir)
+      draft(view, elixir, %{"last_month" => "", "last_year" => ""})
+      view |> form("#editor-form-#{elixir.id}") |> render_submit()
+      assert [%{last_used_on: nil}] = Learners.list_profile(scope)
+    end
+
+    test "choosing only a month or only a year fills the other so the date is whole", %{
+      conn: conn,
+      scope: scope,
+      elixir: elixir
+    } do
+      put!(scope, elixir, %{level: 3})
+      {:ok, view, _html} = live(conn, ~p"/profile")
+      open_row(view, elixir)
+
+      draft(view, elixir, %{"last_month" => "3", "last_year" => ""})
+      this_year = Date.utc_today().year
+
+      assert has_element?(
+               view,
+               "select#last-used-year-#{elixir.id} option[selected][value='#{this_year}']"
+             )
+
+      view |> form("#editor-form-#{elixir.id}") |> render_submit()
+      assert [%{last_used_on: date}] = Learners.list_profile(scope)
+      assert {date.year, date.month, date.day} == {this_year, 3, 1}
+    end
+
+    test "a level change is announced once, by a polite live region holding only the new line", %{
+      conn: conn,
+      scope: scope,
+      elixir: elixir
+    } do
+      put!(scope, elixir, %{level: 3})
+      {:ok, view, _html} = live(conn, ~p"/profile")
+      open_row(view, elixir)
+
+      assert has_element?(
+               view,
+               "#levels-#{elixir.id}[aria-describedby='rubric-line-#{elixir.id}']"
+             )
+
+      assert has_element?(
+               view,
+               "#rubric-live-#{elixir.id}.sr-only[aria-live=polite]",
+               "built and shipped real work"
+             )
+
+      draft(view, elixir, %{"level" => "5"})
+
+      assert has_element?(view, "#rubric-live-#{elixir.id}", "others rely on you")
+      refute has_element?(view, "#rubric-live-#{elixir.id}", "built and shipped real work")
     end
 
     test "the level is five labelled radios with the chosen level's rubric line", %{

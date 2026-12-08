@@ -1950,3 +1950,13 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - The scope guard stopped the first dispatch before any source change. The second dispatch carries on from its red tests.
 
   To reverse: drop the path.
+
+- **Fix chunk 1: Skill profile, the skill editor and Start.**
+  - Suggestion: `ProfileEditor.suggest/2` also suggests Novice at 0 years above level 1. A level two stops apart is still the other rule.
+  - Last used: two short selects, month and year. Both blank clears the date; one chosen fills the other (month 1, or this year), so the stored first-of-month date is whole. Years run from this year down to 1990, or the saved or chosen year if earlier.
+  - No "not in the future" rule exists, so none was added: a later month of this year can be chosen.
+  - Live region: `rubric-live-<id>` is `sr-only` with `aria-live="polite"` and holds only the chosen level's line. `aria-describedby` stays on the level group, which reads its rubric on focus. The region announces only the change, once.
+  - At 760 px and below, Cancel and Apply are `flex-1 h-11` and Remove is full width `h-11`.
+  - TASK-111's `!h-10 !px-4 !text-base` overrides are dropped, because the shared button is already `h-10`. Start's step reads "Goal & gap", as its stage tab does.
+
+  To reverse: revert the TASK-115 fix chunk 1 commits.

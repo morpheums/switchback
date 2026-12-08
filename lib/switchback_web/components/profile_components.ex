@@ -54,7 +54,7 @@ defmodule SwitchbackWeb.ProfileComponents do
           title="First: add a skill"
           meta="Search for one below, then pick its level."
         >
-          <.button id="to-goal" navigate={~p"/goal"} class="!h-10 !px-4 !text-base">
+          <.button id="to-goal" navigate={~p"/goal"}>
             Skip to Goal &amp; gap
           </.button>
         </.continue_field>
@@ -73,7 +73,6 @@ defmodule SwitchbackWeb.ProfileComponents do
             :if={@check_levels?}
             id="check-levels"
             type="button"
-            class="!h-10 !px-4 !text-base"
             phx-click="check_levels"
             data-coach-action="unfold"
             data-coach-drawer
@@ -383,12 +382,7 @@ defmodule SwitchbackWeb.ProfileComponents do
             <span :if={!@adding.level} id="add-reason" class="text-small text-ink-2">
               Pick a level first
             </span>
-            <.button
-              id="add-cancel"
-              type="button"
-              phx-click="add_cancel"
-              class="!h-10 !px-4 !text-base"
-            >
+            <.button id="add-cancel" type="button" phx-click="add_cancel">
               Cancel
             </.button>
             <button

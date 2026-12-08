@@ -39,7 +39,7 @@ defmodule SwitchbackWeb.ProfileEditor do
       draft
       | level: parse_level(params["level"]) || draft.level,
         years: String.trim(params["years"] || draft.years),
-        last_used: String.trim(params["last_used"] || draft.last_used),
+        last_used: pick_last_used(draft.last_used, params),
         errors: [],
         guard?: false
     }
@@ -83,8 +83,15 @@ defmodule SwitchbackWeb.ProfileEditor do
   @doc "The editor's form, with the last Apply's errors."
   @spec form(t()) :: Phoenix.HTML.Form.t()
   def form(%__MODULE__{before: before} = draft) do
+    {year, month} = split_month(draft.last_used)
+
     to_form(
-      %{"level" => draft.level, "years" => draft.years, "last_used" => draft.last_used},
+      %{
+        "level" => draft.level,
+        "years" => draft.years,
+        "last_month" => month,
+        "last_year" => year
+      },
       as: :draft,
       id: "editor-form-#{before.skill_id}",
       errors: draft.errors
@@ -100,11 +107,11 @@ defmodule SwitchbackWeb.ProfileEditor do
     end
   end
 
-  @doc "The level `years` reads as when it is two or more levels from `level`, else nil."
+  @doc "The level `years` reads as when it is two or more levels from `level` (or 0 years above level 1), else nil."
   @spec suggest(integer(), number() | nil) :: 1..5 | nil
   def suggest(level, years) when is_number(years) and years >= 0 and years <= 80 do
     read = Rubric.level_for_years(years)
-    if abs(read - level) >= 2, do: read
+    if abs(read - level) >= 2 or (years == 0 and level > 1), do: read
   end
 
   def suggest(_level, _years), do: nil
@@ -161,6 +168,25 @@ defmodule SwitchbackWeb.ProfileEditor do
     case Float.parse(text) do
       {years, ""} -> years
       _ -> :invalid
+    end
+  end
+
+  # Both blank clears the date; one chosen fills the other so the date is whole.
+  defp pick_last_used(_current, %{"last_month" => m, "last_year" => y}) do
+    case {String.trim(m), String.trim(y)} do
+      {"", ""} -> ""
+      {m, ""} -> "#{Date.utc_today().year}-#{String.pad_leading(m, 2, "0")}"
+      {"", y} -> "#{y}-01"
+      {m, y} -> "#{y}-#{String.pad_leading(m, 2, "0")}"
+    end
+  end
+
+  defp pick_last_used(current, _params), do: current
+
+  defp split_month(text) do
+    case String.split(text, "-") do
+      [y, m] -> {y, m |> Integer.parse() |> elem(0) |> Integer.to_string()}
+      _ -> {"", ""}
     end
   end
 
