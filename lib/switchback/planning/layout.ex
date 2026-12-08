@@ -221,7 +221,7 @@ defmodule Switchback.Planning.Layout do
     held_level = step.held_level || 0
     estimate = plan.estimates[step.skill_id]
     credit = item && item.skip_credit
-    carry = if estimate.credit, do: estimate.credit.hours, else: 0
+    carry = credit_hours(estimate)
 
     already =
       base(graph, step.skill_id, 0, step.target_level) -
@@ -246,6 +246,9 @@ defmodule Switchback.Planning.Layout do
       reason: (item && item.reason) || step.reason
     }
   end
+
+  defp credit_hours(%Estimate{credit: nil}), do: 0
+  defp credit_hours(%Estimate{credit: credit}), do: credit.hours
 
   defp needs_first(graph, id, numbers) do
     for pre <- graph.hard |> Map.get(id, []) |> Enum.uniq(), n = numbers[pre] do

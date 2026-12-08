@@ -243,17 +243,11 @@ defmodule Switchback.Planning.Planner do
   end
 
   defp hard_violation(order, skill_id, hard) do
-    case Enum.split_while(order, &(&1 != skill_id)) do
-      {_order, []} ->
-        nil
+    {before, after_} = Enum.split_while(order, &(&1 != skill_id))
 
-      {before, [_ | after_]} ->
-        Enum.find_value(order -- [skill_id], fn other ->
-          cond do
-            other in after_ -> follow(hard, skill_id, other)
-            other in before -> follow(hard, other, skill_id)
-          end
-        end)
+    if after_ != [] do
+      Enum.find_value(before, &follow(hard, &1, skill_id)) ||
+        Enum.find_value(tl(after_), &follow(hard, skill_id, &1))
     end
   end
 
