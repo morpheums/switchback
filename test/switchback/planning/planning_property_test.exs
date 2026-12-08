@@ -40,6 +40,20 @@ defmodule Switchback.Planning.PlanningPropertyTest do
   defp weekdays_gen,
     do: StreamData.map(StreamData.list_of(StreamData.integer(1..7), min_length: 1), &Enum.uniq/1)
 
+  defp waiver_gen do
+    StreamData.one_of([
+      StreamData.member_of([{2, 1}, {3, 1}, {5, 3}]),
+      StreamData.tuple({StreamData.integer(1..5), StreamData.integer(1..5)})
+    ])
+  end
+
+  defp check_gen do
+    StreamData.fixed_map(%{
+      verdict: StreamData.member_of([:shown, :partly, :not_shown]),
+      source: StreamData.member_of([:coach, :editor])
+    })
+  end
+
   property "planning the same input twice gives equal plans" do
     check all(
             targets <-
@@ -56,12 +70,16 @@ defmodule Switchback.Planning.PlanningPropertyTest do
             weekdays <- weekdays_gen(),
             order <- StreamData.list_of(StreamData.integer(1..5), max_length: 5),
             stack <- StreamData.member_of([nil, "Elixir", "Go"]),
-            logged <- StreamData.integer(0..600)
+            logged <- StreamData.integer(0..600),
+            waivers <- StreamData.list_of(waiver_gen(), max_length: 4),
+            checks <- StreamData.map_of(StreamData.integer(1..5), check_gen(), max_length: 3)
           ) do
       prefs = %{
         minutes_per_day: minutes,
         weekdays: weekdays,
         order_preferences: Enum.uniq(order),
+        order_waivers: waivers,
+        skip_checks: checks,
         home_stack: "TypeScript (Node.js)",
         logged_minutes: %{1 => logged}
       }

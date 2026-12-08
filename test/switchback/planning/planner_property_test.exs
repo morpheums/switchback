@@ -13,11 +13,19 @@ defmodule Switchback.Planning.PlannerPropertyTest do
           hard <- edges(ids),
           recommended <- edges(ids),
           preferences <- shuffle_of(ids),
-          subset <- list_of(boolean(), length: n)
+          subset <- list_of(boolean(), length: n),
+          held <- list_of(integer(0..5), length: n),
+          hard_pairs = for({dependent, prereqs} <- hard, pre <- prereqs, do: {dependent, pre}),
+          waive_hard <- list_of(boolean(), length: length(hard_pairs)),
+          other_waivers <- list_of(tuple({member_of(ids), member_of(ids)}), max_length: 6)
         ) do
       chosen = for {id, true} <- Enum.zip(ids, subset), do: id
       chosen = if chosen == [], do: [1], else: chosen
-      {build_graph(ids, hard, recommended), chosen, Enum.take(preferences, div(n, 2))}
+      levels = ids |> Enum.zip(held) |> Map.new()
+      waivers = for({pair, true} <- Enum.zip(hard_pairs, waive_hard), do: pair) ++ other_waivers
+
+      {build_graph(ids, hard, recommended), items(chosen, levels),
+       Enum.take(preferences, div(n, 2)), waivers}
     end
   end
 
@@ -46,24 +54,24 @@ defmodule Switchback.Planning.PlannerPropertyTest do
     }
   end
 
-  defp items(ids) do
+  defp items(ids, levels) do
     Enum.map(ids, fn id ->
       %GapItem{
         skill_id: id,
         skill_name: "S#{id}",
-        held_level: 0,
+        held_level: levels[id],
         target_level: 3,
-        status: :missing
+        status: GapItem.status(levels[id], 3)
       }
     end)
   end
 
   property "the order always respects hard prerequisites" do
-    check all({graph, chosen, prefs} <- scenario()) do
-      steps = Planner.plan(items(chosen), graph, prefs)
+    check all({graph, items, prefs, waivers} <- scenario()) do
+      steps = Planner.plan(items, graph, prefs, waivers)
       position = Map.new(steps, &{&1.skill_id, &1.position})
 
-      assert Enum.sort(Map.keys(position)) == Enum.sort(chosen)
+      assert Enum.sort(Map.keys(position)) == Enum.sort(Enum.map(items, & &1.skill_id))
 
       for {skill, prereqs} <- graph.hard,
           Map.has_key?(position, skill),
@@ -77,17 +85,18 @@ defmodule Switchback.Planning.PlannerPropertyTest do
   end
 
   property "planning twice gives the same plan" do
-    check all({graph, chosen, prefs} <- scenario()) do
-      assert Planner.plan(items(chosen), graph, prefs) ==
-               Planner.plan(items(chosen), graph, prefs)
+    check all({graph, items, prefs, waivers} <- scenario()) do
+      assert Planner.plan(items, graph, prefs, waivers) ==
+               Planner.plan(items, graph, prefs, waivers)
     end
   end
 
   property "the order of the input does not change the plan" do
-    check all({graph, chosen, prefs} <- scenario(), seed <- integer()) do
-      shuffled = Enum.sort_by(items(chosen), &:erlang.phash2({&1.skill_id, seed}))
+    check all({graph, items, prefs, waivers} <- scenario(), seed <- integer()) do
+      shuffled = Enum.sort_by(items, &:erlang.phash2({&1.skill_id, seed}))
 
-      assert Planner.plan(shuffled, graph, prefs) == Planner.plan(items(chosen), graph, prefs)
+      assert Planner.plan(shuffled, graph, prefs, waivers) ==
+               Planner.plan(items, graph, prefs, waivers)
     end
   end
 end
