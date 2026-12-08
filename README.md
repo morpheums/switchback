@@ -13,24 +13,21 @@
   <img alt="1147 tests passing" src="https://img.shields.io/badge/tests-1147%20passing-2EA043">
 </p>
 
-**[Watch the 3-minute demo](DEMO_VIDEO_URL)**
-
 ![Gap analysis: what you know trims the path](docs/images/gap.png)
 
 Switchback takes your current skills and a goal (a role, a project or a new stack) and returns a path to work through step by step. An entry for the Proxify hackathon "Go beyond your stack". Assigned tier: Far (home stack: TypeScript).
 
 ## How it works
 
-<table>
-  <tr>
-    <td width="50%"><b>1. Skill profile</b><br>From a CV, from GitHub, or by hand.<br><img src="docs/images/profile.png" alt="Skill profile"></td>
-    <td width="50%"><b>2. Goal and gap analysis</b><br>Pick a goal, then see what you have against what it needs.<br><img src="docs/images/goal.png" alt="Goal"></td>
-  </tr>
-  <tr>
-    <td><b>3. Learning path</b><br>Ordered steps, hours and dates for your time budget.<br><img src="docs/images/path.png" alt="Learning path"></td>
-    <td><b>4. Progress check, with your coding agent</b><br>Report work from the chat, or from your editor with Open in VS Code and the MCP connection.<br><img src="docs/images/progress.png" alt="Progress check"></td>
-  </tr>
-</table>
+Five steps, one tab each:
+
+1. **Skill profile**: your skills and levels, read from a CV, from GitHub, or added by hand.
+2. **Goal**: the role, project or stack you are switching to.
+3. **Gap analysis**: what you already have against what the goal needs, in hours.
+4. **Learning path**: ordered steps with dates, fitted to your minutes a day.
+5. **Progress check**: today's session, done from the app or from your coding agent in VS Code.
+
+An AI coach works beside every step. Switchback's own code computes the numbers.
 
 ## Quick start
 
