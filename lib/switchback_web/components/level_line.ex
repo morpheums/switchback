@@ -224,13 +224,13 @@ defmodule SwitchbackWeb.LevelLine do
   end
 
   @doc """
-  A step's station: its number in a ring of the skill family's colour.
+  A step's station: its number in a ring of the skill family's colour, or of ink-2 for `:neutral`, a stop that is not a skill.
 
   Part-way is half amber, done a neutral fill with a check, and today's step the signal disc.
   An interchange, a step a known skill shortens, takes a second ring. The caller supplies the screen-reader text.
   """
   attr :number, :integer, required: true
-  attr :kind, :atom, required: true, values: Switchback.Skills.Skill.kinds()
+  attr :kind, :atom, required: true, values: [:neutral | Switchback.Skills.Skill.kinds()]
   attr :partial, :boolean, default: false
   attr :done, :boolean, default: false
   attr :here, :boolean, default: false
@@ -249,7 +249,7 @@ defmodule SwitchbackWeb.LevelLine do
       data-status={@status}
       data-here={@here && ""}
       data-interchange={@interchange && ""}
-      style={"--fam: var(--color-family-#{@kind})"}
+      style={"--fam: #{station_colour(@kind)}"}
       class={[
         "relative inline-grid shrink-0 place-items-center rounded-full leading-none font-bold tabular-nums",
         size(@small, @here),
@@ -265,6 +265,9 @@ defmodule SwitchbackWeb.LevelLine do
     </span>
     """
   end
+
+  defp station_colour(:neutral), do: "var(--color-ink-2)"
+  defp station_colour(kind), do: "var(--color-family-#{kind})"
 
   defp status(%{done: true}), do: "done"
   defp status(%{partial: true}), do: "partial"

@@ -112,6 +112,9 @@ defmodule SwitchbackWeb.StartLiveTest do
       assert has_element?(view, "#flow li:nth-child(#{n}) h3", name)
       assert has_element?(view, "#flow li:nth-child(#{n}) [data-station]")
     end
+
+    # The stages are not skills, so no family colour may mark them.
+    refute has_element?(view, ~s(#flow [data-station][style*="--color-family-"]))
   end
 
   test "Read my GitHub with no username says so under the labelled field", %{conn: conn} do

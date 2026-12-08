@@ -339,7 +339,7 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
   .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 24px; padding: 4px 0 0; margin: 0; list-style: none; }
   .flow li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 0; align-content: start; }
   .flow li > [data-station] { margin-bottom: 8px; justify-self: start; position: relative; z-index: 1; }
-  .flow li:not(:last-child)::before { content: ""; position: absolute; top: 11px; left: 24px; right: -24px; height: 3px; border-radius: 2px; background: var(--color-family-platform); }
+  .flow li:not(:last-child)::before { content: ""; position: absolute; top: 11px; left: 24px; right: -24px; height: 3px; border-radius: 2px; background: var(--color-ink-2); }
   .flow h3 { font-size: var(--text-title); font-weight: var(--font-weight-semibold); letter-spacing: -0.012em; line-height: 24px; }
   .flow p { font-size: var(--text-small); color: var(--color-muted); }
   .flow .chip { justify-self: start; margin-top: 8px; }

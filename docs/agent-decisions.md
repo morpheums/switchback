@@ -2010,3 +2010,10 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - **Escapes for the no-break spaces.** Literal no-break spaces in Elixir strings and tests became ` ` escapes, so they can be seen in the source; `tween/1` swaps the unit's space once, in its function body. To reverse: nothing to reverse, the rendered text is the same.
   - **A neutral line on Start.** Start's "How it goes" line and stations use the platform grey, not the language blue. Every other family colour means a skill family, and the four stages are not skills. To reverse: `kind={:language}` in start_live.ex and `--color-family-language` on `.flow li::before`.
   - **A known break.** Gap's "Next:" line wraps "a day." onto a second line at 1440. It is left as it is; the verdict pass judges it.
+- **Start's stations get a real `:neutral` kind (2026-12-08).**
+  - **The call.** `station/1` takes `kind={:neutral}`, drawn in `ink-2`. Start's line is `ink-2` too. This replaces my earlier use of `:platform`, which borrowed a skill-family token, as the documenter flagged. start_live_test now refutes any family colour on Start's stations; it failed before the change.
+  - **To reverse:** go back to `kind={:platform}` and `--color-family-platform`.
+- **DESIGN.md contrast is measured, and one finding is carried (2026-12-08).**
+  - **The ratios.** The coordinator computed them from the `@theme` oklch values: OKLab to sRGB, then WCAG luminance, with a scratch script. Every text pairing passes 4.5:1.
+  - **Carried, not fixed.** `line-graph` on white is 2.7:1, under the 3:1 for meaningful graphics. It draws the unreached level stops, and the level is always written beside them. Retuning a token after the "ship" verdict would change the look everywhere, so it goes to the Group 18 accessibility review instead.
+  - **One correction.** The documenter's "Progress's day-one lede may wrap" departure was a misreading. The wrap the coordinator noted was Gap's "Next:" line, now balanced, so the line was removed.
