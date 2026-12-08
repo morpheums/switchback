@@ -317,6 +317,15 @@ defmodule Switchback.Coach.ToolsTest do
     assert elixir.id in Enum.map(Learners.list_goal_skills(scope), & &1.skill_id)
   end
 
+  test "set_goal sets Full-stack engineer · Elixir", %{scope: scope} do
+    input = %{"template" => "fullstack-engineer", "stack" => "stack-elixir"}
+
+    assert {:ok, %{status: "saved", title: "Full-stack engineer · Elixir"}} =
+             Tools.dispatch(scope, "set_goal", input)
+
+    assert Learners.get_goal(scope).template_key == "fullstack-engineer+stack-elixir"
+  end
+
   test "set_goal refuses a stack that is not on the role's list and names the role's stacks", %{
     scope: scope,
     elixir: elixir

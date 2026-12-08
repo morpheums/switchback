@@ -222,9 +222,15 @@ defmodule Switchback.Skills do
     |> String.split("+")
     |> Enum.map(&get_template/1)
     |> Enum.reject(&is_nil/1)
+    |> in_stack()
     |> Enum.map(&goal_part/1)
     |> Enum.sort_by(&(&1.key != :stack))
   end
+
+  defp in_stack([%{kind: :role} = role, %{kind: :stack} = stack]),
+    do: [role_in_stack(role, stack.slug), stack]
+
+  defp in_stack(templates), do: templates
 
   defp goal_part(%{kind: :stack} = template),
     do: %{
@@ -243,9 +249,14 @@ defmodule Switchback.Skills do
   def get_template(role_slug, stack_slug) do
     case Enum.find(role_stacks(role_slug), &(&1.slug == stack_slug)) do
       nil -> nil
-      stack -> combine_templates(get_template(role_slug), stack)
+      stack -> combine_templates(role_in_stack(get_template(role_slug), stack_slug), stack)
     end
   end
+
+  @doc "A role template with the base skills it takes in a stack: its `:skills_by_stack` entry, else its own."
+  @spec role_in_stack(map(), String.t()) :: map()
+  def role_in_stack(%{kind: :role, skills_by_stack: by_stack} = role, stack_slug),
+    do: %{role | skills: Map.get(by_stack, stack_slug, role.skills)}
 
   @doc """
   A role goal in a stack, such as "Backend engineer · Elixir": the role's skills plus the stack's,

@@ -84,7 +84,8 @@
         "stack-react",
         "stack-vue",
         "stack-angular",
-        "stack-svelte"
+        "stack-svelte",
+        "stack-elixir"
       ],
       "skills": [
         {
@@ -111,7 +112,35 @@
           "skill": "Git",
           "level": 4
         }
-      ]
+      ],
+      "skills_by_stack": {
+        "stack-elixir": [
+          {
+            "skill": "HTML",
+            "level": 3
+          },
+          {
+            "skill": "CSS",
+            "level": 3
+          },
+          {
+            "skill": "JavaScript",
+            "level": 2
+          },
+          {
+            "skill": "PostgreSQL",
+            "level": 3
+          },
+          {
+            "skill": "REST API",
+            "level": 3
+          },
+          {
+            "skill": "Git",
+            "level": 4
+          }
+        ]
+      }
     },
     {
       "slug": "devops-engineer",
