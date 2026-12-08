@@ -513,6 +513,27 @@ defmodule Switchback.Coach.ToolsTest do
              )
   end
 
+  test "record_progress with a null skill_id logs today's skill and names it", %{
+    scope: scope,
+    elixir: elixir,
+    phoenix: phoenix
+  } do
+    goal(scope, [elixir, phoenix])
+    input = %{"skill_id" => nil, "minutes" => 20, "evidence" => nil}
+
+    assert {:ok, %{status: "recorded", skill_id: id, skill: "Elixir", minutes: 20}} =
+             Tools.dispatch(scope, "record_progress", input)
+
+    assert id == elixir.id
+  end
+
+  test "record_progress with a null skill_id and no path asks for the skill", %{scope: scope} do
+    input = %{"skill_id" => nil, "minutes" => 20, "evidence" => nil}
+    assert {:error, message} = Tools.dispatch(scope, "record_progress", input)
+    assert message =~ "skill_id"
+    assert Repo.all(Switchback.Paths.SessionLog) == []
+  end
+
   test "record_progress stores the coach as source with the note, and refuses a long note", %{
     scope: scope,
     elixir: elixir

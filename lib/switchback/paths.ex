@@ -326,6 +326,10 @@ defmodule Switchback.Paths do
           {:ok, SessionLog.t()} | {:error, :no_goal | :no_step | Ecto.Changeset.t()}
   defdelegate record_session(scope, today, opts \\ []), to: Sessions
 
+  @doc "The skill of the learner's current step: the one today's session is for."
+  @spec today_skill_id(Scope.t()) :: {:ok, integer()} | {:error, :no_goal | :no_step}
+  defdelegate today_skill_id(scope), to: Sessions
+
   @doc """
   Sets the minutes spent on a skill on `day`, replacing any logged for that day so a repeat
   does not double-count. The skill must be one the learner can see.

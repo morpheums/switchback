@@ -28,6 +28,16 @@ defmodule Switchback.Paths.Sessions do
     end
   end
 
+  def today_skill_id(%Scope{} = scope) do
+    with {:ok, plan} <- Paths.current(scope),
+         %{skill_id: skill_id} <- current_step(plan) do
+      {:ok, skill_id}
+    else
+      nil -> {:error, :no_step}
+      {:error, _} = error -> error
+    end
+  end
+
   def record_minutes(
         %Scope{learner: learner} = scope,
         skill_id,

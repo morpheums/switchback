@@ -121,15 +121,19 @@ defmodule Switchback.Coach.ToolSpecs do
         },
         changes_plan: true
       ),
-      spec("record_progress", "Record minutes spent on a skill.", %{
-        skill_id: %{type: "integer"},
-        minutes: %{type: "integer"},
-        evidence: %{
-          type: ["string", "null"],
-          description: "One short line on what was done, or null.",
-          maxLength: limit(:evidence)
+      spec(
+        "record_progress",
+        "Record minutes spent on a skill; skill_id null logs today's skill.",
+        %{
+          skill_id: nullable("integer", "Skill id, or null for today's skill."),
+          minutes: %{type: "integer"},
+          evidence: %{
+            type: ["string", "null"],
+            description: "One short line on what was done, or null.",
+            maxLength: limit(:evidence)
+          }
         }
-      }),
+      ),
       spec(
         "offer_replies",
         "Show reply buttons. They render below your whole reply, after its text, so put the question in the text. " <>

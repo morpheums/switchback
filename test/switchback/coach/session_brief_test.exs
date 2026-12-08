@@ -76,7 +76,7 @@ defmodule Switchback.Coach.SessionBriefTest do
             "exercise with tests in a scratch folder",
             "today's skill's own test tooling",
             "learner's home stack only when the skill has none",
-            "Open that folder in their editor for them (VS Code: `code -n <folder>`)",
+            "Open the exercise and its test file in the editor window they are in, never a new one (VS Code: `code -r <file>`)",
             "hints before answers",
             "Run the tests",
             "call record_progress with a one-line note",

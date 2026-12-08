@@ -150,15 +150,16 @@ defmodule Switchback.Coach.Tools do
   end
 
   defp run("record_progress", scope, input, opts) do
-    with {:ok, id} <- parse_id(input["skill_id"]),
+    with {:ok, id} <- skill_or_today(scope, input["skill_id"]),
          {:ok, minutes} <- minutes(input["minutes"]),
          {:ok, evidence} <- note(input["evidence"]),
          {:ok, _row} <-
            Paths.record_minutes(scope, id, minutes, Clock.today(),
              source: if(opts[:source] == :editor, do: :editor, else: :coach),
              evidence: evidence
-           ) do
-      {:ok, %{status: "recorded", skill_id: id, minutes: minutes}}
+           ),
+         {:ok, skill} <- Skills.fetch_skill(scope, id) do
+      {:ok, %{status: "recorded", skill_id: id, skill: skill.name, minutes: minutes}}
     end
   end
 
@@ -503,6 +504,15 @@ defmodule Switchback.Coach.Tools do
   end
 
   defp parse_id(_id), do: {:error, "skill_id must be a positive integer"}
+
+  defp skill_or_today(scope, nil) do
+    case Paths.today_skill_id(scope) do
+      {:ok, id} -> {:ok, id}
+      {:error, _} -> {:error, "there is no session today to log against: give the skill_id"}
+    end
+  end
+
+  defp skill_or_today(_scope, id), do: parse_id(id)
 
   defp position(n) when is_integer(n) and n in 1..1000, do: {:ok, n}
   defp position(_n), do: {:error, "position must be an integer from 1 to 1000"}

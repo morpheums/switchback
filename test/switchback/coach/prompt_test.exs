@@ -15,4 +15,11 @@ defmodule Switchback.Coach.PromptTest do
     assert system =~ "never from repo data alone"
     assert system =~ "offer_replies with kind years"
   end
+
+  test "time reported without a skill goes to today's skill, without asking which" do
+    system = Prompt.system()
+
+    assert system =~ "record_progress with skill_id null"
+    assert system =~ "do not ask which skill"
+  end
 end

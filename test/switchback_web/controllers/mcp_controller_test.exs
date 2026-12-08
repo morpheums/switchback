@@ -176,7 +176,8 @@ defmodule SwitchbackWeb.McpControllerTest do
       end
 
       progress = Enum.find(tools, &(&1["name"] == "record_progress"))
-      assert progress["inputSchema"]["required"] == ["minutes", "skill_id"]
+      assert progress["inputSchema"]["required"] == ["minutes"]
+      assert progress["inputSchema"]["properties"]["skill_id"]["type"] == "integer"
       assert progress["inputSchema"]["properties"]["evidence"]["type"] == "string"
 
       today = Enum.find(tools, &(&1["name"] == "todays_session"))
@@ -269,6 +270,23 @@ defmodule SwitchbackWeb.McpControllerTest do
 
       assert [%{minutes: 20, source: :editor, evidence: "GenServer counter, 4 of 4 pass"}] =
                Repo.all(SessionLog) |> Enum.filter(&(&1.learner_id == scope.learner.id))
+    end
+
+    test "record_progress without a skill_id logs today's skill as the editor", %{
+      conn: conn,
+      token: token,
+      target: target,
+      scope: scope
+    } do
+      args = %{"minutes" => 20, "evidence" => "Pattern matching, 3 of 3 pass"}
+      body = conn |> call_current(token, tool_call("record_progress", args)) |> json_response(200)
+
+      assert result_text(body)["skill_id"] == target.id
+
+      assert [%{skill_id: skill_id, minutes: 20, source: :editor}] =
+               Repo.all(SessionLog) |> Enum.filter(&(&1.learner_id == scope.learner.id))
+
+      assert skill_id == target.id
     end
 
     test "an editor record_skip_check stores source editor, an editor plan version and moves the hours",

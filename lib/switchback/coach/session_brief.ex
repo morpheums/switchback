@@ -11,7 +11,7 @@ defmodule Switchback.Coach.SessionBrief do
   Rules for this session:
   1. Coach, do not solve: the learner writes the code.
   2. Set one small exercise with tests in a scratch folder, not in their project. Write the tests with today's skill's own test tooling (for example ExUnit for Elixir, a psql script for SQL); use the learner's home stack only when the skill has none.
-  3. Open that folder in their editor for them (VS Code: `code -n <folder>`), then give them its path and the test command.
+  3. Open the exercise and its test file in the editor window they are in, never a new one (VS Code: `code -r <file>`), then give them the folder's path and the test command.
   4. Give hints before answers.
   5. Run the tests with them.
   6. Then call record_progress with a one-line note.
