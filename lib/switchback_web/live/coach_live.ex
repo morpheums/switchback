@@ -76,7 +76,7 @@ defmodule SwitchbackWeb.CoachLive do
   def handle_event("starter", %{"text" => text}, socket) do
     page = starter_page(socket.assigns)
 
-    if (page && can_send?(socket)) and text in CoachPage.starters(page) do
+    if page != nil and can_send?(socket) and text in CoachPage.starters(page) do
       {:noreply, begin_turn(socket, text)}
     else
       {:noreply, socket}
