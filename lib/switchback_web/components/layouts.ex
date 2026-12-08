@@ -429,7 +429,8 @@ defmodule SwitchbackWeb.Layouts do
                 })
               })
               text.then((t) => { fetched = t }, () => {})
-              button.disabled = true
+              // Not `disabled`: that drops a focused button's focus to the page while the reply is pending.
+              button.setAttribute("aria-disabled", "true")
               button.setAttribute("aria-busy", "true")
               try {
                 // Safari refuses a clipboard write once the click's gesture has passed, and the reply comes later.
@@ -444,15 +445,17 @@ defmodule SwitchbackWeb.Layouts do
                 await text.catch(() => {})
                 return {copied: false, fetched}
               } finally {
-                button.disabled = false
+                button.removeAttribute("aria-disabled")
                 button.removeAttribute("aria-busy")
               }
             }
+            const onIdleClick = (button, run) =>
+              button.addEventListener("click", () => button.hasAttribute("aria-busy") || run())
 
             const resume = q("copy-resume-link")
             const resumeField = q("resume-url-field")
             const hideFailed = () => { failed.hidden = true; resumeField.value = "" }
-            resume.addEventListener("click", async () => {
+            onIdleClick(resume, async () => {
               hideFailed()
               const {copied, fetched} = await copyReply(resume, "resume_link", "url")
               if (copied) {
@@ -490,19 +493,28 @@ defmodule SwitchbackWeb.Layouts do
               tokenStatus.textContent = text
               tokenStatus.classList.toggle("text-danger", failed)
             }
+            let opener = null
+            const usable = (el) =>
+              el && el !== document.body && el.isConnected && !menu.contains(el) && el.getClientRects().length > 0
             q("agent-connect-open").addEventListener("click", () => {
+              // Progress's link opens the dialog by clicking this item, so the element with focus is the opener.
+              opener = document.activeElement
               menu.hidePopover()
               say("", false)
               connect.showModal()
             })
             q("agent-connect-close").addEventListener("click", () => connect.close())
-            connect.addEventListener("close", () => q("account").focus())
+            connect.addEventListener("close", () => {
+              const back = usable(opener) ? opener : q("account")
+              opener = null
+              back.focus()
+            })
             const copy = q("agent-token-copy")
             const manual = q("agent-token-manual")
             const field = q("agent-token-field")
             const hideManual = () => { manual.hidden = true; field.value = "" }
             connect.addEventListener("close", hideManual)
-            copy.addEventListener("click", async () => {
+            onIdleClick(copy, async () => {
               hideManual()
               const {copied, fetched} = await copyReply(copy, "agent_token", "command")
               if (copied) {

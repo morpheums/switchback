@@ -4,6 +4,14 @@ defmodule SwitchbackWeb.E2E.AgentTokenTest do
   alias Switchback.Learners
   alias Switchback.Learners.Scope
 
+  # Chromium drops focus from a focused button that gets disabled only after a rendered frame, so read after one.
+  @copy_after_frame """
+  new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const copy = document.querySelector("#agent-token-copy")
+    done({focused: document.activeElement === copy, busy: copy.hasAttribute("aria-busy")})
+  })))
+  """
+
   @overflow """
   ["#agent-connect-command", "#agent-connect-dialog"].map((sel) => {
     const el = document.querySelector(sel)
@@ -71,6 +79,33 @@ defmodule SwitchbackWeb.E2E.AgentTokenTest do
 
     assert_receive {:field, command}
     assert_learners_command(command, learner)
+  end
+
+  test "while the clipboard is pending, Copy command keeps focus and ignores another press", %{
+    conn: conn
+  } do
+    {:ok, learner} = Learners.create_learner()
+    test = self()
+
+    conn
+    |> open_dialog(learner, """
+    (() => {
+      window.writes = 0
+      const hold = () => { window.writes++; return new Promise((done) => { window.release = done }) }
+      Object.defineProperty(navigator, "clipboard", {value: {write: hold, writeText: hold}})
+    })()
+    """)
+    |> click("#agent-token-copy")
+    |> evaluate(@copy_after_frame, &send(test, {:pending, &1}))
+    |> press("#agent-token-copy", "Enter")
+    |> evaluate("window.writes", &send(test, {:writes, &1}))
+    |> evaluate("window.release()")
+    |> assert_has("#agent-token-status", text: "Command copied")
+    |> evaluate(@copy_after_frame, &send(test, {:copied, &1}))
+
+    assert_receive {:pending, %{"focused" => true, "busy" => true}}
+    assert_receive {:writes, 1}
+    assert_receive {:copied, %{"focused" => true, "busy" => false}}
   end
 
   for width <- [390, 1440] do
