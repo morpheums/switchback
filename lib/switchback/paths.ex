@@ -91,8 +91,9 @@ defmodule Switchback.Paths do
 
   A free move, or a recommended-order move with `insist: true`, is stored as the learner's order
   preferences and returns the new plan. An insisted move also records a waiver for each
-  recommended edge it breaks, so the planner honours it; this is the only writer of waivers. A hard-prerequisite move is refused with its chain and
-  routes, and a recommended-order move is pushed back; neither stores anything.
+  recommended edge it breaks, so the planner honours it; this is the only writer of waivers.
+  A hard-prerequisite move is refused with its chain and routes, and a recommended-order move
+  is pushed back; neither stores anything.
   """
   @spec reorder(Scope.t(), pos_integer(), integer(), keyword()) ::
           {:ok, Plan.t()}
@@ -369,11 +370,11 @@ defmodule Switchback.Paths do
   `step_number` is the current step's place among all `steps` of the path, finished ones included.
   """
   @spec today(Scope.t(), Date.t()) :: map() | nil
-  defdelegate today(scope, today), to: Sessions
+  defdelegate today(scope, date), to: Sessions
 
   @doc "Same as `today/2`, for a plan the caller already holds."
   @spec today(Scope.t(), Date.t(), Plan.t()) :: map()
-  defdelegate today(scope, today, plan), to: Sessions
+  defdelegate today(scope, date, plan), to: Sessions
 
   @doc """
   What changed while the learner was away, or nil when nothing did.

@@ -5,6 +5,10 @@ defmodule Switchback.Clock do
   @spec today() :: Date.t()
   def today, do: Date.add(Date.utc_today(), offset())
 
+  @doc "The UTC time to the second, plus the same demo offset as `today/0`."
+  @spec now() :: DateTime.t()
+  def now, do: DateTime.add(DateTime.utc_now(:second), offset(), :day)
+
   @doc "Days the demo clock is ahead; always 0 outside dev and test."
   @spec offset() :: non_neg_integer()
   def offset do

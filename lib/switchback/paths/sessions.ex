@@ -139,25 +139,25 @@ defmodule Switchback.Paths.Sessions do
     [scheduled, List.first(days)] |> Enum.reject(&is_nil/1) |> Enum.min(Date, fn -> nil end)
   end
 
-  def today(%Scope{} = scope, %Date{} = today) do
+  def today(%Scope{} = scope, %Date{} = date) do
     case Paths.current(scope) do
-      {:ok, plan} -> today(scope, today, plan)
+      {:ok, plan} -> today(scope, date, plan)
       {:error, _} -> nil
     end
   end
 
-  def today(%Scope{} = scope, %Date{} = today, %Plan{} = plan) do
+  def today(%Scope{} = scope, %Date{} = date, %Plan{} = plan) do
     learner = Learners.refresh_learner(scope)
 
     session =
-      case plan_state(scope, today, plan) do
+      case plan_state(scope, date, plan) do
         {:ok, state} -> progress_session(state, learner.minutes_per_day)
         {:error, _} -> nil
       end
 
     started? =
       case Paths.path_steps(plan) do
-        [%{start_date: %Date{} = first} | _] -> Date.compare(first, today) != :gt
+        [%{start_date: %Date{} = first} | _] -> Date.compare(first, date) != :gt
         _ -> true
       end
 
@@ -166,8 +166,8 @@ defmodule Switchback.Paths.Sessions do
       steps: length(plan.schedule.steps),
       step_number: step_number(plan, session),
       day_off?:
-        session != nil and not (started? and StudyDays.study_day?(today, learner.weekdays)),
-      next_session: StudyDays.next_session(today, learner.weekdays)
+        session != nil and not (started? and StudyDays.study_day?(date, learner.weekdays)),
+      next_session: StudyDays.next_session(date, learner.weekdays)
     }
   end
 

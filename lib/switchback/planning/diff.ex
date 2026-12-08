@@ -6,8 +6,9 @@ defmodule Switchback.Planning.Diff do
   absent on that side) and `:reason` (nil for kept steps). Kept, added and moved are in new
   position order, removed in old position order. `credit_changes` lists the skip credits whose
   percent moved because of a check or its clearing (`:skill_id`, `:skill_name`, `:from_percent`,
-  `:to_percent`, `:to_basis`, `:reason`), from the stored gap items; a check never creates a credit, so both sides have one. A step is moved only when its order
-  relative to the other surviving steps changed, so removing one step does not move the rest.
+  `:to_percent`, `:to_basis`, `:reason`), from the stored gap items; a check never creates a
+  credit, so both sides have one. A step is moved only when its order relative to the other
+  surviving steps changed, so removing one step does not move the rest.
   """
 
   alias Switchback.Planning.{Plan, Step}
