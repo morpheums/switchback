@@ -76,6 +76,7 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
 ## Editor path (addition section 10)
 
 - **Connect Claude Code to `/mcp` (done 2026-12-08).** You connected it and typed `/mcp__switchback__today`, which works; read_overview, todays_session, search_skills and record_progress all answered. Since TASK-129 the account menu's Copy command copies the whole `claude mcp add` line with your token, so there is nothing to export first. The test logged 5 minutes on SQL (session_logs id 6): undo it on Progress if you do not want it counted.
+- **Try "Open in VS Code" (TASK-131).** On a study day, with VS Code open on the folder you connected from, click "Open in VS Code" under "Done for today" on Progress. Confirm that Claude Code's tab opens with `/mcp__switchback__today` typed in, that Enter runs it, and that the agent opens the exercise folder with `code -n`.
 
 ## Recording (addition section 10)
 
