@@ -310,7 +310,7 @@ defmodule SwitchbackWeb.CoreComponents do
       aria-labelledby={"#{@id}-title"}
       class="flex min-w-0 flex-col items-end gap-2.5 text-right max-[900px]:items-start max-[900px]:text-left max-[760px]:items-stretch"
     >
-      <p class="text-small text-muted">
+      <p class="text-small text-balance text-muted">
         <span id={"#{@id}-title"} class="font-semibold text-ink-2">{@title}</span><span :if={@meta}> · {@meta}</span>
       </p>
       <div

@@ -394,9 +394,9 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
 #skills-table tr[data-row]:not([data-open]):is(:hover, :focus-within) > * { background: oklch(0.985 0.001 258); }
 #skills-table tr[data-family] + tr[data-row]:not([data-open]) > * { border-top-color: transparent; }
 #skills-table tr[data-open] > *, #skills-table tr[data-open] + tr[data-detail] > td { background: var(--color-page); visibility: visible; }
-/* One outline from the detail cell up over the 48px open row; a pseudo on a row itself widens the columns. */
+/* One outline from the detail cell up over the h-12 open row; a pseudo on a row itself widens the columns. */
 #skills-table tr[data-open] + tr[data-detail] > td { position: relative; }
-#skills-table tr[data-open] + tr[data-detail] > td::after { content: ""; position: absolute; top: -48px; right: 0; bottom: 0; left: 0; pointer-events: none; border: 1.5px solid var(--color-shell); border-radius: 10px; box-shadow: var(--shadow-lift); }
+#skills-table tr[data-open] + tr[data-detail] > td::after { content: ""; position: absolute; top: calc(var(--spacing) * -12); right: 0; bottom: 0; left: 0; pointer-events: none; border: 1.5px solid var(--color-shell); border-radius: 10px; box-shadow: var(--shadow-lift); }
 #skills-table tr[data-open] + tr[data-detail] + tr[data-row]:not([data-open]) > * { border-top-color: transparent; }
 
 @media (max-width: 760px) {
