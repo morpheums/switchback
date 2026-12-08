@@ -6,7 +6,9 @@ defmodule Switchback.Coach.Loop do
   Options: `:ref` (tags every progress message), `:caller` (pid, default self), `:now`
   (0-arity, monotonic ms), `:max_turns`, `:deadline_ms`, `:source` (how profile skills are
   labelled, default `:coach`), `:replied` (a person typed or clicked this message, which lets a basis `answer` set
-  confirm a row and a skip check be recorded; default false), plus the `Coach.Anthropic` options.
+  confirm a row and a skip check be recorded; default false), `:reply` (the person's own words, which the skip
+  check's rules read when `message` carries more, such as the page line; default `message`), plus the
+  `Coach.Anthropic` options.
   Progress goes to the caller as `{:coach_progress, ref, {:tool, name, :ok | :error}}` and
   `{:coach_progress, ref, {:retrying, error, n, delay_ms}}`.
   """
@@ -46,7 +48,7 @@ defmodule Switchback.Coach.Loop do
       stop_at: now.() + Keyword.get(opts, :deadline_ms, @deadline_ms),
       max_turns: Keyword.get(opts, :max_turns, @max_turns),
       replied: opts[:replied] == true,
-      message: message,
+      reply: Keyword.get(opts, :reply, message),
       last_shown: SkipCheck.last_shown(history),
       ref: opts[:ref],
       caller: Keyword.get(opts, :caller, self())
@@ -118,7 +120,7 @@ defmodule Switchback.Coach.Loop do
                call["input"],
                source: state.opts[:source],
                replied: state.replied,
-               message: state.message,
+               message: state.reply,
                last_shown: state.last_shown
              ) do
           {:ok, result} ->

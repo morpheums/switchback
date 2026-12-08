@@ -1199,7 +1199,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
       refute has_element?(coach, "#coach-reply-5")
     end
 
-    test "clicking I don't know sends a reply run", %{
+    test "clicking I don't know records not shown, even when the model says shown", %{
       conn: conn,
       scope: scope,
       rust: rust
@@ -1211,7 +1211,7 @@ defmodule SwitchbackWeb.CoachLiveTest do
 
       record = %{
         "skill_id" => rust.id,
-        "verdict" => "not_shown",
+        "verdict" => "shown",
         "question" => "What does it do?",
         "answer_quote" => "I don't know",
         "reason" => "Gave up."
@@ -1224,6 +1224,34 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert [%{verdict: :not_shown}] = Learners.list_skip_checks(scope)
       assert has_element?(coach, "li[data-line=done]", "Recorded a skip check")
       refute has_element?(coach, "#coach-replies")
+    end
+
+    test "failure row 15: a quote found only in the page line is refused and records nothing", %{
+      conn: conn,
+      scope: scope,
+      rust: rust
+    } do
+      set_goal(scope, rust)
+      show_code_script(rust, "Enum.map([1], & &1)")
+      coach = request_skip_check(conn)
+      drain_requests()
+
+      record = %{
+        "skill_id" => rust.id,
+        "verdict" => "shown",
+        "question" => "What does it do?",
+        "answer_quote" => "Page: Skill profile",
+        "reason" => "Named it."
+      }
+
+      script([Fixture.tool_use([{"record_skip_check", record}]), Fixture.text("Noted.")])
+      send_message(coach, "It maps over the list")
+      render_async(coach)
+
+      assert [%{"messages" => messages} | _] = drain_requests()
+      assert List.last(messages)["content"] == sent("Skill profile", "It maps over the list")
+      assert Learners.list_skip_checks(scope) == []
+      assert has_element?(coach, "li[data-line=failed]", "Not done: record a skip check")
     end
 
     test "a skip check whose request times out records nothing and offers Try again",
