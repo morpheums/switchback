@@ -131,7 +131,10 @@ defmodule SwitchbackWeb.ProgressLive do
             socket.assigns.today
           )
 
-        {:noreply, assign(socket, completed: completed, undo_step: {step.skill_id, before})}
+        {:noreply,
+         socket
+         |> assign(completed: completed, undo_step: {step.skill_id, before})
+         |> push_event("sb:focus", %{to: "#undo-complete"})}
 
       {:error, _reason} ->
         {:noreply, assign(socket, error?: true, confirm?: false)}
