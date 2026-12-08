@@ -71,6 +71,8 @@ All are optional. The app runs with none of them set.
 | [docs/superpowers/specs/](docs/superpowers/specs/) | The approved design and its addition |
 | [.worklog/README.md](.worklog/README.md) | The decision log |
 | [docs/agent-decisions.md](docs/agent-decisions.md) | Every judgment call the coding agent made |
+| [docs/nazgul-records/](docs/nazgul-records/) | The build loop's records: the plan, 141 task manifests and every reviewer's verdict per group |
+| [.session-logs/scrubbed/](.session-logs/scrubbed/) | The coding agent's 12 main session logs, with paths, emails, keys, images and diagnostics removed |
 | [docs/challenge.md](docs/challenge.md) | The hackathon brief |
 
 ## Built with

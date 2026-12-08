@@ -1,0 +1,6 @@
+---
+verdict: CHANGES_REQUESTED
+confidence: 85
+review_token: 52057787a80ca436
+---
+GROUP-6 frontend review. REJECT HIGH 85, TASK-031: schedule_chart.ex:248-370 (layout/2, bar/2, saved/5, place/4) does schedule arithmetic in the component: session count ceil((total+credit.hours)*60/minutes)-slot.sessions, a calendar walk over the learner's weekdays to find where saved credit ends, plus the summary sentence. Design section 7 line 307: no business logic in LiveViews or components; 5.1: graphic data computed in a pure module. Fix: move saved-credit end date, session arithmetic, bar spans and summary into a pure Planning module returning numbers and strings; the component maps to style, classes, ids, aria. Unit-test the saved end date in the domain test. CONCERN MEDIUM 62: hooks write tabindex that the server also renders, no phx-update=ignore (path_live.ex:447-496, 720-737; route_rows.ex:35-38,167-196). CONCERN LOW 55: hd(@learner.weekdays) path_live.ex:746. CONCERN LOW 50: Layout duplicates the helper-pick rule. Known gaps: Up/Down roving keys missing for the step list is a keyboard-spec gap (CONCERN 70, TASK-033); Progress not pinned conflicts with docs/design/README.md:61 (CONCERN 60, TASK-032/033). PASS: colour dimming not opacity (UX-9/26/56), reduced-motion, Esc clears pin, text alternatives, colocated hooks, unique ids.

@@ -1,0 +1,11 @@
+---
+verdict: CHANGES_REQUESTED
+confidence: 85
+review_token: 261c21224d6b5515
+---
+Whole diff read, not re-run. One blocking finding.
+BLOCKING (HIGH, 85): test/switchback_web/live/start_live_test.exs:382-412 "a retry shows in the card as it does in the coach, and clears once the read moves on" stubs Anthropic to block, then fabricates `{:coach_progress, ref, {:retrying, %Coach.Error{kind: :server}, 1, 0}}` and `{:tool, "update_profile", :ok}`, reads the ref via :sys.get_state, and asserts on `render(view) =~ "start-cv-retry"`. Fix: drive a real retry via Req.Test.expect (500 or 429 with retry-after 0, then 200), inject the sleep through coach_run_opts as coach_live_test.exs:20 does, assert has_element?(view, "#start-cv-retry", ...), drop the :sys.get_state and raw-HTML match.
+ADVERSARIAL CROSS-CHECK (review-gate): a fresh reviewer returned REFUTE at confidence 70, below the 80 threshold, so the finding STAYS blocking. Its case, for the record: the hand-sent tuple shape matches loop.ex and loop_test.exs:147 already pins the real emission; design section 7 has no rule against hand-built events; the real gap is that no test drives a real 429 through Loop into StartLive; it called this a CONCERN not a HIGH.
+Non-blocking (MEDIUM/LOW, 55-75): no test for discard_unstarted refusal ({:error, :has_goal}); no test that Start counts skipped repos as read (start_live.ex:128, 300); start_live.ex:362-368 :not_started branch likely dead (Learner.changeset has no required fields); no test that a tool error rolls back an earlier write in the same call (Tools/Learners.transaction); clipboard-failure test checks static markup only, rename; pushback test sends {:plan_changed, 99} instead of a real store_version; phx-disable-with attribute-only tests (progress_live_test, gap_live_test) are padding; commit gate success line "commit gate: ok" does not say what was scanned; red-run evidence is file-level only; CV token replay test records the logged decision.
+Out-of-scope candidate: red-run captures resolve mix to /opt/homebrew/bin/mix; pinning the runner would make evidence reproducible.
+(Persisted by review-gate from the reviewer's returned report; the reviewer ran as an agent and has no Write tool.)

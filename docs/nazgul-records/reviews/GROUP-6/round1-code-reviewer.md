@@ -1,0 +1,6 @@
+---
+verdict: CHANGES_REQUESTED
+confidence: 85
+review_token: 52057787a80ca436
+---
+GROUP-6 code review. REJECT findings as reported: (A) HIGH 90 progress_live.ex:47 swallowed Paths.undo_session error; (B) HIGH 85 load paths treat {:error,_} as no plan (progress_live.ex:95, path_live.ex:263, gap_live.ex:281); (C) MEDIUM 80 catch-all else clauses with false messages (gap_live.ex:95-104, 166-180, path_live.ex:209); (D) MEDIUM 80 parse_minutes(nil) not guarded (path_live.ex:148-152, 214); (E) MEDIUM 80 charts.ex:144-209 have_need_chart is dead code in production, only charts_test references it, GapLive renders RouteRows. Fix for E: delete have_need_chart/1, cell/2, cell_class/1 and its describe block, or wire it and drop RouteRows' duplicate column; record in docs/agent-decisions.md. CONCERNS: alternative-budget rule in PathLive (path_live.ex:315); history/rows duplicate predicate and Map.fetch! (path_live.ex:297-347); schedule_chart.ex saved/5 does session and calendar maths in the component (70); held_level nil in confirm_text (55); unused pinned_number (route_rows.ex:24) and @level_names (gap_live.ex:13); duplicated @hatch and week_strip in ProgressLive; nested if ribbon; dense Layout helpers; route_rows readability; custom-add mixed shapes; wrong rows doc in ScheduleChart. PASS: comment discipline, colocated hooks, verified routes, atom safety.

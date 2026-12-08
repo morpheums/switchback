@@ -1,0 +1,6 @@
+---
+verdict: APPROVE
+confidence: 84
+review_token: ed740f61935619cc
+---
+Frontend review (condensed by gate from returned text). One divider at a time (single @divider assign, replaced on move); settle_divider/2 leaves a plain marker before the next turn; starters are default <.button>s, keyboard reachable, disabled unless ready, starter event guarded by can_send? and list membership; unique ids; stream idioms; running turn untouched by navigation. Starter-to-tool table: every starter maps to an existing tool or is answer-only; none promises a missing tool. "Log time I spent today" is served by record_progress (tools.ex:107,244; coach asks which skill). Non-blocking: MEDIUM(70) coach_page.ex:21-32 "How far along am I?", "I missed a day. What changes?", and the Gap explain/close-first starters rest on path_view/read_overview data that has no minutes, sessions done, dates or hours, so answers are thin (widen path_view or reword; do not edit the prompt mid-conversation); LOW(60) coach_live.ex:292-300 "Now on X" caption still shows when the coach is off (starters hidden) while the brief says divider hidden; LOW(65) Map.has_key?(item, :page) discriminator; LOW(55) isolation test uses a dead pid as other tab; LOW(60) worklog D1-D13 reflow churn.
