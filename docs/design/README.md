@@ -1,6 +1,21 @@
 # Design reference
 
-The look is defined by three self-contained HTML files with made-up sample data. Open them in a browser; they work offline.
+## Transit line (2026-12-07)
+
+On 7 Dec the owner rejected the built book look. They chose the **Transit line** direction from three shown side by side, then approved the revised screen mockups and every recommendation that came with them.
+
+- **The source of the look is `DESIGN.md`** in the repo root, rewritten from the built app: tokens, components, rules and the failure states. Where this folder and `DESIGN.md` differ, `DESIGN.md` wins.
+- **The direction contract** is `.impeccable/surfaces/lib-switchback-web.md`. The mockups and critiques it cites live in `.impeccable/`, which is kept local.
+- **The comp** is a critique reference, not a spec:
+  - `transit-line.png` is a hand-built HTML mockup of the Skill profile, captured in headless Chromium at 1440 x 900 on 2026-12-07, after the owner's revision.
+  - `transit-line-390.png` is the same mockup captured at 390 x 844 on the same day.
+- **Superseded history.** The book-look pages below are kept as a record and no longer describe the app: `learning-path.html`, `screens.html`, `states.html` and their PNGs.
+- **Still current.** `gap-route-rows.png` stays the layout benchmark of standing rule 12. Path's route line is the owner-approved exception to it.
+- **Shipping rasters.** Everything the app ships is SVG or woff2, except `priv/static/favicon.ico`, which is the Phoenix generator's default icon.
+
+## Book look (5 Dec, superseded)
+
+The book look was defined by three self-contained HTML files with made-up sample data. Open them in a browser; they work offline.
 
 - `learning-path.html` is the interactive reference for the Learning path page. You can add these tokens to the address, joined with `&`:
   - `#step-2` pins a step;

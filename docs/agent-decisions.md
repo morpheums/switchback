@@ -1999,3 +1999,4 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - One slip: a scripted edit was attempted and blocked before it ran; the edits were redone with the Edit tool.
 
   To reverse: revert the fix chunk 4 commits.
+- **`docs/design/transit-line.png` and `transit-line-390.png` are copies of the owner-approved revision of the comp,** `.impeccable/mocks/screens/shots/transit-line-profile-{1440,390}.png` (14:48 on 2026-12-07). They are not the direction-round capture `.impeccable/mocks/decision/transit-line.png` (09:17), which predates the owner's revision of the comp HTML. The approved revision is what the build follows. To reverse: copy the direction-round PNGs instead.
