@@ -208,6 +208,39 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
     assert_receive {:overflow, [0, 0, "grid"]}
   end
 
+  @tag browser_context_opts: [viewport: %{width: 1440, height: 900}]
+  test "with a step open on Learning path the other stations and meters keep their family colours",
+       %{conn: conn} do
+    test = self()
+
+    conn
+    |> sign_in(learner_with_goal([{"Elixir", 3}, {"Phoenix", 3}]))
+    |> visit(~p"/path")
+    |> assert_has(".phx-connected #steps-table [data-step-button]")
+    |> click("#open-1")
+    |> assert_has("#steps-table tbody[data-open]")
+    |> assert_has("#steps-table tbody[data-lit=off]")
+    |> evaluate(
+      """
+      (() => {
+        const probe = document.createElement('i');
+        probe.style.color = 'var(--color-line-graph)';
+        document.body.append(probe);
+        const grey = getComputedStyle(probe).color;
+        const off = document.querySelector('#steps-table tbody[data-lit=off]');
+        const station = getComputedStyle(off.querySelector('[data-station]')).borderTopColor;
+        const meter = getComputedStyle(off.querySelector('svg[data-part=meter]')).getPropertyValue('--line');
+        const seg = getComputedStyle(off.querySelector('[data-cell=seg]')).getPropertyValue('--fam');
+        return {station_grey: station === grey, meter_grey: meter.includes('line-graph'), seg_grey: seg.includes('line-graph')};
+      })()
+      """,
+      &send(test, {:colours, &1})
+    )
+
+    assert_receive {:colours,
+                    %{"station_grey" => false, "meter_grey" => false, "seg_grey" => false}}
+  end
+
   @tag browser_context_opts: [viewport: %{width: 390, height: 844}]
   test "at 390 Goal does not scroll sideways, and its skill rows stack", %{conn: conn} do
     test = self()
@@ -262,17 +295,23 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
         const left = (el) => el.getBoundingClientRect().left;
         const row = document.querySelector('#toggle-#{id}').closest('tr');
         const editor = document.querySelector('#editor-#{id}').closest('td');
-        return {table: right(document.querySelector('#skills-table')), cell: right(row.lastElementChild), editor: right(editor), row_left: left(row.firstElementChild), editor_left: left(editor), width: getComputedStyle(editor).borderBottomWidth};
+        const detail = editor.closest('tr');
+        const frame = (tr, side) => getComputedStyle(tr, '::after')[side];
+        return {table: right(document.querySelector('#skills-table')), row: right(row), detail: right(detail), row_left: left(row), detail_left: left(detail), head_right: frame(row, 'borderRightWidth'), head_top: frame(row, 'borderTopWidth'), foot_right: frame(detail, 'borderRightWidth'), foot_bottom: frame(detail, 'borderBottomWidth'), head_cell_right: getComputedStyle(row.lastElementChild).borderRightWidth};
       })()
       """,
       &send(test, {:spans, &1})
     )
 
     assert_receive {:spans, spans}
-    assert_near(spans["cell"], spans["table"])
-    assert_near(spans["editor"], spans["table"])
-    assert_near(spans["row_left"], spans["editor_left"])
-    refute spans["width"] == "0px"
+    assert_near(spans["row"], spans["table"])
+    assert_near(spans["detail"], spans["table"])
+    assert_near(spans["row_left"], spans["detail_left"])
+    refute spans["head_right"] == "0px"
+    refute spans["head_top"] == "0px"
+    refute spans["foot_right"] == "0px"
+    refute spans["foot_bottom"] == "0px"
+    assert spans["head_cell_right"] == "0px"
   end
 
   defp toggle_ring(conn, id) do
