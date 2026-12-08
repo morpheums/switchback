@@ -6,7 +6,7 @@ defmodule Switchback.Paths.Versions do
   alias Switchback.{Learners, Paths, Repo}
   alias Switchback.Learners.Scope
   alias Switchback.Paths.{PlanVersion, Sessions}
-  alias Switchback.Planning.{Diff, Planner}
+  alias Switchback.Planning.{Diff, Layout, Planner}
 
   @history_cap 100
   @default_history 20
@@ -112,9 +112,10 @@ defmodule Switchback.Paths.Versions do
   defp history_note(_version, nil), do: "First path from the gap analysis."
 
   defp history_note(%{cause: "Restored " <> _ = cause} = version, diff),
-    do: "#{cause}. #{Diff.describe(diff, %{})} #{by(version.author)}"
+    do: "#{cause}. #{Diff.describe(diff, Layout.numbers(version.snapshot))} #{by(version.author)}"
 
-  defp history_note(version, diff), do: "#{Diff.describe(diff, %{})} #{by(version.author)}"
+  defp history_note(version, diff),
+    do: "#{Diff.describe(diff, Layout.numbers(version.snapshot))} #{by(version.author)}"
 
   defp by(:coach), do: "By the coach."
   defp by(:editor), do: "By your coding agent."

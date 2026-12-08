@@ -152,6 +152,26 @@ defmodule SwitchbackWeb.PathHistoryTest do
     end
   end
 
+  describe "step numbers" do
+    test "history numbers a moved step as the path and its banner do, counting only open steps",
+         %{conn: conn, scope: scope} do
+      {:ok, _} = Paths.current_with_version(scope)
+      {:ok, _} = Paths.complete_step(scope, first_step(scope))
+      {:ok, _} = Paths.current_with_version(scope)
+
+      {:ok, plan} = Paths.current(scope)
+      last = List.last(plan.steps)
+      {:ok, _} = Paths.reorder(scope, last.skill_id, last.position - 1)
+
+      {:ok, view, _html} = live(conn, ~p"/path")
+      view |> element("#history-toggle") |> render_click()
+
+      moved = "#{last.skill_name} moved to step 1"
+      assert has_element?(view, "#banner-line", moved)
+      assert has_element?(view, "#version-3", moved)
+    end
+  end
+
   describe "the history popover" do
     test "lists every version with its change and restores an older one", %{
       conn: conn,

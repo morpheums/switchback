@@ -64,12 +64,8 @@ defmodule Switchback.Planning.Layout do
     flags = estimate_flags(profile)
     items = Map.new(plan.gap_items, &{&1.skill_id, &1})
 
-    learn =
-      plan.steps
-      |> Enum.sort_by(&{&1.position, &1.skill_id})
-      |> Enum.filter(&Step.open?/1)
-
-    numbers = learn |> Enum.with_index(1) |> Map.new(fn {s, n} -> {s.skill_id, n} end)
+    learn = open_steps(plan)
+    numbers = numbers(plan)
 
     rows =
       for {step, number} <- Enum.with_index(learn, 1) do
@@ -107,6 +103,14 @@ defmodule Switchback.Planning.Layout do
       hours: plan.total_hours
     }
   end
+
+  @doc "Each open step's number as the path shows it: skill id to its place among the steps still to learn, from 1."
+  @spec numbers(Plan.t()) :: %{pos_integer() => pos_integer()}
+  def numbers(%Plan{} = plan),
+    do: plan |> open_steps() |> Enum.with_index(1) |> Map.new(fn {s, n} -> {s.skill_id, n} end)
+
+  defp open_steps(plan),
+    do: plan.steps |> Enum.sort_by(&{&1.position, &1.skill_id}) |> Enum.filter(&Step.open?/1)
 
   @doc "The schedule slots still to learn: steps already at target are left out."
   @spec open_slots(Plan.t()) :: [struct()]
