@@ -83,7 +83,11 @@ defmodule SwitchbackWeb.ProgressLive do
     case Paths.preview_completion(socket.assigns.current_scope, step.skill_id) do
       {:ok, after_done} ->
         finish = {socket.assigns.plan.finish_date, after_done.finish_date}
-        {:noreply, assign(socket, confirm?: true, early_finish: finish)}
+
+        {:noreply,
+         socket
+         |> assign(confirm?: true, early_finish: finish)
+         |> push_event("sb:focus", %{to: "#confirm-early"})}
 
       {:error, :not_a_step} ->
         {:noreply, socket |> assign(confirm?: false) |> ActionError.fail(@stale) |> load()}
@@ -96,7 +100,9 @@ defmodule SwitchbackWeb.ProgressLive do
   def handle_event("ask_early", _params, socket), do: {:noreply, socket}
 
   def handle_event("cancel_early", _params, socket),
-    do: {:noreply, assign(socket, confirm?: false)}
+    do:
+      {:noreply,
+       socket |> assign(confirm?: false) |> push_event("sb:focus", %{to: "#done-early"})}
 
   def handle_event(
         "complete_step",
@@ -276,6 +282,10 @@ defmodule SwitchbackWeb.ProgressLive do
             title="Done, or need more?"
             meta={"You have done the #{@session.planned} sessions planned for #{@session.step.skill_name}."}
           >
+            <.link_button id="need-more" click="need_more">Need more time</.link_button>
+            <.link_button :if={@session.logged_today?} id="undo-session" click="undo_session">
+              Undo
+            </.link_button>
             <.button
               id="done-with-step"
               type="button"
@@ -285,12 +295,6 @@ defmodule SwitchbackWeb.ProgressLive do
             >
               <.icon name="hero-check-circle" class="size-4" /> Done with {@session.step.skill_name}
             </.button>
-            <.link_button id="need-more" variant="default" click="need_more">
-              Need more time
-            </.link_button>
-            <.link_button :if={@session.logged_today?} id="undo-session" click="undo_session">
-              Undo
-            </.link_button>
           </.continue_field>
           <.session_field
             :if={@session && !(@session.prompt? && !@more_dismissed?)}

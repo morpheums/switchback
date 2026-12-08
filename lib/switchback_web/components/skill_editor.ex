@@ -190,7 +190,7 @@ defmodule SwitchbackWeb.SkillEditor do
               phx-click="cancel"
               class={[
                 action(),
-                "border-line-control bg-control text-ink hover:border-muted hover:bg-control-hover max-[760px]:h-11 max-[760px]:flex-1"
+                "border-[1.5px] border-ink bg-page text-ink hover:bg-primary-tint max-[760px]:h-11 max-[760px]:flex-1"
               ]}
             >
               Cancel

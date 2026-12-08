@@ -208,11 +208,11 @@ defmodule SwitchbackWeb.GapComponents do
         </.custom_field>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <.button id="custom-submit" type="submit" variant="default" phx-disable-with="Adding…">
-          Add {@form[:name].value |> to_string() |> String.trim() |> name_or("skill")}
-        </.button>
-        <.button id="custom-cancel" type="button" variant="quiet" phx-click="cancel_custom">
+        <.button id="custom-cancel" type="button" variant="outline" phx-click="cancel_custom">
           Cancel
+        </.button>
+        <.button id="custom-submit" type="submit" phx-disable-with="Adding…">
+          Add {@form[:name].value |> to_string() |> String.trim() |> name_or("skill")}
         </.button>
       </div>
     </.form>

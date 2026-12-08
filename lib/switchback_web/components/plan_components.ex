@@ -90,7 +90,7 @@ defmodule SwitchbackWeb.PlanComponents do
             class={["size-3 transition-transform duration-200", @open? && "rotate-180"]}
           />
         </.button>
-        <.button id="banner-dismiss" type="button" variant="quiet" phx-click="dismiss_banner">
+        <.button id="banner-dismiss" type="button" variant="small" phx-click="dismiss_banner">
           Dismiss
         </.button>
       </div>

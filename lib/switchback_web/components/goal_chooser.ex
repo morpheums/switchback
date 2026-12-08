@@ -98,20 +98,15 @@ defmodule SwitchbackWeb.GoalChooser do
             Replace your goal with <b class="font-semibold">{@pending.name}</b>? Its skills and levels take the place of the current ones.
           </p>
           <.button
-            id="template-confirm-yes"
-            type="button"
-            variant="default"
-            phx-click="confirm_template"
-          >
-            Replace goal
-          </.button>
-          <.button
             id="template-confirm-cancel"
             type="button"
-            variant="small"
+            variant="outline"
             phx-click="cancel_template"
           >
             Keep my goal
+          </.button>
+          <.button id="template-confirm-yes" type="button" phx-click="confirm_template">
+            Replace goal
           </.button>
         </div>
 

@@ -59,7 +59,7 @@ defmodule SwitchbackWeb.CoreComponents do
   @doc """
   Renders a button, or a link when `href`, `navigate` or `patch` is given.
 
-  Variants: `go` (signal red, a stage's one primary action), `solid` (anthracite, the three buttons on Start), `default`, `small`, `quiet` (the same as `small`), `icon`, `danger`.
+  Variants: `go` (signal red, a stage's one primary action), `solid` (44 px anthracite, the three buttons on Start), `default` (anthracite), `outline` (the lesser answer beside a filled button), `small` (the outline at 26 px, inside a line of text or a table row), `quiet` (the same as `outline`), `icon`, `danger`.
   While a `phx-click` is in flight the spinner shows and the width is kept (UX-36).
   """
   attr :rest, :global,
@@ -69,7 +69,7 @@ defmodule SwitchbackWeb.CoreComponents do
 
   attr :variant, :string,
     default: "default",
-    values: ~w(solid go default small quiet icon danger)
+    values: ~w(solid go default outline small quiet icon danger)
 
   attr :busy, :boolean, default: false, doc: "marks the button as loading"
   slot :inner_block, required: true
@@ -111,23 +111,27 @@ defmodule SwitchbackWeb.CoreComponents do
     "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-signal bg-signal px-4 text-base font-semibold whitespace-nowrap text-white shadow-signal transition-[background-color,border-color,translate] duration-(--dur-fast) ease-out hover:border-signal-press hover:bg-signal-press motion-safe:active:translate-y-px aria-busy:pointer-events-none"
   end
 
+  defp button_class("outline") do
+    "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border-[1.5px] border-ink bg-page px-4 text-base font-semibold whitespace-nowrap text-ink shadow-[0_1px_2px_oklch(0.2_0.006_256/0.10),0_3px_8px_-4px_oklch(0.2_0.006_256/0.20)] transition-[border-color,background-color,box-shadow,translate] duration-(--dur-fast) ease-out motion-safe:active:translate-y-px hover:bg-primary-tint aria-expanded:bg-primary-tint disabled:cursor-not-allowed disabled:border-line-strong disabled:bg-sunken disabled:text-muted disabled:shadow-none"
+  end
+
   defp button_class("small") do
-    "#{button_class("default")} !h-[26px] !px-[9px] !text-caption"
+    "#{button_class("outline")} !h-[26px] !px-[9px] !text-caption"
   end
 
   # Underlined text only navigates, so an action is never drawn as a link.
-  defp button_class("quiet"), do: button_class("small")
+  defp button_class("quiet"), do: button_class("outline")
 
   defp button_class("icon") do
     "inline-grid size-8 cursor-pointer place-items-center rounded-sm text-ink-2 transition-[background-color,translate] duration-150 hover:bg-ink/6 motion-safe:active:translate-y-px"
   end
 
   defp button_class("danger") do
-    "#{button_class("default")} !text-danger"
+    "#{button_class("outline")} !border-danger !text-danger"
   end
 
   defp button_class(_default) do
-    "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-line-control bg-control px-4 text-base font-label whitespace-nowrap text-ink shadow-[0_1px_2px_oklch(0.2_0.006_256/0.05)] transition-[border-color,background-color,box-shadow,translate] duration-(--dur-fast) ease-out motion-safe:active:translate-y-px hover:border-muted hover:bg-control-hover hover:shadow-[0_2px_6px_-2px_oklch(0.2_0.006_256/0.18)] aria-expanded:border-ink-2 aria-expanded:bg-control-hover disabled:cursor-not-allowed disabled:border-line-strong disabled:bg-sunken disabled:text-muted disabled:shadow-none"
+    "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-ink-2 bg-ink-2 px-4 text-base font-semibold whitespace-nowrap text-white shadow-[0_1px_2px_oklch(0.2_0.006_256/0.18),0_4px_10px_-6px_oklch(0.2_0.006_256/0.5)] transition-[border-color,background-color,box-shadow,translate] duration-(--dur-fast) ease-out motion-safe:active:translate-y-px hover:border-primary hover:bg-primary aria-expanded:border-shell aria-expanded:bg-shell disabled:cursor-not-allowed disabled:border-line-strong disabled:bg-sunken disabled:text-muted disabled:shadow-none"
   end
 
   @doc "The continue-here marker, in a neutral grey (red means you are here). Decoration only; the words come from screen-reader text beside it."
@@ -295,7 +299,7 @@ defmodule SwitchbackWeb.CoreComponents do
   @doc """
   The continue field: the chapter head's action group, with its title and meta as one quiet line above the actions.
 
-  Put the primary action first in the slot: below 760 px the actions stack full width at 44 px, so source order is also the visual and focus order.
+  Put the lesser action first and the primary last, so source order matches what you see; below 760 px the actions stack full width at 44 px.
   """
   attr :id, :string, default: "continue-field"
   attr :title, :string, required: true

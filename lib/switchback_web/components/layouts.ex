@@ -371,7 +371,7 @@ defmodule SwitchbackWeb.Layouts do
           <button
             id="start-over-confirm"
             type="submit"
-            class="inline-flex h-9 cursor-pointer items-center rounded-md border border-danger bg-page px-3.5 font-label text-danger transition-colors duration-150 hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            class="inline-flex h-10 cursor-pointer items-center rounded-md border-[1.5px] border-danger bg-page px-4 font-semibold text-danger transition-colors duration-150 hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             Start over
           </button>

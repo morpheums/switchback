@@ -50,6 +50,16 @@ defmodule SwitchbackWeb.ProgressLiveTest do
   defp text(view, selector),
     do: view |> element(selector) |> render() |> LazyHTML.from_fragment() |> LazyHTML.text()
 
+  defp order(view, selector, ids) do
+    view
+    |> element(selector)
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query("[id]")
+    |> LazyHTML.attribute("id")
+    |> Enum.filter(&(&1 in ids))
+  end
+
   defp use_up_planned_sessions(scope) do
     {:ok, %{planned_minutes: planned}} = Paths.session_state(scope, Clock.today())
     sessions = div(planned, scope.learner.minutes_per_day)
@@ -169,7 +179,7 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       :ok
     end
 
-    test "the continue field holds the Today line and Done for today; the session card holds I've finished and Open in VS Code",
+    test "the continue field holds the Today line and Done for today; the session card holds I've finished, then Connect before Open in VS Code in its head",
          %{conn: conn} do
       {:ok, view, _html} = live(conn, "/progress")
 
@@ -179,7 +189,12 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       refute has_element?(view, "#continue-field #open-in-vscode")
       assert has_element?(view, "#session-card #done-early", "I've finished Elixir")
       assert has_element?(view, ~s(#session-card #open-in-vscode[aria-describedby="vscode-help"]))
-      assert has_element?(view, "#session-card #vscode-help #vscode-connect")
+      refute has_element?(view, "#vscode-help button")
+      assert has_element?(view, "#session-card-title ~ div #vscode-connect")
+      refute has_element?(view, "#session-card-title ~ div #done-early")
+
+      assert order(view, "#session-card", ~w(vscode-connect open-in-vscode done-early)) ==
+               ~w(vscode-connect open-in-vscode done-early)
     end
 
     test "Open in VS Code shows the unmodified VS Code icon as a static image, and no external-link icon",
@@ -449,6 +464,9 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       assert text(view, "#done-or-more") =~ "sessions planned for Elixir."
       assert has_element?(view, "#done-with-step", "Done with Elixir")
       assert has_element?(view, "#need-more", "Need more time")
+
+      assert order(view, "#done-or-more", ~w(need-more done-with-step)) ==
+               ~w(need-more done-with-step)
     end
 
     test "Need more time keeps Elixir going", %{conn: conn} do
@@ -501,6 +519,11 @@ defmodule SwitchbackWeb.ProgressLiveTest do
 
       assert text(view, "#confirm-early") =~ "Your profile gets Elixir at level 3."
       assert has_element?(view, "#confirm-done", "Mark Elixir done")
+      assert_push_event(view, "sb:focus", %{to: "#confirm-early"})
+      assert has_element?(view, ~s(#confirm-early[tabindex="-1"]))
+
+      assert order(view, "#continue-field", ~w(cancel-early confirm-done)) ==
+               ~w(cancel-early confirm-done)
 
       {:ok, now} = Paths.current(scope)
       {:ok, later} = Paths.preview_completion(scope, skills["Elixir"].id)
@@ -515,6 +538,7 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       view |> element("#cancel-early") |> render_click()
 
       assert has_element?(view, "#done-early")
+      assert_push_event(view, "sb:focus", %{to: "#done-early"})
       refute has_element?(view, "#confirm-early")
       assert Learners.list_profile(scope) |> Enum.all?(&(&1.level < 3))
     end

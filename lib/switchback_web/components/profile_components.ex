@@ -73,6 +73,7 @@ defmodule SwitchbackWeb.ProfileComponents do
             :if={@check_levels?}
             id="check-levels"
             type="button"
+            variant="outline"
             phx-click="check_levels"
             data-coach-action="unfold"
             data-coach-drawer
@@ -382,7 +383,7 @@ defmodule SwitchbackWeb.ProfileComponents do
             <span :if={!@adding.level} id="add-reason" class="text-small text-ink-2">
               Pick a level first
             </span>
-            <.button id="add-cancel" type="button" phx-click="add_cancel">
+            <.button id="add-cancel" type="button" variant="outline" phx-click="add_cancel">
               Cancel
             </.button>
             <button
@@ -503,7 +504,7 @@ defmodule SwitchbackWeb.ProfileComponents do
       <.button
         id="level-rubric-toggle"
         type="button"
-        variant="quiet"
+        variant="small"
         class="group"
         aria-controls="level-rubric"
         aria-expanded="false"
