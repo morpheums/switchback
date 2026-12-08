@@ -162,8 +162,8 @@ defmodule Switchback.LiveHarnessTest do
     end
   end
 
-  test "every live file:LINE in the README is the line a test starts on" do
-    refs = Regex.scan(~r{test/live/(\w+\.exs):(\d+)}, File.read!("README.md"))
+  test "every live file:LINE in docs/testing.md is the line a test starts on" do
+    refs = Regex.scan(~r{test/live/(\w+\.exs):(\d+)}, File.read!("docs/testing.md"))
     assert refs != []
 
     for [_, file, line] <- Enum.uniq(refs) do
