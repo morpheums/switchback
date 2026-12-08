@@ -21,9 +21,9 @@ defmodule SwitchbackWeb.ErrorHTML do
         navigate={~p"/"}
         id="brand"
         aria-label="Switchback, home"
-        class="text-title font-heavy tracking-title text-on-shell focus-visible:outline-on-shell"
+        class="flex items-center gap-2.5 text-title font-heavy tracking-title text-on-shell focus-visible:outline-on-shell"
       >
-        Switchback
+        <Layouts.brand_mark /> Switchback
       </.link>
     </header>
     <main id="main" class="px-(--pad) pt-16 pb-14 max-[760px]:pt-10">

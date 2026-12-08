@@ -25,6 +25,23 @@ defmodule SwitchbackWeb.Layouts do
   defp stage_path(:path), do: ~p"/path"
   defp stage_path(:progress), do: ~p"/progress"
 
+  @doc "The Switchback mark for the dark bar: the road, its start station and the red you-are-here stop (the app icon)."
+  def brand_mark(assigns) do
+    ~H"""
+    <svg width="24" height="24" viewBox="0 0 22 22" fill="none" aria-hidden="true" class="shrink-0">
+      <path
+        d="M4 18.5h9.5a3 3 0 0 0 0-6h-5a3 3 0 0 1 0-6H18"
+        class="stroke-on-shell"
+        stroke-width="2.1"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <circle cx="4" cy="18.5" r="1.9" class="fill-shell stroke-on-shell" stroke-width="1.1" />
+      <circle cx="18" cy="6.5" r="2.5" class="fill-signal stroke-on-shell" stroke-width="1.1" />
+    </svg>
+    """
+  end
+
   @doc """
   Renders the app shell: skip links, the top bar with the five stage tabs and the goal chip,
   the work column and the coach column.
@@ -89,17 +106,7 @@ defmodule SwitchbackWeb.Layouts do
           aria-label="Switchback, home"
           class="flex h-(--shell-h) items-center gap-2.5 text-[18px] font-heavy tracking-title text-on-shell focus-visible:-outline-offset-4 focus-visible:outline-on-shell max-[1023px]:flex-1 max-[1023px]:px-(--pad) max-[760px]:h-13"
         >
-          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
-            <path
-              d="M4 18.5h9.5a3 3 0 0 0 0-6h-5a3 3 0 0 1 0-6H18"
-              class="stroke-on-shell"
-              stroke-width="2.4"
-              stroke-linecap="round"
-            />
-            <circle cx="4" cy="18.5" r="2.2" class="fill-on-shell" />
-            <circle cx="18" cy="6.5" r="2.6" class="fill-shell stroke-on-shell" stroke-width="2" />
-          </svg>
-          Switchback
+          <.brand_mark /> Switchback
         </.link>
         <nav
           id="stages"
