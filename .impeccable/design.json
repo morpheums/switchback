@@ -73,7 +73,7 @@
       "kind": "button",
       "refersTo": "button-go",
       "description": "The stage's one primary action, in the continue field.",
-      "html": "<button class=\"ds-btn-go\">Continue to Goal &amp; gap</button>",
+      "html": "<button class=\"ds-btn-go\">Continue to Goal</button>",
       "css": ".ds-btn-go { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 1px solid var(--color-signal); border-radius: 8px; background: var(--color-signal); color: #fff; font: 600 15px/1 'Source Sans 3', sans-serif; box-shadow: var(--shadow-signal); transition: background-color 150ms cubic-bezier(0.16,1,0.3,1), translate 150ms; cursor: pointer; } .ds-btn-go:hover { background: var(--color-signal-press); border-color: var(--color-signal-press); } .ds-btn-go:active { translate: 0 1px; } .ds-btn-go:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }"
     },
     {
@@ -97,7 +97,7 @@
       "kind": "nav",
       "refersTo": "shell-bar",
       "description": "The anthracite shell with four stage tabs; red disc and underline on the current one.",
-      "html": "<nav class=\"ds-shell\"><a class=\"ds-tab\"><span class=\"ds-disc ds-done\">&#10003;</span>Skill profile</a><a class=\"ds-tab ds-current\" aria-current=\"page\"><span class=\"ds-disc\">2</span>Goal &amp; gap</a><a class=\"ds-tab\"><span class=\"ds-disc ds-ahead\">3</span>Learning path</a></nav>",
+      "html": "<nav class=\"ds-shell\"><a class=\"ds-tab\"><span class=\"ds-disc ds-done\">&#10003;</span>Skill profile</a><a class=\"ds-tab ds-current\" aria-current=\"page\"><span class=\"ds-disc\">2</span>Gap analysis</a><a class=\"ds-tab\"><span class=\"ds-disc ds-ahead\">3</span>Learning path</a></nav>",
       "css": ".ds-shell { display: flex; height: 56px; background: var(--color-shell); font: 500 15px 'Source Sans 3', sans-serif; } .ds-tab { position: relative; display: flex; align-items: center; gap: 10px; padding: 0 14px; color: var(--color-on-shell-muted); text-decoration: none; transition: background-color 150ms; } .ds-tab:hover { background: oklch(1 0 0 / 0.06); color: var(--color-on-shell); } .ds-tab:focus-visible { outline: 2px solid var(--color-on-shell); outline-offset: -4px; } .ds-current { color: var(--color-on-shell); font-weight: 600; } .ds-current::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; border-radius: 2px 2px 0 0; background: var(--color-signal); } .ds-disc { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 12px; font-weight: 650; background: var(--color-signal); color: #fff; } .ds-done { background: oklch(1 0 0 / 0.14); } .ds-ahead { background: none; box-shadow: inset 0 0 0 1.5px var(--color-line-graph); }"
     },
     {
