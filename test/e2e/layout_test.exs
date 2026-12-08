@@ -455,4 +455,37 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
 
     assert_receive {:focus, %{"marked" => false}}
   end
+
+  @tag browser_context_opts: [viewport: %{width: 1440, height: 900}]
+  test "at 1440 Start's three buttons share one top, idle and while a read's progress line shows",
+       %{conn: conn} do
+    test = self()
+    Switchback.GitHubFixtures.stub(hold: true)
+
+    tops =
+      "['#start-github-submit', '#start-cv-choose', '#start-manual-link'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().top))"
+
+    conn =
+      conn
+      |> visit(~p"/")
+      |> assert_has(".phx-connected #start-github-input")
+      |> evaluate(tops, &send(test, {:idle, &1}))
+
+    assert_receive {:idle, [top, top, top]}
+
+    conn =
+      conn
+      |> type("#start-github-input", Switchback.GitHubFixtures.username())
+      |> click("#start-github-submit")
+
+    assert_receive {:held, request}, 5_000
+
+    conn
+    |> assert_has("#start-github-progress li", text: "Reading repos")
+    |> evaluate(tops, &send(test, {:busy, &1}))
+
+    assert_receive {:busy, busy}
+    send(request, :release)
+    assert busy == [top, top, top]
+  end
 end

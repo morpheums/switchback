@@ -19,6 +19,8 @@ colors:
   line-strong: "oklch(0.878 0.006 254)"
   line-graph: "oklch(0.70 0.006 256)"
   line-control: "oklch(0.60 0.006 256)"
+  control: "oklch(0.935 0.005 258)"
+  control-hover: "oklch(0.905 0.006 256)"
   signal: "oklch(0.555 0.215 27)"
   signal-press: "oklch(0.49 0.19 27)"
   family-language: "oklch(0.485 0.161 260)"
@@ -115,21 +117,17 @@ components:
   button-solid-hover:
     backgroundColor: "{colors.shell-hover}"
   button-default:
-    backgroundColor: "{colors.page}"
+    backgroundColor: "{colors.control}"
     textColor: "{colors.ink}"
     rounded: "{rounded.md}"
     height: "40px"
     padding: "0 16px"
   button-small:
-    backgroundColor: "{colors.page}"
+    backgroundColor: "{colors.control}"
     textColor: "{colors.ink}"
     rounded: "{rounded.md}"
     height: "26px"
     padding: "0 9px"
-  button-quiet:
-    textColor: "{colors.ink-2}"
-    rounded: "{rounded.md}"
-    height: "32px"
   card:
     backgroundColor: "{colors.page}"
     rounded: "{rounded.lg}"
@@ -216,7 +214,8 @@ A neutral, slightly cool grey world in which every hue has one job.
 - **Coach Grey** (`coach`, `coach-line`, `coach-you`): the coach column, its border, and the learner's own bubbles.
 - **Ink** (`ink`, `ink-2`, `muted`): text, from figures and names down to meta.
 - **Lines** (`line`, `line-strong`, `line-graph`): row rules, card and button borders, and graphic strokes (empty stops, dimmed rings, scrollbars).
-- **Field edge** (`line-control`): the border of every text field (read-only link and command fields included), select and the coach's ask field, at 3:1 or more against white and the coach grey (WCAG 1.4.11). Hover darkens it to `muted`, and focus to `ink` with the focus shadow. design_system_test guards it.
+- **Field edge** (`line-control`): the border of every text field (read-only link and command fields included), select and the coach's ask field, at 3:1 or more against white and the coach grey (WCAG 1.4.11). Hover darkens it to `muted`, and focus to `ink` with the focus shadow. design_system_test guards it. It is also the edge of every default and small button and of the coach's reply buttons.
+- **Control Grey** (`control`, `control-hover`): the fill of default and small buttons, a step below white so an action reads as pressable; hover takes `control-hover`. No hue, and always below the anthracite `solid` and the red `go`.
 - **Anthracite Primary** (`primary`, `primary-hover`, `primary-tint`, `primary-soft`): neutral emphasis despite the name. Lit rows take `primary-tint`, dimmed fills fall back to `primary-soft`, a lit station takes a `primary` ring.
 - **Continue Grey** (`ribbon`): the small notched continue-here marker on a stage tab. Decoration only; screen-reader text says "continue here". On Progress check it is replaced by the white "Today" tag.
 
@@ -224,6 +223,8 @@ A neutral, slightly cool grey world in which every hue has one job.
 **The One Red Rule.** Signal red appears only on the stage's one primary button, the current tab, and Path's "you are here". A second red thing on a screen is a bug.
 
 **The Family Line Rule.** Family colours belong to skill families. A line that is not a skill, such as Start's stages, is neutral grey.
+
+**The Action Rule.** Underlined text only navigates; every action is a button on the grey `control` fill with a 3:1 `line-control` edge (default beside a 40 px button, small inside a line of text or beside a lesser action), always below the red go and the anthracite solid. These stay links: See the whole path, Change goal, Gap's confirm-estimates link, the .ics export and the error-summary anchors. core_components_test guards it.
 
 **The Colour-Plus Rule.** No state is colour alone: estimates are dashed and say Estimate, part-way stations are half filled, done is a check, interchanges take a second ring, dimmed rows keep a line-graph ring.
 
@@ -242,6 +243,8 @@ WCAG 2.x ratios, computed on 2026-12-08 from the `@theme` oklch values through O
 | white on `signal` | 5.3:1 | the primary button |
 | white on `signal-press` | 6.9:1 | the pressed primary |
 | white on `primary` | 13.6:1 | the anthracite button |
+| white on `ink-2` | 10.1:1 | the busy anthracite button |
+| `ink` on `control`, `control-hover` | 14.6, 13.3:1 | button labels |
 | `partial-ink` on `partial-tint` | 5.8:1 | Estimate chip text |
 | `partial-ink` on `page` | 6.3:1 | estimate text |
 | `transfer` on `page` | 5.7:1 | hours saved |
@@ -260,6 +263,7 @@ WCAG 2.x ratios, computed on 2026-12-08 from the `@theme` oklch values through O
 | `distance-far-on-dark` on `shell` | 6.46:1 | Far badge in the running head |
 | `partial-edge` on `page` | 3.4:1 | the estimate outline, as a graphic |
 | `line-control` on `page`, `sunken`, `coach` | 3.95, 3.67, 3.21:1 | text field edges |
+| `line-control` on `page`, `ground`, `sunken`, `primary-tint`, `coach` | 3.95, 3.52, 3.67, 3.36, 3.21:1 | button edges: default, small and the coach's replies |
 | `line-graph` on `page` | **2.7:1** | unreached level stops and quiet rings |
 | `partial` on `page` | 1.9:1 | amber fill, always with `partial-edge` or text |
 
@@ -322,7 +326,7 @@ A hybrid: tonal layering (ground, page, sunken, coach) does most of the work, an
 
 ## Shapes
 
-Gently rounded rectangles: controls 8 px (`md`), cards 12 px (`lg`), open frames 10 px, chips 5 px, tab discs and stations full circles. Hairline borders in `line-strong` on cards and buttons, a `line-control` edge on text fields; `line` between rows. The open row or step is one 1.5 px `shell` outline with `shadow-lift`. Lines are 3 px (Start) to 6 px (Path's route) with rounded caps.
+Gently rounded rectangles: controls 8 px (`md`), cards 12 px (`lg`), open frames 10 px, chips 5 px, tab discs and stations full circles. Hairline borders in `line-strong` on cards, a `line-control` edge on text fields and default and small buttons; `line` between rows. The open row or step is one 1.5 px `shell` outline with `shadow-lift`. Lines are 3 px (Start) to 6 px (Path's route) with rounded caps.
 
 ## Components
 
@@ -344,8 +348,9 @@ Gently rounded rectangles: controls 8 px (`md`), cards 12 px (`lg`), open frames
 ### Buttons (`button/1`)
 - **go:** 40 px, signal fill, white semibold text, `shadow-signal`; hover `signal-press`; press moves 1 px down. One per stage screen.
 - **solid:** 44 px, min 172 px, `shell` fill, white text; hover `shell-hover` and 1 px up. Start's three cards. The profile editor's Apply is the same anthracite fill in the editor's own 40 px style.
-- **default:** 40 px, page fill, `line-strong` border, ink label text. **small:** 26 px, caption text (Confirm, Undo). **quiet:** an underlined `ink-2` text button. **icon:** 32 px square. **danger:** default with danger text.
-- Busy: a spinner shows, the width holds, `aria-busy="true"`, pointer events off. Disabled: `not-allowed`; solid goes to `sunken` with muted text.
+- **default:** 40 px, `control` fill, 1 px `line-control` edge (3:1 on every ground), ink label text; hover `control-hover` with a `muted` edge; expanded `control-hover` with an `ink-2` edge. Beside a 40 px button: I've finished, Need more time. **small:** default at 26 px with caption text, inside a line of text or beside a lesser action (Undo, Cancel, Show them, Change stack, Other ways to set a goal, Connect your coding agent). **quiet:** the same as small; it is kept as a name only. **icon:** 32 px square. **danger:** default with danger text.
+- `link_button/1` is a small `button/1` with a `phx-click`; pass `variant="default"` beside a 40 px button. Underlined text is a link and never an action (the Action Rule).
+- Busy: a spinner shows, the width holds, `aria-busy="true"`, pointer events off. A busy button takes `aria-disabled="true"`, never native `disabled`, so it keeps focus. Busy solid: `ink-2` fill, white label and spinner (10.1:1), no shadow and no lift; the spinner and the word ("Reading…") carry the state, not the colour. Copy command's busy state is the same. Disabled: `not-allowed`; default and small go to `sunken` with a `line-strong` edge, muted text and no shadow; solid goes to `sunken` with muted text.
 - Focus: a 2 px `ink` ring, offset 2 px.
 
 ### Skill table and open editor (`profile_components.ex`, `skill_editor.ex`)
@@ -394,6 +399,9 @@ Gently rounded rectangles: controls 8 px (`md`), cards 12 px (`lg`), open frames
 
 ### Start's options and "How it goes" (`.ways`, `.flow` in `app.css`)
 - Three equal white cards on a shared subgrid (head, line, body, action, help): Start from your GitHub (username field), Upload your CV (a dashed drop zone, or a solid sunken one with the reason when the coach is off), Pick skills by hand (a well naming the four kinds). Each has one `solid` button: "Read my GitHub", "Choose a file", "Choose skills". Below 960 px they stack.
+- While one card reads (one flag: a GitHub run or a CV read), its button is busy and the other cards' buttons take native `disabled` in the sunken grey; "Choose skills" becomes a disabled button with no href. During a GitHub read the CV drop zone is off (no drop target, `aria-disabled`, the solid sunken look) and the hidden file input is disabled. The server ignores a GitHub read during a CV read and the reverse.
+- One spinner, the button's: the progress lines are still. A check when done, `ellipsis-horizontal` in `muted` while in progress, a still `arrow-path` on retry. The pending CV line reads "Reading <file>…".
+- The action row aligns its lines to the top (`align-content: flex-start`), so the three button tops stay equal when one card shows its progress lines; the layout e2e test guards it at 1440.
 - "How it goes": four `station`s of kind `:neutral` on a 3 px `ink-2` line. The stages are not skills, so no `family-*` colour marks them, and start_live_test guards that. Each station has a title-size name and a muted line; Learning path carries the "Replans after a change or a missed day" chip. Below 760 px the line runs vertically.
 
 ### Motion

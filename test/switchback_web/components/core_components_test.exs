@@ -71,6 +71,38 @@ defmodule SwitchbackWeb.CoreComponentsTest do
     end
   end
 
+  describe "button" do
+    @button_tag ~r/<button\b(?:[^>]|(?<=[|-])>)*>/s
+    @underline ~r/(?<![\w-])underline(?![\w-])/
+
+    defp button_classes(variant) do
+      assigns = %{variant: variant}
+
+      rendered_to_string(~H"""
+      <CoreComponents.button variant={@variant}>Go</CoreComponents.button>
+      """)
+      |> doc()
+      |> attribute("button", "class")
+      |> Enum.join(" ")
+    end
+
+    test "the default draws the 3:1 control edge, and no action is underlined: underlined text only navigates" do
+      assert button_classes("default") =~ ~r/(?<![\w:-])border-line-control\b/
+      assert button_classes("quiet") == button_classes("small")
+
+      for variant <- ~w(solid go default small quiet icon danger),
+          do: refute(button_classes(variant) =~ @underline, variant)
+
+      underlined =
+        for path <- Path.wildcard("lib/**/*.{ex,heex}"),
+            [tag] <- Regex.scan(@button_tag, File.read!(path)),
+            tag =~ @underline,
+            do: Path.basename(path)
+
+      assert underlined == []
+    end
+  end
+
   describe "app_bar" do
     defp bar(kind) do
       assigns = %{kind: kind}

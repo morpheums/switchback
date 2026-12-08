@@ -59,7 +59,7 @@ defmodule SwitchbackWeb.CoreComponents do
   @doc """
   Renders a button, or a link when `href`, `navigate` or `patch` is given.
 
-  Variants: `go` (signal red, a stage's one primary action), `solid` (anthracite, the three buttons on Start), `default`, `small`, `quiet`, `icon`, `danger`.
+  Variants: `go` (signal red, a stage's one primary action), `solid` (anthracite, the three buttons on Start), `default`, `small`, `quiet` (the same as `small`), `icon`, `danger`.
   While a `phx-click` is in flight the spinner shows and the width is kept (UX-36).
   """
   attr :rest, :global,
@@ -115,9 +115,8 @@ defmodule SwitchbackWeb.CoreComponents do
     "#{button_class("default")} !h-[26px] !px-[9px] !text-caption"
   end
 
-  defp button_class("quiet") do
-    "inline-flex h-8 cursor-pointer items-center justify-center gap-2 rounded-md px-1.5 text-small font-label text-ink-2 underline decoration-line-strong underline-offset-3 transition-[background-color,translate] duration-150 hover:bg-sunken motion-safe:active:translate-y-px hover:decoration-muted disabled:cursor-not-allowed disabled:text-muted disabled:no-underline"
-  end
+  # Underlined text only navigates, so an action is never drawn as a link.
+  defp button_class("quiet"), do: button_class("small")
 
   defp button_class("icon") do
     "inline-grid size-8 cursor-pointer place-items-center rounded-sm text-ink-2 transition-[background-color,translate] duration-150 hover:bg-ink/6 motion-safe:active:translate-y-px"
@@ -128,7 +127,7 @@ defmodule SwitchbackWeb.CoreComponents do
   end
 
   defp button_class(_default) do
-    "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-line-strong bg-page px-4 text-base font-label whitespace-nowrap text-ink shadow-[0_1px_2px_oklch(0.2_0.006_256/0.05)] transition-[border-color,background-color,box-shadow,translate] duration-(--dur-fast) ease-out motion-safe:active:translate-y-px hover:border-line-graph hover:shadow-[0_2px_6px_-2px_oklch(0.2_0.006_256/0.18)] aria-expanded:border-ink-2 aria-expanded:bg-sunken disabled:cursor-not-allowed disabled:bg-sunken disabled:text-muted disabled:shadow-none"
+    "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-line-control bg-control px-4 text-base font-label whitespace-nowrap text-ink shadow-[0_1px_2px_oklch(0.2_0.006_256/0.05)] transition-[border-color,background-color,box-shadow,translate] duration-(--dur-fast) ease-out motion-safe:active:translate-y-px hover:border-muted hover:bg-control-hover hover:shadow-[0_2px_6px_-2px_oklch(0.2_0.006_256/0.18)] aria-expanded:border-ink-2 aria-expanded:bg-control-hover disabled:cursor-not-allowed disabled:border-line-strong disabled:bg-sunken disabled:text-muted disabled:shadow-none"
   end
 
   @doc "The continue-here marker, in a neutral grey (red means you are here). Decoration only; the words come from screen-reader text beside it."
