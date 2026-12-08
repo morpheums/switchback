@@ -45,7 +45,6 @@ defmodule SwitchbackWeb.CoachComponents do
   def row_for(%Error{kind: kind}) when kind in [:refusal, :truncated], do: :unfinished
   def row_for(%Error{kind: kind}) when kind in [:loop_cap, :deadline], do: :too_long
   def row_for(%Error{kind: :crashed}), do: :crashed
-  def row_for(%Error{kind: :cancelled}), do: :stopped
 
   @doc "What the notice adds after the row: the refusal reason, or the number of tries."
   @spec detail_for(Error.t()) :: String.t() | nil

@@ -12,6 +12,7 @@ defmodule Switchback.Coach.ToolSpecs do
   def limit(key), do: Map.fetch!(@limits, key)
 
   @doc "Tool specs for the Messages API, all `strict: true`."
+  @spec specs() :: [map()]
   def specs, do: Enum.map(tools(), &Map.delete(&1, :changes_plan))
 
   @doc "Tool names the coach may call."
@@ -201,6 +202,7 @@ defmodule Switchback.Coach.ToolSpecs do
   Specs for an MCP client: `inputSchema`, no `strict`, and each nullable field served as an
   optional field of its base type. Unknown names are left out.
   """
+  @spec protocol([String.t()]) :: [map()]
   def protocol(names) do
     for %{name: name} = spec <- specs() ++ endpoint_specs(), name in names do
       %{

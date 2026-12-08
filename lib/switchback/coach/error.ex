@@ -17,8 +17,7 @@ defmodule Switchback.Coach.Error do
     :truncated,
     :loop_cap,
     :deadline,
-    :crashed,
-    :cancelled
+    :crashed
   ]
 
   @type kind ::
@@ -38,7 +37,6 @@ defmodule Switchback.Coach.Error do
           | :loop_cap
           | :deadline
           | :crashed
-          | :cancelled
 
   @type t :: %__MODULE__{
           kind: kind(),
