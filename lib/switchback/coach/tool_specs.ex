@@ -107,7 +107,10 @@ defmodule Switchback.Coach.ToolSpecs do
         %{
           skill_id: %{type: "integer"},
           position: %{type: "integer", description: "New 1-based position."},
-          insist: nullable("boolean", "True only when the learner repeats the request.")
+          insist: %{
+            type: "boolean",
+            description: "True only when the learner repeats the request."
+          }
         },
         # Paths.reorder stores no plan version itself.
         changes_plan: true

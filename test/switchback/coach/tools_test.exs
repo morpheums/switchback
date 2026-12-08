@@ -36,6 +36,16 @@ defmodule Switchback.Coach.ToolsTest do
     {:ok, _} = Learners.set_goal(scope, %{kind: :project, title: "Ship", skills: rows})
   end
 
+  test "the strict specs stay within the API's cap of 16 union-typed parameters" do
+    unions =
+      for spec <- ToolSpecs.specs(),
+          {_name, prop} <- spec.input_schema.properties,
+          is_list(Map.get(prop, :type)) or Map.has_key?(prop, :anyOf),
+          do: prop
+
+    assert length(unions) <= 16
+  end
+
   test "specs are strict objects with every property required, and carry no other key" do
     for spec <- ToolSpecs.specs() do
       assert Map.keys(spec) |> Enum.sort() == [:description, :input_schema, :name, :strict]

@@ -2394,3 +2394,13 @@ The signed plan and the owner's overrides are built. These are the calls they le
 - **The call.** The command that Connect your coding agent copies now carries `--scope user`, and the dialog's second step reads "Run it once in a terminal. It works in every folder you open."
 - **Why.** `claude mcp add` defaults to local scope, which ties the server to the folder it was run in. Open in VS Code lands in whatever folder the focused window has, so in the demo the agent had no `switchback` server and `/mcp__switchback__today` did not exist. One learner, one token: user scope is the plain fit.
 - **To reverse.** Drop `--scope user` from `template/0` in `agent_connect.ex` and its two tests, and restore the old step text and the setup.md lines.
+
+## 2026-12-08: reorder's insist is a plain boolean, to stay within the API's cap on union-typed parameters (TASK-140)
+
+- **What broke.** Making `record_progress.skill_id` nullable raised the strict specs to 17 union-typed parameters. The API refused every coach turn ("too many parameters with union types"). Unit tests could not see it, and I shipped it without a live run.
+- **The fix.**
+  - `reorder.insist` is now a required boolean. The handler already reads only `== true`, and MCP does not serve `reorder`.
+  - A unit test now guards the cap of 16.
+  - Live case L8 (`test/live/coach_test.exs`) checks the reported-time rule against the real model.
+- **Opening the exercise folder in the same window.** I tested it on a throwaway VS Code instance under `tmp/`, since deleted. `code --add <folder>` on a single-folder window started a new extension host (new pid), which would end the Claude Code session that ran it. Rule 3 keeps `code -r <file>`.
+- **To reverse.** Make `insist` nullable again only after removing another union elsewhere, keeping the cap test green.

@@ -144,6 +144,24 @@ defmodule Switchback.Live.CoachTest do
            "the answered estimate was not confirmed as an answer: #{inspect(row && summary([row]))}"
   end
 
+  test "L8: time reported without a skill is logged on today's skill, without asking which",
+       context do
+    scope = learner()
+    skills = insert_skills(["Elixir", "Phoenix"])
+    prerequisite!(skills["Phoenix"], skills["Elixir"])
+    rows = for {_name, skill} <- skills, do: %{skill_id: skill.id, target_level: 3}
+    {:ok, _} = Learners.set_goal(scope, %{kind: :project, title: "Ship", skills: rows})
+
+    result = coach!(scope, [], "I did the exercise, log 20 minutes")
+    logs = Repo.all(Switchback.Paths.SessionLog)
+    record(context, %{text: result.text, tools: result.tools, logs: inspect(logs)})
+
+    names = Enum.map(result.tools, & &1.tool)
+    refute "offer_replies" in names, "the coach asked which skill"
+    assert [%{minutes: 20, skill_id: logged}] = logs
+    assert logged == skills["Elixir"].id
+  end
+
   defp insert_skills(names) do
     for name <- names, into: %{} do
       slug = String.downcase(name)
