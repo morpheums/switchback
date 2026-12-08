@@ -2481,4 +2481,5 @@ The signed plan and the owner's overrides are built. These are the calls they le
   - Every scrubbed line parses as JSON.
   - No embedded file is left.
   - A count-only check of CV terms found no hits after redaction.
+- **Where.** The logs landed in 88bbd6d with the commit gate's fix. The gate had refused them on its own false positive, a JSON `\n` before an address, and they stayed staged. It was not amended, so history stays as made.
 - **To reverse.** Delete `.session-logs/scrubbed/` and `docs/nazgul-records/` in a new commit. The pre-change scrub is in `git log -- scripts/scrub_session_logs.exs`.
