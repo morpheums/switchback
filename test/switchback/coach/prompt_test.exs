@@ -22,4 +22,11 @@ defmodule Switchback.Coach.PromptTest do
     assert system =~ "record_progress with skill_id null"
     assert system =~ "do not ask which skill"
   end
+
+  test "the reply comes after the last tool call, and every run ends with one" do
+    system = Prompt.system()
+
+    assert system =~ "Write your reply after your last tool call, as one message."
+    assert system =~ "End every run with that reply, even when tools did all the work"
+  end
 end

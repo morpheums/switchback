@@ -2432,3 +2432,10 @@ The signed plan and the owner's overrides are built. These are the calls they le
 - **Why.** Only the GitHub import set a home stack, so a learner who came in by CV or by hand (the demo's C# developer) saw "No home stack yet", no distance badge, and a plan without the Far factor. The design says the home stack is derived and matched against the tiers table; the CV and by-hand routes never derived it. Nothing is stored for them, so the stack follows the profile as it changes.
 - **Evidence.** Seven new tests and a doctest failed first, then passed; full suite 1161 passed, e2e 53 passed, Credo clean.
 - **To reverse.** Point the readers back at `learner.home_stack` and drop `Learners.home_stack/1`, `HomeStack` and its tests.
+
+## 2026-12-08: The coach writes its reply after its last tool call (TASK-140)
+
+- **The call.** The prompt now says to write the reply after the last tool call, as one message, and to end every run with it; `offer_replies` says to write the question in the reply sent after the call. New live case L9: a job ad pasted on Goal sets the goal and gets a reply.
+- **Why.** In the take, pasting the job ad set the goal and the coach said nothing, twice. On Claude Opus 5.5, text written in the same turn as a tool call comes back as a progress-update `thinking` block, empty by default; `offer_replies` asked for the question beside the call, so the reply was dropped, and the last turn had nothing left to say. L9 failed live before the change; after it L9 passed twice and the full live suite passed, 26 of 26.
+- **Not taken.** `thinking.display: "updates"` (beta) returns those notes as summaries, not the words the model wrote, so it would not give the learner the exact question.
+- **To reverse.** Restore the two prompt lines and the `offer_replies` description, and drop L9.

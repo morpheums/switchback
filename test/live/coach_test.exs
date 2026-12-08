@@ -162,6 +162,18 @@ defmodule Switchback.Live.CoachTest do
     assert logged == skills["Elixir"].id
   end
 
+  test "L9: a job ad pasted on Goal sets the goal, and the coach says what it set", context do
+    Seed.run!()
+    scope = learner()
+
+    page = SwitchbackWeb.CoachPage.line(:goal, Switchback.Clock.today())
+    result = coach!(scope, [], page <> String.trim(@job_ad))
+    record(context, %{text: result.text, tools: result.tools})
+
+    assert Learners.get_goal(scope), "the coach set no goal"
+    assert String.trim(result.text) != "", "the coach set the goal without a word to the learner"
+  end
+
   defp insert_skills(names) do
     for name <- names, into: %{} do
       slug = String.downcase(name)

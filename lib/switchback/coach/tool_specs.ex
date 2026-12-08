@@ -139,7 +139,7 @@ defmodule Switchback.Coach.ToolSpecs do
       ),
       spec(
         "offer_replies",
-        "Show reply buttons. They render below your whole reply, after its text, so put the question in the text. " <>
+        "Show reply buttons. They render below your reply, so write the question in the reply you send after this call. " <>
           "Kind years shows one button per level rubric line, its years as in 4 to 7 years, and ignores replies.",
         %{
           kind: %{
