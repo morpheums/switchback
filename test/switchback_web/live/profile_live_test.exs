@@ -627,7 +627,7 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       {:ok, view, _html} = live(conn, ~p"/profile")
 
       assert has_element?(view, "#continue-field #check-levels", "Check my levels with the coach")
-      assert has_element?(view, "#continue-field #to-goal", "Continue to Goal")
+      assert has_element?(view, "#continue-field #to-goal", ~r/^\s*Continue to Goal\s*$/)
       assert has_element?(view, "#skill-#{elixir.id} #confirm-row-#{elixir.id}")
       assert has_element?(view, "#skill-#{docker.id} #confirm-row-#{docker.id}")
 
@@ -720,7 +720,7 @@ defmodule SwitchbackWeb.ProfileLiveTest do
       {:ok, view, _html} = live(conn, ~p"/profile")
 
       assert has_element?(view, "#continue-field-title", "First: add a skill")
-      assert has_element?(view, "#continue-field #to-goal", "Skip to Goal")
+      assert has_element?(view, "#continue-field #to-goal", ~r/^\s*Skip to Goal\s*$/)
       refute has_element?(view, "#add-skill-panel[hidden]")
       assert has_element?(view, "#add-skill-q[autofocus]")
     end
