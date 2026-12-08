@@ -564,6 +564,7 @@ defmodule SwitchbackWeb.ProgressLiveTest do
       view |> element("#done-early") |> render_click()
 
       assert has_element?(view, "#continue-field-title", "Today: Elixir, session 1 of")
+      refute has_element?(view, "#continue-field button")
       refute has_element?(view, "#done-today")
       refute has_element?(view, "#done-hint")
 
