@@ -87,7 +87,7 @@ defmodule SwitchbackWeb.ProgressLive do
         {:noreply,
          socket
          |> assign(confirm?: true, early_finish: finish)
-         |> push_event("sb:focus", %{to: "#confirm-early"})}
+         |> push_event("sb:focus", %{to: "#confirm-early-title"})}
 
       {:error, :not_a_step} ->
         {:noreply, socket |> assign(confirm?: false) |> ActionError.fail(@stale) |> load()}
@@ -301,12 +301,7 @@ defmodule SwitchbackWeb.ProgressLive do
             today={@today_info}
             date={@today}
             error?={@error?}
-            confirm={
-              if(@confirm? && @early_finish,
-                do: ProgressView.confirm_text(@session, @rows, @early_finish, @today)
-              )
-            }
-            finish={@early_finish}
+            confirm?={@confirm? && @early_finish != nil}
             completed={@completed}
             undo_complete?={@undo_step != nil}
             note={if(@session.logged_today?, do: logged_note(@session, @plan, @today))}
@@ -360,8 +355,11 @@ defmodule SwitchbackWeb.ProgressLive do
         :if={@card}
         card={@card}
         next={@next_line}
-        todo={
-          todo_skill(@session, @today_info, @more_dismissed?, @error? || (@confirm? && @early_finish))
+        todo={todo_skill(@session, @today_info, @more_dismissed?, @error?)}
+        confirm={
+          if(@confirm? && @early_finish,
+            do: ProgressView.confirm_facts(@session, @rows, @early_finish, @today)
+          )
         }
       />
 
@@ -375,13 +373,13 @@ defmodule SwitchbackWeb.ProgressLive do
     """
   end
 
-  # The card's actions show exactly when the session field offers Done for today.
-  defp todo_skill(%{logged_today?: false} = session, today, more_dismissed?, held) do
-    if (!session.prompt? or more_dismissed?) and !today.day_off? and !held,
+  # The card's actions show when the session field offers Done for today or holds it for the open question.
+  defp todo_skill(%{logged_today?: false} = session, today, more_dismissed?, error?) do
+    if (!session.prompt? or more_dismissed?) and !today.day_off? and !error?,
       do: session.step.skill_name
   end
 
-  defp todo_skill(_session, _today, _more_dismissed?, _held), do: nil
+  defp todo_skill(_session, _today, _more_dismissed?, _error?), do: nil
 
   defp logged_note(session, plan, today) do
     "#{Format.plural(session.remaining, "session")} of #{session.step.skill_name} left. " <>

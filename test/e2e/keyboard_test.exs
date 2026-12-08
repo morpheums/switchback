@@ -96,4 +96,24 @@ defmodule SwitchbackWeb.E2E.KeyboardTest do
 
     assert Enum.all?(Learners.list_profile(scope), &(&1.level == 2))
   end
+
+  test "on Progress the finish question takes focus on its title, and Escape closes it and hands focus back",
+       %{conn: conn} do
+    scope = learner_with_goal([{"Elixir", 3}, {"Docker", 3}])
+    {:ok, _} = Learners.set_time_budget(scope, %{weekdays: Enum.to_list(1..7)})
+
+    conn
+    |> sign_in(scope)
+    |> visit(~p"/progress")
+    |> assert_has(".phx-connected #done-early")
+    |> click("#done-early")
+    |> assert_has("#confirm-early-title:focus")
+    |> press("#confirm-early-title", "Escape")
+    |> refute_has("#confirm-early")
+    |> assert_has("#done-early:focus")
+    |> click("#done-early")
+    |> press("#cancel-early", "Escape")
+    |> refute_has("#confirm-early")
+    |> assert_has("#done-early:focus")
+  end
 end

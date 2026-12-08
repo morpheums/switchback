@@ -118,16 +118,24 @@ defmodule Switchback.Planning.Diff do
     }
   end
 
-  @doc "What a diff did, as a sentence; moved steps use `numbers` (skill id to step number) when known."
+  @doc """
+  What a diff did, as a sentence. A moved step reads with its number on the path from `numbers`
+  (skill id to step number); a step with no number there, already at its target, is left out.
+  """
   @spec describe(t(), map()) :: String.t()
   def describe(%__MODULE__{} = diff, numbers) do
     parts =
-      Enum.map(diff.moved, &"#{&1.skill_name} moved to step #{numbers[&1.skill_id] || &1.to}") ++
+      for(
+        %{skill_id: id} = m <- diff.moved,
+        n = numbers[id],
+        do: "#{m.skill_name} moved to step #{n}"
+      ) ++
         Enum.map(diff.added, &"#{&1.skill_name} added") ++
         Enum.map(diff.removed, &"#{&1.skill_name} removed") ++
         Enum.map(diff.credit_changes, &describe_credit/1)
 
     case parts do
+      [] when diff.moved != [] -> "only steps you already know moved."
       [] -> "the hours changed."
       parts -> Enum.join(parts, ", ") <> "."
     end

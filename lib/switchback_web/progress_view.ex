@@ -89,30 +89,34 @@ defmodule SwitchbackWeb.ProgressView do
   def show_banner?(%{number: number}, dismissed), do: number != dismissed
   def show_banner?(_banner, _dismissed), do: false
 
-  @doc "The question that spells out what marking a step done now changes."
-  @spec confirm_text(map(), [map()], {Date.t() | nil, Date.t() | nil}, Date.t()) :: String.t()
-  def confirm_text(session, rows, {from, to}, today) do
-    name = session.step.skill_name
-
-    after_step =
+  @doc """
+  The facts behind "Mark <skill> done?": the sessions that drop out and the step that starts, the
+  finish as `{:moves, from, to}`, `{:stays, on}` or `:finished`, and the profile level. `dates`
+  keeps the raw `{from, to}` finish dates.
+  """
+  @spec confirm_facts(map(), [map()], {Date.t() | nil, Date.t() | nil}, Date.t()) :: map()
+  def confirm_facts(session, rows, {from, to} = dates, today) do
+    next =
       case rows do
-        [_, next | _] -> "#{next.name} starts today"
-        _ -> "nothing is left to learn"
+        [_, next | _] -> next.name
+        _ -> nil
       end
 
-    "Mark #{name} done now? Its #{session.remaining} remaining sessions drop out and #{after_step}. " <>
-      "#{finish_move(from, to, today)} " <>
-      "Your profile gets #{name} at level #{session.level_after}. You can undo it."
+    %{
+      name: session.step.skill_name,
+      left: session.remaining,
+      next: next,
+      finish: finish_move(from, to, today),
+      level: session.level_after,
+      dates: dates
+    }
   end
 
-  defp finish_move(_from, nil, _today), do: "You would be finished."
-
-  defp finish_move(from, to, today) when from == to,
-    do: "Your finish stays #{Format.weekday_date(to, today)}."
+  defp finish_move(_from, nil, _today), do: :finished
+  defp finish_move(from, to, today) when from == to, do: {:stays, Format.weekday_date(to, today)}
 
   defp finish_move(from, to, today),
-    do:
-      "Your finish moves from #{Format.weekday_date(from, today)} to #{Format.weekday_date(to, today)}."
+    do: {:moves, Format.weekday_date(from, today), Format.weekday_date(to, today)}
 
   @doc "What marking a step done changed, read from the reloaded page."
   @spec completed_text(String.t(), pos_integer(), [map()], map(), Date.t()) :: String.t()

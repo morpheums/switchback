@@ -25,8 +25,11 @@ defmodule SwitchbackWeb.SessionComponents do
   attr :today, :map, required: true, doc: "`Paths.today/3`, with a session"
   attr :date, Date, required: true
   attr :error?, :boolean, default: false
-  attr :confirm, :string, default: nil, doc: "the early-completion question, when it is open"
-  attr :finish, :any, default: nil, doc: "`{from, to}` finish dates behind the early question"
+
+  attr :confirm?, :boolean,
+    default: false,
+    doc: "the session card holds the early-finish question"
+
   attr :completed, :string, default: nil
   attr :undo_complete?, :boolean, default: false, doc: "offer Undo on the completed line"
   attr :note, :string, default: nil, doc: "what the logged session leaves unchanged"
@@ -48,7 +51,8 @@ defmodule SwitchbackWeb.SessionComponents do
     assigns = assign(assigns, session: session, day_off?: day_off?, title: title, meta: meta)
 
     ~H"""
-    <.continue_field title={@title} meta={@meta}>
+    <.continue_field :if={@confirm?} title={@title} meta={@meta} />
+    <.continue_field :if={!@confirm?} title={@title} meta={@meta}>
       <%= cond do %>
         <% @error? -> %>
           <p
@@ -67,20 +71,6 @@ defmodule SwitchbackWeb.SessionComponents do
             phx-disable-with="Saving…"
           >
             Try again
-          </.button>
-        <% @confirm -> %>
-          <p
-            id="confirm-early"
-            tabindex="-1"
-            data-from={@finish && elem(@finish, 0)}
-            data-to={@finish && elem(@finish, 1)}
-            class="basis-full rounded-sm text-small text-ink-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
-          >
-            {@confirm}
-          </p>
-          <.link_button id="cancel-early" click="cancel_early">Cancel</.link_button>
-          <.button id="confirm-done" type="button" variant="go" phx-click="complete_step">
-            Mark {@session.step.skill_name} done
           </.button>
         <% @session.logged_today? -> %>
           <span id="session-logged" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-small">
@@ -326,6 +316,10 @@ defmodule SwitchbackWeb.SessionComponents do
     default: nil,
     doc: "the skill of a session still to do today, which offers finishing early and the editor"
 
+  attr :confirm, :map,
+    default: nil,
+    doc: "`ProgressView.confirm_facts/4` while the question is open"
+
   def session_card(assigns) do
     ~H"""
     <.card id="session-card" aria-labelledby="session-card-title">
@@ -366,7 +360,7 @@ defmodule SwitchbackWeb.SessionComponents do
           ></span>
         </div>
         <div class="min-w-0 pb-5">
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <div class={["flex flex-wrap items-center gap-x-4 gap-y-1.5", @confirm && "min-h-10"]}>
             <span class="inline-flex items-center gap-2 text-title font-bold tracking-title">
               <.skill_icon
                 icon={@card.skill.icon}
@@ -393,7 +387,7 @@ defmodule SwitchbackWeb.SessionComponents do
               <.icon name="hero-check-micro" class="size-3.5" /> Done for today
             </span>
             <.link_button
-              :if={@todo}
+              :if={@todo && !@confirm}
               id="done-early"
               variant="go"
               click="ask_early"
@@ -402,6 +396,7 @@ defmodule SwitchbackWeb.SessionComponents do
               <.icon name="hero-flag" class="size-4" /> I've finished {@todo}
             </.link_button>
           </div>
+          <.finish_question :if={@confirm} facts={@confirm} />
           <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-small max-[560px]:grid-cols-1 max-[560px]:gap-y-0 max-[560px]:[&>dd]:mb-2">
             <dt class="text-caption font-label text-muted">What it covers</dt>
             <dd
@@ -465,6 +460,96 @@ defmodule SwitchbackWeb.SessionComponents do
         <% end %>
       </div>
     </.card>
+    """
+  end
+
+  attr :facts, :map, required: true
+
+  defp finish_question(assigns) do
+    ~H"""
+    <div
+      id="confirm-early"
+      role="group"
+      aria-labelledby="confirm-early-title"
+      data-from={elem(@facts.dates, 0)}
+      data-to={elem(@facts.dates, 1)}
+      class="@container mt-3 mb-1 rounded-[10px] border-[1.5px] border-shell bg-page px-4.5 py-4 text-small text-ink shadow-lift"
+    >
+      <h3
+        id="confirm-early-title"
+        tabindex="-1"
+        phx-keydown="cancel_early"
+        phx-key="Escape"
+        class="rounded-sm text-title font-semibold tracking-title focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+      >
+        Mark {@facts.name} done?
+      </h3>
+      <dl class="mt-2.5 grid gap-y-2 @min-[760px]:grid-cols-[repeat(3,auto)] @min-[760px]:justify-start @min-[760px]:gap-x-10 @min-[760px]:gap-y-1">
+        <div class="grid gap-0.5">
+          <dt class="text-caption font-label text-muted">Sessions</dt>
+          <dd id="confirm-sessions">
+            <%= case @facts.left do %>
+              <% 0 -> %>
+                No sessions drop out.
+              <% 1 -> %>
+                <b class="font-semibold">1 left</b> drops out.
+              <% left -> %>
+                <b class="font-semibold">{left} left</b> drop out.
+            <% end %>
+            <%= if @facts.next do %>
+              <b class="font-semibold">{@facts.next}</b> starts today.
+            <% else %>
+              Nothing is left to learn.
+            <% end %>
+          </dd>
+        </div>
+        <div class="grid gap-0.5">
+          <dt class="text-caption font-label text-muted">Finish</dt>
+          <dd id="confirm-finish">
+            <%= case @facts.finish do %>
+              <% {:moves, from, to} -> %>
+                <span class="text-muted">{from}</span>
+                <span aria-hidden="true">→</span><span class="sr-only">to</span>
+                <b class="font-semibold">{to}</b>
+              <% {:stays, on} -> %>
+                Stays <b class="font-semibold">{on}</b>
+              <% :finished -> %>
+                You would be finished.
+            <% end %>
+          </dd>
+        </div>
+        <div class="grid gap-0.5">
+          <dt class="text-caption font-label text-muted">Profile</dt>
+          <dd id="confirm-profile">
+            {@facts.name} at <b class="font-semibold">level {@facts.level}</b>
+          </dd>
+        </div>
+      </dl>
+      <div class="mt-4 flex flex-wrap items-center justify-end gap-2.5 @max-[480px]:flex-col @max-[480px]:items-stretch">
+        <p id="confirm-undo" class="mr-auto text-muted @max-[480px]:mr-0">You can undo it.</p>
+        <.button
+          id="cancel-early"
+          type="button"
+          variant="outline"
+          phx-click="cancel_early"
+          phx-keydown="cancel_early"
+          phx-key="Escape"
+        >
+          Cancel
+        </.button>
+        <.button
+          id="confirm-done"
+          type="button"
+          variant="go"
+          phx-click="complete_step"
+          phx-keydown="cancel_early"
+          phx-key="Escape"
+          phx-disable-with="Saving…"
+        >
+          Mark {@facts.name} done
+        </.button>
+      </div>
+    </div>
     """
   end
 
