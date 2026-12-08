@@ -364,9 +364,24 @@ defmodule SwitchbackWeb.GoalLive do
       saved_levels: Map.new(goal_skills, &{&1.skill_id, &1.target_level}),
       distance: goal && Tiers.distance_to_stack(scope.learner.home_stack, goal.target_stack),
       total: length(rows),
+      counts: counts(goal_skills, held),
       order: Enum.map(rows, & &1.skill_id)
     )
     |> stream(:goal_skills, items(rows, impacts), reset: true)
+  end
+
+  defp counts(goal_skills, held) do
+    {at, part, new} =
+      Enum.reduce(goal_skills, {0, [], 0}, fn %{skill: skill, target_level: target},
+                                              {at, part, new} ->
+        case Map.get(held, skill.id) do
+          nil -> {at, part, new + 1}
+          level when level >= target -> {at + 1, part, new}
+          _ -> {at, [skill.name | part], new}
+        end
+      end)
+
+    %{at: at, part: Enum.reverse(part), new: new}
   end
 
   # Group headers and draft impact lines are stream items too, so the table body stays one stream.
@@ -437,6 +452,7 @@ defmodule SwitchbackWeb.GoalLive do
       <.goal_chapter
         goal={@goal}
         total={@total}
+        counts={@counts}
         distance={@distance}
         picking={@stack != nil}
         current_scope={@current_scope}

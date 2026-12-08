@@ -208,6 +208,35 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
     assert_receive {:overflow, [0, 0, "grid"]}
   end
 
+  @tag browser_context_opts: [viewport: %{width: 390, height: 844}]
+  test "at 390 Goal does not scroll sideways, and its skill rows stack", %{conn: conn} do
+    test = self()
+
+    conn
+    |> sign_in(learner_with_goal([{"Elixir", 3}, {"Phoenix", 3}]))
+    |> visit(~p"/goal")
+    |> assert_has(".phx-connected #goal-skills [data-part=meter]")
+    |> evaluate(
+      """
+      (async () => {
+        await document.fonts.ready;
+        const table = document.querySelector('#goal-table');
+        const row = table.querySelector('#goal-skills tr[id^=goal-skill-]');
+        const top = (sel) => row.querySelector(sel).getBoundingClientRect().top;
+        return [
+          document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          table.parentElement.scrollWidth - table.parentElement.clientWidth,
+          getComputedStyle(row).display,
+          top('[data-part=meter]') > top('button[id^=remove-]')
+        ];
+      })()
+      """,
+      &send(test, {:overflow, &1})
+    )
+
+    assert_receive {:overflow, [0, 0, "grid", true]}
+  end
+
   defp open_profile_row(conn, attrs \\ %{}) do
     scope = learner_with_goal([{"Elixir", 3}])
     [%{skill_id: id}] = Learners.list_goal_skills(scope)

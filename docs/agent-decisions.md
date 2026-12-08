@@ -1960,3 +1960,13 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - TASK-111's `!h-10 !px-4 !text-base` overrides are dropped, because the shared button is already `h-10`. Start's step reads "Goal & gap", as its stage tab does.
 
   To reverse: revert the TASK-115 fix chunk 1 commits.
+
+- **Fix chunk 2: the Goal screen.**
+  - Distance pill: `distance_pill/1` is new in `core_components.ex`, used in Goal's lede and the shell bar (dark variant). `distance_badge.ex` is not in the manifest's file list, so it is untouched and still draws the stack-tile and chooser badges.
+  - The hours multiplier ("x1.25 hours") moved from visible text to an `sr-only` `data-effect` span inside the pill. The old Goal test on it still passes unchanged. The coach already states the effect in words.
+  - Lede counts come from the saved targets, not drafts. One part-way skill is named ("Docker is part-way"); several read "N are part-way"; zero clauses are dropped. `data-at`, `data-part`, `data-new` and `data-clause` carry the values for tests.
+  - One "Have → need" column: `level_meter` under the radio overlay, then "N · Name". The row's sub line follows the drafted level, as the mock does. The old `#have-<id>` cell is gone; the meter's `data-held` and the sub line's `data-sub` replace it in tests.
+  - Rows stack below 760 px: name and remove on line one, level line and label on line two, using display overrides on the table parts.
+  - `goal_chooser.ex` is untouched at 732 lines; no split, since no change was needed there.
+
+  To reverse: revert the TASK-115 fix chunk 2 commit.
