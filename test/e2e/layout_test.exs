@@ -59,7 +59,9 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
   end
 
   @tag browser_context_opts: [viewport: %{width: 390, height: 844}]
-  test "at 390 every stage tab shows a visible name, not a bare disc", %{conn: conn} do
+  test "at 390 all five stage tabs show a visible name, not a bare disc, and none is clipped", %{
+    conn: conn
+  } do
     test = self()
 
     conn
@@ -69,14 +71,15 @@ defmodule SwitchbackWeb.E2E.LayoutTest do
     |> evaluate(
       """
       Array.from(document.querySelectorAll('#stages a')).map((tab) =>
-        Array.from(tab.querySelectorAll('span')).some((s) => s.children.length === 0 && s.textContent.trim().length > 1 && s.getBoundingClientRect().width > 8)
+        Array.from(tab.querySelectorAll('span')).some((s) => s.children.length === 0 && s.textContent.trim().length > 1 && s.getBoundingClientRect().width > 8) &&
+          tab.getBoundingClientRect().right <= document.documentElement.clientWidth
       )
       """,
       &send(test, {:named, &1})
     )
 
     assert_receive {:named, named}
-    assert named == [true, true, true, true]
+    assert named == List.duplicate(true, 5)
   end
 
   @tag browser_context_opts: [viewport: %{width: 1920, height: 1080}]
