@@ -315,6 +315,7 @@ defmodule SwitchbackWeb.PathLiveTest do
 
       {:ok, view, _html} = live(conn, ~p"/path")
       sub = view |> element("#step-#{skills["Elixir"].id} [data-part=sub]") |> render() |> text()
+      sub = String.replace(sub, ~r/\s+/, " ")
 
       assert sub =~ "Docker saves less than an hour"
       refute sub =~ "0 h"
