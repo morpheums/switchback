@@ -1970,3 +1970,8 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - `goal_chooser.ex` is untouched at 732 lines; no split, since no change was needed there.
 
   To reverse: revert the TASK-115 fix chunk 2 commit.
+- **The coordinator added `distance_badge.ex` and `planning/gap.ex` to TASK-115's Files modified before fix chunk 3.**
+  - Chunk 2 drew the new distance pill in `core_components.ex` because `DistanceBadge`, which still draws the chooser's tiles, was out of scope. Two distance components should become one.
+  - Gap's Estimate chips need the have-level and helper estimate flags on its rows, and `Planning.Gap` builds those rows.
+
+  To reverse: drop the paths.
