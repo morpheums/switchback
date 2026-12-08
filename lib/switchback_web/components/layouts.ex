@@ -388,7 +388,7 @@ defmodule SwitchbackWeb.Layouts do
         </.form>
       </dialog>
 
-      <SwitchbackWeb.AgentConnect.dialog mcp_url={url(~p"/mcp")} />
+      <SwitchbackWeb.AgentConnect.dialog />
 
       <div
         id="toast"
@@ -468,34 +468,34 @@ defmodule SwitchbackWeb.Layouts do
             connect.addEventListener("close", hideManual)
             copy.addEventListener("click", async () => {
               let fetched = null
-              const token = new Promise((resolve, reject) => {
+              const command = new Promise((resolve, reject) => {
                 const timer = setTimeout(reject, 10000)
                 this.pushEvent("agent_token", {}, (reply) => {
                   clearTimeout(timer)
-                  reply.token ? resolve(reply.token) : reject()
+                  reply.command ? resolve(reply.command) : reject()
                 })
               })
-              token.then((t) => { fetched = t }, () => {})
+              command.then((c) => { fetched = c }, () => {})
               copy.disabled = true
               copy.setAttribute("aria-busy", "true")
               hideManual()
               try {
                 if (window.ClipboardItem) {
-                  const blob = token.then((t) => new Blob([t], {type: "text/plain"}))
+                  const blob = command.then((c) => new Blob([c], {type: "text/plain"}))
                   await navigator.clipboard.write([new ClipboardItem({"text/plain": blob})])
                 } else {
-                  await navigator.clipboard.writeText(await token)
+                  await navigator.clipboard.writeText(await command)
                 }
-                say("Token copied. Paste it into the first line.", false)
+                say("Command copied. Paste it into a terminal and run it.", false)
               } catch {
-                await token.catch(() => {})
+                await command.catch(() => {})
                 if (fetched) {
                   field.value = fetched
                   manual.hidden = false
                   field.select()
-                  say("Could not copy. Select the token below and copy it yourself.", true)
+                  say("Could not copy. Select the command below and copy it yourself.", true)
                 } else {
-                  say("Could not copy the token. Try again.", true)
+                  say("Could not copy the command. Try again.", true)
                 }
               } finally {
                 copy.disabled = false

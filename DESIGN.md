@@ -222,7 +222,7 @@ A neutral, slightly cool grey world in which every hue has one job.
 - **Coach Grey** (`coach`, `coach-line`, `coach-you`): the coach column, its border, and the learner's own bubbles.
 - **Ink** (`ink`, `ink-2`, `muted`): text, from figures and names down to meta.
 - **Lines** (`line`, `line-strong`, `line-graph`): row rules, card and button borders, and graphic strokes (empty stops, dimmed rings, scrollbars).
-- **Field edge** (`line-control`): the border of every text field (read-only link and token fields included), select and the coach's ask field, at 3:1 or more against white and the coach grey (WCAG 1.4.11). Hover darkens it to `muted`, and focus to `ink` with the focus shadow. design_system_test guards it.
+- **Field edge** (`line-control`): the border of every text field (read-only link and command fields included), select and the coach's ask field, at 3:1 or more against white and the coach grey (WCAG 1.4.11). Hover darkens it to `muted`, and focus to `ink` with the focus shadow. design_system_test guards it.
 - **Anthracite Primary** (`primary`, `primary-hover`, `primary-tint`, `primary-soft`): neutral emphasis despite the name. Lit rows take `primary-tint`, dimmed fills fall back to `primary-soft`, a lit station takes a `primary` ring.
 - **Continue Grey** (`ribbon`): the small notched continue-here marker on a stage tab. Decoration only; screen-reader text says "continue here". On Progress check it is replaced by the white "Today" tag.
 
