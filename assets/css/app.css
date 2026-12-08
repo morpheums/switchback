@@ -245,6 +245,7 @@
   #gap-table tfoot tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 12px 4px; }
   #gap-table tfoot td, #gap-table tfoot th { min-height: 0; height: auto; padding: 0; border: 0; }
   #gap-table tfoot [colspan] { flex: 1 1 100%; }
+  #gap-table #route-total > th { flex: 1 1 0; }
 }
 
 /* The open step and its detail read as one white container, lifted off the table; the line stays outside it. */
