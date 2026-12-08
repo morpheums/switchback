@@ -1,6 +1,9 @@
 defmodule SwitchbackWeb.DesignSystemTest do
   use SwitchbackWeb.ConnCase, async: false
 
+  # A tag ends at the first ">" that is not the end of a "|>" or "->" inside an attribute.
+  @field_tag ~r/<(\.input|input|select|textarea)\b((?:[^>]|(?<=[|-])>)*)>/s
+
   test "Source Sans 3 is served in both subsets, with its licence beside it", %{conn: conn} do
     assert conn |> get("/fonts/source-sans-3-latin.woff2") |> response(200)
     assert build_conn() |> get("/fonts/source-sans-3-latin-ext.woff2") |> response(200)
@@ -37,12 +40,15 @@ defmodule SwitchbackWeb.DesignSystemTest do
 
     fields =
       for path <- Path.wildcard("lib/**/*.ex"),
-          line <- String.split(File.read!(path), "\n"),
-          line =~ "focus:shadow-input-focus",
-          do: {Path.basename(path), line =~ ~r/(^|[\s"])border-line-control\b/}
+          source = File.read!(path),
+          [_, tag, attrs] <- Regex.scan(@field_tag, source),
+          text_field?(attrs),
+          do:
+            {"#{Path.basename(path)} <#{tag} #{field_id(attrs)}>",
+             edged?(tag, attrs, source, css)}
 
-    assert length(fields) >= 9
-    assert Enum.reject(fields, &elem(&1, 1)) == []
+    assert length(fields) >= 20
+    assert for({field, false} <- fields, do: field) == []
   end
 
   test "app.css carries the theme and no daisyUI" do
@@ -66,6 +72,47 @@ defmodule SwitchbackWeb.DesignSystemTest do
   end
 
   # WCAG relative luminance of a theme colour, through OKLab to linear sRGB.
+  defp text_field?(attrs) do
+    case Regex.run(~r/\btype="([^"]+)"/, attrs) do
+      [_, type] -> type not in ~w(hidden checkbox radio file submit range)
+      nil -> true
+    end
+  end
+
+  defp field_id(attrs) do
+    case Regex.run(~r/\bid=("[^"]*"|\{[^}]*\})/, attrs) do
+      [_, id] -> "id=#{id}"
+      nil -> "(no id)"
+    end
+  end
+
+  # A field's edge comes from its own classes, a class helper it calls, or the app.css rule for its class name.
+  defp edged?(tag, attrs, source, css) do
+    case Regex.run(~r/\bclass=("[^"]*"|\{)/, attrs) do
+      nil -> tag == ".input"
+      [_, "{"] -> attrs =~ "border-line-control" or helper_edged?(attrs, source)
+      [_, literal] -> literal =~ "border-line-control" or css_edged?(literal, css)
+    end
+  end
+
+  defp helper_edged?(attrs, source) do
+    Enum.any?(Regex.scan(~r/\b([a-z_]+)\(\)/, attrs), fn [_, name] ->
+      case Regex.run(~r/\n  defp? #{name}\b.*?(?=\n  (?:defp? |attr |slot |@)|\z)/s, source) do
+        [body] -> body =~ "border-line-control"
+        nil -> false
+      end
+    end)
+  end
+
+  defp css_edged?(literal, css) do
+    literal
+    |> String.trim(~s("))
+    |> String.split()
+    |> Enum.any?(
+      &(css =~ ~r/\.#{Regex.escape(&1)} \{[^}]*border: 1px solid var\(--color-line-control\)/)
+    )
+  end
+
   defp luminance(css, name) do
     [l, c, h] =
       Regex.run(~r/--color-#{name}:\s*oklch\(([\d.]+)\s+([\d.]+)\s+([\d.]+)\)/, css,

@@ -303,7 +303,7 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
   .way__help { margin-top: 10px; font-size: var(--text-small); color: var(--color-muted); }
   .way__help--off { color: var(--color-ink-2); }
   .way .lbl { font-size: var(--text-small); font-weight: var(--font-weight-label); color: var(--color-ink-2); }
-  .way .in { width: 100%; min-width: 0; height: 44px; padding: 0 14px; border-radius: var(--radius-md); border: 1px solid var(--color-line-strong); background: var(--color-page); color: var(--color-ink); font-size: var(--text-title); transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out); }
+  .way .in { width: 100%; min-width: 0; height: 44px; padding: 0 14px; border-radius: var(--radius-md); border: 1px solid var(--color-line-control); background: var(--color-page); color: var(--color-ink); font-size: var(--text-title); transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out); }
   .way .in:hover { border-color: var(--color-muted); }
   .way .in:focus { outline: none; border-color: var(--color-ink-2); box-shadow: var(--shadow-input-focus); }
   .way .in[aria-invalid="true"] { border: 2px solid var(--color-danger); padding-inline: 13px; }

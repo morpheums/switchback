@@ -343,7 +343,7 @@ defmodule SwitchbackWeb.Layouts do
             readonly
             value={@resume_url}
             aria-label="Resume link"
-            class="mt-1.5 h-9 w-full rounded-sm border border-line-strong bg-page px-2 text-small text-ink focus-visible:outline-2 focus-visible:outline-ink"
+            class="mt-1.5 h-9 w-full rounded-sm border border-line-control bg-page px-2 text-small text-ink focus-visible:outline-2 focus-visible:outline-ink"
           />
         </div>
         <button id="agent-connect-open" type="button" class={menu_item()}>

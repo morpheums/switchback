@@ -2044,3 +2044,8 @@ The owner, on 2026-12-07, asked what the comp's "On" switch in the coach header 
   - **The guard.** A layout e2e test checks the result. It was hand-captured red on the base code (opacity 0.55) and passes with the fix.
   - **To reverse:** restore the `data-[lit=off]:opacity-55` class and drop the selector.
 - **TASK-115 rework: gate switch for its hand-captured layout e2e file (2026-12-08).** The new Progress dimming check in test/e2e/layout_test.exs was captured red by hand on the base code. red-run.sh cannot run e2e files, so the one-move gate switch moved TASK-115 to IMPLEMENTED, as at ee2fd6e. To reverse: set the task back to IN_PROGRESS.
+- **Read-only text fields take the field edge too (GROUP-18 cycle 2, TASK-111, 2026-12-08).**
+  - **The finding.** The second review found three fields still on the 1.4:1 hairline: Start's GitHub field (the `.way .in` rule), the resume-link field and the agent-token field.
+  - **The choice.** The reviewer offered narrowing DESIGN.md to editable fields. Instead, all three now draw `line-control`. A read-only field is still a component the learner must find and select, so WCAG 1.4.11 applies, and one edge for every field is simpler to keep.
+  - **The guard.** design_system_test now reads every `<input>`, `<select>`, `<textarea>` and `<.input>` tag (except hidden, checkbox and radio types), and follows each tag's class helper or app.css rule. The old line-based guard had missed these three fields; the new one names exactly them on the base code.
+  - **To reverse:** put `border-line-strong` back on the two read-only fields, and narrow the DESIGN.md wording and the guard to editable fields.
