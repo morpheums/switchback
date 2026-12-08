@@ -11,7 +11,7 @@ defmodule SwitchbackWeb.AgentConnectTest do
   end
 
   defp command_head do
-    ~s(claude mcp add --transport http switchback #{url(~p"/mcp")} --header "Authorization: Bearer )
+    ~s(claude mcp add --transport http --scope user switchback #{url(~p"/mcp")} --header "Authorization: Bearer )
   end
 
   defp replied_token(view) do

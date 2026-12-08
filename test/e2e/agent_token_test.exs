@@ -31,7 +31,7 @@ defmodule SwitchbackWeb.E2E.AgentTokenTest do
 
   defp assert_learners_command(command, learner) do
     head =
-      ~s(claude mcp add --transport http switchback #{url(~p"/mcp")} --header "Authorization: Bearer )
+      ~s(claude mcp add --transport http --scope user switchback #{url(~p"/mcp")} --header "Authorization: Bearer )
 
     assert String.starts_with?(command, head)
     assert String.ends_with?(command, ~s("))

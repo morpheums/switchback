@@ -36,7 +36,7 @@ defmodule SwitchbackWeb.AgentConnect do
       </p>
       <ol class="mt-4 list-decimal space-y-1 pl-5 text-small text-ink-2">
         <li>Copy the command.</li>
-        <li>Run it in a terminal, from the folder you will practise in.</li>
+        <li>Run it once in a terminal. It works in every folder you open.</li>
       </ol>
       <pre
         id="agent-connect-command"
@@ -64,7 +64,7 @@ defmodule SwitchbackWeb.AgentConnect do
   end
 
   defp template do
-    {~s(claude mcp add --transport http #{McpController.server_name()} #{url(~p"/mcp")} --header "Authorization: Bearer ),
+    {~s(claude mcp add --transport http --scope user #{McpController.server_name()} #{url(~p"/mcp")} --header "Authorization: Bearer ),
      ~s(")}
   end
 end

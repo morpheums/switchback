@@ -2388,3 +2388,9 @@ The signed plan and the owner's overrides are built. These are the calls they le
   - Make `skill_id` a plain integer again in `tool_specs.ex`, and drop `skill_or_today/2` from `tools.ex`.
   - Remove the two prompt lines.
   - Put `code -n <folder>` back in `session_brief.ex`.
+
+## 2026-12-08: The connect command saves the Switchback server at user scope (TASK-140)
+
+- **The call.** The command that Connect your coding agent copies now carries `--scope user`, and the dialog's second step reads "Run it once in a terminal. It works in every folder you open."
+- **Why.** `claude mcp add` defaults to local scope, which ties the server to the folder it was run in. Open in VS Code lands in whatever folder the focused window has, so in the demo the agent had no `switchback` server and `/mcp__switchback__today` did not exist. One learner, one token: user scope is the plain fit.
+- **To reverse.** Drop `--scope user` from `template/0` in `agent_connect.ex` and its two tests, and restore the old step text and the setup.md lines.
