@@ -27,7 +27,7 @@ The problems are at the seams that unit tests don't cross:
 | N3 | nit, fixed in TASK-128 | skip_check_test.exs:94-123 | Five pure tests run under `DataCase, async: false`. | Move them to an async `ExUnit.Case` file. | No |
 | N4 | nit, fixed in TASK-128 | planner_property_test.exs:63; planning_property_test.exs:61-67 | The properties never feed waivers or skip checks. | Widen the existing generators. No new properties. | Widening only |
 | N5 | nit | overview.ex:60 | The coach's `position` counts finished steps, while the pages number open steps only. | Waits on the owner's numbering question (owner-todo). | No |
-| N6 | nit | schedule.ex:119-131 | `validate_weekdays/1` raises but has no `!`. | Rename it. | No |
+| N6 | nit, fixed in TASK-128 | schedule.ex:119-131 | `validate_weekdays/1` raises but has no `!`. | Rename it. | No |
 
 ## Checked and sound
 - **Purity and determinism:** the core passes `today` in and breaks ties by skill id.
