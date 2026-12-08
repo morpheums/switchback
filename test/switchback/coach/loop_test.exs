@@ -159,8 +159,10 @@ defmodule Switchback.Coach.LoopTest do
     assert_received {:coach_progress, ^ref, {:retrying, %Error{kind: :rate_limited}, 1, _}}
   end
 
-  test "a retry never sleeps past the run's deadline", %{scope: scope, ref: ref} do
+  test "a retry never sleeps past the run's deadline, and a wait that uses it up sends nothing more",
+       %{scope: scope, ref: ref} do
     test = self()
+    clock = start_supervised!({Agent, fn -> 0 end})
 
     Req.Test.expect(Anthropic, fn conn ->
       conn
@@ -169,11 +171,39 @@ defmodule Switchback.Coach.LoopTest do
       |> Req.Test.json(Fixture.error("rate_limit_error", "slow"))
     end)
 
-    Req.Test.expect(Anthropic, fn conn -> Req.Test.json(conn, Fixture.text("Back.")) end)
+    sleep = fn ms ->
+      send(test, {:slept, ms})
+      Agent.update(clock, &(&1 + ms))
+    end
 
-    run(scope, ref, deadline_ms: 5_000, sleep: fn ms -> send(test, {:slept, ms}) end)
+    assert {:error, %Error{kind: :deadline}, []} =
+             run(scope, ref,
+               deadline_ms: 5_000,
+               now: fn -> Agent.get(clock, & &1) end,
+               sleep: sleep
+             )
 
     assert_received {:slept, 5_000}
+  end
+
+  test "failure row 10: a timeout that uses up the deadline is not retried", %{
+    scope: scope,
+    ref: ref
+  } do
+    test = self()
+    clock = start_supervised!({Agent, fn -> 0 end})
+
+    Req.Test.stub(Anthropic, fn conn ->
+      send(test, {:request, nil})
+      Agent.update(clock, &(&1 + 120_000))
+      Req.Test.transport_error(conn, :timeout)
+    end)
+
+    assert {:error, %Error{kind: :deadline}, []} =
+             run(scope, ref, now: fn -> Agent.get(clock, & &1) end)
+
+    assert requests() == 1
+    refute_received {:coach_progress, ^ref, {:retrying, _, _, _}}
   end
 
   for {name, body} <- [

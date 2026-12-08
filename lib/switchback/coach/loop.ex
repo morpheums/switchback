@@ -24,7 +24,6 @@ defmodule Switchback.Coach.Loop do
   @deadline_ms 120_000
   @max_tokens 16_000
   @effort "low"
-  @min_timeout 1_000
 
   @type result ::
           {:ok, %{history: [map()], text: String.t(), replies: [String.t()], code: [map()]}}
@@ -182,16 +181,10 @@ defmodule Switchback.Coach.Loop do
   end
 
   defp api_opts(state) do
-    remaining = max(state.stop_at - state.now.(), @min_timeout)
-
     state.opts
-    |> Keyword.take([:api_key, :sleep])
+    |> Keyword.take([:api_key, :sleep, :receive_timeout])
     |> Keyword.put(:notify, &progress(state, &1))
     |> Keyword.put(:remaining, fn -> state.stop_at - state.now.() end)
-    |> Keyword.put(
-      :receive_timeout,
-      min(remaining, Keyword.get(state.opts, :receive_timeout, remaining))
-    )
   end
 
   defp progress(%{caller: caller, ref: ref}, event),

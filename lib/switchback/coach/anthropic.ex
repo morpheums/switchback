@@ -4,7 +4,8 @@ defmodule Switchback.Coach.Anthropic do
 
   Options: `:api_key` (default from app env), `:sleep` (1-arity, ms), `:notify` (1-arity, gets
   `{:retrying, error, retry_number, delay_ms}`), `:receive_timeout` (ms), `:remaining` (0-arity,
-  ms left in the run, which caps each retry sleep).
+  ms left in the run, which caps each retry sleep and each attempt's timeout; a retry with no time
+  left ends the call as `:deadline`).
   """
 
   alias Switchback.Coach.Error
@@ -17,6 +18,7 @@ defmodule Switchback.Coach.Anthropic do
   @fallback_beta "server-side-fallback-2026-07-01"
   @default_model "claude-opus-5-5"
   @default_timeout 120_000
+  @min_timeout 1_000
 
   @type result :: {:ok, map()} | {:error, Error.t()}
 
@@ -80,7 +82,8 @@ defmodule Switchback.Coach.Anthropic do
     result = traced(body, key, opts, n)
 
     with {:error, error} <- result,
-         {:retry, delay} <- Retry.decide(error, n) do
+         {:retry, delay} <- Retry.decide(error, n),
+         true <- time_left?(opts) do
       :telemetry.execute(
         [:switchback, :coach, :retry],
         %{count: 1, delay_ms: delay},
@@ -89,9 +92,19 @@ defmodule Switchback.Coach.Anthropic do
 
       notify(opts, {:retrying, error, n + 1, delay})
       sleep(opts, bounded(delay, opts))
-      attempt(body, key, opts, n + 1)
+      if time_left?(opts), do: attempt(body, key, opts, n + 1), else: out_of_time()
     else
+      false -> out_of_time()
       _ -> result
+    end
+  end
+
+  defp out_of_time, do: {:error, Error.new(:deadline, message: "The coach ran out of time.")}
+
+  defp time_left?(opts) do
+    case Keyword.get(opts, :remaining) do
+      fun when is_function(fun, 0) -> fun.() > 0
+      _ -> true
     end
   end
 
@@ -99,6 +112,15 @@ defmodule Switchback.Coach.Anthropic do
     case Keyword.get(opts, :remaining) do
       fun when is_function(fun, 0) -> delay |> min(fun.()) |> max(0)
       _ -> delay
+    end
+  end
+
+  defp receive_timeout(opts) do
+    configured = Keyword.get(opts, :receive_timeout, @default_timeout)
+
+    case Keyword.get(opts, :remaining) do
+      fun when is_function(fun, 0) -> min(configured, max(fun.(), @min_timeout))
+      _ -> configured
     end
   end
 
@@ -118,7 +140,7 @@ defmodule Switchback.Coach.Anthropic do
         url: @url,
         json: body,
         retry: false,
-        receive_timeout: Keyword.get(opts, :receive_timeout, @default_timeout),
+        receive_timeout: receive_timeout(opts),
         headers: [
           {"x-api-key", key},
           {"anthropic-version", @version},
