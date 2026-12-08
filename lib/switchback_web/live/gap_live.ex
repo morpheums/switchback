@@ -6,12 +6,12 @@ defmodule SwitchbackWeb.GapLive do
   alias Switchback.Coach.{SkipCheck, Walkthrough}
   alias Switchback.Learners
   alias Switchback.Paths
-  alias Switchback.Planning.{Gap, Layout}
+  alias Switchback.Planning.Layout
   alias Switchback.Skills
-  alias SwitchbackWeb.{ActionError, Format, LevelLine, PageContext, Params, SkillSearch, Undo}
+  alias SwitchbackWeb.{ActionError, LevelLine, PageContext, Params, SkillSearch, Undo}
 
   import SwitchbackWeb.GapComponents,
-    only: [add_panel: 1, check_skips: 1, first_invalid: 1, page_head: 1, summary: 1]
+    only: [add_panel: 1, check_skips: 1, first_invalid: 1, summary: 1]
 
   import SwitchbackWeb.PlanComponents, only: [load_error: 1, load_failed?: 1]
   import SwitchbackWeb.RouteRows
@@ -273,14 +273,13 @@ defmodule SwitchbackWeb.GapLive do
     scope = socket.assigns.current_scope
     goal = Learners.get_goal(scope)
     order = scope |> Learners.list_goal_skills() |> Enum.map(& &1.skill_id)
-    profile = Learners.list_profile(scope)
 
     result = goal && Paths.current(scope)
 
-    {plan, items} =
+    plan =
       case result do
-        {:ok, plan} -> {plan, plan.gap_items}
-        _ -> {nil, []}
+        {:ok, plan} -> plan
+        _ -> nil
       end
 
     layout =
@@ -297,13 +296,10 @@ defmodule SwitchbackWeb.GapLive do
       checks: Map.new(Learners.list_skip_checks(scope), &{&1.skill_id, &1}),
       coach?: Coach.status() == :ready,
       order: order,
-      profile_total: length(profile),
       estimates: Layout.estimates(layout),
       kinds: Enum.uniq(for row <- layout.rows, do: row.skill.kind),
-      counts: Gap.counts(items),
       split: Layout.known_split(layout),
       was: was(socket.assigns, plan),
-      saved_hours: layout.saves,
       total_hours: plan && plan.total_hours,
       load_error?: load_failed?(result),
       nothing?: goal != nil and not load_failed?(result) and layout.rows == []
@@ -318,19 +314,6 @@ defmodule SwitchbackWeb.GapLive do
   defp was(assigns, _plan), do: assigns[:was]
 
   defp known(split), do: split.at + split.part + split.carry
-
-  defp finish_line(plan, scope, today) do
-    finish = plan.finish_date && Format.weekday_date(plan.finish_date, today)
-    minutes = scope.learner.minutes_per_day
-    steps = length(plan.steps)
-
-    [
-      "#{Format.plural(steps, "step")}, #{plan.total_hours}\u00A0h.",
-      finish && "Finish #{finish} at #{minutes}\u00A0minutes a day."
-    ]
-    |> Enum.filter(& &1)
-    |> Enum.join(" ")
-  end
 
   @impl true
   def render(assigns) do
@@ -350,48 +333,24 @@ defmodule SwitchbackWeb.GapLive do
       <.focus_listener />
       <.load_error :if={@load_error?} />
       <.chapter>
-        <.page_head
-          :if={@goal}
-          title={@goal.title}
-          counts={@counts}
-          saved={@saved_hours}
-          estimates={@estimates}
-        />
-        <div :if={!@goal}>
-          <h1
-            id="gap-heading"
-            class="scroll-mt-20 text-(length:--text-page) leading-[1.1] font-heavy tracking-page"
-          >
-            Gap analysis
-          </h1>
-          <p id="gap-no-goal" class="mt-2.5 max-w-[66ch] text-lead text-ink-2">
-            No goal yet. Set one to see what you need.
-          </p>
-        </div>
+        <h1
+          id="gap-heading"
+          class="scroll-mt-20 text-(length:--text-page) leading-[1.1] font-heavy tracking-page"
+        >
+          Gap analysis
+        </h1>
         <:field>
-          <.continue_field
-            :if={!@goal}
-            title="Next: choose a goal"
-            meta={"Gap analysis compares a goal with your #{@profile_total} skills."}
-          >
+          <.continue_field :if={!@goal} title="Next: choose a goal">
             <.button id="to-goal" navigate={~p"/goal"} variant="go">
               Set a goal <.icon name="hero-arrow-right" class="size-3.5" />
             </.button>
           </.continue_field>
-          <.continue_field
-            :if={@goal && @plan && !@nothing?}
-            title="Next: your learning path"
-            meta={finish_line(@plan, @current_scope, @today)}
-          >
+          <.continue_field :if={@goal && @plan && !@nothing?} title="Next: your learning path">
             <.button id="to-path" navigate={~p"/path"} variant="go">
               Open Learning path <.icon name="hero-arrow-right" class="size-3.5" />
             </.button>
           </.continue_field>
-          <.continue_field
-            :if={@goal && @nothing?}
-            title="First: raise a target"
-            meta="Raise a target or add a skill on Goal to get a path."
-          >
+          <.continue_field :if={@goal && @nothing?} title="First: raise a target">
             <.button id="to-goal" navigate={~p"/goal"} variant="go">
               Back to Goal <.icon name="hero-arrow-right" class="size-3.5" />
             </.button>
@@ -411,6 +370,7 @@ defmodule SwitchbackWeb.GapLive do
         finish={@plan.finish_date}
         today={@today}
         was={@was}
+        estimates={@estimates}
       />
 
       <div :if={@goal} id="route-rows-slot" class="mt-5">
@@ -422,6 +382,7 @@ defmodule SwitchbackWeb.GapLive do
               <.button
                 id="add-goal-skill-toggle"
                 type="button"
+                variant="small-filled"
                 aria-controls="add-goal-skill-panel"
                 aria-expanded="false"
                 phx-click={

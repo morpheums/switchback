@@ -289,7 +289,6 @@ defmodule SwitchbackWeb.PathLive do
           plan: plan,
           rows: rows,
           numbers: Map.new(rows, &{&1.id, &1.number}),
-          saved_hours: route.saves,
           nothing?: rows == [],
           alternative: Paths.alternative_budget(scope),
           version: version,
@@ -305,7 +304,6 @@ defmodule SwitchbackWeb.PathLive do
           plan: nil,
           rows: [],
           numbers: %{},
-          saved_hours: 0,
           nothing?: false,
           alternative: nil,
           version: nil,
@@ -334,12 +332,8 @@ defmodule SwitchbackWeb.PathLive do
       <.path_chapter
         goal={@goal}
         plan={@plan}
-        rows={@rows}
         nothing?={@nothing?}
-        saved_hours={@saved_hours}
-        today={@today}
         today_info={@today_info}
-        current_scope={@current_scope}
       />
 
       <.path_banner
@@ -361,6 +355,7 @@ defmodule SwitchbackWeb.PathLive do
           numbers={@numbers}
           today={@today}
           today_info={@today_info}
+          current_scope={@current_scope}
         />
         <.schedule_card
           :if={@plan && !@nothing?}

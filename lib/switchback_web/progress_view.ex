@@ -22,12 +22,11 @@ defmodule SwitchbackWeb.ProgressView do
       today_info: nil,
       finished: nil,
       chart?: false,
-      lede: nil,
+      week_finish: nil,
       milestone: nil,
       next_line: nil,
       card: nil,
       week_label: "This week",
-      sum_label: "this week",
       key: []
     }
   end
@@ -48,7 +47,7 @@ defmodule SwitchbackWeb.ProgressView do
       end)
 
     numbers = Map.new(rows, &{&1.id, &1.number})
-    {week_label, sum_label} = week_labels(strip, today)
+    week_label = week_label(strip, today)
 
     %{
       plan: plan,
@@ -62,12 +61,11 @@ defmodule SwitchbackWeb.ProgressView do
       today_info: info,
       finished: progress.finished,
       chart?: progress.days != [],
-      lede: lede(plan, rows, session, today),
+      week_finish: week_finish(plan, session, today),
       milestone: milestone(rows, today),
       next_line: next_line(rows, plan, today),
       card: card(rows, session, info, plan, minutes, today, routed),
       week_label: week_label,
-      sum_label: sum_label,
       key: key_states(strip)
     }
   end
@@ -144,26 +142,19 @@ defmodule SwitchbackWeb.ProgressView do
     do:
       "#{Format.plural(finished.steps, "step")}, #{finished.hours} h, from #{Format.weekday_date(finished.from, today)}."
 
-  defp week_labels([%{date: first} | _], today) do
-    if first == Date.add(today, -6),
-      do: {"Last 7 days", "in the last 7 days"},
-      else: {"This week", "this week"}
+  defp week_label([%{date: first} | _], today) do
+    if first == Date.add(today, -6), do: "Last 7 days", else: "This week"
   end
 
-  defp week_labels([], _today), do: {"This week", "this week"}
+  defp week_label([], _today), do: "This week"
 
-  defp lede(%{finish_date: nil}, _rows, _session, _today), do: nil
+  defp week_finish(%{finish_date: nil}, _session, _today), do: nil
 
-  defp lede(plan, [current | _], %{done: 0}, today) do
-    "#{current.name} is next. You are on the plan, and the finish is #{Format.weekday_date(plan.finish_date, today)}."
-  end
-
-  defp lede(plan, [current | _], %{done: done}, today) do
-    "#{current.name} is #{Format.plural(done, "session")} in, and the finish is #{Format.weekday_date(plan.finish_date, today)}."
-  end
-
-  defp lede(plan, _rows, _session, today),
-    do: "The finish is #{Format.weekday_date(plan.finish_date, today)}."
+  defp week_finish(plan, session, today),
+    do: %{
+      on_plan?: match?(%{done: 0}, session),
+      date: Format.weekday_date(plan.finish_date, today)
+    }
 
   defp milestone([%{current?: true, name: name, slot: %{end_date: %Date{} = on}} | _], today),
     do: "#{name} ends #{Format.weekday_date(on, today)}"

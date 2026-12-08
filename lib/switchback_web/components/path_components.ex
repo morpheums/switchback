@@ -25,12 +25,8 @@ defmodule SwitchbackWeb.PathComponents do
 
   attr :goal, :any, required: true, doc: "the learner's `Goal`, or nil"
   attr :plan, Plan, default: nil
-  attr :rows, :list, required: true
   attr :nothing?, :boolean, required: true
-  attr :saved_hours, :integer, required: true
-  attr :today, Date, required: true
   attr :today_info, :map, default: nil
-  attr :current_scope, Scope, required: true
 
   def path_chapter(assigns) do
     ~H"""
@@ -41,51 +37,18 @@ defmodule SwitchbackWeb.PathComponents do
       >
         Learning path
       </h1>
-      <p :if={!@goal} id="path-no-goal" class="mt-2.5 max-w-[66ch] text-lead text-ink-2">
-        No goal yet. Set one to see what you need.
-      </p>
-      <p :if={@nothing?} id="path-nothing" class="mt-2.5 max-w-[66ch] text-lead text-ink-2">
-        Nothing to learn yet: you already meet the goal.
-      </p>
-      <p :if={@plan && !@nothing?} id="path-lede" class="mt-2.5 max-w-[66ch] text-lead text-ink-2">
-        {count(length(@rows), "step")} to the goal. You finish on <b
-          id="finish-date"
-          class="font-semibold text-ink"
-        ><.tween id="finish-date-text" value={Format.weekday_date(@plan.finish_date, @today)} /></b>: {count(
-          @plan.weeks,
-          "week"
-        )} at {@current_scope.learner.minutes_per_day}&nbsp;minutes a day, {days_label(
-          @current_scope.learner.weekdays
-        )}.
-        <span :if={@saved_hours > 0}>
-          What you already know saves <b class="font-semibold text-transfer"><.tween id="path-saved-hours" value={@saved_hours} unit=" h" /></b>.
-        </span>
-      </p>
       <:field>
-        <.continue_field
-          :if={!@goal}
-          title="Next: choose a goal"
-          meta="A learning path starts from a goal."
-        >
+        <.continue_field :if={!@goal} title="Next: choose a goal">
           <.button id="to-goal" navigate={~p"/goal"} variant="go">
             Set a goal <.icon name="hero-arrow-right" class="size-3.5" />
           </.button>
         </.continue_field>
-        <.continue_field
-          :if={@nothing?}
-          title="First: raise a target"
-          meta="Raise a target or add a skill on Goal to get a path."
-        >
+        <.continue_field :if={@nothing?} title="First: raise a target">
           <.button id="to-goal" navigate={~p"/goal"} variant="go">
             Back to Goal <.icon name="hero-arrow-right" class="size-3.5" />
           </.button>
         </.continue_field>
-        <.session_link
-          :if={@plan && !@nothing?}
-          today={@today_info}
-          date={@today}
-          minutes={@current_scope.learner.minutes_per_day}
-        />
+        <.session_link :if={@plan && !@nothing?} today={@today_info} />
       </:field>
     </.chapter>
     """
@@ -185,6 +148,7 @@ defmodule SwitchbackWeb.PathComponents do
           <.button
             id="budget-toggle"
             type="button"
+            variant="small-filled"
             phx-click="toggle_budget"
             aria-expanded={to_string(@budget_open?)}
             aria-controls="budget-drawer"
@@ -200,6 +164,7 @@ defmodule SwitchbackWeb.PathComponents do
           <.button
             id="history-toggle"
             type="button"
+            variant="small-filled"
             phx-click="toggle_history"
             aria-expanded={to_string(@history_open?)}
             aria-controls="history-list"
@@ -268,6 +233,7 @@ defmodule SwitchbackWeb.PathComponents do
   attr :numbers, :map, required: true
   attr :today, Date, required: true
   attr :today_info, :map, default: nil, doc: "`Paths.today/3`; its session numbers today's step"
+  attr :current_scope, Scope, required: true
 
   def steps_section(assigns) do
     assigns =
@@ -282,6 +248,16 @@ defmodule SwitchbackWeb.PathComponents do
     ~H"""
     <.card id="steps-section" aria-labelledby="steps-heading">
       <.card_head id="steps-heading" title="Your route" count={length(@rows)}>
+        <p id="path-lede" class="text-small text-ink-2">
+          Finish
+          <b id="finish-date" class="font-semibold text-ink"><.tween
+            id="finish-date-text"
+            value={Format.weekday_date(@plan.finish_date, @today)}
+          /></b>
+          at {@current_scope.learner.minutes_per_day}&nbsp;minutes a day, {days_label(
+            @current_scope.learner.weekdays
+          )}
+        </p>
         <LevelLine.family_key
           id="route-key"
           kinds={@kinds}
@@ -517,13 +493,9 @@ defmodule SwitchbackWeb.PathComponents do
       <p :if={@alternative} id="budget-note" class="self-center text-small text-ink-2">
         At {@alternative.minutes} minutes a day you would finish on <b class="font-semibold text-ink">{date(@alternative.finish)}</b>.
       </p>
-      <.link
-        id="calendar-export"
-        href={~p"/path.ics"}
-        class="col-span-full w-fit text-small font-medium text-ink-2 underline underline-offset-2 transition-colors duration-150 hover:text-ink"
-      >
-        Add the sessions to your calendar (.ics)
-      </.link>
+      <.button id="calendar-export" href={~p"/path.ics"} variant="outline" class="col-span-full w-fit">
+        <.icon name="hero-calendar-days" class="size-4" /> Add to calendar (.ics)
+      </.button>
       <p
         id="days-message"
         role="status"

@@ -348,7 +348,7 @@ button[data-step][data-lit="on"] [data-part="saved"] > span,
   /* Busy is not off: the button keeps a dark fill while its spinner and word carry the state. */
   .btn-go--solid[aria-busy="true"] { background: var(--color-ink-2); color: var(--color-white); box-shadow: none; translate: none; cursor: progress; }
 
-  .flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 24px; padding: 4px 0 0; margin: 0; list-style: none; }
+  .flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 24px; padding: 4px 0 0; margin: 0; list-style: none; }
   .flow li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px 0; align-content: start; }
   .flow li > [data-station] { margin-bottom: 8px; justify-self: start; position: relative; z-index: 1; }
   .flow li:not(:last-child)::before { content: ""; position: absolute; top: 11px; left: 24px; right: -24px; height: 3px; border-radius: 2px; background: var(--color-ink-2); }

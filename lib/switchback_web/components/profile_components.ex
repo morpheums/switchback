@@ -23,9 +23,7 @@ defmodule SwitchbackWeb.ProfileComponents do
   }
 
   attr :total, :integer, required: true
-  attr :unconfirmed, :integer, required: true
   attr :check_levels?, :boolean, required: true
-  attr :current_scope, :map, required: true
 
   def profile_chapter(assigns) do
     ~H"""
@@ -36,39 +34,13 @@ defmodule SwitchbackWeb.ProfileComponents do
       >
         Skill profile
       </h1>
-      <p :if={@total > 0} class="mt-2.5 max-w-[66ch] text-lead text-ink-2">
-        <b class="font-semibold text-ink">{@total} skills</b>{home_clause(@current_scope)}.
-        <b :if={@unconfirmed > 0} class="font-semibold text-ink">{@unconfirmed} {if @unconfirmed ==
-                                                                                      1,
-                                                                                    do: "estimate",
-                                                                                    else: "estimates"}</b><span :if={
-          @unconfirmed > 0
-        }>: confirm them or change the level.</span>
-      </p>
-      <p :if={@total == 0} class="mt-2.5 max-w-[66ch] text-lead text-ink-2">
-        Add the skills you know. A level read from GitHub, a CV or the coach is marked Estimate until you confirm it.
-      </p>
       <:field>
-        <.continue_field
-          :if={@total == 0}
-          title="First: add a skill"
-          meta="Search for one below, then pick its level."
-        >
+        <.continue_field :if={@total == 0} title="First: add a skill">
           <.button id="to-goal" navigate={~p"/goal"}>
             Skip to Goal
           </.button>
         </.continue_field>
-        <.continue_field
-          :if={@total > 0}
-          title="Next: set your goal"
-          meta={
-            if(@check_levels?,
-              do:
-                "The coach can check your estimates first, and sets a level only when you confirm it.",
-              else: "Estimates can be confirmed any time."
-            )
-          }
-        >
+        <.continue_field :if={@total > 0} title="Next: set your goal">
           <.button
             :if={@check_levels?}
             id="check-levels"
@@ -93,14 +65,19 @@ defmodule SwitchbackWeb.ProfileComponents do
   attr :unconfirmed, :integer, required: true
   attr :add_open?, :boolean, required: true
   attr :github_open?, :boolean, required: true
+  attr :home_stack, :string, default: nil
 
   def skills_tools(assigns) do
     ~H"""
     <.card_head id="skills-title" title="Your skills" count={@total}>
+      <p :if={@home_stack} id="home-stack" class="text-small text-muted">
+        Home stack <b class="font-semibold text-ink-2">{@home_stack}</b>
+      </p>
       <:tools>
         <.button
           id="add-skill-toggle"
           type="button"
+          variant="small-filled"
           aria-controls="add-skill-panel"
           aria-expanded={to_string(@total == 0 or @add_open?)}
           phx-click={
@@ -115,6 +92,7 @@ defmodule SwitchbackWeb.ProfileComponents do
           :if={@total > 0}
           id="github-import-toggle"
           type="button"
+          variant="small-filled"
           aria-controls="github-import"
           aria-expanded={to_string(@github_open?)}
           phx-click={
@@ -129,6 +107,7 @@ defmodule SwitchbackWeb.ProfileComponents do
           :if={@unconfirmed > 0}
           id="confirm-all"
           type="button"
+          variant="small-filled"
           phx-click="confirm_all"
         >
           {if @unconfirmed == 1,
@@ -139,11 +118,6 @@ defmodule SwitchbackWeb.ProfileComponents do
     </.card_head>
     """
   end
-
-  defp home_clause(%{learner: %{home_stack: stack}}) when is_binary(stack),
-    do: ", with #{stack} as your home stack"
-
-  defp home_clause(_scope), do: ""
 
   attr :total, :integer, required: true
   attr :github_open?, :boolean, required: true

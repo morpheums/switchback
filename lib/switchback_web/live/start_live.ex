@@ -763,7 +763,7 @@ defmodule SwitchbackWeb.StartLive do
               <h3><span class="sr-only">Stage {n}: </span>{name}</h3>
               <p>{line}</p>
               <span
-                :if={n == 3}
+                :if={n == 4}
                 id="flow-replan"
                 class="chip inline-flex items-center gap-1.5 rounded-full bg-sunken px-2.5 py-0.5 text-caption text-ink-2"
               >
@@ -785,9 +785,10 @@ defmodule SwitchbackWeb.StartLive do
   defp flow_stages do
     [
       {1, "Skill profile", "From your repos, your CV or by hand"},
-      {2, "Gap analysis", "What you can skip"},
-      {3, "Learning path", "Steps, hours and dates"},
-      {4, "Progress check", "20 minutes a day"}
+      {2, "Goal", "The stack and role you want"},
+      {3, "Gap analysis", "What you can skip"},
+      {4, "Learning path", "Steps, hours and dates"},
+      {5, "Progress check", "20 minutes a day"}
     ]
   end
 end
