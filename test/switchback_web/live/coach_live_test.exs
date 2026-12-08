@@ -198,6 +198,65 @@ defmodule SwitchbackWeb.CoachLiveTest do
       assert has_element?(coach, "li[data-line=done]", "Imported your GitHub account")
     end
 
+    test "a move the path refuses or pushes back is a not-done line that says so, never a tick",
+         %{conn: conn, learner: learner} do
+      scope = Learners.Scope.for_learner(learner)
+
+      skills =
+        for name <- ["Elixir", "Phoenix", "OTP", "RabbitMQ"], into: %{} do
+          skill = %Switchback.Skills.Skill{
+            name: name,
+            slug: String.downcase(name),
+            kind: :tool,
+            base_hours: 10.0
+          }
+
+          {name, Switchback.Repo.insert!(skill)}
+        end
+
+      for {dependent, prerequisite, strength} <- [
+            {"Phoenix", "Elixir", :hard},
+            {"RabbitMQ", "OTP", :recommended}
+          ] do
+        Switchback.Repo.insert!(%Switchback.Skills.Prerequisite{
+          skill_id: skills[dependent].id,
+          requires_id: skills[prerequisite].id,
+          strength: strength
+        })
+      end
+
+      rows = for {_name, s} <- skills, do: %{skill_id: s.id, target_level: 3}
+      {:ok, _} = Learners.set_goal(scope, %{kind: :role, title: "Backend", skills: rows})
+      {:ok, plan} = Switchback.Paths.current(scope)
+      otp_at = Enum.find_index(plan.steps, &(&1.skill_id == skills["OTP"].id)) + 1
+
+      script([
+        Fixture.tool_use([
+          {"reorder", %{"skill_id" => skills["Phoenix"].id, "position" => 1}},
+          {"reorder", %{"skill_id" => skills["RabbitMQ"].id, "position" => otp_at}}
+        ]),
+        Fixture.text("Neither moved.")
+      ])
+
+      coach = mount_coach(conn)
+      send_message(coach, "Move them up")
+      render_async(coach)
+
+      assert has_element?(
+               coach,
+               "#coach-did li[data-line=refused]:has(.hero-minus-circle)",
+               "Did not move the step: that would break a hard prerequisite"
+             )
+
+      assert has_element?(
+               coach,
+               "#coach-did li[data-line=pushback]:has(.hero-minus-circle)",
+               "Did not move the step yet: that would break the recommended order"
+             )
+
+      refute has_element?(coach, "#coach-did li[data-line=done]")
+    end
+
     test "every tool but offer_replies has a tick line" do
       for name <- Switchback.Coach.ToolSpecs.names() -- ["offer_replies"] do
         assert SwitchbackWeb.CoachComponents.listed_tool?(name), "#{name} has no tick line"

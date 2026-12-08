@@ -8,6 +8,32 @@ defmodule SwitchbackWeb.E2E.CoachTest do
 
   @moduletag :capture_log
 
+  # The gap once the log has held still for 10 frames, so a smooth scroll has fully landed.
+  @settled_gap """
+  new Promise((resolve) => {
+    const log = document.querySelector('#coach-log');
+    const until = performance.now() + 3000;
+    let last = -1, still = 0;
+    const check = () => {
+      still = log.scrollTop === last ? still + 1 : 0;
+      last = log.scrollTop;
+      if (still < 10 && performance.now() < until) return requestAnimationFrame(check);
+      resolve(log.scrollHeight - log.scrollTop - log.clientHeight);
+    };
+    check();
+  })
+  """
+
+  @scroll_to_top """
+  new Promise((resolve) => {
+    const log = document.querySelector('#coach-log');
+    log.addEventListener('scroll', () => resolve(log.scrollTop), {once: true});
+    log.scrollTop = 0;
+  })
+  """
+
+  @top_after_a_moment "new Promise((resolve) => setTimeout(() => resolve(document.querySelector('#coach-log').scrollTop), 800))"
+
   setup do
     put_coach_key("test-key-not-real")
   end
@@ -84,6 +110,29 @@ defmodule SwitchbackWeb.E2E.CoachTest do
 
     assert List.last(messages)["content"] =~
              "[Page: Gap analysis · Today: #{Switchback.Clock.today()}]\n"
+  end
+
+  test "the coach log follows new content at its bottom, stays put once scrolled up, and follows again on send",
+       %{conn: conn} do
+    scope = learner_with_goal([{"Elixir", 3}])
+    script([Fixture.text(Enum.map_join(1..60, "\n", &"Line #{&1}.")), Fixture.text("Short.")])
+
+    conn
+    |> sign_in(scope)
+    |> visit(~p"/profile")
+    |> assert_has(".phx-connected #coach-input:not([disabled])")
+    |> type("#coach-input", "Hi")
+    |> press("#coach-input", "Enter")
+    |> assert_has("#coach-turn [data-role=coach]", text: "Line 60.")
+    |> evaluate(@settled_gap, &assert(&1 < 2))
+    |> evaluate(@scroll_to_top, &assert(&1 == 0))
+    |> click("#stage-gap")
+    |> assert_has("#coach-page-divider", text: "Gap analysis")
+    |> evaluate(@top_after_a_moment, &assert(&1 == 0))
+    |> type("#coach-input", "Again")
+    |> press("#coach-input", "Enter")
+    |> assert_has("#coach-turn [data-role=coach]", text: "Short.")
+    |> evaluate(@settled_gap, &assert(&1 < 2))
   end
 
   test "E7: a scripted coach run moves a step, and Learning path redraws in the order", %{

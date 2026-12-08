@@ -317,8 +317,7 @@ defmodule SwitchbackWeb.CoachLive do
     turn = socket.assigns.turn
 
     if CoachComponents.listed_tool?(name) do
-      state = if tick == :ok, do: :done, else: :failed
-      line = %{state: state, tool: name}
+      line = %{state: line_state(tick), tool: name}
       turn = %{turn | error: nil, lines: turn.lines ++ [line]}
       socket |> assign(status: :busy) |> put_turn(turn)
     else
@@ -336,6 +335,10 @@ defmodule SwitchbackWeb.CoachLive do
   end
 
   defp progress(socket, _unknown), do: socket
+
+  defp line_state(:ok), do: :done
+  defp line_state(held) when held in [:refused, :pushback], do: held
+  defp line_state(_error), do: :failed
 
   defp finish_failed(socket, %Error{} = error) do
     row = CoachComponents.row_for(error)
@@ -421,6 +424,7 @@ defmodule SwitchbackWeb.CoachLive do
           id="coach-log"
           role="log"
           aria-live="polite"
+          phx-hook=".CoachLog"
           class="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4"
         >
           <div id="coach-turns" phx-update="stream" class="flex flex-col gap-4">
@@ -453,6 +457,32 @@ defmodule SwitchbackWeb.CoachLive do
             {@levels_note}
           </p>
         </div>
+        <%!-- Follows new content only while the learner is within 80 px of the bottom; a new turn is always theirs, so it re-pins. --%>
+        <script :type={Phoenix.LiveView.ColocatedHook} name=".CoachLog">
+          export default {
+            mounted() {
+              this.pinned = true
+              this.top = this.el.scrollTop
+              this.el.addEventListener("scroll", () => {
+                const top = this.el.scrollTop
+                const gap = this.el.scrollHeight - top - this.el.clientHeight
+                if (gap <= 80) this.pinned = true
+                else if (top < this.top) this.pinned = false
+                this.top = top
+              }, {passive: true})
+              this.observer = new MutationObserver((records) => {
+                if (records.some((r) => r.target.id === "coach-turns" && r.addedNodes.length)) this.pinned = true
+                if (!this.pinned) return
+                const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                this.el.scrollTo({top: this.el.scrollHeight, behavior: still ? "auto" : "smooth"})
+              })
+              this.observer.observe(this.el, {childList: true, subtree: true, characterData: true})
+            },
+            destroyed() {
+              this.observer.disconnect()
+            }
+          }
+        </script>
         <CoachComponents.compose
           form={@form}
           busy={@status in [:busy, :retrying]}

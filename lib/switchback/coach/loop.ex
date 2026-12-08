@@ -9,7 +9,8 @@ defmodule Switchback.Coach.Loop do
   confirm a row and a skip check be recorded; default false), `:reply` (the person's own words, which the skip
   check's rules read when `message` carries more, such as the page line; default `message`), plus the
   `Coach.Anthropic` options.
-  Progress goes to the caller as `{:coach_progress, ref, {:tool, name, :ok | :error}}` and
+  Progress goes to the caller as `{:coach_progress, ref, {:tool, name, tick}}`, where `tick` is
+  `:ok`, `:error`, or `:refused` or `:pushback` for a reorder that moved nothing, and
   `{:coach_progress, ref, {:retrying, error, n, delay_ms}}`.
   """
 
@@ -123,7 +124,8 @@ defmodule Switchback.Coach.Loop do
                last_shown: state.last_shown
              ) do
           {:ok, result} ->
-            {result_block(call, Jason.encode!(result), false), :ok, collect(name, result, out)}
+            {result_block(call, Jason.encode!(result), false), tick(result),
+             collect(name, result, out)}
 
           {:error, message} ->
             {result_block(call, to_string(message), true), :error, out}
@@ -133,6 +135,11 @@ defmodule Switchback.Coach.Loop do
       {results ++ [block], [name | done], out}
     end)
   end
+
+  # A refused or pushed-back reorder is a valid answer for the model but changed nothing.
+  defp tick(%{status: "refused"}), do: :refused
+  defp tick(%{status: "pushback"}), do: :pushback
+  defp tick(_result), do: :ok
 
   defp collect("show_code", result, out),
     do: %{
