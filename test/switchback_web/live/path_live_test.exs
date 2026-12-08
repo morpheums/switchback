@@ -66,39 +66,44 @@ defmodule SwitchbackWeb.PathLiveTest do
       assert {:error, {:redirect, %{to: "/"}}} = live(build_conn(), ~p"/path")
     end
 
-    test "without a goal it says so and leads to Goal", %{conn: conn} do
+    test "without a goal the bare head leads to Goal", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/path")
 
-      assert has_element?(view, "#path-no-goal", "No goal yet. Set one to see what you need.")
+      refute has_element?(view, "#chapter h1 ~ *")
       assert has_element?(view, "#continue-field-title", "Next: choose a goal")
+      assert has_element?(view, "#continue-field #to-goal[href='/goal']")
       refute has_element?(view, "#steps-table")
     end
 
-    test "with nothing to learn it says so", %{conn: conn, scope: scope, skills: skills} do
+    test "with nothing to learn the bare head asks to raise a target", %{
+      conn: conn,
+      scope: scope,
+      skills: skills
+    } do
       set_goal(scope, skills, [{"Docker", 2}])
       Learners.put_profile_skill(scope, %{skill_id: skills["Docker"].id, level: 3})
 
       {:ok, view, _html} = live(conn, ~p"/path")
 
-      assert has_element?(
-               view,
-               "#path-nothing",
-               "Nothing to learn yet: you already meet the goal."
-             )
+      refute has_element?(view, "#chapter h1 ~ *")
+      assert has_element?(view, "#continue-field-title", "First: raise a target")
 
       refute has_element?(view, "#steps-table")
     end
 
-    test "the lede has no space before a period or colon, and hours and minutes keep their numbers",
+    test "the finish line sits in the route's head, with no space before a colon and minutes kept with their number",
          %{conn: conn, scope: scope, skills: skills} do
       set_goal(scope, skills)
       {:ok, view, _html} = live(conn, ~p"/path")
+
+      refute has_element?(view, "#chapter #path-lede")
+      assert has_element?(view, "#steps-section #steps-heading ~ #path-lede #finish-date")
 
       text =
         view |> element("#path-lede") |> render() |> LazyHTML.from_fragment() |> LazyHTML.text()
 
       refute text =~ ~r/[\s\x{00A0}][.:]/u
-      assert text =~ ~r/\d\x{00A0}minutes/u
+      assert text =~ ~r/Finish\s.+\sat 20\x{00A0}minutes a day/su
     end
 
     test "lists the steps in order with hours, sessions and the reason", %{

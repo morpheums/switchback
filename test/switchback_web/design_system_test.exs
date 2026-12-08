@@ -1,6 +1,12 @@
 defmodule SwitchbackWeb.DesignSystemTest do
   use SwitchbackWeb.ConnCase, async: false
 
+  import Phoenix.LiveViewTest
+
+  alias Switchback.{Learners, Paths, Repo}
+  alias Switchback.Learners.Scope
+  alias Switchback.Skills.Skill
+
   # A tag ends at the first ">" that is not the end of a "|>" or "->" inside an attribute.
   @field_tag ~r/<(\.input|input|select|textarea)\b((?:[^>]|(?<=[|-])>)*)>/s
 
@@ -83,6 +89,92 @@ defmodule SwitchbackWeb.DesignSystemTest do
 
     assert hits == []
   end
+
+  describe "the five stage pages" do
+    setup %{conn: conn} do
+      {:ok, learner} = Learners.create_learner()
+      scope = Scope.for_learner(learner)
+
+      skills =
+        for name <- ["Elixir", "Phoenix"] do
+          slug = String.downcase(name)
+          Repo.insert!(%Skill{name: name, slug: slug, kind: :tool, base_hours: 10.0})
+        end
+
+      [elixir | _] = skills
+
+      {:ok, _} =
+        Learners.record_profile_skill(scope, %{skill_id: elixir.id, level: 1, source: :github})
+
+      {:ok, _} = Learners.set_time_budget(scope, %{weekdays: Enum.to_list(1..7)})
+
+      {:ok, _} =
+        Learners.set_goal(scope, %{
+          kind: :role,
+          title: "Backend developer, Elixir",
+          skills: for(skill <- skills, do: %{skill_id: skill.id, target_level: 3})
+        })
+
+      {:ok, _} = Paths.current(scope)
+      %{conn: init_test_session(conn, %{"learner_id" => learner.id})}
+    end
+
+    test "each head is bare: the h1 alone on the left, one status line and one row of buttons on the right",
+         %{conn: conn} do
+      for page <- ~w(/profile /goal /gap /path /progress) do
+        {:ok, view, _html} = live(conn, page)
+        doc = view |> render() |> LazyHTML.from_fragment()
+
+        assert doc |> LazyHTML.query("#chapter > div:first-child > *") |> Enum.map(&tag/1) ==
+                 ["h1"],
+               page
+
+        assert doc |> LazyHTML.query("#chapter > div:last-child > section") |> Enum.count() == 1,
+               page
+
+        assert doc
+               |> LazyHTML.query("#chapter > div:last-child > section > *")
+               |> Enum.map(&tag/1) ==
+                 ["p", "div"],
+               page
+      end
+    end
+
+    test "card-head tools are 26 px and keep their fill: anthracite stays anthracite, Connect stays outline",
+         %{conn: conn} do
+      filled = [
+        {"/profile", ~w(add-skill-toggle github-import-toggle confirm-all)},
+        {"/goal", ~w(add-goal-skill-toggle)},
+        {"/gap", ~w(add-goal-skill-toggle check-skips)},
+        {"/path", ~w(budget-toggle history-toggle)},
+        {"/progress", ~w(open-in-vscode)}
+      ]
+
+      for {page, ids} <- filled do
+        {:ok, view, _html} = live(conn, page)
+        doc = view |> render() |> LazyHTML.from_fragment()
+
+        for id <- ids do
+          classes =
+            doc |> LazyHTML.query("##{id}") |> LazyHTML.attribute("class") |> Enum.join(" ")
+
+          assert classes =~ "!h-[26px]", "#{page} ##{id}"
+          assert classes =~ ~r/(?<![\w:-])bg-ink-2(?![\w-])/, "#{page} ##{id}"
+        end
+      end
+
+      {:ok, view, _html} = live(conn, ~p"/progress")
+      doc = view |> render() |> LazyHTML.from_fragment()
+      connect = doc |> LazyHTML.query("#vscode-connect") |> LazyHTML.attribute("class") |> hd()
+
+      assert connect =~ "!h-[26px]"
+      assert connect =~ ~r/(?<![\w:-])border-ink(?![\w-])/
+      refute connect =~ ~r/(?<![\w:-])bg-ink-2(?![\w-])/
+      assert doc |> LazyHTML.query("#vscode-help.sr-only") |> Enum.count() == 1
+    end
+  end
+
+  defp tag(node), do: node |> LazyHTML.tag() |> hd()
 
   defp text_field?(attrs) do
     case Regex.run(~r/\btype="([^"]+)"/, attrs) do

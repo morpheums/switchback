@@ -106,6 +106,43 @@ defmodule SwitchbackWeb.CoreComponentsTest do
 
       assert underlined == []
     end
+
+    test "small-filled is the anthracite default at 26 px and small is the outline at 26 px: shrinking never changes a colour" do
+      filled = button_classes("small-filled")
+      outline = button_classes("small")
+
+      for {small, full} <- [
+            {filled, button_classes("default")},
+            {outline, button_classes("outline")}
+          ] do
+        assert small =~ "!h-[26px]"
+        assert String.split(full) -- String.split(small) == []
+      end
+
+      assert filled =~ ~r/(?<![\w:-])bg-ink-2(?![\w-])/
+      refute outline =~ ~r/(?<![\w:-])bg-ink-2(?![\w-])/
+    end
+
+    test "no text in lib/switchback_web is underlined but the error-summary anchors, and links are only the shell's chrome" do
+      sources =
+        for path <- Path.wildcard("lib/switchback_web/**/*.{ex,heex}"),
+            do: {path, File.read!(path)}
+
+      underlined = for {path, source} <- sources, source =~ @underline, do: Path.basename(path)
+      assert underlined == ["core_components.ex"]
+
+      {_path, core} = List.keyfind(sources, "lib/switchback_web/components/core_components.ex", 0)
+      assert [[anchor]] = Regex.scan(~r/<a\b[^>]*\bunderline\b[^>]*>/s, core)
+      assert anchor =~ ~S(href={"##{field}"})
+
+      linking =
+        for {path, source} <- sources,
+            source =~ ~r/<\.link\s/,
+            uniq: true,
+            do: Path.basename(path)
+
+      assert Enum.sort(linking) == ["core_components.ex", "error_html.ex", "layouts.ex"]
+    end
   end
 
   describe "app_bar" do

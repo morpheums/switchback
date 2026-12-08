@@ -16,7 +16,19 @@ defmodule SwitchbackWeb.PageContextTest do
     on_profile = PageContext.assign(socket(scope), :profile).assigns
 
     assert on_gap.today == Clock.today()
-    assert on_gap.marks == %{done: [], ribbon: :path}
-    assert on_profile.marks == %{done: [], ribbon: :gap}
+    assert on_gap.marks == %{done: [], ribbon: :goal}
+    assert on_profile.marks == %{done: [], ribbon: :goal}
+
+    {:ok, _} = Learners.set_goal(scope, %{kind: :role, title: "Backend developer", skills: []})
+
+    assert PageContext.assign(socket(scope), :gap).assigns.marks == %{
+             done: [:goal],
+             ribbon: :path
+           }
+
+    assert PageContext.assign(socket(scope), :goal).assigns.marks == %{
+             done: [:goal],
+             ribbon: :gap
+           }
   end
 end

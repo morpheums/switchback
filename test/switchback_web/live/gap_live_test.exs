@@ -62,7 +62,8 @@ defmodule SwitchbackWeb.GapLiveTest do
 
     {:ok, view, _html} = live(conn, ~p"/gap")
 
-    assert has_element?(view, "#gap-estimates-note a[href='/profile']")
+    assert has_element?(view, "#gap-summary #gap-estimates-note [data-estimate]")
+    assert has_element?(view, "#gap-estimates-note #confirm-estimates[href='/profile']")
     assert has_element?(view, "#gap-estimates-note[data-count='2'][data-source=github]")
 
     {:ok, _} = Learners.confirm_profile_skill(scope, git)
@@ -159,7 +160,7 @@ defmodule SwitchbackWeb.GapLiveTest do
   test "without a goal it says so and leads to Goal", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/gap")
 
-    assert has_element?(view, "#gap-no-goal", "No goal yet. Set one to see what you need.")
+    refute has_element?(view, "#chapter h1 ~ *")
     assert has_element?(view, "#continue-field-title", "Next: choose a goal")
     assert has_element?(view, "#to-goal")
     refute has_element?(view, "#route-rows-slot")
@@ -215,8 +216,6 @@ defmodule SwitchbackWeb.GapLiveTest do
     # Git is skipped: 25% of its 10 h would have taken it to level 2, which rounds to 3 h.
     saved = plan.estimates[skills["Phoenix"].id].credit.hours + 3
     assert has_element?(view, "#route-saves", "#{saved}\u00A0h")
-    assert has_element?(view, "#gap-lede #gap-saved-hours", "#{saved}")
-    assert has_element?(view, "#gap-lede", "#{saved}\u00A0h")
   end
 
   test "the hours bar draws only the segments that have hours", %{
@@ -238,11 +237,12 @@ defmodule SwitchbackWeb.GapLiveTest do
     refute has_element?(view, "#summary-bar [data-part=known-part]")
   end
 
-  test "the lede has no space before a period or colon and keeps a number with its unit", %{
-    conn: conn,
-    scope: scope,
-    skills: skills
-  } do
+  test "the hero's estimates row has no space before a period or colon, and the hero keeps a number with its unit",
+       %{
+         conn: conn,
+         scope: scope,
+         skills: skills
+       } do
     set_goal(scope, skills, [{"Phoenix", 3}, {"Git", 2}])
 
     {:ok, _} =
@@ -254,37 +254,20 @@ defmodule SwitchbackWeb.GapLiveTest do
 
     {:ok, view, _html} = live(conn, ~p"/gap")
 
-    for id <- ["#gap-lede", "#gap-estimates-note"] do
-      text = view |> element(id) |> render() |> LazyHTML.from_fragment() |> LazyHTML.text()
-      refute text =~ ~r/[\s\x{00A0}][.:]/u
-    end
-
-    lede = view |> element("#gap-lede") |> render() |> LazyHTML.from_fragment() |> LazyHTML.text()
-    assert lede =~ ~r/\d\x{00A0}h\b/u
-  end
-
-  describe "the lede's standing sentence drops zero clauses" do
-    defp standing(held, partial, new) do
-      counts = %{total: held + partial + new, held: held, partial: partial, new: new}
-
-      (&SwitchbackWeb.GapComponents.standing/1)
-      |> render_component(counts: counts)
+    note =
+      view
+      |> element("#gap-estimates-note p")
+      |> render()
       |> LazyHTML.from_fragment()
       |> LazyHTML.text()
-      |> String.replace(~r/\s+/, " ")
-      |> String.trim()
-    end
 
-    test "all new, all held, and mixes" do
-      assert standing(0, 0, 5) == "All 5 are new to you."
-      assert standing(0, 0, 1) == "It is new to you."
-      assert standing(4, 0, 0) == "You already have all of them."
-      assert standing(0, 3, 0) == "All 3 are part-way."
-      assert standing(0, 1, 0) == "It is part-way."
-      assert standing(2, 0, 3) == "You already have 2, and 3 are new."
-      assert standing(0, 1, 4) == "1 is part-way, and 4 are new."
-      assert standing(2, 1, 3) == "You already have 2, 1 is part-way, and 3 are new."
-    end
+    refute note =~ ~r/[\s\x{00A0}][.:]/u
+    assert note =~ "Git 3."
+
+    hero =
+      view |> element("#gap-summary") |> render() |> LazyHTML.from_fragment() |> LazyHTML.text()
+
+    assert hero =~ ~r/\d\x{00A0}h\b/u
   end
 
   test "a click pins a step in the URL; a second click or clear_pin unpins it; a bad step says so",
@@ -602,7 +585,8 @@ defmodule SwitchbackWeb.GapLiveTest do
       assert has_element?(view, "#helped-by-#{phoenix}", "generic estimate")
       refute has_element?(view, "#helped-by-#{phoenix} [data-basis=checked]")
       assert has_element?(view, "#check-skips[disabled]")
-      assert has_element?(view, "#check-skips-reason", "ANTHROPIC_API_KEY")
+      assert has_element?(view, "#check-skips-reason.sr-only", "ANTHROPIC_API_KEY")
+      assert has_element?(view, "#check-skips[aria-describedby=check-skips-reason]")
     end
 
     test "with the coach on, the action sends the request on this transport", %{
@@ -830,7 +814,7 @@ defmodule SwitchbackWeb.GapLiveTest do
     skills: skills
   } do
     {:ok, view, _html} = live(conn, ~p"/gap")
-    assert has_element?(view, "#gap-no-goal")
+    refute has_element?(view, "#gap-summary")
 
     {:ok, _} =
       Switchback.Coach.Tools.dispatch(scope, "set_goal", %{
@@ -839,7 +823,6 @@ defmodule SwitchbackWeb.GapLiveTest do
         "skills" => [%{"skill_id" => skills["Phoenix"].id, "target_level" => 3}]
       })
 
-    refute has_element?(view, "#gap-no-goal")
-    assert has_element?(view, "#gap-lede")
+    assert has_element?(view, "#gap-summary")
   end
 end
