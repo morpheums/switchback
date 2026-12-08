@@ -360,7 +360,7 @@ defmodule SwitchbackWeb.SessionComponents do
           ></span>
         </div>
         <div class="min-w-0 pb-5">
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <div class={["flex flex-wrap items-center gap-x-4 gap-y-1.5", @confirm && "min-h-10"]}>
             <span class="inline-flex items-center gap-2 text-title font-bold tracking-title">
               <.skill_icon
                 icon={@card.skill.icon}
@@ -471,8 +471,6 @@ defmodule SwitchbackWeb.SessionComponents do
       id="confirm-early"
       role="group"
       aria-labelledby="confirm-early-title"
-      phx-keydown="cancel_early"
-      phx-key="Escape"
       data-from={elem(@facts.dates, 0)}
       data-to={elem(@facts.dates, 1)}
       class="@container mt-3 mb-1 rounded-[10px] border-[1.5px] border-shell bg-page px-4.5 py-4 text-small text-ink shadow-lift"
@@ -480,6 +478,8 @@ defmodule SwitchbackWeb.SessionComponents do
       <h3
         id="confirm-early-title"
         tabindex="-1"
+        phx-keydown="cancel_early"
+        phx-key="Escape"
         class="rounded-sm text-title font-semibold tracking-title focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
       >
         Mark {@facts.name} done?
@@ -527,12 +527,23 @@ defmodule SwitchbackWeb.SessionComponents do
       </dl>
       <div class="mt-4 flex flex-wrap items-center justify-end gap-2.5 @max-[480px]:flex-col @max-[480px]:items-stretch">
         <p id="confirm-undo" class="mr-auto text-muted @max-[480px]:mr-0">You can undo it.</p>
-        <.link_button id="cancel-early" click="cancel_early">Cancel</.link_button>
+        <.button
+          id="cancel-early"
+          type="button"
+          variant="outline"
+          phx-click="cancel_early"
+          phx-keydown="cancel_early"
+          phx-key="Escape"
+        >
+          Cancel
+        </.button>
         <.button
           id="confirm-done"
           type="button"
           variant="go"
           phx-click="complete_step"
+          phx-keydown="cancel_early"
+          phx-key="Escape"
           phx-disable-with="Saving…"
         >
           Mark {@facts.name} done

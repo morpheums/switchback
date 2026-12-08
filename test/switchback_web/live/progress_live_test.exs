@@ -581,9 +581,11 @@ defmodule SwitchbackWeb.ProgressLiveTest do
 
       assert_push_event(view, "sb:focus", %{to: "#confirm-early-title"})
       assert has_element?(view, ~s(#confirm-early-title[tabindex="-1"]))
-      assert has_element?(view, ~s(#confirm-early[phx-keydown="cancel_early"][phx-key="Escape"]))
 
-      view |> element("#confirm-early") |> render_keydown(%{"key" => "Escape"})
+      for id <- ~w(confirm-early-title cancel-early confirm-done),
+          do: assert(has_element?(view, ~s(##{id}[phx-keydown="cancel_early"][phx-key="Escape"])))
+
+      view |> element("#confirm-early-title") |> render_keydown(%{"key" => "Escape"})
 
       refute has_element?(view, "#confirm-early")
       assert has_element?(view, "#done-early")
