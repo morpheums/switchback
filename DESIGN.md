@@ -18,6 +18,7 @@ colors:
   line: "oklch(0.933 0.004 258)"
   line-strong: "oklch(0.878 0.006 254)"
   line-graph: "oklch(0.70 0.006 256)"
+  line-control: "oklch(0.60 0.006 256)"
   signal: "oklch(0.555 0.215 27)"
   signal-press: "oklch(0.49 0.19 27)"
   family-language: "oklch(0.485 0.161 260)"
@@ -213,7 +214,8 @@ A neutral, slightly cool grey world in which every hue has one job.
 - **Grey Ground** (`ground`): the work area behind everything. **Page White** (`page`): cards. **Sunken** (`sunken`): wells, the budget drawer, hovered step rows.
 - **Coach Grey** (`coach`, `coach-line`, `coach-you`): the coach column, its border, and the learner's own bubbles.
 - **Ink** (`ink`, `ink-2`, `muted`): text, from figures and names down to meta.
-- **Lines** (`line`, `line-strong`, `line-graph`): row rules, card and control borders, and graphic strokes (empty stops, dimmed rings, scrollbars).
+- **Lines** (`line`, `line-strong`, `line-graph`): row rules, card and button borders, and graphic strokes (empty stops, dimmed rings, scrollbars).
+- **Field edge** (`line-control`): the border of every text field, select and the coach's ask field, at 3:1 or more against white and the coach grey (WCAG 1.4.11). Hover darkens it to `muted`, and focus to `ink` with the focus shadow. design_system_test guards it.
 - **Anthracite Primary** (`primary`, `primary-hover`, `primary-tint`, `primary-soft`): neutral emphasis despite the name. Lit rows take `primary-tint`, dimmed fills fall back to `primary-soft`, a lit station takes a `primary` ring.
 - **Continue Grey** (`ribbon`): the small notched continue-here marker on a stage tab. Decoration only; screen-reader text says "continue here". On Progress check it is replaced by the white "Today" tag.
 
@@ -250,6 +252,7 @@ WCAG 2.x ratios, computed on 2026-12-08 from the `@theme` oklch values through O
 | `family-platform` on `page` | 8.5:1 | family names |
 | `danger` on `page` | 8.1:1 | error text and outlines |
 | `partial-edge` on `page` | 3.4:1 | the estimate outline, as a graphic |
+| `line-control` on `page`, `sunken`, `coach` | 3.95, 3.67, 3.21:1 | text field edges |
 | `line-graph` on `page` | **2.7:1** | unreached level stops and quiet rings |
 | `partial` on `page` | 1.9:1 | amber fill, always with `partial-edge` or text |
 

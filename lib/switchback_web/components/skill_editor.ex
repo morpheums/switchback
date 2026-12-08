@@ -299,7 +299,7 @@ defmodule SwitchbackWeb.SkillEditor do
     do: form[field].errors |> Enum.map(&translate_error/1) |> List.first()
 
   defp field do
-    "h-9.5 rounded-md border border-line-strong bg-page px-2.5 text-base text-ink tabular-nums transition-[border-color,box-shadow] duration-(--dur-fast) hover:border-line-graph focus:border-ink focus:shadow-input-focus focus:outline-none"
+    "h-9.5 rounded-md border border-line-control bg-page px-2.5 text-base text-ink tabular-nums transition-[border-color,box-shadow] duration-(--dur-fast) hover:border-muted focus:border-ink focus:shadow-input-focus focus:outline-none"
   end
 
   defp action do

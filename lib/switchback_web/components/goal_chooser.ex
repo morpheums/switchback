@@ -152,7 +152,7 @@ defmodule SwitchbackWeb.GoalChooser do
               value={@ways_q}
               phx-debounce="150"
               placeholder="Search roles, stacks and frameworks"
-              class="h-10 w-full rounded-md border border-line-strong bg-page pr-3 pl-9 text-base placeholder:text-muted focus:border-ink focus:shadow-input-focus focus:outline-none"
+              class="h-10 w-full rounded-md border border-line-control bg-page pr-3 pl-9 text-base placeholder:text-muted focus:border-ink focus:shadow-input-focus focus:outline-none"
             />
           </.form>
           <.chip_group

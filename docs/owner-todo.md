@@ -143,3 +143,4 @@ Everything below passes its tests but has not been seen. Judge against `docs/des
   - **Restart `mix dev`.** The dev database is one migration behind, 20261207152844.
 - **The coach's On state was never captured (TASK-115).** The agent's server has no key. With your key, look at the coach's opening starters, a level check with the five year replies, and Expert reachable from them.
 - **DESIGN.md is rewritten from the built app (TASK-115).** It describes the Transit line. The book-look pages in `docs/design/` are kept as history; `docs/design/README.md` says which is current.
+- **Text field edges are darker (GROUP-18 fix, TASK-111 rework).** Every text field, select and the coach's ask field now has a 3:1 grey edge (`line-control`), not the 1.4:1 hairline, for WCAG 1.4.11. Look at the skill editor, the Goal search and the coach field.

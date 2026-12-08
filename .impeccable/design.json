@@ -20,7 +20,8 @@
       "coach": { "role": "neutral", "displayName": "Coach Grey", "canonical": "oklch(0.930 0.004 258)" },
       "ink": { "role": "neutral", "displayName": "Ink", "canonical": "oklch(0.212 0.006 256)", "tonalRamp": ["oklch(0.212 0.006 256)", "oklch(0.377 0.006 256)", "oklch(0.468 0.006 256)", "oklch(0.70 0.006 256)", "oklch(0.878 0.006 254)", "oklch(0.933 0.004 258)", "oklch(0.961 0.003 265)", "oklch(1 0 0)"] },
       "primary": { "role": "neutral", "displayName": "Anthracite Primary", "canonical": "oklch(0.30 0.006 258)" },
-      "ribbon": { "role": "neutral", "displayName": "Continue Grey", "canonical": "oklch(0.66 0.006 256)" }
+      "ribbon": { "role": "neutral", "displayName": "Continue Grey", "canonical": "oklch(0.66 0.006 256)" },
+      "line-control": { "role": "neutral", "displayName": "Field Edge", "canonical": "oklch(0.60 0.006 256)" }
     },
     "typographyMeta": {
       "page": { "displayName": "Page", "purpose": "The stage h1, or Start's question." },

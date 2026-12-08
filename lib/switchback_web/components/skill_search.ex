@@ -69,7 +69,7 @@ defmodule SwitchbackWeb.SkillSearch do
           placeholder="e.g. Docker"
           phx-debounce="150"
           wrapper_class="mb-0"
-          class="block h-10 w-full max-w-md rounded-md border border-line-strong bg-page px-3 text-base text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
+          class="block h-10 w-full max-w-md rounded-md border border-line-control bg-page px-3 text-base text-ink placeholder:text-muted hover:border-muted focus:border-ink-2 focus:shadow-input-focus focus:outline-none"
         />
       </.form>
       <p :if={@searched? and not @results?} id="search-empty" class="mt-1.5 text-small text-muted">
