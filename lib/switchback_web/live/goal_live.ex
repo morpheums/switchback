@@ -125,15 +125,15 @@ defmodule SwitchbackWeb.GoalLive do
       else: {:noreply, ActionError.fail(socket, "That stack could not be used.")}
   end
 
-  def handle_event("pick_stack", _params, socket), do: {:noreply, socket}
-
   def handle_event("ways_search", %{"ways" => %{"q" => q}}, socket),
     do: {:noreply, assign(socket, ways_q: String.slice(q, 0, 80))}
 
   def handle_event("confirm_template", _params, %{assigns: %{pending: %{} = template}} = socket),
     do: use_template(socket, template)
 
-  def handle_event("confirm_template", _params, socket), do: {:noreply, socket}
+  def handle_event(event, _params, socket)
+      when event in ~w(pick_stack confirm_template change_stack set_stack_role),
+      do: {:noreply, socket}
 
   def handle_event("cancel_template", _params, socket),
     do: {:noreply, assign(socket, pending: nil, role: nil, stack: nil, stack_role: nil)}
