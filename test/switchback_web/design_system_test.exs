@@ -51,6 +51,19 @@ defmodule SwitchbackWeb.DesignSystemTest do
     assert for({field, false} <- fields, do: field) == []
   end
 
+  test "each distance colour carries the badge's word at 4.5:1, and so its edge and bars at 3:1, on white and on the shell" do
+    css = File.read!("assets/css/app.css")
+
+    for distance <- ~w(close medium far),
+        {token, ground} <- [
+          {"distance-#{distance}", "page"},
+          {"distance-#{distance}-on-dark", "shell"}
+        ] do
+      ratio = contrast(luminance(css, token), luminance(css, ground))
+      assert ratio >= 4.5, "#{token} on #{ground} is #{Float.round(ratio, 2)}:1"
+    end
+  end
+
   test "app.css carries the theme and no daisyUI" do
     css = File.read!("assets/css/app.css")
     assert css =~ "@theme {"
