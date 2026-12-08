@@ -154,7 +154,10 @@ defmodule Switchback.Planning.Layout do
     end
   end
 
-  @doc "The unconfirmed levels behind the rows: held levels, skipped skills and helpers, each skill once, in route order."
+  @doc """
+  The unconfirmed levels behind the rows: held levels, skipped skills and helpers, each skill
+  once, in route order.
+  """
   @spec estimates(t()) :: [%{name: String.t(), level: pos_integer(), source: atom()}]
   def estimates(%__MODULE__{} = layout) do
     held = for %{estimate?: true} = r <- layout.rows, do: {r.skill, r.held, r.held_source}
@@ -269,13 +272,15 @@ defmodule Switchback.Planning.Layout do
 
   defp family(graph, id) do
     case graph.skills[graph.parents[id]] do
-      %{name: name} ->
-        "#{name} family"
-
-      nil ->
-        "#{graph.skills[id] |> then(&((&1 && &1.kind) || :other)) |> to_string() |> String.capitalize()} family"
+      %{name: name} -> "#{name} family"
+      nil -> kind_family(graph.skills[id])
     end
   end
+
+  defp kind_family(%{kind: kind}) when not is_nil(kind),
+    do: "#{kind |> to_string() |> String.capitalize()} family"
+
+  defp kind_family(_skill), do: "Other family"
 
   defp base(graph, id, from, to) do
     hours = (graph.skills[id] && graph.skills[id].base_hours) || 0

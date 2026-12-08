@@ -15,7 +15,7 @@ This replaces section 11 of `docs/superpowers/specs/2026-12-05-switchback-design
 
 ## Setup per shot
 
-The demo controls are on `/dev/demo` (`lib/switchback_web/live/demo_live.ex`): the fault switch (timeout, 500, 429, garbage) and the clock, which moves today forward by days. "Keyed" means `ANTHROPIC_API_KEY` is set in the owner's own terminal; "keyless" means it is not.
+The demo controls are on `/dev/demo` (`dev_support/switchback_web/live/demo_live.ex`): the fault switch (timeout, 500, 429, garbage) and the clock, which moves today forward by days. "Keyed" means `ANTHROPIC_API_KEY` is set in the owner's own terminal; "keyless" means it is not.
 
 | Time | Learner state | Server | Demo control |
 |---|---|---|---|

@@ -91,8 +91,9 @@ defmodule Switchback.Paths do
 
   A free move, or a recommended-order move with `insist: true`, is stored as the learner's order
   preferences and returns the new plan. An insisted move also records a waiver for each
-  recommended edge it breaks, so the planner honours it; this is the only writer of waivers. A hard-prerequisite move is refused with its chain and
-  routes, and a recommended-order move is pushed back; neither stores anything.
+  recommended edge it breaks, so the planner honours it; this is the only writer of waivers.
+  A hard-prerequisite move is refused with its chain and routes, and a recommended-order move
+  is pushed back; neither stores anything.
   """
   @spec reorder(Scope.t(), pos_integer(), integer(), keyword()) ::
           {:ok, Plan.t()}
@@ -175,6 +176,7 @@ defmodule Switchback.Paths do
         inputs.graph
       )
 
+  # Best-effort: the plan is already built, so a refused prune is logged and the sync goes on.
   @doc false
   def prune_waivers(scope, inputs, plan) do
     live = live_waivers(inputs, plan)
@@ -194,18 +196,6 @@ defmodule Switchback.Paths do
   defp log_prune_failure({:error, reason}) do
     kind = if is_struct(reason), do: reason.__struct__, else: reason
     Logger.warning("stale waivers not pruned: #{inspect(kind)}")
-  end
-
-  @doc "The plan as it would be with `attrs` (`:minutes_per_day`, `:weekdays`) in place of the saved budget."
-  @spec preview(Scope.t(), map()) :: {:ok, Plan.t()} | {:error, :no_goal}
-  def preview(%Scope{} = scope, attrs) when is_map(attrs) do
-    with {:ok, inputs} <- inputs(scope) do
-      changes =
-        attrs |> Map.take([:minutes_per_day, :weekdays]) |> Map.reject(&(&1 == {:weekdays, []}))
-
-      prefs = Map.merge(inputs.prefs, changes)
-      {:ok, build(%{inputs | prefs: prefs}, Sessions.logged_minutes(scope))}
-    end
   end
 
   @doc "The plan as it would be with one goal skill at `level`; the saved target is untouched."
@@ -265,15 +255,6 @@ defmodule Switchback.Paths do
     end
   end
 
-  @doc """
-  Stores `plan` as the learner's next version and broadcasts it.
-
-  Pass `broadcast: false` when the caller is inside its own transaction and broadcasts after it commits.
-  """
-  @spec store_version(Scope.t(), Plan.t(), String.t(), keyword()) ::
-          {:ok, PlanVersion.t()} | {:error, Ecto.Changeset.t()}
-  defdelegate store_version(scope, plan, cause, opts \\ []), to: Versions
-
   @doc "The learner's newest stored versions, newest first; `:limit` defaults to 100."
   @spec versions(Scope.t(), keyword()) :: [PlanVersion.t()]
   defdelegate versions(scope, opts \\ []), to: Versions
@@ -307,9 +288,16 @@ defmodule Switchback.Paths do
   def alternative_budget(%Scope{} = scope) do
     minutes = if Learners.refresh_learner(scope).minutes_per_day == 40, do: 20, else: 40
 
-    case preview(scope, %{minutes_per_day: minutes}) do
+    case preview(scope, minutes) do
       {:ok, plan} -> %{minutes: minutes, finish: plan.finish_date}
       _ -> nil
+    end
+  end
+
+  defp preview(scope, minutes) do
+    with {:ok, inputs} <- inputs(scope) do
+      prefs = Map.put(inputs.prefs, :minutes_per_day, minutes)
+      {:ok, build(%{inputs | prefs: prefs}, Sessions.logged_minutes(scope))}
     end
   end
 
@@ -383,11 +371,11 @@ defmodule Switchback.Paths do
   `step_number` is the current step's place among all `steps` of the path, finished ones included.
   """
   @spec today(Scope.t(), Date.t()) :: map() | nil
-  defdelegate today(scope, today), to: Sessions
+  defdelegate today(scope, date), to: Sessions
 
   @doc "Same as `today/2`, for a plan the caller already holds."
   @spec today(Scope.t(), Date.t(), Plan.t()) :: map()
-  defdelegate today(scope, today, plan), to: Sessions
+  defdelegate today(scope, date, plan), to: Sessions
 
   @doc """
   What changed while the learner was away, or nil when nothing did.

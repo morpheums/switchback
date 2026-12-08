@@ -28,7 +28,9 @@ defmodule Switchback.MixProject do
     ]
   end
 
-  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  # The demo controls never compile into prod; the Coach.Demo stand-in also backs its tests.
+  defp elixirc_paths(:dev), do: ["lib", "dev_support"]
+  defp elixirc_paths(:test), do: ["lib", "dev_support/switchback", "test/support"]
   defp elixirc_paths(_), do: ["lib"]
 
   defp deps do

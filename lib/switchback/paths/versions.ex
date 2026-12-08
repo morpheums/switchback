@@ -6,7 +6,7 @@ defmodule Switchback.Paths.Versions do
   alias Switchback.{Learners, Paths, Repo}
   alias Switchback.Learners.Scope
   alias Switchback.Paths.{PlanVersion, Sessions}
-  alias Switchback.Planning.{Diff, Plan, Planner}
+  alias Switchback.Planning.{Diff, Planner}
 
   @history_cap 100
   @default_history 20
@@ -67,19 +67,6 @@ defmodule Switchback.Paths.Versions do
       version: version,
       diff: Diff.between(previous && previous.snapshot, baseline)
     }
-
-  def store_version(%Scope{} = scope, %Plan{} = plan, cause, opts \\ []) do
-    result =
-      Repo.transact(
-        fn -> insert_next(scope, plan, cause, Keyword.get(opts, :author, :you)) end,
-        mode: :immediate
-      )
-
-    with {:ok, version} <- result do
-      if Keyword.get(opts, :broadcast, true), do: broadcast(scope, version)
-      {:ok, version}
-    end
-  end
 
   defp insert_next(%Scope{learner: %{id: id}} = scope, plan, cause, author) do
     Repo.insert(PlanVersion.build(id, latest_number(scope) + 1, plan, cause, author))

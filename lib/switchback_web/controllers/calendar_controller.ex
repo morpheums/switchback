@@ -11,8 +11,7 @@ defmodule SwitchbackWeb.CalendarController do
     case Paths.current(scope) do
       {:ok, plan} ->
         minutes = Learners.refresh_learner(scope).minutes_per_day
-        now = DateTime.add(DateTime.utc_now(:second), Clock.offset(), :day)
-        ics = Calendar.to_ics(plan, minutes, now)
+        ics = Calendar.to_ics(plan, minutes, Clock.now())
 
         conn
         |> put_resp_content_type("text/calendar")

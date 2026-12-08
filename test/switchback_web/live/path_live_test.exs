@@ -868,7 +868,7 @@ defmodule SwitchbackWeb.PathLiveTest do
       view |> element("#move-up-#{rabbit}") |> render_click()
       assert has_element?(view, "#rule-check")
 
-      {:ok, _} = Learners.set_order_preferences(scope, [skills["Docker"].id])
+      {:ok, _} = Learners.set_order(scope, [skills["Docker"].id], [])
       {:ok, _} = Paths.current_with_version(scope)
       _ = :sys.get_state(view.pid)
       assert hd(step_ids(view)) == skills["Docker"].id
@@ -961,7 +961,7 @@ defmodule SwitchbackWeb.PathLiveTest do
       {:ok, view, _html} = live(conn, ~p"/path")
       refute has_element?(view, "#path-banner")
 
-      {:ok, _} = Learners.set_order_preferences(scope, [skills["Docker"].id])
+      {:ok, _} = Learners.set_order(scope, [skills["Docker"].id], [])
       {:ok, _} = Paths.current_with_version(scope)
 
       assert has_element?(view, "#path-banner", "Your path changed.")
@@ -1082,7 +1082,7 @@ defmodule SwitchbackWeb.PathLiveTest do
     } do
       set_goal(scope, skills)
       %{"RabbitMQ" => %{id: rabbit}, "OTP" => %{id: otp}} = skills
-      {:ok, _} = Learners.set_order_preferences(scope, [rabbit | order(scope) -- [rabbit]])
+      {:ok, _} = Learners.set_order(scope, [rabbit | order(scope) -- [rabbit]], [])
 
       planned = order(scope)
       assert Enum.find_index(planned, &(&1 == otp)) < Enum.find_index(planned, &(&1 == rabbit))

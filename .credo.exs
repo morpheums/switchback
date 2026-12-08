@@ -4,6 +4,7 @@
       name: "default",
       files: %{
         included: [
+          "dev_support/",
           "lib/",
           "src/",
           "test/",

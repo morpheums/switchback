@@ -102,7 +102,7 @@ defmodule Switchback.Paths.ProgressTest do
     {:ok, _} = Paths.record_session(scope, @today)
 
     other = if first == big.id, do: small.id, else: big.id
-    {:ok, _} = Learners.set_order_preferences(scope, [other, first])
+    {:ok, _} = Learners.set_order(scope, [other, first], [])
 
     {:ok, replanned} = Paths.current(scope)
     assert hd(replanned.steps).skill_id == other

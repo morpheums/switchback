@@ -56,7 +56,7 @@ defmodule SwitchbackWeb.GoalLive do
       )
       |> load()
 
-    {:ok, socket, layout: false}
+    {:ok, socket}
   end
 
   @impl true

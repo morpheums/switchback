@@ -60,7 +60,7 @@ defmodule SwitchbackWeb.GapLive do
       )
       |> load()
 
-    {:ok, socket, layout: false}
+    {:ok, socket}
   end
 
   @impl true
