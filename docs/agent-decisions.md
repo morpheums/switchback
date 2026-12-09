@@ -2503,3 +2503,9 @@ The signed plan and the owner's overrides are built. These are the calls they le
   - Required pull requests and required CI checks: both would stop the fast-forward push to `main` that this repo uses.
 - **Why.** It makes the hackathon's "never rewrite history" rule a setting on GitHub instead of a habit.
 - **To reverse.** `gh api -X DELETE repos/morpheums/switchback/branches/main/protection`.
+
+## 2026-12-08: GitHub keeps only `main` (owner's request)
+
+- **The call.** All 48 other branches on GitHub were deleted, the build's feature branch and every task branch among them. Before deleting, each was checked: every commit on it was already in `main`, and no pull request was open. Nothing in the history was lost.
+- **Why.** The owner wanted one branch for judges to read.
+- **To reverse.** Every commit is in `main`'s history, so any branch can be re-created at its commit with `git push origin <sha>:refs/heads/<name>`.
