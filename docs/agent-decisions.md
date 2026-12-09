@@ -2483,3 +2483,14 @@ The signed plan and the owner's overrides are built. These are the calls they le
   - A count-only check of CV terms found no hits after redaction.
 - **Where.** The logs landed in 88bbd6d with the commit gate's fix. The gate had refused them on its own false positive, a JSON `\n` before an address, and they stayed staged. It was not amended, so history stays as made.
 - **To reverse.** Delete `.session-logs/scrubbed/` and `docs/nazgul-records/` in a new commit. The pre-change scrub is in `git log -- scripts/scrub_session_logs.exs`.
+
+## 2026-12-08: The repo goes public (owner's call)
+
+- **The call.** The owner approved making the repo public. They knew it would also make these public:
+  - a mailbox name in the history of two session logs at 88bbd6d;
+  - the Gmail address on merge commit 0ed320e;
+  - two folder names in older commits of `docs/owner-todo.md`.
+  Auto mode stopped the agent from changing visibility, so the owner ran `gh repo edit --visibility public` themselves.
+- **Why.** Judges cannot open a private repo. Taking the mailbox name out of history would need a force push, which the hackathon rules forbid.
+- **Evidence.** The repo is PUBLIC with `main` as default. The repo page and the raw README return 200 without signing in, and the README links the demo video. CI passed on 196a8f1.
+- **To reverse.** `gh repo edit --visibility private --accept-visibility-change-consequences`. A clone or cache made while it was public stays out of reach.
