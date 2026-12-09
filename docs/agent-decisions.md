@@ -2494,3 +2494,12 @@ The signed plan and the owner's overrides are built. These are the calls they le
 - **Why.** Judges cannot open a private repo. Taking the mailbox name out of history would need a force push, which the hackathon rules forbid.
 - **Evidence.** The repo is PUBLIC with `main` as default. The repo page and the raw README return 200 without signing in, and the README links the demo video. CI passed on 196a8f1.
 - **To reverse.** `gh repo edit --visibility private --accept-visibility-change-consequences`. A clone or cache made while it was public stays out of reach.
+
+## 2026-12-08: `main` is protected (owner's request)
+
+- **The call.** The owner asked for `main` to be protected. Force pushes and deleting the branch are blocked, and the rule binds admins too.
+- **Left off.**
+  - Linear history: merges here are plain merge commits.
+  - Required pull requests and required CI checks: both would stop the fast-forward push to `main` that this repo uses.
+- **Why.** It makes the hackathon's "never rewrite history" rule a setting on GitHub instead of a habit.
+- **To reverse.** `gh api -X DELETE repos/morpheums/switchback/branches/main/protection`.
